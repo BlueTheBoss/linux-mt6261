@@ -162,6 +162,24 @@ ELF text/data/BSS are 749,344/65,632/44,604 bytes. The audit reports an
 adds no framebuffer or line buffer. Host build and symbol checks do not prove
 that the console callback runs or that text is visible on the device.
 
-The next physical test uses the battery-installed RAM loader. Actual kernel
-messages visible on the LCD verify this phase's console objective; the
-intentional IRQ gate remains and does not establish a complete boot.
+On the first Phase 4B hardware run, the owner saw the keypad light turn on
+then off, but the LCD remained white and no text was visible. This does not
+verify printk rendering. The LED is cleared just before `register_console()`;
+its observed transition is consistent with reaching that call but does not
+confirm the call returned or the writer ran. Since the SIF routines report
+only completion of bounded waits and writes, panel acceptance is not
+independently acknowledged.
+
+Before another console run, an isolated diagnostic will fill black after
+display-on and backlight while retaining the IRQ gate. This separates visible
+black-pixel transfer from console registration. The battery-installed RAM
+loader remains in use; no persistent flash writes are involved.
+
+The Phase 4C black-fill variant passed `make mt6261-audit`. It selects
+`CONFIG_MT6261_LCD_TEST_SOLID=y` and sends RGB565 zero after display-on. Image
+size is 824,480 bytes, SHA-256
+`15f194ec507616c63fba7505af366c6de013bb3eab187a4048f11694d2118517`; the
+staged package is 824,496 bytes, SHA-256
+`1eecc72b112440514f7b3b26b7f1b5b228a07a53316337a1cf822b7a054dd0f0`. ELF
+text/data/BSS are 748,808/65,568/44,604 bytes. The stage remains 556 bytes.
+This isolates a black solid transfer; it does not attempt printk registration.

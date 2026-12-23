@@ -70,10 +70,35 @@ image, text increases by 484 bytes and data by 76 bytes. No framebuffer is
 allocated. The IRQ gate remains in place, and console registration occurs
 from the machine callback at that gate.
 
-Next physical observation required: RAM boot this exact Phase 4B image and
-report the screen contents and keypad LED state. Buffered kernel text on the
-LCD will verify printk output; a black/blank screen or LED indication must
-be recorded without inferring a later execution boundary.
+The owner ran this image with the battery installed in session
+`build/out/mt6261/hardware/linux-ram-20261224-020834/`. Artifact staging,
+readback and final cache/remap reads passed; the jump protocol returned
+status 0. The owner observed the keypad light turn on and then off, while the
+LCD remained white with no visible text. The driver clears the LED after
+panel setup and immediately before `register_console()`, so this is
+consistent with reaching that call, but does not prove it returned or that
+the writer ran. The white screen does not verify printk output. The current
+path reports timing success from SIF writes, not panel acknowledgement.
+
+Next isolated experiment: enable the existing solid diagnostic but fill
+black after display-on/backlight. This checks whether black pixel writes are
+visibly applied independently of printk registration. Do not repeat the
+unchanged console image. No persistent flash write occurred.
+
+### Phase 4C host build — post-display black fill
+
+The tracked config now selects `CONFIG_MT6261_LCD_TEST_SOLID=y`; patch 0008's
+solid diagnostic writes RGB565 `0x0000` after display-on and backlight, then
+parks at the same IRQ gate with the keypad LED on. This tests visible black
+pixel transfer without printk registration. `make mt6261-audit JOBS=4`
+passed. Image size is 824,480 bytes, SHA-256
+`15f194ec507616c63fba7505af366c6de013bb3eab187a4048f11694d2118517`; package
+size is 824,496 bytes, SHA-256
+`1eecc72b112440514f7b3b26b7f1b5b228a07a53316337a1cf822b7a054dd0f0`. ELF
+text/data/BSS are 748,808/65,568/44,604 bytes; linked span 868,036 bytes.
+The 556-byte stage and ARM entry audit remain unchanged. This is host build
+evidence only. The next hardware run should report whether the screen becomes
+visibly black and whether the keypad LED remains on.
 
 This log records observations made on a physical MT6261 target. Host-only
 build and static audit results belong in

@@ -5,11 +5,11 @@
  	  The platform stops before enabling interrupts.
  
 +config MT6261_LCD_TEST_SOLID
-+	bool "MT6261 early LCD solid-colour diagnostic"
++	bool "MT6261 early LCD black-fill diagnostic"
 +	depends on ARCH_MT6261
 +	default n
 +	help
-+	  Initialize the LCD at the existing IRQ gate and fill it with white.
++	  Initialize the LCD at the existing IRQ gate and fill it with black.
 +	  Do not register the printk console. This isolates panel initialization
 +	  and pixel transfer before enabling text rendering.
 +
@@ -358,7 +358,7 @@
 +		return;
 +	backlight_on();
 +#ifdef CONFIG_MT6261_LCD_TEST_SOLID
-+	(void)fill(0, 0, LCD_W, LCD_H, 0xffff);
++	(void)fill(0, 0, LCD_W, LCD_H, 0x0000);
 +#else
 +	lcd_live = true;
 +	R16(PMU + 0xc80) = 0;

@@ -116,30 +116,31 @@ the instrumented `start_kernel()` path, not completion of kernel
 initialization. The kernel later intentionally halts during platform IRQ
 initialization.
 
-## Phase 4 LCD solid-colour test
+## Phase 4 LCD tests
 
-The Phase 4A build selected `CONFIG_MT6261_LCD_TEST_SOLID=y`. It initializes the
-documented panel path at the existing IRQ gate, fills the 128x160 RGB565
-display white, then remains at that gate. It does not print simulated text
-or remove the IRQ stop. Run the normal audited RAM command after manually
-entering battery-installed BootROM:
+The Phase 4A build selected `CONFIG_MT6261_LCD_TEST_SOLID=y`, initialized the
+documented panel path and filled the 128x160 RGB565 display white. The Phase
+4B printk-console build staged successfully, but the owner observed a white
+screen without visible text. The current tracked config selects a solid
+black-fill diagnostic to test pixel transfer after display-on independently
+of console registration. It does not print simulated text or remove the IRQ
+stop. Its Image SHA-256 is
+`15f194ec507616c63fba7505af366c6de013bb3eab187a4048f11694d2118517`; the
+staged package SHA-256 is
+`1eecc72b112440514f7b3b26b7f1b5b228a07a53316337a1cf822b7a054dd0f0`. Run the
+RAM command after manually entering battery-installed BootROM:
 
 ```sh
 python3 tools/mt6261/lavos_boot.py boot
 ```
 
-Expected visual result is a white screen with the keypad LED still on. The
-LED is the independent init-in-progress fallback; it is not proof that LCD
-initialization succeeded. Report the screen and LED separately. This test
-has no persistent flash operation. Recovery requires a manual reset and
-BootROM re-entry. The tracked configuration disables solid mode and the
-current image registers a `CON_BOOT | CON_PRINTBUFFER` printk console to show
-real buffered kernel messages. The Phase 4B host audit passed. Its Image
-SHA-256 is `b3d7ed89b6b641a8412b6034d754aa576793f3add5d38545b0a968f731633a51`
-and its staged package SHA-256 is
-`f7b7f7ace9fb39de9c6656c6f9d88e48a3b800e78e107aeb20ae71443faa0932`. After
-manually entering battery-installed BootROM, run the command above. Report the
-screen and LED separately. See
+Expected result for this isolated build is a black screen with the keypad
+LED still on. The LED is an init-in-progress marker, not proof of LCD output.
+Report the screen and LED separately. The run is RAM-only; recovery requires
+reset and BootROM re-entry. The completed Phase 4B Image SHA-256 was
+`b3d7ed89b6b641a8412b6034d754aa576793f3add5d38545b0a968f731633a51` and its
+package SHA-256 was
+`f7b7f7ace9fb39de9c6656c6f9d88e48a3b800e78e107aeb20ae71443faa0932`. See
 [LCD early console](../docs/LCD_EARLY_CONSOLE.md). The Phase 4A Image SHA-256 was
 `39ad3efb2ef200961bc05dba3a04355e30b57c2c354576e308eed52e966487c8` and the
 package SHA-256 was

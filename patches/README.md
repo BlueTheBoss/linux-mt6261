@@ -22,7 +22,8 @@ boot memory and records the raw entry and kernel milestones. See
 [MT6261 bring-up](../docs/MT6261_BRINGUP.md).
 
 Patch 0008 adds the first MT6261 polling LCD path. Its compile-time solid
-diagnostic isolates panel initialization before printk text registration.
+diagnostic isolates panel initialization and pixel transfer before printk
+text registration. The diagnostic color is selected in this tracked patch.
 It uses a 6x10 kernel bitmap font for the later native boot console and
 registers through Linux printk with buffered-message replay. It leaves the
 intentional IRQ gate in place and does not enable fbcon, VT, DMA, or a full
