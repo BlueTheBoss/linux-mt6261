@@ -620,3 +620,22 @@ BootROM, run `python3 tools/mt6261/lavos_boot.py diagnose 3`. It turns the
 LED off after assembly setup, enters `mt6261_load_image()` and turns the LED
 on at its first C checkpoint. Report whether it turns on; do not proceed to
 boundary 4 until that is observed.
+
+### Boundary 3 — C loader entry observed
+
+The owner ran `python lavos_boot.py diagnose 3`. Artifact validation passed;
+the 92-byte selected stage, initial controls and final controls read back
+correctly. The stale pre-existing status was `0x0a884abc`, and the jump
+response was `0x0000`. The owner reported the LED on. This variant turns the
+LED off after the assembly mode/stack-pointer instructions, then calls
+`mt6261_load_image()`; the LED turns back on at that function's first C
+checkpoint. This confirms control reached the C loader checkpoint. It does
+not show a C stack memory access, remap/cache validation or Linux entry.
+Artifacts are under
+`build/out/mt6261/hardware/stage-boundary-3-20261224-010031/`.
+
+**Next bounded test:** after manually returning to battery-installed
+BootROM, run `python3 tools/mt6261/lavos_boot.py diagnose 4`. It proceeds
+through C entry and both remap/cache checks before turning on the LED.
+Report whether it turns on; do not proceed to boundary 5 until that is
+observed.

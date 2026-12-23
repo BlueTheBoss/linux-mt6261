@@ -202,8 +202,10 @@ SYSRAM status-clear command returned status 3. On the second attempt, final
 cache/remap reads matched and the jump response was status 0; the owner then
 reported the keypad LED on, confirming the boundary-1 visible indication.
 Boundary 2 also reached its LED indication after the `msr` and stack-pointer
-setup instructions. Actual stack memory use, C entry and later checkpoints
-remain unverified. The loader retains
+setup instructions. Boundary 3 reached the first C loader checkpoint, as
+the LED changed from off in the assembly prefix to on in C. Actual stack
+memory access, remap/cache validation and later checkpoints remain
+unverified. The loader retains
 the 13-million-bit-step CRC workload
 (two passes over 816,288 Image bytes); no runtime cost has been measured and
 CRC was not removed. Static review finds a word-aligned stage entry, SVC
