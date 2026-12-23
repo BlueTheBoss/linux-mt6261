@@ -172,3 +172,93 @@ stage ran or that it did not run.
 the jump. No valid stage checkpoint, raw kernel entry checkpoint, or
 `start_kernel()` checkpoint has been read. No kernel boot is claimed.
 The handoff execution and checkpoint recovery path remain unresolved.
+
+## Session 3 — batteryless operation and handoff observability
+
+**Date:** 2026-12-23
+**Target:** owner-reported battery-removed, USB-powered BootROM setup
+**Persistent writes:** none
+**Linux handoff attempted in this session:** no
+**Last confirmed Linux checkpoint:** none
+
+### Operating conditions reported by owner
+
+- Battery is removed; USB supplies power during BootROM work.
+- Without an established host connection, the phone repeatedly cycles
+  through BootROM. Once a host process communicates, the session is reported
+  stable.
+- The earlier native RAM marker probe returned to the custom DA command
+  environment. Earlier Linux handoffs did not return to that environment.
+
+These are owner observations, not electrical measurements. Batteryless
+operation is not established as the cause of the Linux handoff failure.
+Reset cause, voltage stability, USB PHY/host behavior and watchdog state
+remain unmeasured.
+
+### Pinned-source comparison
+
+The checked-out legacy submodule is pinned at
+`630d5e3652751ba615e855f7d25c2177e86890c7`. In its
+`mediatek_flash/mtk_dump.c`, `connect` writes `0x2200` to the WDT mode
+register for MT6260/MT6261 (lines 796–800). After processing commands, the
+host program calls `usbio_free()` and `libusb_exit()` (1175–1178), closing
+its transport. The command loop does not leave an open session after
+normal completion.
+
+The legacy BareOS RAM startup in `firmware/main.c:3682–3703` enables the PMU
+26 MHz clock, calls `rtc_latch_power()`, and performs a RAM-build PMU setup
+before `usb_serial_init()`. The Linux 488-byte stage performs no equivalent
+PMU or RTC initialization; its preflight reads the EMI remap and external
+cache controls, validates the package, then branches. This is a meaningful
+state difference and a candidate area for source-led investigation. It does
+not establish that any setup is required for the jump. No PMU writes were
+made, and no legacy register sequence was copied into Linux.
+
+The custom DA used by the returning marker is a distinct environment:
+`mediatek_flash/payload/entry.c:168–235` enters a USB command loop and does
+not show BareOS PMU/RTC startup. The host `connect` path performs the WDT
+write before commands. Legacy `docs/HARDWARE_NOTES.md:124–128` additionally
+records a no-battery/USB keep-alive sequence attributed to `fernly/main.c`
+(`PMIC_CTRL10=0x8000`, `PMIC_CTRL9=0x0002`). This is historical evidence,
+not proof that it applies to this BootROM/DA session. None of these PMU
+values were written during this session.
+
+### Communication observations
+
+- A locally built, source-patched `mtk_dump_hold` host utility kept the
+  libusb handle open after a returning native marker probe for 15 seconds.
+  The marker returned correctly and its original SYSRAM word was restored.
+  Passive handle retention alone did not stop observed USB device-number
+  changes; enumeration appeared to cycle at roughly 3.5-second intervals.
+- A stock `mtk_dump` process then issued 20,000 read-only 32-bit reads from
+  the documented SYSRAM word at `0x7000a800`, completing in about 8.96 s.
+  All 20,000 commands returned successfully, with no `unexpected` error
+  lines. A contemporaneous sysfs observer saw USB device-number transitions
+  and absent intervals while the read process ran.
+- These observations show that sysfs enumeration transitions and successful
+  command completion can coexist. Device-number changes alone cannot
+  distinguish a CPU reset, USB re-enumeration, or host/device interface
+  behavior. The active-read observation also does not establish a stable
+  CPU execution state after a non-returning Linux jump.
+
+The temporary output for the active read experiment was
+`/tmp/mt6261-brom-active-session-20000.log` (20,003 lines). The host-side
+hold patch/build recipe is now tracked under `tools/mt6261/`; its only source
+input is the pinned, public-domain legacy `mediatek_flash` code, and the
+modified build copy and executable remain under ignored `build/out/`.
+
+### Handoff classification and next evidence
+
+The earliest execution checkpoint still confirmed is the returning native
+RAM marker in the custom DA. No Linux stage status, raw-entry checkpoint, or
+`start_kernel()` checkpoint has been recovered. No Linux handoff was
+repeated in this session. The old failure remains ambiguous among entry ABI
+or CPU state, missing memory/power initialization, watchdog/reset, an early
+exception, USB loss and loss of trace evidence.
+
+Before another Linux jump, the next experiment needs an independent way to
+retain and retrieve boundary evidence across a USB transition, plus a
+controlled characterization of the owner-reported BootROM cycling. Do not
+infer reset from USB enumeration. Do not alter PMU or watchdog behavior
+without a source-backed, bounded plan and explicit reversible validation.
+The stock firmware and persistent flash remain untouched.

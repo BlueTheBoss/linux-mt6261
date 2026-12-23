@@ -1,0 +1,65 @@
+--- mtk_dump.c
++++ mtk_dump.c
+@@ -691,6 +691,8 @@
+ 	int wait = 300 * REOPEN_FREQ;
+ 	const char *tty = "/dev/ttyUSB0";
+ 	int verbose = 0;
++	int hold_after_jump = 0;
++	int jump_requested = 0;
+ 	int id_vendor = 0x0e8d, id_product = 0x0003;
+ 	uint32_t info[4] = { -1, -1, -1, -1 };
+ 
+@@ -726,7 +728,13 @@
+ 		} else if (!strcmp(argv[1], "--verbose")) {
+ 			if (argc <= 2) ERR_EXIT("bad option\n");
+ 			verbose = atoi(argv[2]);
+ 			argc -= 2; argv += 2;
++		} else if (!strcmp(argv[1], "--hold-after-jump")) {
++			if (argc <= 2) ERR_EXIT("bad option\n");
++			hold_after_jump = atoi(argv[2]);
++			if (hold_after_jump <= 0 || hold_after_jump > 300)
++				ERR_EXIT("hold duration must be 1..300 seconds\n");
++			argc -= 2; argv += 2;
+ 		} else if (argv[1][0] == '-') {
+ 			ERR_EXIT("unknown option\n");
+ 		} else break;
+@@ -970,6 +978,7 @@
+ 			mtk_echo8(io, CMD_JUMP_DA);
+ 			mtk_echo32(io, addr);
+ 			mtk_status(io);
++			jump_requested = 1;
+ 			argc -= 3; argv += 3;
+ 
+ 		} else if (!strcmp(argv[1], "send_epp")) {
+@@ -1052,6 +1061,7 @@
+ 				mtk_echo8(io, CMD_JUMP_DA);
+ 				mtk_echo32(io, addr + entry);
+ 				mtk_status(io);
++				jump_requested = 1;
+ 			}
+ 			argc -= 2; argv += 2;
+ 
+@@ -1071,6 +1081,7 @@
+ 			mtk_echo8(io, CMD_JUMP_DA);
+ 			mtk_echo32(io, addr);
+ 			mtk_status(io);
++			jump_requested = 1;
+ 			argc -= 2; argv += 2;
+ 
+ 		// the commands below are implemented only in the custom payload
+@@ -1174,6 +1185,15 @@
+ 		}
+ 	}
+ 
++	if (hold_after_jump) {
++		if (!jump_requested)
++			ERR_EXIT("--hold-after-jump requires a jump command\n");
++		DBG_LOG("holding libusb session for %d seconds; Ctrl-C to release\n",
++			hold_after_jump);
++		while (hold_after_jump--)
++			sleep(1);
++	}
++
+ 	usbio_free(io);
+ #if USE_LIBUSB
+ 	libusb_exit(NULL);

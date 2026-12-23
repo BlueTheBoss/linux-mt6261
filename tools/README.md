@@ -15,3 +15,16 @@ a staging package for an independently verified RAM transport. These tools
 read host files and invoke the pinned cross tools. The separate device-side
 stage reads the documented remap/cache state and copies only within the
 provisional RAM ranges. See [MT6261 bring-up](../docs/MT6261_BRINGUP.md).
+
+For the Phase 3.1 USB-lifetime observation, `tools/mt6261/build_mtk_dump_hold.sh`
+copies the pinned legacy `mediatek_flash` sources into ignored
+`build/out/mt6261/host-tools/`, applies the tracked
+`mtk_dump_hold.patch`, and builds a separate host executable. The added
+`--hold-after-jump N` option keeps the libusb handle open for 1–300 seconds
+after a returning jump command; it sends no keepalive traffic. It is an
+observability aid, not a BootROM keepalive mechanism, and the experiment
+showed passive handle retention did not prevent observed USB enumeration
+changes. Build requires a C compiler and libusb development files. The
+legacy source remains unchanged in its pinned submodule. See
+[hardware log Session 3](../docs/HARDWARE_BRINGUP_LOG.md#session-3--batteryless-operation-and-handoff-observability)
+for the measured limits and interpretation.
