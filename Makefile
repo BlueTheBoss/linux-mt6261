@@ -5,6 +5,7 @@ ARCH ?= arm
 CROSS_COMPILE ?= arm-linux-gnueabi-
 BUILD_DIR ?= $(CURDIR)/build
 KERNEL_SRC ?=
+KERNEL_BASELINE ?= 2.6.33
 JOBS ?= 1
 
 ifeq ($(strip $(KERNEL_SRC)),)
@@ -26,7 +27,10 @@ help:
 check-env:
 	@test -n "$(KERNEL_SRC)" || { echo "KERNEL_SRC must point to a Linux source tree"; exit 2; }
 	@test -f "$(KERNEL_SRC)/Makefile" || { echo "No kernel Makefile found under $(KERNEL_SRC)"; exit 2; }
+	@version=$$($(MAKE) -s -C "$(KERNEL_SRC)" kernelversion); \
+	 test "$$version" = "$(KERNEL_BASELINE)" || { echo "Expected Linux $(KERNEL_BASELINE), found $$version"; exit 2; }
 	@command -v "$(CROSS_COMPILE)gcc" >/dev/null || { echo "Compiler not found: $(CROSS_COMPILE)gcc"; exit 2; }
+	@echo "Kernel version: $(KERNEL_BASELINE)"
 	@echo "Kernel source: $(KERNEL_SRC)"
 	@echo "Compiler: $$(command -v $(CROSS_COMPILE)gcc)"
 	@echo "Build output: $(abspath $(BUILD_DIR))"

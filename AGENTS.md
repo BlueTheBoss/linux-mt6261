@@ -1,0 +1,5 @@
+# Agent instructions: Linux MT6261
+
+Read `docs/HANDOFF.md` before editing. This is a new independent Linux port, not a rewrite of BareOS. The owner wants a genuine Linux kernel running on Lava A3 hardware. Preserve the old repository as a reference. Do not claim hardware success without logs. Do not flash, erase, format storage, or modify bootloaders without explicit owner authorization. Prefer host tests and reversible RAM experiments. Keep changes small, record commands, versions, evidence and failures. Never invent register values or assume a peripheral works merely because code exists. Check source licensing before copying code or distributing stock blobs.
+
+Current kernel baseline: Linux 2.6.33, as selected by the owner. Verify the actual CPU instruction set, cache behavior, boot ABI and available memory before claiming this baseline can boot on the target. First audit the old repository and handoff evidence, then produce a minimal build and memory feasibility report. Do not begin GUI or application work.
