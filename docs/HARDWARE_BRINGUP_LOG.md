@@ -47,9 +47,10 @@ a manual reset and BootROM re-entry.
 The owner ran the command on the battery-installed device. RAM staging and
 readback passed, final cache/remap reads matched, and `jump_da` returned
 status 0. The owner observed a white screen and the keypad light illuminated.
-This is independent visual evidence that this Linux image initialized the
-panel and transferred the solid RGB565 fill. The keypad light is the
-intentional diagnostic marker; it is not an LCD status signal. The session
+The white screen was initially interpreted as evidence of the RGB565 fill.
+Phase 4C produced the same appearance with a black payload, so the white
+screen alone cannot distinguish a fill from a lit blank panel. The keypad
+light marks entry to the LCD routine. The session
 artifacts are under
 `build/out/mt6261/hardware/linux-ram-20261224-020153/`. No flash write
 occurred. The kernel remained parked at the existing IRQ gate.
@@ -99,6 +100,13 @@ text/data/BSS are 748,808/65,568/44,604 bytes; linked span 868,036 bytes.
 The 556-byte stage and ARM entry audit remain unchanged. This is host build
 evidence only. The next hardware run should report whether the screen becomes
 visibly black and whether the keypad LED remains on.
+
+In session `build/out/mt6261/hardware/linux-ram-20261224-021445/`, staging
+and final cache/remap checks passed and the jump returned status 0. Retained
+package and stage readbacks match their original SHA-256 digests. The owner
+reported a white screen and a lit keypad. The keypad marks entry to LCD
+initialization. Visible pixel transfer and IRQ-gate completion remain
+unverified. No persistent flash operation occurred.
 
 This log records observations made on a physical MT6261 target. Host-only
 build and static audit results belong in

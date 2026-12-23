@@ -137,9 +137,8 @@ measured on hardware.
 
 The first compile-time solid-colour variant passed `make mt6261-audit` and
 was run on hardware with the battery installed. The owner observed a white
-screen and the keypad light. This verifies panel init and a visible solid
-RGB565 transfer through the Linux path. It does not establish console
-registration or execution beyond the existing IRQ gate. The session is
+screen and the keypad light. The white appearance is also consistent with
+a lit blank panel, as the later black-fill test showed. The session is
 `build/out/mt6261/hardware/linux-ram-20261224-020153/`.
 
 The Phase 4A Image was 824,480 bytes, SHA-256
@@ -183,3 +182,6 @@ staged package is 824,496 bytes, SHA-256
 `1eecc72b112440514f7b3b26b7f1b5b228a07a53316337a1cf822b7a054dd0f0`. ELF
 text/data/BSS are 748,808/65,568/44,604 bytes. The stage remains 556 bytes.
 This isolates a black solid transfer; it does not attempt printk registration.
+
+The Phase 4C screen also stayed white, with the keypad LED lit. See the
+[hardware log](HARDWARE_BRINGUP_LOG.md) for the session. Pixel transfer is still unverified.
