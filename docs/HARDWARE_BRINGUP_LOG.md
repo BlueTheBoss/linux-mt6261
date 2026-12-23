@@ -479,3 +479,38 @@ ignored `build/out/mt6261/hardware/`. This host workflow is documented in
 `tools/README.md` and `docs/BATTERY_RAM_VALIDATION.md`. No hardware command
 was run as part of preparing this tool. The next result must separately
 classify stage status, kernel trace checkpoints and readback availability.
+
+### First battery-assisted Linux RAM attempt
+
+The owner ran `python lavos_boot.py boot` while following the battery-
+installed BootROM procedure. The tool validated the existing artifacts:
+Image 816,288 bytes, package 816,304 bytes and stage 488 bytes. In one
+BootROM session it applied the documented cache/remap sequence, transferred
+the package and stage, and read back all bytes plus the two control values;
+all hashes/values matched. In the next session it cleared the stage status,
+reapplied the cache/remap sequence and issued `jump_da 0x70008800`.
+
+The jump command returned to the host. The legacy tool printed
+`warning: odd bytes are zeroed by BROM` during the 32/16-bit control-write
+sequence; its implementation prints this if a write status differs from
+`1`, but it does not report which write or the observed status. The host
+workflow did not verify the cleared stage-status word in that second
+session. This warning is unresolved and prevents claiming every
+pre-handoff control write was accepted.
+
+The tool then attempted one new BootROM connection to read the stage status
+and 28-byte kernel trace. It failed with `unexpected response`; no
+checkpoint bytes were collected. The owner reported the display remained
+blank/unchanged and no visible reboot occurred. Neither the jump return,
+blank display, lack of visible reboot nor failed USB readback proves stage
+or Linux execution.
+
+**Earliest unverified execution boundary:** entry to the SYSRAM handoff
+stage at `0x70008800`. Stage contents and package were verified before the
+jump, but no fresh status value (stage status `1`), status `7`, raw kernel
+trace checkpoint `1`, or `start_kernel()` checkpoint `4` was recovered.
+No kernel modifications or rebuilds were made, and no persistent writes
+occurred. Preserve host log:
+`build/out/mt6261/hardware/linux-ram-20261224-003206/host.log`.
+Do not repeat this exact handoff without resolving the write-status and
+post-jump observability gaps.
