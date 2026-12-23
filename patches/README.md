@@ -20,3 +20,10 @@ Patch 0004 adds an ARM7EJ-S NOMMU processor record and the uncached,
 no-CP15 CPU setup. Patch 0005 adds the MT6261 machine, reserves low
 boot memory and records the raw entry and kernel milestones. See
 [MT6261 bring-up](../docs/MT6261_BRINGUP.md).
+
+Patch 0008 adds the first MT6261 polling LCD path. Its compile-time solid
+diagnostic isolates panel initialization before printk text registration.
+It uses a 6x10 kernel bitmap font for the later native boot console and
+registers through Linux printk with buffered-message replay. It leaves the
+intentional IRQ gate in place and does not enable fbcon, VT, DMA, or a full
+framebuffer. See [LCD early console](../docs/LCD_EARLY_CONSOLE.md).

@@ -115,3 +115,28 @@ second indication has now been observed on hardware. This confirms entry to
 the instrumented `start_kernel()` path, not completion of kernel
 initialization. The kernel later intentionally halts during platform IRQ
 initialization.
+
+## Phase 4 LCD solid-colour test
+
+The current `mt6261_minimal_defconfig` selects
+`CONFIG_MT6261_LCD_TEST_SOLID=y`. This diagnostic build initializes the
+documented panel path at the existing IRQ gate, fills the 128x160 RGB565
+display white, then remains at that gate. It does not print simulated text
+or remove the IRQ stop. Run the normal audited RAM command after manually
+entering battery-installed BootROM:
+
+```sh
+python3 tools/mt6261/lavos_boot.py boot
+```
+
+Expected visual result is a white screen with the keypad LED still on. The
+LED is the independent init-in-progress fallback; it is not proof that LCD
+initialization succeeded. Report the screen and LED separately. This test
+has no persistent flash operation. Recovery requires a manual reset and
+BootROM re-entry. The next configuration revision will disable solid mode,
+register a `CON_BOOT | CON_PRINTBUFFER` printk console and show real buffered
+kernel messages. See [LCD early console](../docs/LCD_EARLY_CONSOLE.md).
+The tested Image SHA-256 is
+`39ad3efb2ef200961bc05dba3a04355e30b57c2c354576e308eed52e966487c8` and the
+package SHA-256 is
+`6d2310d9127ac72eb429fe1c4aef7b389035f706c8e81415a7aabe9ecce57c96`.

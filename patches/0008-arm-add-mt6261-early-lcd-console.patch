@@ -1,0 +1,378 @@
+--- a/arch/arm/Kconfig
++++ b/arch/arm/Kconfig
+@@ -573,6 +573,15 @@
+ 	  Build an uncached raw Image for the MT6261 bring-up stage.
+ 	  The platform stops before enabling interrupts.
+ 
++config MT6261_LCD_TEST_SOLID
++	bool "MT6261 early LCD solid-colour diagnostic"
++	depends on ARCH_MT6261
++	default n
++	help
++	  Initialize the LCD at the existing IRQ gate and fill it with white.
++	  Do not register the printk console. This isolates panel initialization
++	  and pixel transfer before enabling text rendering.
++
+ config ARCH_MMP
+ 	bool "Marvell PXA168/910/MMP2"
+ 	depends on MMU
+--- a/arch/arm/mach-mt6261/Makefile
++++ b/arch/arm/mach-mt6261/Makefile
+@@ -1 +1 @@
+-obj-y := board.o
++obj-y := board.o lcd_console.o
+--- a/arch/arm/mach-mt6261/board.c
++++ b/arch/arm/mach-mt6261/board.c
+@@ -6,6 +6,8 @@
+ 
+ #define MACH_TYPE_MT6261 MT6261_MACH_ID
+ 
++extern void __init mt6261_lcd_console_init(void);
++
+ static void __init mt6261_reserve(void)
+ {
+ 	/* Keep both vector pages, the ATAG page and trace out of the allocator. */
+@@ -14,6 +16,8 @@
+ 
+ static void __init mt6261_irq_gate(void)
+ {
++	/* Polled printk boot console; IRQs remain masked and the gate remains. */
++	mt6261_lcd_console_init();
+ 	/*
+ 	 * Preserve the last milestone and stop before generic code can enable
+ 	 * IRQs. No CIRQ/GPT driver or unverified access is needed to get here.
+--- /dev/null
++++ b/arch/arm/mach-mt6261/lcd_console.c
+@@ -0,0 +1,321 @@
++// SPDX-License-Identifier: GPL-2.0-only
++#include <linux/console.h>
++#include <linux/init.h>
++#include <linux/kernel.h>
++#include <linux/font.h>
++#include <linux/string.h>
++#include <asm/processor.h>
++
++#define R8(a)  (*(volatile u8 *)(a))
++#define R16(a) (*(volatile u16 *)(a))
++#define R32(a) (*(volatile u32 *)(a))
++
++#define CFG       0xA0010000
++#define IOCFG     0xA0010100
++#define GPIO      0xA0020000
++#define GPT       0xA00C0000
++#define LCD       0xA0450000
++#define PMU       0xA0700000
++#define LCD_W     128
++#define LCD_H     160
++#define GPT_TPM   26041
++static u32 sif_ticks = 22;
++
++#define CG0_CLR   R32(CFG + 0x320)
++#define CG2_CLR   R32(CFG + 0x328)
++#define GPT4_CON  R32(GPT + 0x28)
++#define GPT4_DAT  R32(GPT + 0x2c)
++#define LCD_START R16(LCD + 0x0c)
++#define LCD_RSTB  R16(LCD + 0x10)
++#define SIF_CON   R16(LCD + 0x18)
++#define SIF_TIM   R32(LCD + 0x1c)
++#define SIF_CS    R32(LCD + 0x28)
++#define SIF_RDCTL R32(LCD + 0x2c)
++#define SIF_CMD   R8(LCD + 0xf80)
++#define SIF_DATA  R8(LCD + 0xf90)
++
++static bool lcd_delay_ticks(u32 ticks)
++{
++	u32 start = GPT4_DAT;
++	u32 guard = ticks * 16 + 4096;
++
++	while ((u32)(GPT4_DAT - start) < ticks && guard--)
++		cpu_relax();
++	return (u32)(GPT4_DAT - start) >= ticks;
++}
++
++static bool lcd_delay_ms(u32 ms)
++{
++	while (ms--) {
++		if (!lcd_delay_ticks(GPT_TPM))
++			return false;
++	}
++	return true;
++}
++
++static bool sif_wait(void)
++{
++	if (!lcd_delay_ticks(sif_ticks))
++		return false;
++	R32(LCD + 0x28) &= ~7U;
++	R32(LCD + 0x28) = R32(LCD + 0x28);
++	return true;
++}
++
++static bool sif_cmd(u8 value)
++{
++	if (!sif_wait())
++		return false;
++	SIF_CMD = value;
++	return true;
++}
++
++static bool sif_data(u8 value)
++{
++	if (!sif_wait())
++		return false;
++	SIF_DATA = value;
++	return true;
++}
++
++static void gpio_mode(u32 pin, u32 mode)
++{
++	volatile u32 *reg = (volatile u32 *)(GPIO + 0xc00 + 0x10 * (pin >> 3));
++	u32 shift = (pin & 7) * 4;
++	*reg = (*reg & ~(15U << shift)) | ((mode & 15) << shift);
++}
++
++static bool panel_id(u16 *id)
++{
++	u8 hi, lo;
++	u32 cs = SIF_CS;
++
++	SIF_CS = cs & ~(1U << 24);
++	SIF_RDCTL &= ~1U;
++	if (!sif_cmd(0x04))
++		return false;
++	SIF_CS = (SIF_CS & ~7U) | 1U;
++	(void)R16(LCD + 0xf90);
++	if (!sif_wait())
++		return false;
++	hi = SIF_DATA;
++	if (!sif_wait())
++		return false;
++	lo = SIF_DATA;
++	SIF_RDCTL |= 1U;
++	SIF_CS |= 1U << 24;
++	*id = ((u16)hi << 8) | lo;
++	return true;
++}
++
++struct lcd_seq { u8 cmd, count, data[16]; };
++#define WAIT_MS(ms) { (ms), 0xff, { 0 } }
++static const struct lcd_seq st7735[] = {
++	{0x11,0,{0}}, WAIT_MS(120),
++	{0xb1,3,{0x0a,0x3c,0x01}}, {0xb2,3,{0x01,0x08,0x05}},
++	{0xb3,6,{0x01,0x08,0x05,0x05,0x08,0x05}}, {0xb4,1,{0x03}},
++	{0xc0,3,{0x28,0x08,0x04}}, {0xc1,1,{0xc0}},
++	{0xc2,2,{0x0d,0}}, {0xc3,2,{0x8d,0x2a}}, {0xc4,2,{0x8d,0xee}},
++	{0xc5,1,{0x14}}, {0x36,1,{0xd0}},
++	{0xe0,16,{0x04,0x22,0x07,0x0a,0x2e,0x30,0x25,0x2a,0x28,0x26,0x2e,0x3a,0,1,3,0x13}},
++	{0xe1,16,{0x04,0x16,0x06,0x0d,0x2d,0x26,0x23,0x27,0x27,0x25,0x2d,0x3b,0,1,4,0x13}},
++	{0x35,1,{0}}, {0x3a,1,{5}}
++};
++static const struct lcd_seq gc9106[] = {
++	{0xfe,0,{0}}, {0xfe,0,{0}}, {0xef,0,{0}}, {0xb3,1,{3}},
++	{0x21,0,{0}}, {0x36,1,{0xd8}}, {0x3a,1,{5}}, {0xb4,1,{0x21}},
++	{0xb6,1,{0x11}}, {0xa3,1,{0x1b}}, {0xac,1,{0x0b}},
++	{0xf0,14,{0x20,0x60,0x0b,0x72,0x6f,0x3a,0x3a,0,0x17,0x10,0x1d,0x0e,0x1f,0x0f}},
++	{0xf1,14,{0x0a,0x24,0x3f,0x2f,0xc9,0,1,0,3,0x12,9,0x1c,0x13,0x0f}},
++	{0x35,1,{0}}, {0xfe,0,{0}}, {0xff,0,{0}}, {0x11,0,{0}}, WAIT_MS(120)
++};
++
++static bool send_seq(const struct lcd_seq *seq, unsigned int n)
++{
++	unsigned int i, j;
++	for (i = 0; i < n; i++) {
++		if (seq[i].count == 0xff) {
++			if (!lcd_delay_ms(seq[i].cmd)) return false;
++			continue;
++		}
++		if (!sif_cmd(seq[i].cmd)) return false;
++		for (j = 0; j < seq[i].count; j++)
++			if (!sif_data(seq[i].data[j])) return false;
++	}
++	return true;
++}
++
++static bool lcd_setup(void)
++{
++	u16 id;
++	u32 i, tim, mpll;
++	const struct lcd_seq *seq;
++	unsigned int n;
++
++	CG2_CLR = 1U << 2;
++	GPT4_CON = 1;
++	if (!lcd_delay_ticks(4)) return false;
++	CG0_CLR = (1U << 0) | (1U << 7);
++	for (i = 40; i <= 46; i++) gpio_mode(i, 1);
++	for (i = 48; i <= 51; i++) gpio_mode(i, 1);
++	gpio_mode(47, 0);
++	gpio_mode(52, 2);
++	gpio_mode(53, 2);
++	R32(GPIO + 0x314) = 1U << 11;
++	R32(GPIO + 0x810) = (R32(GPIO + 0x810) & ~(7U << 8)) | (3U << 8);
++	/* GPIO45 mux is selected before the documented LCD reset pulse. */
++	LCD_RSTB = 1;
++	if (!lcd_delay_ms(2)) return false;
++	LCD_RSTB = 0;
++	if (!lcd_delay_ms(2)) return false;
++	LCD_RSTB = 1;
++	if (!lcd_delay_ms(50)) return false;
++
++	LCD_START = 1; LCD_START = 0;
++	R16(LCD + 4) = 0; R32(LCD + 0x50) = 0; R32(LCD + 0x54) = 0;
++	R32(LCD + 0x240) = 0; R32(LCD + 0x80) = 0;
++	tim = R32(IOCFG + 0x1c);
++	mpll = R32(IOCFG + 0x08) & 0x0200U;
++	R32(IOCFG + 0x1c) = (tim & ~0x70U) | (mpll ? 0 : 0x50U);
++	SIF_CON &= ~(0x40U | 0x80U);
++	SIF_CS = (SIF_CS & ~0x08U) | (1U << 24);
++	tim = SIF_TIM;
++	tim = (tim & ~(0x0fU << 20)) | (1U << 20);
++	tim &= ~(0x0fU << 16);
++	if (mpll) {
++		tim = (tim & ~0xffffU) | 0xcc34U;
++		sif_ticks = 15;
++	} else {
++		tim = (tim & ~0xffffU) | 0x2210U;
++		sif_ticks = 22;
++	}
++	SIF_TIM = tim;
++	SIF_CS &= ~7U;
++	if (!panel_id(&id)) return false;
++	if (id == 0x9108) {
++		seq = gc9106; n = sizeof(gc9106) / sizeof(gc9106[0]);
++		tim = SIF_TIM;
++		tim = (tim & ~(0x0fU << 16)) | (1U << 16);
++		if (mpll) {
++			tim = (tim & ~0xffffU) | 0x9910U;
++			sif_ticks = 8;
++		}
++		SIF_TIM = tim;
++	} else {
++		if (id != 0x89f0) {
++			/* Documented GPIO47 pull-down strap fallback for unreadable ID. */
++			gpio_mode(47, 0);
++			R32(GPIO + 0x318) = 1U << 15;
++			R32(GPIO + 0x510) &= ~(1U << 15);
++			R32(GPIO + 0xa14) |= 1U << 15;
++			if (!lcd_delay_ms(1)) return false;
++			id = (R32(GPIO + 0x414) & (1U << 15)) ? 0x9108 : 0x89f0;
++		}
++		if (id == 0x9108) {
++			seq = gc9106; n = sizeof(gc9106) / sizeof(gc9106[0]);
++			tim = SIF_TIM;
++			tim = (tim & ~(0x0fU << 16)) | (1U << 16);
++			if (mpll) {
++				tim = (tim & ~0xffffU) | 0x9910U;
++				sif_ticks = 8;
++			}
++			SIF_TIM = tim;
++		} else {
++		seq = st7735; n = sizeof(st7735) / sizeof(st7735[0]);
++		}
++	}
++	return send_seq(seq, n);
++}
++
++static bool pixel_window(u16 x, u16 y, u16 w, u16 h)
++{
++	return sif_cmd(0x2a) && sif_data(x >> 8) && sif_data(x) &&
++		sif_data((x+w-1) >> 8) && sif_data(x+w-1) &&
++		sif_cmd(0x2b) && sif_data(y >> 8) && sif_data(y) &&
++		sif_data((y+h-1) >> 8) && sif_data(y+h-1) && sif_cmd(0x2c);
++}
++
++static bool fill(u16 x, u16 y, u16 w, u16 h, u16 rgb)
++{
++	u32 pixels = (u32)w * h;
++	if (!pixel_window(x, y, w, h)) return false;
++	while (pixels--) {
++		if (!sif_data(rgb >> 8) || !sif_data(rgb)) return false;
++	}
++	return true;
++}
++
++static void backlight_on(void)
++{
++	unsigned int i;
++	R16(0xA0730010) &= ~(1U << 4);
++	for (i = 0; i < 3; i++) {
++		volatile u16 *r = (volatile u16 *)(PMU + 0xc00 + i * 0x10);
++		u16 v = *r & ~0x71U;
++		*r = v | 0x43U;
++	}
++}
++
++#ifndef CONFIG_MT6261_LCD_TEST_SOLID
++static unsigned int cursor_x, cursor_y;
++static bool lcd_live;
++static void draw_char(unsigned char ch)
++{
++	const u8 *glyph = font_6x10.data;
++	unsigned int row, col;
++	glyph += ch * 10;
++	if (!pixel_window(cursor_x, cursor_y, 6, 10)) { lcd_live = false; return; }
++	for (row = 0; row < 10; row++)
++		for (col = 0; col < 6; col++) {
++			u8 set = glyph[row] & (0x80 >> col);
++			if (!sif_data(set ? 0xff : 0x00) || !sif_data(set ? 0xff : 0x00)) {
++				lcd_live = false;
++				return;
++			}
++		}
++	cursor_x += 6;
++	if (cursor_x + 6 > LCD_W) { cursor_x = 0; cursor_y += 10; }
++	if (cursor_y + 10 > LCD_H && fill(0, 0, LCD_W, LCD_H, 0)) cursor_y = 0;
++}
++
++static void lcd_console_write(struct console *co, const char *s, unsigned int count)
++{
++	while (lcd_live && count--) {
++		if (*s == '\r') cursor_x = 0;
++		else if (*s == '\n') {
++			cursor_x = 0; cursor_y += 10;
++			if (cursor_y + 10 > LCD_H && fill(0, 0, LCD_W, LCD_H, 0)) cursor_y = 0;
++		} else draw_char((unsigned char)*s);
++		s++;
++	}
++}
++
++static struct console mt6261_lcd_console = {
++	.name = "lcd",
++	.write = lcd_console_write,
++	.flags = CON_BOOT | CON_PRINTBUFFER,
++	.index = -1,
++};
++#endif
++
++void __init mt6261_lcd_console_init(void)
++{
++	R16(0xA0730010) &= ~(1U << 4); /* documented PMU 26 MHz access clock */
++	R16(PMU + 0xc80) = 3; /* existing keypad LED: init-in-progress fallback */
++	if (!lcd_setup())
++		return;
++	if (!fill(0, 0, LCD_W, LCD_H, 0))
++		return;
++	if (!sif_cmd(0x29))
++		return;
++	if (!lcd_delay_ms(16))
++		return;
++	backlight_on();
++#ifdef CONFIG_MT6261_LCD_TEST_SOLID
++	(void)fill(0, 0, LCD_W, LCD_H, 0xffff);
++#else
++	lcd_live = true;
++	R16(PMU + 0xc80) = 0;
++	register_console(&mt6261_lcd_console);
++#endif
++}
+--- a/lib/Makefile
++++ b/lib/Makefile
+@@ -167,6 +167,8 @@
+ obj-$(CONFIG_ASN1) += asn1_decoder.o
+ 
+ obj-$(CONFIG_FONT_SUPPORT) += fonts/
++# Small bitmap font used by the MT6261 early printk console without fbcon.
++obj-y += fonts/font_6x10.o
+ 
+ hostprogs-y	:= gen_crc32table
+ clean-files	:= crc32table.h

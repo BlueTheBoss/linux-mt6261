@@ -5,3 +5,4 @@
 0005-arm-add-mt6261-raw-image-bring-up-platform.patch
 0006-arm-add-mt6261-kernel-entry-led-checkpoint.patch
 0007-arm-add-mt6261-start-kernel-led-checkpoint.patch
+0008-arm-add-mt6261-early-lcd-console.patch

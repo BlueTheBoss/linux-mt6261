@@ -92,6 +92,12 @@ physical map, cold PSRAM setup, transport, runtime exceptions and the
 and separate LED-off marker at the first C checkpoint in `start_kernel()`
 have both been observed. Execution after that marker remains unverified.
 
+Phase 4 LCD and printk work is tracked in
+[LCD early console](LCD_EARLY_CONSOLE.md). The present machine code still
+parks in `init_IRQ()` before Linux's normal `console_init()` call. A native
+boot console must register before that gate and preserve it; panel output
+and printk rendering are not yet hardware-tested.
+
 ## Host measurements
 
 Measured with the pinned GCC 16.2.0 and Binutils 2.47.20260726. The

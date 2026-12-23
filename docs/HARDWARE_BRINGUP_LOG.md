@@ -1,5 +1,49 @@
 # Physical hardware bring-up log
 
+## Phase 4 LCD console audit (host-side)
+
+The legacy audit is recorded in [LCD early console](LCD_EARLY_CONSOLE.md).
+At the pinned reference commit, the firmware reports working 128x160 RGB565
+ST7735S and GC9106 output in both SRAM and flash boot modes. The code uses
+polling SIF transfers, but relies on LCD/SLCD clock gates and GPT4 for panel
+and byte pacing. Linux 3.18.140 currently calls `init_IRQ()` before its
+ordinary `console_init()`; the MT6261 callback parks in that call. The
+required Linux path is therefore a native `struct console` registration
+before the gate with `CON_PRINTBUFFER`, not a later console initcall.
+
+This is a source audit only. No LCD registers were accessed on Linux and no
+LCD hardware test was run in this step. Existing Linux Image, loader and
+start_kernel checkpoint remain unchanged. The legacy panel evidence is
+inherited and does not establish Linux display operation. The known-good
+baseline is tagged locally as `phase3.6-startkernel-4d2ed97`.
+
+### Phase 4A host build — isolated solid-colour diagnostic
+
+Patch 0008 adds a polling LCD path to the MT6261 machine support. The first
+configured image enables `CONFIG_MT6261_LCD_TEST_SOLID`: at the existing IRQ
+gate it initializes the panel, clears it, turns on the display and backlight,
+then fills the panel white. It does not register the printk console yet.
+The diagnostic retains the keypad LED as an independent in-progress marker.
+
+`make mt6261-audit JOBS=4` completed successfully from the pinned source and
+patch series. The generated image is 824,480 B
+(`39ad3efb2ef200961bc05dba3a04355e30b57c2c354576e308eed52e966487c8`); the
+package is 824,496 B
+(`6d2310d9127ac72eb429fe1c4aef7b389035f706c8e81415a7aabe9ecce57c96`).
+GNU size reports text 748,860 B, data 65,556 B, BSS 44,604 B. `audit.py`
+accepted the Image, ARM7EJ-S disassembly, handoff layout and unchanged stage.
+No physical LCD execution has occurred. These values are host build
+measurements, not runtime memory or display-speed measurements.
+
+The updated RAM loader now requires the Phase 4A image and package digests.
+Hardware procedure: keep the battery installed, manually enter BootROM,
+then run `python3 tools/mt6261/lavos_boot.py boot`. Expect a white 128x160
+screen with the keypad LED on. Report whether the panel becomes illuminated,
+whether it is white or blank/unchanged, and whether the keypad LED remains
+on. Do not infer Linux progress from the jump response. This remains a
+RAM-only test; no flash command is involved. Returning from the gate requires
+a manual reset and BootROM re-entry.
+
 This log records observations made on a physical MT6261 target. Host-only
 build and static audit results belong in
 [MT6261 bring-up](MT6261_BRINGUP.md), not in the hardware result column.
