@@ -715,3 +715,21 @@ the source and destination, writes the ATAG block, and parks just before
 branching to Linux. Report whether the LED turns on. If boundary 9 is
 confirmed, the next separate experiment can use the normal stage to test
 raw kernel entry.
+
+### Boundary 9 — final loader checkpoint observed
+
+The owner ran `diagnose 9`. The package and 576-byte stage readbacks
+matched; final cache/remap checks passed and `jump_da` returned `0x0000`.
+The owner reports the LED turned on after about seven seconds. The selected
+stage reaches this checkpoint after source CRC, kernel copy, destination
+CRC and ATAG construction; it parks immediately before the raw kernel
+branch. This verifies the loader path through final handoff preparation.
+It does not execute the branch instruction or prove Linux entry. The stale
+pre-existing status was `0x0a086a3c`. Artifacts are under
+`build/out/mt6261/hardware/stage-boundary-9-20261224-010851/`.
+
+The next blocker is post-branch observability. The existing kernel trace is
+in PSRAM at `0x3000`, but BootROM readback has not worked after prior
+non-returning handoffs and the raw Image has no visible marker. Do not treat
+a normal-stage jump response or an unresponsive BROM as kernel evidence.
+Review a minimal reversible entry marker before another normal Linux boot.
