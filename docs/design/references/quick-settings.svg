@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="160" viewBox="0 0 128 160" role="img" aria-labelledby="title desc">
+  <title id="title">Quick settings</title>
+  <desc id="desc">Example brightness, theme and connectivity controls.</desc>
+  <rect id="canvas" x="0" y="0" width="128" height="160" fill="#090909"/>
+  <text x="6" y="12" fill="#FFFFFF" font-family="Inter, Inter Variable, sans-serif" font-size="8" font-weight="500">08:42</text>
+  <text x="104" y="12" fill="#FFFFFF" font-family="Inter, Inter Variable, sans-serif" font-size="8" font-weight="500" text-anchor="end">76%</text>
+  <rect x="108.5" y="6.5" width="12" height="6" fill="none" stroke="#FFFFFF"/>
+  <rect x="110" y="8" width="8" height="3" fill="#FFFFFF"/>
+  <rect x="121" y="8" width="1" height="3" fill="#FFFFFF"/>
+  <text x="6" y="33" fill="#FFFFFF" font-family="Inter, Inter Variable, sans-serif" font-size="17" font-weight="700" letter-spacing="-0.35">Quick settings</text>
+  <path d="M6 39H122" stroke="#FFFFFF" stroke-width="2" fill="none" shape-rendering="crispEdges"/>
+  <rect x="6" y="46" width="116" height="31" fill="#FFFFFF"/>
+  <text x="10" y="59" fill="#090909" font-family="Inter, Inter Variable, sans-serif" font-size="10" font-weight="500">Brightness</text>
+  <text x="118" y="59" fill="#090909" font-family="Inter, Inter Variable, sans-serif" font-size="8" font-weight="500" text-anchor="end">60%</text>
+  <path d="M10 69H118" stroke="#090909" stroke-width="1" fill="none" shape-rendering="crispEdges"/>
+  <rect x="72" y="66" width="6" height="6" fill="#090909"/>
+  <path d="M6 98H122" stroke="#444444" stroke-width="1" fill="none" shape-rendering="crispEdges"/>
+  <text x="10" y="92" fill="#FFFFFF" font-family="Inter, Inter Variable, sans-serif" font-size="10" font-weight="500">Theme</text>
+  <text x="118" y="92" fill="#AAAAAA" font-family="Inter, Inter Variable, sans-serif" font-size="8" font-weight="400" text-anchor="end">Obsidian</text>
+  <path d="M6 116H122" stroke="#444444" stroke-width="1" fill="none" shape-rendering="crispEdges"/>
+  <text x="10" y="110" fill="#FFFFFF" font-family="Inter, Inter Variable, sans-serif" font-size="10" font-weight="500">Connectivity</text>
+  <text x="118" y="110" fill="#AAAAAA" font-family="Inter, Inter Variable, sans-serif" font-size="8" font-weight="400" text-anchor="end">Off</text>
+  <path d="M6 146H122" stroke="#AAAAAA" stroke-width="1" fill="none" shape-rendering="crispEdges"/>
+  <text x="6" y="155" fill="#FFFFFF" font-family="Inter, Inter Variable, sans-serif" font-size="8" font-weight="500">ADJUST</text>
+  <text x="122" y="155" fill="#FFFFFF" font-family="Inter, Inter Variable, sans-serif" font-size="8" font-weight="500" text-anchor="end">BACK</text>
+</svg>

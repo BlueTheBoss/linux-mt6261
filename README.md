@@ -35,6 +35,7 @@ separate file and pass it as `CONFIG`. This keeps the build input explicit.
 - [CPU compatibility](docs/CPU_COMPATIBILITY.md) and [RAM boot architecture](docs/BOOT_ARCHITECTURE.md)
 - [Reference build measurements and memory feasibility](docs/MEMORY_FEASIBILITY.md)
 - [Long-term LavOS storage and memory architecture](docs/STORAGE_AND_MEMORY.md)
+- [LavOS design specification and SVG references](docs/design/README.md)
 - [Original handoff](docs/HANDOFF.md)
 
 ## License

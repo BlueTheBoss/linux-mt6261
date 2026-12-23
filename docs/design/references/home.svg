@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="160" viewBox="0 0 128 160" role="img" aria-labelledby="title desc">
+  <title id="title">Home • Obsidian</title>
+  <desc id="desc">Illustrative status and time. Files has focus.</desc>
+  <rect id="canvas" x="0" y="0" width="128" height="160" fill="#090909"/>
+  <path id="brand" d="M6 5H9V11H15V14H6ZM11 5H15V9H13V7H11Z" fill="#FFFFFF"/>
+  <text x="19" y="12" fill="#FFFFFF" font-family="Inter, Inter Variable, sans-serif" font-size="8" font-weight="700">LAV</text>
+  <text x="104" y="12" fill="#FFFFFF" font-family="Inter, Inter Variable, sans-serif" font-size="8" font-weight="500" text-anchor="end">76%</text>
+  <rect x="108.5" y="6.5" width="12" height="6" fill="none" stroke="#FFFFFF"/>
+  <rect x="110" y="8" width="8" height="3" fill="#FFFFFF"/>
+  <rect x="121" y="8" width="1" height="3" fill="#FFFFFF"/>
+  <text x="5" y="43" fill="#FFFFFF" font-family="Inter, Inter Variable, sans-serif" font-size="31" font-weight="700" letter-spacing="-1">08:42</text>
+  <path d="M6 49H122" stroke="#FFFFFF" stroke-width="2" fill="none" shape-rendering="crispEdges"/>
+  <text x="6" y="59" fill="#FFFFFF" font-family="Inter, Inter Variable, sans-serif" font-size="8" font-weight="500">WED 23 DEC</text>
+  <text x="122" y="59" fill="#AAAAAA" font-family="Inter, Inter Variable, sans-serif" font-size="8" font-weight="500" text-anchor="end">OFFLINE</text>
+  <rect id="files" x="6" y="65" width="57" height="36" fill="#FFFFFF"/>
+  <path d="M1 3H6L8 5H13V12H1ZM1 6H13" transform="translate(11 70)" stroke="#090909" stroke-width="1" fill="none"/>
+  <text x="11" y="94" fill="#090909" font-family="Inter, Inter Variable, sans-serif" font-size="9" font-weight="700">Files</text>
+  <rect id="terminal" x="65" y="65" width="57" height="36" fill="#FFFFFF"/>
+  <rect x="66" y="66" width="55" height="34" fill="#090909"/>
+  <path d="M1 2H13V12H1ZM3 5L5 7L3 9M7 9H10" transform="translate(70 70)" stroke="#FFFFFF" stroke-width="1" fill="none"/>
+  <text x="70" y="94" fill="#FFFFFF" font-family="Inter, Inter Variable, sans-serif" font-size="9" font-weight="700">Terminal</text>
+  <rect id="system" x="6" y="104" width="57" height="36" fill="#FFFFFF"/>
+  <rect x="7" y="105" width="55" height="34" fill="#090909"/>
+  <path d="M1 12H13M2 10V7H4V10ZM6 10V5H8V10ZM10 10V2H12V10Z" transform="translate(11 109)" stroke="#FFFFFF" stroke-width="1" fill="none"/>
+  <text x="11" y="133" fill="#FFFFFF" font-family="Inter, Inter Variable, sans-serif" font-size="9" font-weight="700">System</text>
+  <rect id="settings" x="65" y="104" width="57" height="36" fill="#FFFFFF"/>
+  <rect x="66" y="105" width="55" height="34" fill="#090909"/>
+  <path d="M1 4H5M8 4H13M5 2H8V6H5ZM1 10H8M11 10H13M8 8H11V12H8Z" transform="translate(70 109)" stroke="#FFFFFF" stroke-width="1" fill="none"/>
+  <text x="70" y="133" fill="#FFFFFF" font-family="Inter, Inter Variable, sans-serif" font-size="9" font-weight="700">Settings</text>
+  <path d="M6 146H122" stroke="#AAAAAA" stroke-width="1" fill="none" shape-rendering="crispEdges"/>
+  <text x="6" y="155" fill="#FFFFFF" font-family="Inter, Inter Variable, sans-serif" font-size="8" font-weight="500">APPS</text>
+  <text x="122" y="155" fill="#FFFFFF" font-family="Inter, Inter Variable, sans-serif" font-size="8" font-weight="500" text-anchor="end">LOCK</text>
+</svg>

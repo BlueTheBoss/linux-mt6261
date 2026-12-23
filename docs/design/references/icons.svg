@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="160" viewBox="0 0 128 160" role="img" aria-labelledby="title desc">
+  <title id="title">Core icons</title>
+  <desc id="desc">Four native-size core icons. Settings demonstrates inverted focus.</desc>
+  <rect id="canvas" x="0" y="0" width="128" height="160" fill="#090909"/>
+  <text x="6" y="12" fill="#FFFFFF" font-family="Inter, Inter Variable, sans-serif" font-size="8" font-weight="500">08:42</text>
+  <text x="104" y="12" fill="#FFFFFF" font-family="Inter, Inter Variable, sans-serif" font-size="8" font-weight="500" text-anchor="end">76%</text>
+  <rect x="108.5" y="6.5" width="12" height="6" fill="none" stroke="#FFFFFF"/>
+  <rect x="110" y="8" width="8" height="3" fill="#FFFFFF"/>
+  <rect x="121" y="8" width="1" height="3" fill="#FFFFFF"/>
+  <text x="6" y="33" fill="#FFFFFF" font-family="Inter, Inter Variable, sans-serif" font-size="19" font-weight="700" letter-spacing="-0.35">Core icons</text>
+  <path d="M6 39H122" stroke="#FFFFFF" stroke-width="2" fill="none" shape-rendering="crispEdges"/>
+  <rect id="files" x="6" y="48" width="57" height="36" fill="#FFFFFF"/>
+  <rect x="7" y="49" width="55" height="34" fill="#090909"/>
+  <path d="M1 3H6L8 5H13V12H1ZM1 6H13" transform="translate(11 53)" stroke="#FFFFFF" stroke-width="1" fill="none"/>
+  <text x="11" y="77" fill="#FFFFFF" font-family="Inter, Inter Variable, sans-serif" font-size="9" font-weight="700">Files</text>
+  <rect id="terminal" x="65" y="48" width="57" height="36" fill="#FFFFFF"/>
+  <rect x="66" y="49" width="55" height="34" fill="#090909"/>
+  <path d="M1 2H13V12H1ZM3 5L5 7L3 9M7 9H10" transform="translate(70 53)" stroke="#FFFFFF" stroke-width="1" fill="none"/>
+  <text x="70" y="77" fill="#FFFFFF" font-family="Inter, Inter Variable, sans-serif" font-size="9" font-weight="700">Terminal</text>
+  <rect id="system" x="6" y="87" width="57" height="36" fill="#FFFFFF"/>
+  <rect x="7" y="88" width="55" height="34" fill="#090909"/>
+  <path d="M1 12H13M2 10V7H4V10ZM6 10V5H8V10ZM10 10V2H12V10Z" transform="translate(11 92)" stroke="#FFFFFF" stroke-width="1" fill="none"/>
+  <text x="11" y="116" fill="#FFFFFF" font-family="Inter, Inter Variable, sans-serif" font-size="9" font-weight="700">System</text>
+  <rect id="settings" x="65" y="87" width="57" height="36" fill="#FFFFFF"/>
+  <path d="M1 4H5M8 4H13M5 2H8V6H5ZM1 10H8M11 10H13M8 8H11V12H8Z" transform="translate(70 92)" stroke="#090909" stroke-width="1" fill="none"/>
+  <text x="70" y="116" fill="#090909" font-family="Inter, Inter Variable, sans-serif" font-size="9" font-weight="700">Settings</text>
+  <path d="M6 146H122" stroke="#AAAAAA" stroke-width="1" fill="none" shape-rendering="crispEdges"/>
+  <text x="122" y="155" fill="#FFFFFF" font-family="Inter, Inter Variable, sans-serif" font-size="8" font-weight="500" text-anchor="end">BACK</text>
+</svg>

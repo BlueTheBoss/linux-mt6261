@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="160" viewBox="0 0 128 160" role="img" aria-labelledby="title desc">
+  <title id="title">System</title>
+  <desc id="desc">Unavailable memory reading and illustrative CPU and storage values.</desc>
+  <rect id="canvas" x="0" y="0" width="128" height="160" fill="#090909"/>
+  <text x="6" y="12" fill="#FFFFFF" font-family="Inter, Inter Variable, sans-serif" font-size="8" font-weight="500">08:42</text>
+  <text x="104" y="12" fill="#FFFFFF" font-family="Inter, Inter Variable, sans-serif" font-size="8" font-weight="500" text-anchor="end">76%</text>
+  <rect x="108.5" y="6.5" width="12" height="6" fill="none" stroke="#FFFFFF"/>
+  <rect x="110" y="8" width="8" height="3" fill="#FFFFFF"/>
+  <rect x="121" y="8" width="1" height="3" fill="#FFFFFF"/>
+  <text x="6" y="33" fill="#FFFFFF" font-family="Inter, Inter Variable, sans-serif" font-size="19" font-weight="700" letter-spacing="-0.35">System</text>
+  <path d="M6 39H122" stroke="#FFFFFF" stroke-width="2" fill="none" shape-rendering="crispEdges"/>
+  <text x="6" y="51" fill="#AAAAAA" font-family="Inter, Inter Variable, sans-serif" font-size="8" font-weight="500">MEMORY</text>
+  <text x="6" y="74" fill="#FFFFFF" font-family="Inter, Inter Variable, sans-serif" font-size="22" font-weight="700">—</text>
+  <text x="31" y="71" fill="#AAAAAA" font-family="Inter, Inter Variable, sans-serif" font-size="9" font-weight="400">Unavailable</text>
+  <path d="M6 80H122" stroke="#444444" stroke-width="1" fill="none" shape-rendering="crispEdges"/>
+  <path d="M6 99H122" stroke="#444444" stroke-width="1" fill="none" shape-rendering="crispEdges"/>
+  <text x="10" y="93" fill="#FFFFFF" font-family="Inter, Inter Variable, sans-serif" font-size="10" font-weight="500">CPU usage</text>
+  <text x="118" y="93" fill="#AAAAAA" font-family="Inter, Inter Variable, sans-serif" font-size="8" font-weight="400" text-anchor="end">12%</text>
+  <path d="M6 117H122" stroke="#444444" stroke-width="1" fill="none" shape-rendering="crispEdges"/>
+  <text x="10" y="111" fill="#FFFFFF" font-family="Inter, Inter Variable, sans-serif" font-size="10" font-weight="500">Storage free</text>
+  <text x="118" y="111" fill="#AAAAAA" font-family="Inter, Inter Variable, sans-serif" font-size="8" font-weight="400" text-anchor="end">24 GiB</text>
+  <path d="M6 135H122" stroke="#444444" stroke-width="1" fill="none" shape-rendering="crispEdges"/>
+  <text x="10" y="129" fill="#FFFFFF" font-family="Inter, Inter Variable, sans-serif" font-size="10" font-weight="500">Kernel</text>
+  <text x="118" y="129" fill="#AAAAAA" font-family="Inter, Inter Variable, sans-serif" font-size="8" font-weight="400" text-anchor="end">3.18.140</text>
+  <path d="M6 146H122" stroke="#AAAAAA" stroke-width="1" fill="none" shape-rendering="crispEdges"/>
+  <text x="122" y="155" fill="#FFFFFF" font-family="Inter, Inter Variable, sans-serif" font-size="8" font-weight="500" text-anchor="end">BACK</text>
+</svg>

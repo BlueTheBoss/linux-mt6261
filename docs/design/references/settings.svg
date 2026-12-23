@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="160" viewBox="0 0 128 160" role="img" aria-labelledby="title desc">
+  <title id="title">Settings</title>
+  <desc id="desc">Illustrative settings categories. Appearance has focus. More categories can scroll into view.</desc>
+  <rect id="canvas" x="0" y="0" width="128" height="160" fill="#090909"/>
+  <text x="6" y="12" fill="#FFFFFF" font-family="Inter, Inter Variable, sans-serif" font-size="8" font-weight="500">08:42</text>
+  <text x="104" y="12" fill="#FFFFFF" font-family="Inter, Inter Variable, sans-serif" font-size="8" font-weight="500" text-anchor="end">76%</text>
+  <rect x="108.5" y="6.5" width="12" height="6" fill="none" stroke="#FFFFFF"/>
+  <rect x="110" y="8" width="8" height="3" fill="#FFFFFF"/>
+  <rect x="121" y="8" width="1" height="3" fill="#FFFFFF"/>
+  <text x="6" y="33" fill="#FFFFFF" font-family="Inter, Inter Variable, sans-serif" font-size="19" font-weight="700" letter-spacing="-0.35">Settings</text>
+  <path d="M6 39H122" stroke="#FFFFFF" stroke-width="2" fill="none" shape-rendering="crispEdges"/>
+  <path d="M6 64H122" stroke="#444444" stroke-width="1" fill="none" shape-rendering="crispEdges"/>
+  <text x="10" y="58" fill="#FFFFFF" font-family="Inter, Inter Variable, sans-serif" font-size="10" font-weight="500">Display</text>
+  <text x="118" y="58" fill="#AAAAAA" font-family="Inter, Inter Variable, sans-serif" font-size="8" font-weight="400" text-anchor="end">›</text>
+  <path d="M6 82H122" stroke="#444444" stroke-width="1" fill="none" shape-rendering="crispEdges"/>
+  <text x="10" y="76" fill="#FFFFFF" font-family="Inter, Inter Variable, sans-serif" font-size="10" font-weight="500">Sound</text>
+  <text x="118" y="76" fill="#AAAAAA" font-family="Inter, Inter Variable, sans-serif" font-size="8" font-weight="400" text-anchor="end">›</text>
+  <path d="M6 100H122" stroke="#444444" stroke-width="1" fill="none" shape-rendering="crispEdges"/>
+  <text x="10" y="94" fill="#FFFFFF" font-family="Inter, Inter Variable, sans-serif" font-size="10" font-weight="500">Storage</text>
+  <text x="118" y="94" fill="#AAAAAA" font-family="Inter, Inter Variable, sans-serif" font-size="8" font-weight="400" text-anchor="end">›</text>
+  <rect x="6" y="100" width="116" height="18" fill="#FFFFFF"/>
+  <text x="10" y="112" fill="#090909" font-family="Inter, Inter Variable, sans-serif" font-size="10" font-weight="500">Appearance</text>
+  <text x="118" y="112" fill="#090909" font-family="Inter, Inter Variable, sans-serif" font-size="8" font-weight="400" text-anchor="end">›</text>
+  <path d="M6 136H122" stroke="#444444" stroke-width="1" fill="none" shape-rendering="crispEdges"/>
+  <text x="10" y="130" fill="#FFFFFF" font-family="Inter, Inter Variable, sans-serif" font-size="10" font-weight="500">System info</text>
+  <text x="118" y="130" fill="#AAAAAA" font-family="Inter, Inter Variable, sans-serif" font-size="8" font-weight="400" text-anchor="end">›</text>
+  <path d="M6 146H122" stroke="#AAAAAA" stroke-width="1" fill="none" shape-rendering="crispEdges"/>
+  <text x="6" y="155" fill="#FFFFFF" font-family="Inter, Inter Variable, sans-serif" font-size="8" font-weight="500">OPEN</text>
+  <text x="122" y="155" fill="#FFFFFF" font-family="Inter, Inter Variable, sans-serif" font-size="8" font-weight="500" text-anchor="end">BACK</text>
+</svg>
