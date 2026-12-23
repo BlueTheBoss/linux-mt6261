@@ -433,9 +433,9 @@ commands to perform the timed comparison manually. The battery-installed
 BootROM procedure and two standalone probe cases (host exits; passive USB
 handle remains open) are documented in
 [Battery RAM validation](BATTERY_RAM_VALIDATION.md). Results remain pending;
-the battery-installed RAM probe result remains pending. The healthy BareOS
-baseline does not itself answer whether battery power stabilizes a
-standalone RAM probe.
+the battery-installed RAM probe result was pending at that point. The
+healthy BareOS baseline did not itself answer whether battery power
+stabilizes a standalone RAM probe.
 
 ### Batteryless standalone control, host exits
 
@@ -448,3 +448,16 @@ LED store under batteryless operation; the reboot was delayed rather than
 immediate in this run. The duration is owner-timed and approximate, not a
 host trace. No reset cause is identified. This is a batteryless control and
 does not answer whether battery-installed BootROM execution is more stable.
+
+### Battery-installed standalone probe, host exits
+
+The owner subsequently repeated the already verified `prepare` and `jump`
+sequence with the battery installed and the normal host jump process exited.
+The owner reports that the keypad LED remained on and the phone had not
+rebooted after more than 30 seconds. After a further observation interval of
+about 20 seconds, the owner confirmed that it was still holding. The
+observed minimum is therefore approximately 50 seconds, not an exact timed
+measurement. This is a substantial improvement over the approximately
+22-second batteryless interval. Longer-duration stability, the exact reset
+mechanism in batteryless mode and independent CPU-state evidence beyond the
+LED indication remain open. No flash writes or Linux rebuild occurred.

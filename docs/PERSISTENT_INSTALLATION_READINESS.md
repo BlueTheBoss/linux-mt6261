@@ -51,6 +51,15 @@ counters. This is an observed healthy BareOS/USB baseline with charger
 present. It does not establish the state of battery-powered BootROM or
 Linux.
 
+The owner subsequently reports successful entry to battery-installed
+BootROM using the documented key/USB procedure. After the verified probe was
+prepared and jumped, the owner observed its keypad LED on and no reboot
+after more than 30 seconds, then confirmed it remained on after a further
+approximately 20 seconds. This establishes a battery-installed standalone
+indication of about 50 seconds minimum, with the host jump process exited.
+The duration is approximate, not instrumented. It is not a long-duration
+stability result or proof of Linux execution.
+
 ## Requirements before a write can be considered
 
 1. Keep an independently verified, full-size stock/BareOS recovery image
@@ -69,9 +78,9 @@ Linux.
 
 ## Unresolved risks
 
-- Whether battery-installed BootROM access is available on this unit and
-  whether a battery-powered RAM probe remains stable after the host process
-  exits.
+- Whether the battery-installed probe remains stable substantially longer
+  than approximately 50 seconds; current evidence is owner-observed LED
+  state and no visible reboot over that interval.
 - Whether MT6261 can execute this raw NOMMU Image from NOR or must copy it
   to PSRAM after PSRAM/EMI initialization.
 - How stock BL1 selects and validates the GFH entry, and whether an unsigned
