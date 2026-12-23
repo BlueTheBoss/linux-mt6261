@@ -117,8 +117,8 @@ python3 tools/mt6261/lavos_boot.py diagnose 1
 ```
 
 The utility validates artifact hashes, transfers only a short SYSRAM stage,
-checks readback, then clears and reads its status and verifies final
-cache/remap controls in the same host session before jumping. It does not
+checks readback, records the pre-existing stage status without modifying
+it, and verifies final cache/remap controls in the same host session before jumping. It does not
 send the full Linux package for boundary 1. The stage turns on the keypad
 LED and parks at the first assembly instruction if it executes. Report
 whether the LED turned on and whether it stays on; leave the device in that
@@ -143,10 +143,12 @@ automatically reconnect or reset after a jump. There is no flash command.
 
 Do not run `boot` until isolated stage boundaries are understood. The
 normal command reuses the audited Image and package, verifies complete RAM
-staging, clears and reads stage status, applies and reads final controls in
-the same session as jump, and leaves execution state explicitly unknown
-until a valid stage/kernel checkpoint is obtained. It does not reconnect
-after jump. No persistent writes occur.
+staging, records but does not interpret the pre-existing stage status,
+applies and reads final controls in the same session as jump, and leaves
+execution state explicitly unknown until a valid stage/kernel checkpoint
+is obtained. The stage publishes its own fresh status on entry; the first
+diagnostic exposed that BROM status 3 blocked the attempted SYSRAM status
+clear. The tool does not reconnect after jump. No persistent writes occur.
 
 ```sh
 python3 tools/mt6261/lavos_boot.py boot

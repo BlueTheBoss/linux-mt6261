@@ -98,8 +98,8 @@ boundaries are understood:
 python3 tools/mt6261/lavos_boot.py boot
 ```
 
-It validates the pinned Image/package, verifies full RAM staging, clears and
-reads stage status, applies and reads final cache/remap controls in the same
+It validates the pinned Image/package, verifies full RAM staging, records the
+pre-existing stage status without interpreting it, applies and reads final cache/remap controls in the same
 session as jump, and records every raw artifact under ignored
 `build/out/mt6261/hardware/`. No NOR/flash command is exposed. The tool does
 not reconnect after jump. Jump response, tool exit and USB enumeration do

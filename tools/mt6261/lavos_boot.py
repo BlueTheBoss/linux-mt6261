@@ -195,21 +195,25 @@ def run_session(checkpoint: int | None) -> int:
             check_readback(directory, stage_path.name, stage, "SYSRAM stage")
             print("RAM staging verified")
 
-            zero = word_file(directory, "stage-status-zero.bin", 0, 4)
-            status_path = directory / "final-stage-status-read.bin"
+            status_path = directory / "preexisting-stage-status-read.bin"
             cache_final = directory / "final-cache-read.bin"
             remap_final = directory / "final-remap-read.bin"
-            # Keep clear, final config, readback and jump on the same BROM handle.
+            # Keep final config, readback and jump on the same BROM handle.
+            # BROM status word 3 rejected a write32 clear to SYSRAM on the
+            # first diagnostic run; the stage itself publishes fresh status.
             session.run(
                 "connect",
-                "write32", hex(STAGE_STATUS), "0", "4", str(zero),
                 "read32", hex(STAGE_STATUS), "4", str(status_path),
                 *setup_args(directory),
                 "read16", "0xA0530000", "2", str(cache_final),
                 "read16", "0xA0510000", "2", str(remap_final),
                 "jump_da", hex(STAGE_BASE),
             )
-            check_readback(directory, status_path.name, bytes(4), "cleared stage status")
+            status_before = int.from_bytes(status_path.read_bytes(), "little")
+            print(
+                f"pre-existing SYSRAM status: 0x{status_before:08x} "
+                "(stale until selected stage writes a checkpoint)"
+            )
             check_readback(directory, cache_final.name, (0x010C).to_bytes(2, "little"), "final cache control")
             check_readback(directory, remap_final.name, (3).to_bytes(2, "little"), "final EMI remap")
             print("Handoff configuration verified; jump command returned a protocol response.")

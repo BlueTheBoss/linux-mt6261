@@ -178,11 +178,14 @@ verify the final settings.
 
 The local pinned-source build patch now prints failing write address, phase
 and status and exits before continuing. Its `jump_da` log records protocol
-status but explicitly leaves execution unknown. The updated controller keeps
-status clear, readback, final cache/remap writes, final readback and jump on
-one BootROM handle. It persists command stdout/stderr, raw readbacks, staged
-inputs and a text state classification in each ignored session directory.
-It does not reconnect automatically after jump.
+status but explicitly leaves execution unknown. The controller keeps
+pre-existing status read, final cache/remap writes, final readback and jump
+on one BootROM handle. It does not write the SYSRAM status word: a later
+diagnostic returned BROM status 3 for that `write32` command before payload
+transfer, and the stage itself writes a fresh checkpoint. The controller
+persists command stdout/stderr, raw readbacks, staged inputs and a text
+state classification in each ignored session directory. It does not
+reconnect automatically after jump.
 
 The stage variants park with the keypad LED on at: 1 initial assembly entry;
 2 SVC mode/stack setup; 3 C entry; 4 cache/remap validation; 5 package
@@ -193,8 +196,10 @@ branching; it is not Linux execution. The regular stage is needed afterward
 to test raw kernel entry and the existing kernel trace.
 
 The host build verified ARMv5TE ELF attributes, instruction exclusions and
-SYSRAM bounds for the ten artifacts. No Phase 3.6 diagnostic stage has yet
-run on hardware. The loader retains the 13-million-bit-step CRC workload
+SYSRAM bounds for the ten artifacts. Boundary 1 staging and byte-for-byte
+readback succeeded on hardware, but the first run stopped before jump when
+the SYSRAM status-clear command returned status 3; no stage execution
+checkpoint was obtained. The loader retains the 13-million-bit-step CRC workload
 (two passes over 816,288 Image bytes); no runtime cost has been measured and
 CRC was not removed. Static review finds a word-aligned stage entry, SVC
 mode setup with IRQ/FIQ masked, an eight-byte-aligned stack at `0x7000b000`,

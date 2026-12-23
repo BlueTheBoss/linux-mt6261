@@ -515,11 +515,19 @@ occurred. Preserve host log:
 Do not repeat this exact handoff without resolving the write-status and
 post-jump observability gaps.
 
-### Phase 3.6 — host instrumentation prepared; hardware pending
+### Phase 3.6 — boundary 1 staging and BROM write-status blocker
 
-**Host-only actions:** audited pinned `mtk_dump.c`, built new diagnostic
-stages and the local patched host helper. No device was connected or
-commanded in this phase yet. No Linux rebuild or persistent write occurred.
+**Date:** 2026-12-24; battery installed per owner report
+**Linux rebuild:** none; **persistent writes:** none
+**Stage execution:** not verified; jump command was not issued
+
+The owner ran `python lavos_boot.py diagnose 1`. Host artifact validation
+passed for the 816,288-byte Image, 816,304-byte package and 580-byte stage.
+The initial session applied cache/remap controls, transferred the stage to
+`0x70008800`, and fully read it back. Both initial control readbacks matched.
+The patched helper would have stopped if the file-backed control writes had
+returned a status other than the pinned tool's expected value 1, so those
+initial writes received expected status responses.
 
 The source shows the warning `warning: odd bytes are zeroed by BROM` comes
 from `send_buf()`: after each file-backed write, the BROM status is expected
@@ -539,10 +547,19 @@ established.
 submodule source. It makes the first unexpected write status fatal and
 prints address/phase/expected/actual status; it logs the numeric `jump_da`
 response and labels execution unknown. The legacy submodule is unchanged.
-The controller keeps status clear, readback, final cache/remap writes, final
-readback and jump within one libusb process. Command stdout/stderr, staged
-inputs and raw readback bytes are retained under the ignored session
-directory. It no longer reconnects automatically after the jump.
+The controller keeps final status read, cache/remap writes, final readback
+and jump within one libusb process. Command stdout/stderr, staged inputs and
+raw readback bytes are retained under the ignored session directory. It no
+longer reconnects automatically after the jump.
+
+On the first boundary-1 hardware run, the final session attempted to clear
+`0x7000a800` using `write32`. BootROM returned status 3 in the command phase;
+the patched host tool stopped before sending data. No jump command was
+issued. The earlier session's stage transfer/readback and cache/remap
+readbacks passed. The exact meaning of status 3 is not documented in the
+pinned source and is left unresolved. The tool no longer writes that word;
+the stage publishes its own status when it reaches a checkpoint and the
+host records the pre-existing value as stale.
 
 Ten stage artifacts compiled without rebuilding Linux: normal stage 0 and
 diagnostic stages 1–9. Variants park with the documented keypad LED on at
