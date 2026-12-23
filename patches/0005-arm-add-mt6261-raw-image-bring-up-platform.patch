@@ -1,0 +1,244 @@
+diff --git a/arch/arm/Kconfig b/arch/arm/Kconfig
+index ee9acbfa..37961b6a 100644
+--- a/arch/arm/Kconfig
++++ b/arch/arm/Kconfig
+@@ -562,6 +562,17 @@ config ARCH_ORION5X
+ 	  Orion-1 (5181), Orion-VoIP (5181L), Orion-NAS (5182),
+ 	  Orion-2 (5281), Orion-1-90 (6183).
+ 
++config ARCH_MT6261
++	bool "MediaTek MT6261 (experimental RAM bring-up)"
++	depends on !MMU
++	select CPU_ARM7EJS
++	select MULTI_IRQ_HANDLER
++	select SPARSE_IRQ
++	select ATAGS
++	help
++	  Build an uncached raw Image for the MT6261 bring-up stage.
++	  The platform stops before enabling interrupts.
++
+ config ARCH_MMP
+ 	bool "Marvell PXA168/910/MMP2"
+ 	depends on MMU
+diff --git a/arch/arm/include/asm/mt6261-boot.h b/arch/arm/include/asm/mt6261-boot.h
+new file mode 100644
+index 00000000..65308a14
+--- /dev/null
++++ b/arch/arm/include/asm/mt6261-boot.h
+@@ -0,0 +1,28 @@
++/* SPDX-License-Identifier: GPL-2.0-only */
++#ifndef __ASM_ARM_MT6261_BOOT_H
++#define __ASM_ARM_MT6261_BOOT_H
++
++/* Project-local handoff IDs and layout, not hardware discovery. */
++#define MT6261_MACH_ID		0x4c415631
++#define MT6261_ATAGS		0x00002000
++#define MT6261_TRACE		0x00003000
++#define MT6261_IMAGE_BASE	0x00008000
++#define MT6261_RAM_END		0x003fb000
++#define MT6261_TRACE_MAGIC	0x4c415654
++#define MT6261_TRACE_VERSION	1
++
++#define MT6261_TRACE_MAGIC_OFF	0
++#define MT6261_TRACE_VERSION_OFF 4
++#define MT6261_TRACE_STAGE_OFF	8
++#define MT6261_TRACE_R0_OFF	12
++#define MT6261_TRACE_R1_OFF	16
++#define MT6261_TRACE_R2_OFF	20
++#define MT6261_TRACE_CPU_OFF	24
++
++#define MT6261_STAGE_ENTERED	1
++#define MT6261_STAGE_BAD_ABI	2
++#define MT6261_STAGE_STACK	3
++#define MT6261_STAGE_START	4
++#define MT6261_STAGE_IRQ_GATE	5
++
++#endif
+diff --git a/arch/arm/kernel/head-common.S b/arch/arm/kernel/head-common.S
+index 8733012d..abaf2d11 100644
+--- a/arch/arm/kernel/head-common.S
++++ b/arch/arm/kernel/head-common.S
+@@ -11,6 +11,7 @@
+  *
+  */
+ #include <asm/assembler.h>
++#include <asm/mt6261-boot.h>
+ 
+ #define ATAG_CORE 0x54410001
+ #define ATAG_CORE_SIZE ((2*4 + 3*4) >> 2)
+@@ -101,6 +102,12 @@ __mmap_switched:
+ 	str	r2, [r6]			@ Save atags pointer
+ 	cmp	r7, #0
+ 	strne	r0, [r7]			@ Save control register values
++#ifdef CONFIG_ARCH_MT6261
++	ldr	r3, =MT6261_TRACE
++	str	r9, [r3, #MT6261_TRACE_CPU_OFF]
++	mov	ip, #MT6261_STAGE_STACK
++	str	ip, [r3, #MT6261_TRACE_STAGE_OFF]
++#endif
+ 	b	start_kernel
+ ENDPROC(__mmap_switched)
+ 
+diff --git a/arch/arm/kernel/head-nommu.S b/arch/arm/kernel/head-nommu.S
+index c6c66dd4..644a6db5 100644
+--- a/arch/arm/kernel/head-nommu.S
++++ b/arch/arm/kernel/head-nommu.S
+@@ -22,6 +22,7 @@
+ #include <asm/thread_info.h>
+ #include <asm/v7m.h>
+ #include <asm/mpu.h>
++#include <asm/mt6261-boot.h>
+ #include <asm/page.h>
+ 
+ /*
+@@ -54,6 +55,51 @@ ENTRY(stext)
+ 
+ 	setmode	PSR_F_BIT | PSR_I_BIT | SVC_MODE, r9 @ ensure svc mode
+ 						@ and irqs disabled
++#ifdef CONFIG_ARCH_MT6261
++	ldr	r3, =MT6261_TRACE
++	ldr	ip, =MT6261_TRACE_MAGIC
++	str	ip, [r3, #MT6261_TRACE_MAGIC_OFF]
++	mov	ip, #MT6261_TRACE_VERSION
++	str	ip, [r3, #MT6261_TRACE_VERSION_OFF]
++	mov	ip, #MT6261_STAGE_ENTERED
++	str	ip, [r3, #MT6261_TRACE_STAGE_OFF]
++	str	r0, [r3, #MT6261_TRACE_R0_OFF]
++	str	r1, [r3, #MT6261_TRACE_R1_OFF]
++	str	r2, [r3, #MT6261_TRACE_R2_OFF]
++	mov	ip, #0
++	str	ip, [r3, #MT6261_TRACE_CPU_OFF]
++	cmp	r0, #0
++	ldreq	ip, =MT6261_MACH_ID
++	cmpeq	r1, ip
++	cmpeq	r2, #MT6261_ATAGS
++	bne	.Lmt6261_bad_abi
++
++	/* The stage supplies only CORE, MEM, NONE; bound parsing to 40 bytes. */
++	adr	ip, .Lmt6261_expected_tags
++	mov	r4, r2
++	mov	r5, #10
++.Lmt6261_check_tag:
++	ldr	r6, [ip], #4
++	ldr	r7, [r4], #4
++	cmp	r6, r7
++	bne	.Lmt6261_bad_abi
++	subs	r5, r5, #1
++	bne	.Lmt6261_check_tag
++	b	.Lmt6261_tags_ok
++.Lmt6261_bad_abi:
++	mov	ip, #MT6261_STAGE_BAD_ABI
++	str	ip, [r3, #MT6261_TRACE_STAGE_OFF]
++	b	.
++	.align	2
++.Lmt6261_expected_tags:
++	.long  5, 0x54410001, 1, 4096, 0
++	.long  4, 0x54410002, MT6261_RAM_END, 0
++	.long  0
++.Lmt6261_tags_ok:
++	ldr	ip, [r2, #40]		@ ATAG_NONE type
++	cmp	ip, #0
++	bne	.Lmt6261_bad_abi
++#endif
+ #if defined(CONFIG_CPU_CP15)
+ 	mrc	p15, 0, r9, c0, c0		@ get processor id
+ #elif defined(CONFIG_CPU_V7M)
+diff --git a/arch/arm/kernel/vmlinux.lds.S b/arch/arm/kernel/vmlinux.lds.S
+index 8e95aa47..8abaab8d 100644
+--- a/arch/arm/kernel/vmlinux.lds.S
++++ b/arch/arm/kernel/vmlinux.lds.S
+@@ -332,3 +332,15 @@ ASSERT((__arch_info_end - __arch_info_begin), "no machine record defined")
+  * The above comment applies as well.
+  */
+ ASSERT(((__hyp_idmap_text_end - __hyp_idmap_text_start) <= PAGE_SIZE), "HYP init code too big")
++
++#ifdef CONFIG_ARCH_MT6261
++#include <asm/mt6261-boot.h>
++ASSERT(stext == MT6261_IMAGE_BASE, "MT6261 raw Image entry moved")
++ASSERT(_text == MT6261_IMAGE_BASE, "MT6261 raw Image text moved")
++ASSERT(_end <= MT6261_RAM_END, "MT6261 kernel and BSS exceed RAM")
++ASSERT(CONFIG_DRAM_BASE == 0 && CONFIG_DRAM_SIZE == MT6261_RAM_END,
++       "MT6261 memory and boot parameter contract disagree")
++ASSERT(CONFIG_VECTORS_BASE == 0, "MT6261 expects low vectors")
++ASSERT(__vectors_end - __vectors_start <= PAGE_SIZE, "MT6261 vectors overflow")
++ASSERT(__stubs_end - __stubs_start <= PAGE_SIZE, "MT6261 stubs overflow")
++#endif
+diff --git a/arch/arm/mach-mt6261/Makefile b/arch/arm/mach-mt6261/Makefile
+new file mode 100644
+index 00000000..7b580060
+--- /dev/null
++++ b/arch/arm/mach-mt6261/Makefile
+@@ -0,0 +1 @@
++obj-y := board.o
+diff --git a/arch/arm/mach-mt6261/Makefile.boot b/arch/arm/mach-mt6261/Makefile.boot
+new file mode 100644
+index 00000000..93205cdc
+--- /dev/null
++++ b/arch/arm/mach-mt6261/Makefile.boot
+@@ -0,0 +1,3 @@
++# Only the raw Image has been audited.
++zreladdr-y := 0x00008000
++params_phys-y := 0x00002000
+diff --git a/arch/arm/mach-mt6261/board.c b/arch/arm/mach-mt6261/board.c
+new file mode 100644
+index 00000000..609c014d
+--- /dev/null
++++ b/arch/arm/mach-mt6261/board.c
+@@ -0,0 +1,31 @@
++/* SPDX-License-Identifier: GPL-2.0-only */
++#include <linux/init.h>
++#include <linux/memblock.h>
++#include <asm/mach/arch.h>
++#include <asm/mt6261-boot.h>
++
++#define MACH_TYPE_MT6261 MT6261_MACH_ID
++
++static void __init mt6261_reserve(void)
++{
++	/* Keep both vector pages, the ATAG page and trace out of the allocator. */
++	memblock_reserve(0, MT6261_IMAGE_BASE);
++}
++
++static void __init mt6261_irq_gate(void)
++{
++	/*
++	 * Preserve the last milestone and stop before generic code can enable
++	 * IRQs. No CIRQ/GPT driver or unverified access is needed to get here.
++	 */
++	*(volatile unsigned int *)(MT6261_TRACE + MT6261_TRACE_STAGE_OFF) =
++		MT6261_STAGE_IRQ_GATE;
++	for (;;)
++		cpu_relax();
++}
++
++MACHINE_START(MT6261, "MediaTek MT6261 (Lava A3, RAM bring-up)")
++	.atag_offset	= MT6261_ATAGS,
++	.reserve	= mt6261_reserve,
++	.init_irq	= mt6261_irq_gate,
++MACHINE_END
+diff --git a/init/main.c b/init/main.c
+index 6235c0be..4445f828 100644
+--- a/init/main.c
++++ b/init/main.c
+@@ -31,6 +31,9 @@
+ #include <linux/vmalloc.h>
+ #include <linux/kernel_stat.h>
+ #include <linux/start_kernel.h>
++#ifdef CONFIG_ARCH_MT6261
++#include <asm/mt6261-boot.h>
++#endif
+ #include <linux/security.h>
+ #include <linux/smp.h>
+ #include <linux/profile.h>
+@@ -502,6 +505,11 @@ asmlinkage __visible void __init start_kernel(void)
+ 	char *command_line;
+ 	char *after_dashes;
+ 
++#ifdef CONFIG_ARCH_MT6261
++	*(volatile unsigned int *)(MT6261_TRACE + MT6261_TRACE_STAGE_OFF) =
++		MT6261_STAGE_START;
++#endif
++
+ 	/*
+ 	 * Need to run as early as possible, to initialize the
+ 	 * lockdep hash:

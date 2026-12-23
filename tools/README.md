@@ -9,3 +9,9 @@ The Phase 1 transport audit references the legacy tools in
 [Legacy integration](../docs/LEGACY_INTEGRATION.md). The Linux RAM loader
 requires a verified boot contract before implementation. The current host
 tools offer no device or flash operations.
+
+`make mt6261-audit` audits the native raw Image and SYSRAM stage and writes
+a staging package for an independently verified RAM transport. These tools
+read host files and invoke the pinned cross tools. The separate device-side
+stage reads the documented remap/cache state and copies only within the
+provisional RAM ranges. See [MT6261 bring-up](../docs/MT6261_BRINGUP.md).

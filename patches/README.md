@@ -15,3 +15,8 @@ directory. The lookup now uses the top-level output path directly.
 
 Patch 0003 makes Kbuild honor an explicitly pinned timestamp when reusing an
 output directory previously built with different metadata.
+
+Patch 0004 adds an ARM7EJ-S NOMMU processor record and the uncached,
+no-CP15 CPU setup. Patch 0005 adds the MT6261 machine, reserves low
+boot memory and records the raw entry and kernel milestones. See
+[MT6261 bring-up](../docs/MT6261_BRINGUP.md).

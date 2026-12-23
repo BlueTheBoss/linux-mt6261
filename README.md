@@ -2,7 +2,8 @@
 
 Experimental Linux port for the MediaTek MT6261 in the Lava A3. The baseline
 is **Linux 3.18.140**. Phase 1 builds and measures an AT91X40 ARM7TDMI NOMMU
-reference on the host. MT6261 boot and hardware support are unverified.
+reference on the host. MT6261 boot and hardware support are unverified. The Phase 2 raw Image targets the
+MT6261 and uses a separate RAM handoff stage.
 
 ## Build the reference kernel
 
@@ -27,6 +28,13 @@ original AT91X40 reference, use
 `CONFIG=configs/at91x40_reference_defconfig` and a separate `BUILD_DIR`.
 For experiments, run `make menuconfig`, save the output `.config` to a
 separate file and pass it as `CONFIG`. This keeps the build input explicit.
+
+## Build the native MT6261 raw Image
+
+`make mt6261-audit` builds and audits the raw Image and produces offline
+RAM handoff artifacts. See the [Phase 2 bring-up report](docs/MT6261_BRINGUP.md)
+for measured sizes, the provisional memory map and hardware gates. See the
+[LavProbe debugging plan](docs/DEBUG_ARCHITECTURE.md) for work after bring-up.
 
 ## Phase 1 reports
 

@@ -1,3 +1,5 @@
 0001-arm-gas-section-flags-for-binutils-2.47.patch
 0002-arm-use-output-tree-for-kernel-bss-size.patch
 0003-kbuild-honor-explicit-build-timestamp.patch
+0004-arm-add-cacheless-arm7ejs-cpu-support.patch
+0005-arm-add-mt6261-raw-image-bring-up-platform.patch

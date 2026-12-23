@@ -1,5 +1,6 @@
 ARCH ?= arm
 CONFIG ?= configs/at91x40_minimal_defconfig
+MT6261_BUILD_DIR ?= $(CURDIR)/build/out/mt6261
 CROSS_COMPILE ?= arm-none-eabi-
 JOBS ?= 4
 KERNEL_SRC ?= $(CURDIR)/build/linux-3.18.140
@@ -15,7 +16,7 @@ KERNEL_MAKE = $(KBUILD_ENV) HOSTCC=gcc HOSTCXX=g++ $(MAKE) -C "$(PREPARED_SRC)" 
 	CROSS_COMPILE="$(CROSS_COMPILE)"
 
 .PHONY: help kernel-source check-env prepare-kernel reference-config \
-	menuconfig build size-report clean
+	menuconfig build size-report mt6261-image mt6261-audit clean
 
 help:
 	@echo "Pinned Linux 3.18.140 AT91X40 NOMMU reference build"
@@ -24,7 +25,9 @@ help:
 	@echo "  make reference-config  reset output config to the tracked AT91X40 reference"
 	@echo "  make menuconfig        edit the ignored output config for export"
 	@echo "  make build             build the generic ARM7TDMI/NOMMU zImage"
-	@echo "  make size-report       build and report ELF/Image/zImage sizes"
+	@echo "  make size-report       build and report reference ELF/Image/zImage sizes"
+	@echo "  make mt6261-image      build the native MT6261 raw Image"
+	@echo "  make mt6261-audit      audit the raw Image and produce RAM handoff files"
 	@echo "  make clean             clean only the output directory"
 	@echo "Variables: ARCH=$(ARCH) CROSS_COMPILE=$(CROSS_COMPILE) JOBS=$(JOBS)"
 
@@ -54,7 +57,24 @@ menuconfig: prepare-kernel
 	$(KERNEL_MAKE) olddefconfig menuconfig
 
 build: reference-config
-	$(KERNEL_MAKE) -j$(JOBS) zImage
+	@if grep -qx 'CONFIG_ARCH_MT6261=y' "$(BUILD_DIR)/.config"; then \
+		$(KERNEL_MAKE) -j$(JOBS) Image; \
+	else \
+		$(KERNEL_MAKE) -j$(JOBS) zImage; \
+	fi
+
+mt6261-image:
+	$(MAKE) build CONFIG="$(CURDIR)/configs/mt6261_minimal_defconfig" BUILD_DIR="$(MT6261_BUILD_DIR)"
+
+mt6261-audit: mt6261-image
+	@mkdir -p "$(MT6261_BUILD_DIR)/handoff"
+	"$(CROSS_COMPILE)gcc" -march=armv5te -marm -msoft-float -Os -ffreestanding \
+		-fno-pic -fno-pie -fno-stack-protector -nostdlib -Wl,--build-id=none,-z,noexecstack \
+		-I"$(PREPARED_SRC)/arch/arm/include" -T tools/mt6261/stage.lds \
+		-o "$(MT6261_BUILD_DIR)/handoff/stage.elf" tools/mt6261/stage.S tools/mt6261/stage.c
+	"$(CROSS_COMPILE)objcopy" -O binary "$(MT6261_BUILD_DIR)/handoff/stage.elf" \
+		"$(MT6261_BUILD_DIR)/handoff/stage.bin"
+	@CROSS_COMPILE="$(CROSS_COMPILE)" python3 tools/mt6261/audit.py "$(MT6261_BUILD_DIR)"
 
 size-report: build
 	@CROSS_COMPILE="$(CROSS_COMPILE)" ./tools/kernel_size_report.py "$(BUILD_DIR)"

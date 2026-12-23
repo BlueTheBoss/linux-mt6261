@@ -59,3 +59,41 @@ disjoint or explicitly released ranges. A compressed path adds relocation
 and decompression workspace. See [Memory feasibility](MEMORY_FEASIBILITY.md).
 Phase 1 made no device connection, created no loader, and used no persistent
 storage operations.
+
+## Phase 2 RAM handoff prototype
+
+`make mt6261-audit` produces an offline staging package and a separate
+SYSRAM handoff stage. The package has a 16-byte little-endian header
+(magic, payload size, resident end and CRC32), followed by the raw Image.
+The stage expects a verified RAM transport to have already placed the
+package at 0x00200000 and loaded the stage into 0x70008800. The session
+must establish privileged ARM state, stable power, watchdog policy, the
+verified RAM map with bank zero remapped and external cache disabled before
+entering the stage. The stage checks the legacy remap and cache control
+registers with 16-bit reads. It does not initialize PSRAM or change any
+controller state. It checks the bounded header and input CRC, copies the
+payload to 0x8000, checks the destination CRC, supplies ATAGs and jumps
+with IRQ and FIQ masked. CRC32 detects transfer mistakes, without
+authenticating the image or establishing that a range is safe to write.
+
+The stage accesses RAM and performs the two documented register reads.
+There is no flash command, update path or automatic device connection.
+A failed precondition stops the stage without jumping to Linux. An
+authorized transport and a safe diagnostic readback path still need
+to be established on the target.
+
+The SYSRAM result word at 0x7000a800 records 1 on entry, 2 for wrong remap,
+3 for active cache, 4 for a bad package header, 5 or 6 for source or
+destination CRC failure, and 7 before branching to the kernel. Read the
+stage result before interpreting PSRAM since a failed stage can leave
+a trace from a previous attempt.
+
+The kernel record at 0x3000 has seven little-endian u32 fields: magic
+`0x4c415654`, format version 1, checkpoint, entry r0, r1, r2, and software
+CPU ID. Checkpoint 1 is raw entry, 2 is rejected ABI or ATAGs, 3 is BSS and
+stack ready, 4 is the first C checkpoint in `start_kernel`, and 5 is the
+deliberate stop in IRQ initialization. The stage invalidates the prior
+record immediately before a new handoff. Record the latest SYSRAM status
+and PSRAM bytes together. Reset or power loss can destroy this evidence.
+See [MT6261 bring-up](MT6261_BRINGUP.md) for the memory map and validation
+gates.

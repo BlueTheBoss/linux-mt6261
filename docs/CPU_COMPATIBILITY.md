@@ -25,4 +25,5 @@ The reference build proves host compilation only. The immediate source work
 for an MT6261 build is a CPU table entry and no-CP15 selection, then a machine
 descriptor, low-vector reservations, raw Image link layout and a diagnostic
 handoff. Clock events and IRQ enable follow those checks. The current patch
-series contains build changes only.
+series described here was the Phase 1 build series. Phase 2 implements the
+CPU and machine changes in [MT6261 bring-up](MT6261_BRINGUP.md).

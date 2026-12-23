@@ -1,0 +1,216 @@
+diff --git a/arch/arm/Kconfig-nommu b/arch/arm/Kconfig-nommu
+index b7576349..de1bf369 100644
+--- a/arch/arm/Kconfig-nommu
++++ b/arch/arm/Kconfig-nommu
+@@ -11,10 +11,12 @@ config SET_MEM_PARAM
+ 
+ config DRAM_BASE
+ 	hex '(S)DRAM Base Address' if SET_MEM_PARAM
++	default 0x00000000 if ARCH_MT6261
+ 	default 0x00800000
+ 
+ config DRAM_SIZE
+ 	hex '(S)DRAM SIZE' if SET_MEM_PARAM
++	default 0x003fb000 if ARCH_MT6261
+ 	default 0x00800000
+ 
+ config FLASH_MEM_BASE
+@@ -26,7 +28,8 @@ config FLASH_SIZE
+ 	default 0x00400000
+ 
+ config PROCESSOR_ID
+-	hex 'Hard wire the processor ID'
++	hex 'Hard wire the processor ID' if !CPU_ARM7EJS
++	default 0x4c415637 if CPU_ARM7EJS
+ 	default 0x00007700
+ 	depends on !(CPU_CP15 || CPU_V7M)
+ 	help
+diff --git a/arch/arm/Makefile b/arch/arm/Makefile
+index b5d79884..45615604 100644
+--- a/arch/arm/Makefile
++++ b/arch/arm/Makefile
+@@ -80,6 +80,7 @@ arch-y := $(arch-y)
+ 
+ # This selects how we optimise for the processor.
+ tune-$(CONFIG_CPU_ARM7TDMI)	=-mtune=arm7tdmi
++tune-$(CONFIG_CPU_ARM7EJS)	=$(call cc-option,-mtune=arm7ej-s,-mtune=arm7tdmi)
+ tune-$(CONFIG_CPU_ARM720T)	=-mtune=arm7tdmi
+ tune-$(CONFIG_CPU_ARM740T)	=-mtune=arm7tdmi
+ tune-$(CONFIG_CPU_ARM9TDMI)	=-mtune=arm9tdmi
+@@ -102,7 +103,10 @@ tune-$(CONFIG_CPU_V6K)		=$(call cc-option,-mtune=arm1136j-s,-mtune=strongarm)
+ tune-y := $(tune-y)
+ 
+ ifeq ($(CONFIG_AEABI),y)
+-CFLAGS_ABI	:=-mabi=aapcs-linux -mno-thumb-interwork -mfpu=vfp
++CFLAGS_ABI	:=-mabi=aapcs-linux -mno-thumb-interwork
++ifneq ($(CONFIG_CPU_ARM7EJS),y)
++CFLAGS_ABI	+=-mfpu=vfp
++endif
+ else
+ CFLAGS_ABI	:=$(call cc-option,-mapcs-32,-mabi=apcs-gnu) $(call cc-option,-mno-thumb-interwork,)
+ endif
+@@ -152,6 +156,7 @@ textofs-$(CONFIG_ARCH_AXXIA) := 0x00308000
+ # Machine directory name.  This list is sorted alphanumerically
+ # by CONFIG_* macro name.
+ machine-$(CONFIG_ARCH_AT91)		+= at91
++machine-$(CONFIG_ARCH_MT6261)		+= mt6261
+ machine-$(CONFIG_ARCH_AXXIA)		+= axxia
+ machine-$(CONFIG_ARCH_BCM)		+= bcm
+ machine-$(CONFIG_ARCH_BERLIN)		+= berlin
+diff --git a/arch/arm/include/asm/barrier.h b/arch/arm/include/asm/barrier.h
+index c6a3e73a..bb4d2ad8 100644
+--- a/arch/arm/include/asm/barrier.h
++++ b/arch/arm/include/asm/barrier.h
+@@ -24,6 +24,11 @@
+ 				    : : "r" (0) : "memory")
+ #define dmb(x) __asm__ __volatile__ ("mcr p15, 0, %0, c7, c10, 5" \
+ 				    : : "r" (0) : "memory")
++#elif defined(CONFIG_CPU_ARM7EJS)
++/* Uncached, uniprocessor bring-up. No buffered/DMA I/O is enabled. */
++#define isb(x) barrier()
++#define dsb(x) barrier()
++#define dmb(x) barrier()
+ #elif defined(CONFIG_CPU_FA526)
+ #define isb(x) __asm__ __volatile__ ("mcr p15, 0, %0, c7, c5, 4" \
+ 				    : : "r" (0) : "memory")
+diff --git a/arch/arm/include/asm/glue-proc.h b/arch/arm/include/asm/glue-proc.h
+index 74be7c22..ab4a7379 100644
+--- a/arch/arm/include/asm/glue-proc.h
++++ b/arch/arm/include/asm/glue-proc.h
+@@ -32,6 +32,14 @@
+ # endif
+ #endif
+ 
++#ifdef CONFIG_CPU_ARM7EJS
++# ifdef CPU_NAME
++#  define MULTI_CPU 1
++# else
++#  define CPU_NAME cpu_arm7ejs
++# endif
++#endif
++
+ #ifdef CONFIG_CPU_ARM720T
+ # ifdef CPU_NAME
+ #  undef  MULTI_CPU
+diff --git a/arch/arm/kernel/setup.c b/arch/arm/kernel/setup.c
+index 306e1ac2..c2c80268 100644
+--- a/arch/arm/kernel/setup.c
++++ b/arch/arm/kernel/setup.c
+@@ -226,7 +226,12 @@ static const char *proc_arch[] = {
+ 	"?(17)",
+ };
+ 
+-#ifdef CONFIG_CPU_V7M
++#if defined(CONFIG_CPU_ARM7EJS)
++static int __get_cpu_architecture(void)
++{
++	return CPU_ARCH_ARMv5TEJ;
++}
++#elif defined(CONFIG_CPU_V7M)
+ static int __get_cpu_architecture(void)
+ {
+ 	return CPU_ARCH_ARMv7M;
+@@ -310,7 +315,7 @@ static void __init cacheid_init(void)
+ {
+ 	unsigned int arch = cpu_architecture();
+ 
+-	if (arch == CPU_ARCH_ARMv7M) {
++	if (IS_ENABLED(CONFIG_CPU_ARM7EJS) || arch == CPU_ARCH_ARMv7M) {
+ 		cacheid = 0;
+ 	} else if (arch >= CPU_ARCH_ARMv6) {
+ 		unsigned int cachetype = read_cpuid_cachetype();
+diff --git a/arch/arm/mm/Kconfig b/arch/arm/mm/Kconfig
+index 7eb94e6f..98d76531 100644
+--- a/arch/arm/mm/Kconfig
++++ b/arch/arm/mm/Kconfig
+@@ -19,6 +19,17 @@ config CPU_ARM7TDMI
+ 	  Say Y if you want support for the ARM7TDMI processor.
+ 	  Otherwise, say N.
+ 
++config CPU_ARM7EJS
++	bool
++	depends on !MMU
++	select CPU_32v5
++	select CPU_ABRT_LV4T
++	select CPU_CACHE_V4
++	select CPU_PABRT_LEGACY
++	help
++	  Cacheless ARM7EJ-S core entry. The platform owns external cache
++	  policy. The late data abort handler is pending hardware validation.
++
+ # ARM720T
+ config CPU_ARM720T
+ 	bool "Support ARM720T processor" if ARCH_INTEGRATOR
+diff --git a/arch/arm/mm/Makefile b/arch/arm/mm/Makefile
+index 91da64de..5fb8de60 100644
+--- a/arch/arm/mm/Makefile
++++ b/arch/arm/mm/Makefile
+@@ -67,6 +67,7 @@ AFLAGS_tlb-v6.o		:=-Wa,-march=armv6
+ AFLAGS_tlb-v7.o		:=-Wa,-march=armv7-a
+ 
+ obj-$(CONFIG_CPU_ARM7TDMI)	+= proc-arm7tdmi.o
++obj-$(CONFIG_CPU_ARM7EJS)	+= proc-arm7ejs.o
+ obj-$(CONFIG_CPU_ARM720T)	+= proc-arm720.o
+ obj-$(CONFIG_CPU_ARM740T)	+= proc-arm740.o
+ obj-$(CONFIG_CPU_ARM9TDMI)	+= proc-arm9tdmi.o
+diff --git a/arch/arm/mm/proc-arm7ejs.S b/arch/arm/mm/proc-arm7ejs.S
+new file mode 100644
+index 00000000..6926baae
+--- /dev/null
++++ b/arch/arm/mm/proc-arm7ejs.S
+@@ -0,0 +1,55 @@
++/*
++ * SPDX-License-Identifier: GPL-2.0-only
++ * Processor record follows the upstream proc-arm7tdmi.S layout
++ * (Copyright 2003-2006 Hyok S. Choi).
++ */
++#include <linux/linkage.h>
++#include <linux/init.h>
++#include <asm/assembler.h>
++#include <asm/asm-offsets.h>
++#include <asm/hwcap.h>
++#include "proc-macros.S"
++
++	.text
++ENTRY(cpu_arm7ejs_proc_init)
++ENTRY(cpu_arm7ejs_proc_fin)
++ENTRY(cpu_arm7ejs_do_idle)
++ENTRY(cpu_arm7ejs_dcache_clean_area)
++ENTRY(cpu_arm7ejs_switch_mm)
++	ret	lr
++
++	.pushsection .idmap.text, "ax"
++ENTRY(cpu_arm7ejs_reset)
++	ret	r0
++ENDPROC(cpu_arm7ejs_reset)
++	.popsection
++
++arm7ejs_setup:
++	ret	lr
++
++	__INITDATA
++	define_processor_functions arm7ejs, dabort=v4t_late_abort, pabort=legacy_pabort, nommu=1
++
++	.section ".rodata"
++	string arm7ejs_arch, "armv5tej"
++	string arm7ejs_elf, "v5"
++	string arm7ejs_name, "ARM7EJ-S"
++
++	.section ".proc.info.init", "ax", %progbits
++	.align 2
++	.type __arm7ejs_proc_info, %object
++__arm7ejs_proc_info:
++	.long CONFIG_PROCESSOR_ID	@ fixed software ID, not a hardware register
++	.long 0xffffffff
++	.long 0
++	.long 0
++	b arm7ejs_setup
++	.long arm7ejs_arch
++	.long arm7ejs_elf
++	.long HWCAP_SWP | HWCAP_THUMB | HWCAP_EDSP
++	.long arm7ejs_name
++	.long arm7ejs_processor_functions
++	.long 0
++	.long 0
++	.long v4_cache_fns
++	.size __arm7ejs_proc_info, . - __arm7ejs_proc_info
