@@ -337,3 +337,58 @@ must account for the reported requirement to maintain an active host
 process, and must distinguish a host-session-dependent reset from a
 standalone code failure before revisiting Linux. Do not infer reset solely
 from USB enumeration.
+
+## Phase 3.3 — passive USB handle across standalone probe
+
+**Date:** 2026-12-24
+**Target:** owner reports BootROM re-entered
+**Persistent writes:** none
+**Kernel rebuild:** none
+
+The probe did not survive the prior idle interval: a read of the 20-byte
+SYSRAM location differed from the probe artifact (readback SHA-256
+`d662cba1c0f6c235abe0cdf0964df324275e311cea50123122592089cfbc357a`). The
+same 20-byte artifact was retransferred and byte-verified before this run;
+the existing probe binary was reused without rebuilding Linux or the probe.
+
+The patched host utility was run as
+`mtk_dump_hold --hold-after-jump 30 connect jump_da 0x70008800`. Its output
+reported the BROM version/chip identity and then “holding libusb session for
+30 seconds”. During this interval the utility slept with the libusb handle
+open and sent no protocol traffic. The owner observed the keypad LED turn
+on briefly, remain on for a noticeable interval, then turn off as the phone
+rebooted. The owner did not provide a timed duration. The host process
+completed its passive hold; no flash command was issued.
+
+This is direct evidence that a passive open libusb handle did not prevent
+the observed LED-off/reboot behavior. It does not test active protocol
+traffic after the jump, because the standalone probe loops without servicing
+USB commands. It also does not determine whether the reset came from a
+watchdog, batteryless power management, BootROM policy, or another cause.
+USB enumeration remains insufficient to classify that cause. The standalone
+probe still confirms entry through the LED store; sustained execution is
+not established under passive handle retention.
+
+The host process’s lifetime is now separated from device execution: the
+process held the USB handle, but the target’s visible execution indication
+ended. A next active-traffic experiment needs a documented way to transact
+while standalone code is running; the current probe cannot do that. Avoid
+repeating this passive hold. Review the legacy RAM boot console and its
+host polling lifecycle for documented service behavior before proposing a
+new probe. Do not change PMU or watchdog registers based on this result.
+
+### Legacy RAM console lifetime comparison
+
+The pinned legacy workflow documents two separate host processes: the
+flasher runs `mtk_dump simple_da` to boot `fw_ram.bin`, while `serial_mon.py`
+is started separately and attaches to bulk endpoints `0x81`/`0x01` after
+handoff (`docs/BUILD_AND_FLASH.md:112–142`). The serial monitor actively
+reads EP1 and accepts input; the RAM firmware calls `usb_service()` in its
+main/event loops (`firmware/main.c:581–615, 3348–3362, 3718–3735`). This
+differs from the 30-second passive handle sleep, which sends no traffic and
+from the standalone probe, which does not service USB. The legacy docs do
+not confirm that these successful RAM runs used batteryless power, and the
+source does not prove the host polling prevents a reset. It only shows that
+the legacy working configuration includes an active USB service loop at
+both ends. Active post-jump communication with the current probe remains
+untested and cannot be supplied by its infinite loop.
