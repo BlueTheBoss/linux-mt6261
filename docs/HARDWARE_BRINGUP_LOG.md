@@ -696,3 +696,22 @@ The stale pre-existing status was `0x0a884abc`. Artifacts are under
 BootROM, run `python3 tools/mt6261/lavos_boot.py diagnose 8`. It computes
 the destination CRC and turns on the LED after the check passes. Report
 whether the LED turns on and the approximate wait.
+
+### Boundary 8 — destination CRC completed
+
+The owner ran `diagnose 8`. The package and 468-byte stage readbacks
+matched; final cache/remap checks passed and `jump_da` returned `0x0000`.
+The owner reports the LED turned on after approximately eight seconds. This
+confirms the CRC over the copied kernel destination matched the package
+CRC. Together with boundary 6, this is evidence that both source and
+destination CRC checks passed in their respective runs; it is not one
+continuous run. Timing is an approximate single-run observation. The stale
+pre-existing status was `0x0a886abc`. Artifacts are under
+`build/out/mt6261/hardware/stage-boundary-8-20261224-010734/`.
+
+**Next bounded test:** after manually returning to battery-installed
+BootROM, run `python3 tools/mt6261/lavos_boot.py diagnose 9`. It validates
+the source and destination, writes the ATAG block, and parks just before
+branching to Linux. Report whether the LED turns on. If boundary 9 is
+confirmed, the next separate experiment can use the normal stage to test
+raw kernel entry.
