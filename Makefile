@@ -4,8 +4,8 @@
 ARCH ?= arm
 CROSS_COMPILE ?= arm-linux-gnueabi-
 BUILD_DIR ?= $(CURDIR)/build
-KERNEL_SRC ?=
-KERNEL_BASELINE ?= 2.6.33
+KERNEL_SRC ?= $(CURDIR)/build/linux-3.18.140
+KERNEL_BASELINE ?= 3.18.140
 JOBS ?= 1
 
 ifeq ($(strip $(KERNEL_SRC)),)

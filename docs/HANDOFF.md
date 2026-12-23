@@ -4,9 +4,10 @@
 
 Reference: https://github.com/BlueTheBoss/re-mt6261 (master). Reviewed public README and MPU_RESEARCH.md on 2026-12-23; full checkout failed because the execution environment could not resolve GitHub. No source build or hardware test was performed. Commit hash not captured. All hardware results below are inherited reports, not independent verification. The owner has chosen a separate Linux project; the previous conversation proposed 2.6.33, with 2.6.12 as fallback, not a binding decision.
 
-**Project update:** The owner has since selected Linux 2.6.33 as this project's
-baseline. The feasibility checks below remain required; this selection does not
-establish that the kernel can boot on the MT6261.
+**Project update:** The owner initially selected Linux 2.6.33, then changed the
+project baseline to Linux 3.18.140. The feasibility checks below remain
+required; this selection does not establish that the kernel can boot on the
+MT6261.
 
 Evidence labels: HW = reported on-device result; RE = static reverse engineering; CODE = reported implementation, not necessarily functional; PLAN = proposal; OPEN = unresolved. Reconcile with pinned source and logs before use.
 
@@ -71,7 +72,7 @@ Build an evidence ledger: claim, status, commit, file:line, log/probe, dependenc
 
 ## Kernel selection (PLAN)
 
-Investigate upstream v2.6.33 first: https://github.com/torvalds/linux/tree/v2.6.33 . Compare v2.6.24, v2.6.12 and a later legacy NOMMU tree. AT91X40 is a useful ARM7TDMI reference, not a compatible MT6261 board. Inspect arch/arm/mm, arch/arm/kernel, arch/arm/mach-at91, mm/nommu.c and fs/binfmt_flat.c. Verify Kconfig CPU selection and assembly instruction compatibility. A CPU port may be needed even if NOMMU is supported. Do not assume XIP support combines with this CPU/configuration without testing. Old kernels are unsupported and unsuitable for exposed network services without security work.
+Use upstream stable v3.18.140 as the selected baseline: https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/tag/?h=v3.18.140 . Compare v2.6.33, v2.6.24, v2.6.12 and later legacy NOMMU options where that helps assess ARM7EJ-S compatibility. AT91X40 is a useful ARM7TDMI reference, not a compatible MT6261 board. Inspect arch/arm/mm, arch/arm/kernel, arch/arm/mach-at91, mm/nommu.c and fs/binfmt_flat.c. Verify Kconfig CPU selection and assembly instruction compatibility. A CPU port may be needed even if NOMMU is supported. Do not assume XIP support combines with this CPU/configuration without testing. Old kernels are unsupported and unsuitable for exposed network services without security work.
 
 Use a pinned toolchain appropriate for the chosen kernel; the old firmware's arm-none-eabi GCC is a reference, not necessarily the correct Linux userspace compiler. Investigate uClibc and BFLT/elf2flt for NOMMU userspace. Start with a tiny static init before BusyBox. Record compiler versions, configuration, ELF sections, relocations, image size and reproducible build commands.
 
