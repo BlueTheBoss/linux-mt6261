@@ -59,6 +59,50 @@ stage checkpoint and kernel trace may establish stage execution and
 kernel entry; checkpoint 4 in the reserved kernel trace is required to
 claim that `start_kernel()` was reached.
 
-No physical hardware evidence has yet been collected. Device identity,
-board variant, BootROM enumeration, available RAM transport, PSRAM map,
-SYSRAM behavior and diagnostic readback remain unresolved.
+At the end of Session 0, no physical evidence had been collected. Device
+identity, board variant, BootROM enumeration, available RAM transport,
+PSRAM map, SYSRAM behavior and diagnostic readback were unresolved then.
+
+## Session 1 — BootROM and SYSRAM transfer
+
+**Date:** 2026-12-23
+**Target mode:** BootROM over USB
+**Persistent writes:** none
+**Last confirmed execution checkpoint:** BootROM connection/version query
+
+### Confirmed reads and RAM transfer
+
+- Legacy `mtk_dump connect bl_ver` succeeded. BootROM version was `0x05`;
+  the tool reported hardware `6261:8000` and software `CB01:0001`.
+- A bounded 16-byte `read32` at `0x70008800` succeeded. The resulting
+  bytes are retained at `/tmp/mt6261-sysram-70008800.bin`, SHA-256
+  `5838cd3e8923d9b392b7daf4576ee7e186d006035f315d5ab2226efd2ea5e205`.
+- Before transfer, 488 bytes at the legacy-documented SYSRAM load address
+  `0x70008800` were saved to `/tmp/mt6261-sysram-before-stage.bin`, SHA-256
+  `c5f2ee45a8e2a6fe085557a4e493f83b11fc1acce543ea07f52635bc40a4b9f1`.
+- BootROM `send_da` transferred the audited 488-byte Linux stage to that
+  address without executing it. A 488-byte `read32` readback matched the
+  host stage byte-for-byte, SHA-256
+  `84334fd4601763c1afa00605ae35bb73c4170b59b85534fbd39cd749cca58ce3`.
+- The saved 488 bytes were sent back to SYSRAM and then read again. The
+  restored readback matched the saved snapshot byte-for-byte and retained
+  the same SHA-256. The transfer test therefore restored the SYSRAM bytes
+  it replaced.
+
+### Stage preflight and stop condition
+
+Read-only 16-bit reads of the documented preflight registers returned
+`EMI_REMAP=0x0000` at `0xA0510000` and `CACHE_CON=0x010d` at `0xA0530000`.
+The exact width and addresses come from pinned legacy
+`firmware/hal/mt6261.h` and the Linux stage source. The stage requires
+`(EMI_REMAP & 3) == 3` and `(CACHE_CON & 3) == 0`; neither condition holds
+in the observed BootROM state. The stage was not executed. No PSRAM address
+was read or written, and no kernel checkpoint was observed.
+
+This confirms BootROM connection, bounded SYSRAM readback, a non-executed
+488-byte transfer and restoration, plus read access to two documented
+registers. It does **not** validate the PSRAM map, PSRAM initialization,
+Linux package transport, stage execution, kernel entry or `start_kernel()`.
+The next required evidence is a documented, reversible RAM bootstrap path
+that establishes the stage preconditions and permits bounded PSRAM
+readback. Do not change stage logic to bypass these preconditions.
