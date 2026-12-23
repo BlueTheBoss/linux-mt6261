@@ -106,3 +106,9 @@ not reconnect after jump. Jump response, tool exit and USB enumeration do
 not prove Linux execution; only a valid stage/kernel checkpoint or an
 independent observable indication does. See [RAM boot architecture](../docs/BOOT_ARCHITECTURE.md)
 and [hardware log](../docs/HARDWARE_BRINGUP_LOG.md).
+
+The current audited Image includes a keypad-LED marker after Linux validates
+its raw-entry registers and ATAG terminator. Stage 0 clears the LED before
+branching. If the LED turns on after `boot`, that is evidence of raw Linux
+entry and accepted ABI/ATAGs; it does not establish `start_kernel()`. The
+kernel still intentionally halts during platform IRQ initialization.

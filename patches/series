@@ -3,3 +3,4 @@
 0003-kbuild-honor-explicit-build-timestamp.patch
 0004-arm-add-cacheless-arm7ejs-cpu-support.patch
 0005-arm-add-mt6261-raw-image-bring-up-platform.patch
+0006-arm-add-mt6261-kernel-entry-led-checkpoint.patch

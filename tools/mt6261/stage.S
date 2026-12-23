@@ -41,7 +41,10 @@ _start:
 	.global mt6261_enter_image
 	.type mt6261_enter_image, %function
 mt6261_enter_image:
+	/* Clear the documented LED before the kernel's raw-entry marker. */
 	mov	r0, #0
+	ldr	r3, =0xA0700C80
+	strh	r0, [r3]
 	ldr	r1, =MT6261_MACH_ID
 	ldr	r2, =MT6261_ATAGS
 	ldr	ip, =MT6261_IMAGE_BASE

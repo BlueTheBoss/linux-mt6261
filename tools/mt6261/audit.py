@@ -90,7 +90,8 @@ def main():
             re.search(r"\.stubs\s+PROGBITS\s+00001000", report),
             "unexpected vectors or stubs VMA")
     for name in ("start_kernel", "__mmap_switched", "__arm7ejs_proc_info",
-                 "__mach_desc_MT6261", "mt6261_irq_gate"):
+                 "__mach_desc_MT6261", "mt6261_irq_gate",
+                 "mt6261_kernel_entry_led_checkpoint"):
         require(name in sym, f"missing kernel symbol: {name}")
     require(not any(name.startswith(("at91", "__mach_desc_AT91")) for name in sym),
             "AT91 symbol present")

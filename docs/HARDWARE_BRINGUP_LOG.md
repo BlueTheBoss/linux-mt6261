@@ -728,8 +728,39 @@ It does not execute the branch instruction or prove Linux entry. The stale
 pre-existing status was `0x0a086a3c`. Artifacts are under
 `build/out/mt6261/hardware/stage-boundary-9-20261224-010851/`.
 
-The next blocker is post-branch observability. The existing kernel trace is
+The next blocker was post-branch observability. The existing kernel trace is
 in PSRAM at `0x3000`, but BootROM readback has not worked after prior
-non-returning handoffs and the raw Image has no visible marker. Do not treat
-a normal-stage jump response or an unresponsive BROM as kernel evidence.
-Review a minimal reversible entry marker before another normal Linux boot.
+non-returning handoffs. The next entry-marker build and hardware result are
+recorded below.
+
+### Linux raw-entry LED marker prepared
+
+The boundary-9 result justified a diagnostic-only kernel change: there was
+no observable path to the existing PSRAM trace after the branch. Added
+tracked patch `0006-arm-add-mt6261-kernel-entry-led-checkpoint.patch`. It
+writes the already documented keypad LED ON value only after Linux validates
+the entry registers and ATAG terminator in `head-nommu.S`. The normal
+SYSRAM stage clears the LED immediately before `bx` to the Image. A later
+LED-on state therefore indicates kernel raw entry passed the boot-ABI/ATAG
+checks; a jump response or loss of BROM alone remains insufficient.
+
+The repository-required `bc 1.08.2` was installed by the owner after the
+environment check found it missing. `make mt6261-audit JOBS=4` then applied
+all six tracked patches and passed the ARMv5TE/platform audit. Host results:
+
+| Artifact | Size | SHA-256 |
+|---|---:|---|
+| MT6261 `vmlinux` text | 743,980 B | — |
+| Raw Linux Image | 816,288 B | `06be177953bd6e63c776d1686716bb6789b05ee03e81d7be22f40cdc9800a822` |
+| Staging package | 816,304 B | `86dc0d08534086856fcdb4dabfe8a3584cb2cba33b1bf55707387b63101889e3` |
+| Normal SYSRAM stage | 556 B | `2efb47bbc62f2abb96b8b22c9c7908c0f77d4d947cd2cfafd5911c1394abe9f3` |
+
+The kernel text grew by 16 bytes; Image size and linked `start_kernel`
+address are unchanged. Audit found the named
+`mt6261_kernel_entry_led_checkpoint` symbol, and the ARM instruction and
+ELF checks passed. These are host build results only; the marker has not
+yet been observed on hardware. The previous 816,288-byte Image must not be
+used for the next test. The host utility now pins the new Image/package
+hashes. Next is a normal RAM boot using this audited Image and stage, with
+the battery installed; observe whether the LED turns on after the stage
+clears it. LED-on is the raw-kernel-entry checkpoint, not `start_kernel()`.

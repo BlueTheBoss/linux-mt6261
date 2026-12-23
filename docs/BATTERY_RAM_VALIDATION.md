@@ -153,3 +153,11 @@ clear. The tool does not reconnect after jump. No persistent writes occur.
 ```sh
 python3 tools/mt6261/lavos_boot.py boot
 ```
+
+The current Image/stage pair has a visual entry marker: the stage clears
+the keypad LED immediately before the branch, and Linux turns it on after
+validating the entry registers and ATAG list. LED-on confirms raw Linux
+entry and accepted ABI/ATAGs, but does not confirm `start_kernel()`. The
+kernel deliberately stops later during platform IRQ initialization. The
+tool does not reconnect after jump; report the LED behavior and preserve the
+printed session directory.

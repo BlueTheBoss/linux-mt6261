@@ -16,7 +16,8 @@ KERNEL_MAKE = $(KBUILD_ENV) HOSTCC=gcc HOSTCXX=g++ $(MAKE) -C "$(PREPARED_SRC)" 
 	CROSS_COMPILE="$(CROSS_COMPILE)"
 
 .PHONY: help kernel-source check-env prepare-kernel reference-config \
-	menuconfig build size-report mt6261-image mt6261-audit clean
+	menuconfig build size-report mt6261-image mt6261-audit \
+	mt6261-stage-diagnostics clean
 
 help:
 	@echo "Pinned Linux 3.18.140 AT91X40 NOMMU reference build"
@@ -28,6 +29,7 @@ help:
 	@echo "  make size-report       build and report reference ELF/Image/zImage sizes"
 	@echo "  make mt6261-image      build the native MT6261 raw Image"
 	@echo "  make mt6261-audit      audit the raw Image and produce RAM handoff files"
+	@echo "  make mt6261-stage-diagnostics build isolated SYSRAM handoff checkpoints"
 	@echo "  make clean             clean only the output directory"
 	@echo "Variables: ARCH=$(ARCH) CROSS_COMPILE=$(CROSS_COMPILE) JOBS=$(JOBS)"
 

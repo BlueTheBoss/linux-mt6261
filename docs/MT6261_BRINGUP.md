@@ -106,20 +106,21 @@ load segment. This NOMMU image offers no memory protection guarantee.
 
 | Artifact or metric | MT6261 | Phase 1 AT91X40 |
 |---|---:|---:|
-| GNU size text | 743,964 B | 794,356 B |
+| GNU size text | 743,980 B | 794,356 B |
 | GNU size data | 65,548 B | 67,412 B |
 | GNU size BSS | 43,740 B | 50,476 B |
 | Raw Image | 816,288 B | 866,432 B |
 | Linked kernel span | 859,844 B | 916,228 B |
 
 The native Image is 50,144 bytes smaller (5.8%). The configurations and
-platforms differ, so this is an artifact comparison. The native ELF links
+platforms differ, so this is an artifact comparison. A Phase 3.6 diagnostic
+marker adds 16 bytes of text; the native ELF still links
 `start_kernel` at 0x000b6808 and `_end` at 0x000d9ec4. The 32-byte vector
 section and 684-byte stubs fit the reserved pages. The original Phase 2
 SYSRAM stage was 488 bytes. Phase 3.6’s normal diagnostic-aware stage is
-544 bytes; selected stop variants range from 92 to 580 bytes. All remain
-within the status-word bound. The staging package is 816,304 bytes, ending
-at 0x002c74b0.
+556 bytes after adding an LED clear immediately before the kernel branch;
+the selected stop variants also remain within the status-word bound. The
+staging package is 816,304 bytes, ending at 0x002c74b0.
 The two simultaneously occupied PSRAM image ranges total 1,676,148 bytes
 before the low reservation, gaps, kernel allocations or transport buffers.
 This is static storage accounting. Usable PSRAM and runtime headroom
@@ -128,5 +129,5 @@ remain unmeasured.
 Native raw Image SHA-256:
 
 ```text
-9390afd84201692abc55979dfb0ca582d150d90ac3a3a7e0b80fabd075c3805f
+06be177953bd6e63c776d1686716bb6789b05ee03e81d7be22f40cdc9800a822
 ```

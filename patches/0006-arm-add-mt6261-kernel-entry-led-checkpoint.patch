@@ -1,0 +1,16 @@
+--- a/arch/arm/kernel/head-nommu.S
++++ b/arch/arm/kernel/head-nommu.S
+@@ -99,6 +99,13 @@
+ 	ldr	ip, [r2, #40]		@ ATAG_NONE type
+ 	cmp	ip, #0
+ 	bne	.Lmt6261_bad_abi
++
++	/* Visible diagnostic: kernel entry and boot ABI validation completed. */
++	.global mt6261_kernel_entry_led_checkpoint
++mt6261_kernel_entry_led_checkpoint:
++	ldr	r3, =0xA0700C80		@ legacy-documented PMU_KPLED_CON0
++	mov	ip, #3
++	strh	ip, [r3]
+ #endif
+ #if defined(CONFIG_CPU_CP15)
+ 	mrc	p15, 0, r9, c0, c0		@ get processor id

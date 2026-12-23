@@ -212,9 +212,11 @@ the destination CRC after about eight seconds in owner-timed runs. These
 are approximate single-run observations. Boundary 9 reached final handoff
 preparation and ATAG construction, parking immediately before the branch.
 Linux entry remains unverified. The existing trace at `0x3000` has not been
-read after prior non-returning handoffs and the Image has no visible early
-marker, so a normal-stage jump response or unresponsive BROM cannot prove
-entry. The loader retains the 13-million-bit-step CRC workload
+read after prior non-returning handoffs. Patch 0006 adds a raw-entry marker
+after the kernel validates `r0`–`r2` and the ATAG terminator; the normal
+SYSRAM stage clears the LED just before branching. Thus LED-on after this
+stage is an independent raw-entry/ABI indication. This is host-built but
+not yet run on hardware. The loader retains the 13-million-bit-step CRC workload
 (two passes over 816,288 Image bytes); no runtime cost has been measured and
 CRC was not removed. Static review finds a word-aligned stage entry, SVC
 mode setup with IRQ/FIQ masked, an eight-byte-aligned stack at `0x7000b000`,
