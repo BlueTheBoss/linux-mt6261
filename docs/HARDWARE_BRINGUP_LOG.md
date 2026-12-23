@@ -392,3 +392,46 @@ source does not prove the host polling prevents a reset. It only shows that
 the legacy working configuration includes an active USB service loop at
 both ends. Active post-jump communication with the current probe remains
 untested and cannot be supplied by its infinite loop.
+
+## Phase 3.4 — battery-powered BareOS baseline
+
+**Date:** 2026-12-24
+**Mode:** owner reports BareOS booted from persistent flash with battery
+installed and USB connected
+**Persistent writes:** none
+
+Using documented read-only legacy commands, `python3
+references/re-mt6261/lava_dbg.py ver` returned:
+
+```text
+VER proto=2 fw=lava-a3 hash=630d5e3 built=2026-12-23 caps=MEM,REG,SYS,LOG,SD,I2C,FM,BT,AUD,IO
+```
+
+`python3 references/re-mt6261/lava_dbg.py diag` returned:
+
+```text
+DIAG PSTG=0 PRUN=0 PCRE=0 CSTG=9 RUN=15 SCH=1 LED=0 TICK=50 BAT=4064mV CHG=1 BBPU=000C CLR=00000000 CPC=00000000 CSPSR=00000000 CSP=00000000
+IRQ gpt=4983
+USB FADDR=3E CFG=1 TX_ON=1 STALL=0 CON=00000021 PWR=10
+USB INCSR=03/00 OUTCSR=00 CNT=0 RST=2 EP0=14 TX=1277 RX=34
+USBQ pend=0 ep0st=0 txq=144 rxq=0 fldrop=0/0 rxdrop=0/0
+```
+
+These read-only results establish a responsive BareOS baseline with
+`RUN=15`, scheduler/tick activity, charger indication and USB endpoint
+traffic. The reported battery reading was 4064 mV. This confirms normal
+operation with the battery installed; it does not yet establish BootROM or
+standalone probe stability under the same condition. The owner approved
+entering battery-installed BootROM using the legacy documented procedure
+(power off, hold `0` or `*`, then plug in USB). Await physical confirmation
+that BootROM is ready before issuing any device command. No flash write,
+reboot command or kernel rebuild was issued in this session.
+
+After reviewing the exact physical timing requirement with the owner, no
+further device transition was initiated by the host. The owner requested
+commands to perform the timed comparison manually. The battery-installed
+BootROM procedure and two standalone probe cases (host exits; passive USB
+handle remains open) are documented in
+[Battery RAM validation](BATTERY_RAM_VALIDATION.md). Results remain pending;
+the healthy BareOS baseline does not itself answer whether battery power
+stabilizes a standalone RAM probe.
