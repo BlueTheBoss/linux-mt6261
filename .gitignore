@@ -1,0 +1,11 @@
+/build/
+*.o
+*.a
+*.so
+*.ko
+*.mod
+*.mod.c
+Module.symvers
+modules.order
+.config
+.config.old
