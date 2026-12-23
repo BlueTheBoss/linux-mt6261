@@ -602,3 +602,21 @@ battery-installed BootROM, run `python3 tools/mt6261/lavos_boot.py diagnose 2`.
 That variant sets SVC mode and the SYSRAM stack before turning on the LED
 and parking. Report whether the LED turns on. Do not run later boundaries or
 the Linux handoff until this boundary is observed.
+
+### Boundary 2 — SVC and stack-pointer setup observed
+
+The owner ran `python lavos_boot.py diagnose 2`. Artifact validation,
+initial cache/remap reads, stage transfer and byte-for-byte readback passed.
+The final session read pre-existing status `0x0a086a3c` (stale), verified
+final cache/remap values, then received `jump_da` status `0x0000`. The owner
+reported the keypad LED on. In this selected binary, the LED store follows
+`msr cpsr_c,#0xd3` and `ldr sp,=__stack_top`; this confirms both setup
+instructions executed. It does not test an actual stack memory access or C
+entry. Artifacts are under
+`build/out/mt6261/hardware/stage-boundary-2-20261224-005857/`.
+
+**Next bounded test:** after manually returning to battery-installed
+BootROM, run `python3 tools/mt6261/lavos_boot.py diagnose 3`. It turns the
+LED off after assembly setup, enters `mt6261_load_image()` and turns the LED
+on at its first C checkpoint. Report whether it turns on; do not proceed to
+boundary 4 until that is observed.
