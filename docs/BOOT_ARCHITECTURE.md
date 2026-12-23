@@ -197,9 +197,12 @@ to test raw kernel entry and the existing kernel trace.
 
 The host build verified ARMv5TE ELF attributes, instruction exclusions and
 SYSRAM bounds for the ten artifacts. Boundary 1 staging and byte-for-byte
-readback succeeded on hardware, but the first run stopped before jump when
-the SYSRAM status-clear command returned status 3; no stage execution
-checkpoint was obtained. The loader retains the 13-million-bit-step CRC workload
+readback succeeded. The first attempt stopped before jump when the
+SYSRAM status-clear command returned status 3. On the second attempt, final
+cache/remap reads matched and the jump response was status 0; the owner then
+reported the keypad LED on, confirming the boundary-1 visible indication.
+Boundary 2 and later stage checkpoints remain unverified. The loader retains
+the 13-million-bit-step CRC workload
 (two passes over 816,288 Image bytes); no runtime cost has been measured and
 CRC was not removed. Static review finds a word-aligned stage entry, SVC
 mode setup with IRQ/FIQ masked, an eight-byte-aligned stack at `0x7000b000`,

@@ -583,10 +583,22 @@ entry privilege/state, successful stage execution, the 13-million bit-loop
 cost of both CRC passes, final register visibility and Linux entry remain
 unverified. CRC remains enabled.
 
-**Next bounded test:** with the battery installed and the owner manually in
-BootROM, run `python3 tools/mt6261/lavos_boot.py diagnose 1`. It transfers
-only the selected short stage, verifies final configuration in-session, then
-jumps. Report whether the keypad LED turns on and remains on. A dark LED
-does not prove reset or non-execution. Do not reset until the observation is
-recorded. If boundary 1 is verified, later stages can be tested in order;
-do not repeat the unchanged full Linux handoff yet.
+### Boundary 1 — initial assembly entry observed
+
+The owner reran `python lavos_boot.py diagnose 1` with the revised tool.
+Artifact checks passed. The selected 580-byte stage and initial cache/remap
+reads verified. In the final BootROM session, the pre-existing status word
+was read as `0x0a884a3c` and explicitly treated as stale. Final cache/remap
+readbacks matched; `jump_da` returned protocol status `0x0000`. The owner
+reported the keypad LED on after the jump. Stage 1 writes `3` to the
+documented `PMU_KPLED_CON0` and loops immediately, so this visible indication
+confirms the initial assembly code reached that store. It does not establish
+SVC mode setup, stack use, C entry or Linux execution. No automatic
+post-jump reconnect was attempted. Raw artifacts remain in
+`build/out/mt6261/hardware/stage-boundary-1-20261224-005548/`.
+
+**Next bounded test:** after the owner manually returns the device to
+battery-installed BootROM, run `python3 tools/mt6261/lavos_boot.py diagnose 2`.
+That variant sets SVC mode and the SYSRAM stack before turning on the LED
+and parking. Report whether the LED turns on. Do not run later boundaries or
+the Linux handoff until this boundary is observed.
