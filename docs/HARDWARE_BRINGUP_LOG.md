@@ -433,5 +433,18 @@ commands to perform the timed comparison manually. The battery-installed
 BootROM procedure and two standalone probe cases (host exits; passive USB
 handle remains open) are documented in
 [Battery RAM validation](BATTERY_RAM_VALIDATION.md). Results remain pending;
-the healthy BareOS baseline does not itself answer whether battery power
-stabilizes a standalone RAM probe.
+the battery-installed RAM probe result remains pending. The healthy BareOS
+baseline does not itself answer whether battery power stabilizes a
+standalone RAM probe.
+
+### Batteryless standalone control, host exits
+
+After using `lavos_ram_probe.py prepare` and `jump`, the owner reported
+this timing with the battery removed: the keypad LED stayed on for
+approximately 22 seconds, with no reboot during that interval, then the
+device began its BootROM reboot cycle again. The jump host process had
+exited. This confirms the probe reached and remained temporarily past its
+LED store under batteryless operation; the reboot was delayed rather than
+immediate in this run. The duration is owner-timed and approximate, not a
+host trace. No reset cause is identified. This is a batteryless control and
+does not answer whether battery-installed BootROM execution is more stable.
