@@ -8,10 +8,34 @@
 	.type _start, %function
 _start:
 	/* Entry must already be privileged and in ARM state. */
+#if LAVOS_DIAG_STOP == 1
+	ldr	r2, =0x7000A800
+	mov	r3, #1
+	str	r3, [r2]
+	ldr	r0, =0xA0700C80	/* documented PMU_KPLED_CON0 REG16 */
+	mov	r1, #3
+	strh	r1, [r0]
+1:
+	b	1b
+#endif
 	msr	cpsr_c, #0xd3
 	ldr	sp, =__stack_top
+#if LAVOS_DIAG_STOP == 2
+	ldr	r2, =0x7000A800
+	mov	r3, #2
+	str	r3, [r2]
+	ldr	r0, =0xA0700C80
+	mov	r1, #3
+	strh	r1, [r0]
+2:
+	b	2b
+#elif LAVOS_DIAG_STOP > 2
+	ldr	r0, =0xA0700C80
+	mov	r1, #0
+	strh	r1, [r0]
+#endif
 	bl	mt6261_load_image
-1:	b	1b
+3:	b	3b
 	.size _start, . - _start
 
 	.global mt6261_enter_image

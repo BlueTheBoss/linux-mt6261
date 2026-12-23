@@ -514,3 +514,62 @@ occurred. Preserve host log:
 `build/out/mt6261/hardware/linux-ram-20261224-003206/host.log`.
 Do not repeat this exact handoff without resolving the write-status and
 post-jump observability gaps.
+
+### Phase 3.6 — host instrumentation prepared; hardware pending
+
+**Host-only actions:** audited pinned `mtk_dump.c`, built new diagnostic
+stages and the local patched host helper. No device was connected or
+commanded in this phase yet. No Linux rebuild or persistent write occurred.
+
+The source shows the warning `warning: odd bytes are zeroed by BROM` comes
+from `send_buf()`: after each file-backed write, the BROM status is expected
+to be `1` at both command acceptance and payload completion. A different
+status sets one generic flag and produces the warning. The code checks
+alignment separately and would exit with `unaligned write` before
+transmission, so the warning is not evidence that odd-length alignment was
+wrong. The old output cannot identify the address, write command, phase or
+actual status. From the captured previous output it is only bounded to the
+final session containing stage-status clear, cache control, cache
+invalidation and EMI remap. The warning could correspond to any file-backed
+write in that sequence. Individual statuses were not retained, and prior
+readbacks came from the staging session, so final configuration was not
+established.
+
+`mtk_dump_diagnostics.patch` applies only to a working copy of the pinned
+submodule source. It makes the first unexpected write status fatal and
+prints address/phase/expected/actual status; it logs the numeric `jump_da`
+response and labels execution unknown. The legacy submodule is unchanged.
+The controller keeps status clear, readback, final cache/remap writes, final
+readback and jump within one libusb process. Command stdout/stderr, staged
+inputs and raw readback bytes are retained under the ignored session
+directory. It no longer reconnects automatically after the jump.
+
+Ten stage artifacts compiled without rebuilding Linux: normal stage 0 and
+diagnostic stages 1–9. Variants park with the documented keypad LED on at
+initial assembly entry, SVC mode/stack setup, C entry, cache/remap
+validation, package header validation, source CRC, copy completion,
+destination CRC and final handoff preparation. The last stage parks before
+the actual Linux branch. The build manifest records each stage size and
+SHA-256; static ARMv5TE and instruction checks passed. The Linux Image
+remains 816,288 bytes with its previously pinned digest.
+
+Loader source review: stage entry is ARM-word aligned at `0x70008800`;
+`msr cpsr_c,#0xd3` establishes SVC with IRQ/FIQ masked before stack use;
+stack top is `0x7000b000` (eight-byte aligned); code must already enter in a
+privileged mode for the CPSR write. C reads remap/cache state, bounds the
+header, computes source CRC, copies to `0x8000`, computes destination CRC,
+creates the fixed CORE/MEM/NONE ATAG sequence at `0x2000`, and branches
+through `bx` to the word-aligned raw Image. The package source and kernel
+destination do not overlap for the audited image. The compiler is restricted
+to ARMv5TE ARM-state soft-float. These findings are static. The assumed BROM
+entry privilege/state, successful stage execution, the 13-million bit-loop
+cost of both CRC passes, final register visibility and Linux entry remain
+unverified. CRC remains enabled.
+
+**Next bounded test:** with the battery installed and the owner manually in
+BootROM, run `python3 tools/mt6261/lavos_boot.py diagnose 1`. It transfers
+only the selected short stage, verifies final configuration in-session, then
+jumps. Report whether the keypad LED turns on and remains on. A dark LED
+does not prove reset or non-execution. Do not reset until the observation is
+recorded. If boundary 1 is verified, later stages can be tested in order;
+do not repeat the unchanged full Linux handoff yet.

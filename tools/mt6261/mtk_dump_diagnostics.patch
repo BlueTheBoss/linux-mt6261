@@ -1,0 +1,46 @@
+--- mtk_dump.c
++++ mtk_dump.c
+@@ -599,7 +599,6 @@
+ 	int ret, legacy = cmd == CMD_LEGACY_WRITE;
+ 	int echo = cmd != CMD_WRITE16_NO_ECHO;
+ 	int align = cmd == CMD_WRITE32 ? 2 : 1;
+-	int status = 0;
+ 
+ 	if ((len | start) & ((1 << align) - 1))
+ 		ERR_EXIT("unaligned write\n");
+@@ -614,7 +613,9 @@
+ 
+ 		if (!legacy) {
+ 			ret = mtk_status(io);
+-			status |= ret != 1;
++			if (ret != 1)
++				ERR_EXIT("write status mismatch at %08x, phase=command, expected=1 got=%u\n",
++					start + off, ret);
+ 		}
+ 
+ 		if (align == 1)
+@@ -630,10 +631,11 @@
+ 
+ 		if (!legacy) {
+ 			ret = mtk_status(io);
+-			status |= ret != 1;
++			if (ret != 1)
++				ERR_EXIT("write status mismatch at %08x, phase=data, expected=1 got=%u\n",
++					start + off, ret);
+ 		}
+ 	}
+-	if (status) DBG_LOG("warning: odd bytes are zeroed by BROM\n");
+ }
+ 
+ static void send_file(usbio_t *io, const char *fn,
+@@ -1068,8 +1070,9 @@
+ 
+ 			mtk_echo8(io, CMD_JUMP_DA);
+ 			mtk_echo32(io, addr);
+-			mtk_status(io);
++			ret = mtk_status(io);
++			DBG_LOG("jump_da response status=0x%04x; execution state remains unknown\n", ret);
+			jump_requested = 1;
+ 			argc -= 2; argv += 2;
+ 
+ 		// the commands below are implemented only in the custom payload

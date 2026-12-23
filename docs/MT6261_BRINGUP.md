@@ -115,8 +115,11 @@ load segment. This NOMMU image offers no memory protection guarantee.
 The native Image is 50,144 bytes smaller (5.8%). The configurations and
 platforms differ, so this is an artifact comparison. The native ELF links
 `start_kernel` at 0x000b6808 and `_end` at 0x000d9ec4. The 32-byte vector
-section and 684-byte stubs fit the reserved pages. The SYSRAM stage is
-488 bytes and the staging package is 816,304 bytes, ending at 0x002c74b0.
+section and 684-byte stubs fit the reserved pages. The original Phase 2
+SYSRAM stage was 488 bytes. Phase 3.6’s normal diagnostic-aware stage is
+544 bytes; selected stop variants range from 92 to 580 bytes. All remain
+within the status-word bound. The staging package is 816,304 bytes, ending
+at 0x002c74b0.
 The two simultaneously occupied PSRAM image ranges total 1,676,148 bytes
 before the low reservation, gaps, kernel allocations or transport buffers.
 This is static storage accounting. Usable PSRAM and runtime headroom

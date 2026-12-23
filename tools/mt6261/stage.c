@@ -12,15 +12,24 @@
 #define PACKAGE_MAGIC	0x4c415649u
 #define TAG_CORE	0x54410001u
 #define TAG_MEM		0x54410002u
+#ifndef LAVOS_DIAG_STOP
+#define LAVOS_DIAG_STOP 0
+#endif
+#define PMU_KPLED_CON0	(*(volatile uint16_t *)0xa0700c80u)
 
 enum stage_status {
-	STAGE_ENTERED = 1,
-	STAGE_BAD_REMAP,
-	STAGE_CACHE_ACTIVE,
-	STAGE_BAD_HEADER,
-	STAGE_BAD_SOURCE_CRC,
-	STAGE_BAD_DEST_CRC,
-	STAGE_JUMP,
+	STAGE_C_ENTRY = 3,
+	STAGE_REMAP_CACHE_VALID = 4,
+	STAGE_HEADER_VALID = 5,
+	STAGE_SOURCE_CRC_VALID = 6,
+	STAGE_COPY_COMPLETE = 7,
+	STAGE_DEST_CRC_VALID = 8,
+	STAGE_FINAL_HANDOFF = 9,
+	STAGE_BAD_REMAP = 0x101,
+	STAGE_CACHE_ACTIVE = 0x102,
+	STAGE_BAD_HEADER = 0x103,
+	STAGE_BAD_SOURCE_CRC = 0x104,
+	STAGE_BAD_DEST_CRC = 0x105,
 };
 
 extern volatile uint32_t __stage_status;
@@ -39,6 +48,18 @@ static uint32_t crc32(const volatile uint8_t *bytes, uint32_t size)
 	return ~crc;
 }
 
+static void checkpoint(uint32_t value)
+{
+	__stage_status = value;
+#if LAVOS_DIAG_STOP
+	if (LAVOS_DIAG_STOP == value) {
+		PMU_KPLED_CON0 = 3;
+		for (;;)
+			__asm__ volatile ("" ::: "memory");
+	}
+#endif
+}
+
 void mt6261_load_image(void)
 {
 	const volatile uint32_t *header = (const volatile uint32_t *)STAGING;
@@ -48,7 +69,7 @@ void mt6261_load_image(void)
 	volatile uint32_t *trace = (volatile uint32_t *)MT6261_TRACE;
 	uint32_t size, end, crc, i;
 
-	__stage_status = STAGE_ENTERED;
+	checkpoint(STAGE_C_ENTRY);
 	if ((EMI_REMAP & 3u) != 3u) {
 		__stage_status = STAGE_BAD_REMAP;
 		return;
@@ -57,6 +78,7 @@ void mt6261_load_image(void)
 		__stage_status = STAGE_CACHE_ACTIVE;
 		return;
 	}
+	checkpoint(STAGE_REMAP_CACHE_VALID);
 	size = header[1];
 	end = header[2];
 	crc = header[3];
@@ -67,16 +89,20 @@ void mt6261_load_image(void)
 		__stage_status = STAGE_BAD_HEADER;
 		return;
 	}
+	checkpoint(STAGE_HEADER_VALID);
 	if (crc32(source, size) != crc) {
 		__stage_status = STAGE_BAD_SOURCE_CRC;
 		return;
 	}
+	checkpoint(STAGE_SOURCE_CRC_VALID);
 	for (i = 0; i < size; i++)
 		dest[i] = source[i];
+	checkpoint(STAGE_COPY_COMPLETE);
 	if (crc32(dest, size) != crc) {
 		__stage_status = STAGE_BAD_DEST_CRC;
 		return;
 	}
+	checkpoint(STAGE_DEST_CRC_VALID);
 
 	/* Invalidate the previous trace identifier before publishing the jump. */
 	trace[MT6261_TRACE_MAGIC_OFF / 4] = 0;
@@ -91,6 +117,6 @@ void mt6261_load_image(void)
 	tags[8] = 0;
 	tags[9] = 0;
 	tags[10] = 0;
-	__stage_status = STAGE_JUMP;
+	checkpoint(STAGE_FINAL_HANDOFF);
 	mt6261_enter_image();
 }

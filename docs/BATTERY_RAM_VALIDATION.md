@@ -99,30 +99,55 @@ for ending the test.
 - Do not proceed to Linux or persistent installation based only on this
   probe. See [persistent installation readiness](PERSISTENT_INSTALLATION_READINESS.md).
 
-## One-command Linux RAM attempt
+## Isolated SYSRAM boundary test
 
-For the battery-assisted Linux test, the owner still performs the precisely
-timed BootROM entry. After BootROM is visible, run from the repository root:
+Build all stage variants and the patched local transport before the timed
+device transition:
 
 ```sh
-python3 tools/mt6261/lavos_boot.py status
-python3 tools/mt6261/lavos_boot.py boot
+make mt6261-stage-diagnostics
+tools/mt6261/build_mtk_dump_hold.sh
 ```
 
-`boot` validates the already audited Image/package/stage hashes and package
-CRC, sets the previously used cache/remap controls, sends the package and
-stage, reads back both complete RAM ranges plus the controls, then clears
-the stage status, reapplies cache/remap in the same BootROM command session
-as the stage jump, and makes one bounded checkpoint read attempt. It writes
-host logs and any readbacks under ignored `build/out/mt6261/hardware/`.
-Expect several minutes for transfer/readback. Keep the battery installed.
-Do not interrupt the host command once it starts. No flash command exists in
-this utility.
+With the battery installed, manually enter BootROM. Once the USB device is
+visible, run this first test from the repository root:
 
-The status command only sees USB VID/PID and cannot confirm that BootROM
-protocol commands will work. The boot command fails before handoff if an
-artifact, transfer or RAM readback check fails. After a jump, unavailable
-checkpoint readback is recorded as unavailable; it is not interpreted as a
-boot failure or success. Only fresh stage status or valid kernel trace bytes
-establish those checkpoints. Do not manually reset after a jump until the
-tool finishes its one checkpoint collection attempt.
+```sh
+python3 tools/mt6261/lavos_boot.py diagnose 1
+```
+
+The utility validates artifact hashes, transfers only a short SYSRAM stage,
+checks readback, then clears and reads its status and verifies final
+cache/remap controls in the same host session before jumping. It does not
+send the full Linux package for boundary 1. The stage turns on the keypad
+LED and parks at the first assembly instruction if it executes. Report
+whether the LED turned on and whether it stays on; leave the device in that
+state until the observation is recorded. Do not infer reset or failure from
+a dark LED or USB behavior.
+
+Test later boundaries only after the previous boundary has been observed
+and after a coordinated return to BootROM. Run `diagnose 2` through
+`diagnose 9` in order. Boundaries 5–9 also stage the existing PSRAM package;
+the package is verified by full readback but is not rebuilt. Boundary 9
+parks before the kernel branch. Its LED does not prove Linux entry.
+
+Every command, stdout/stderr, selected stage and raw readback remains under
+ignored `build/out/mt6261/hardware/`. RAM writes must return status 1 in
+both protocol phases or the patched helper stops and records the exact
+address, phase and status. The old “odd bytes” warning described those
+status mismatches; it did not mean an alignment warning. Jump response
+status is recorded as a protocol response only. The utility does not
+automatically reconnect or reset after a jump. There is no flash command.
+
+## Normal Linux RAM attempt
+
+Do not run `boot` until isolated stage boundaries are understood. The
+normal command reuses the audited Image and package, verifies complete RAM
+staging, clears and reads stage status, applies and reads final controls in
+the same session as jump, and leaves execution state explicitly unknown
+until a valid stage/kernel checkpoint is obtained. It does not reconnect
+after jump. No persistent writes occur.
+
+```sh
+python3 tools/mt6261/lavos_boot.py boot
+```

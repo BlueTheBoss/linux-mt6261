@@ -58,23 +58,51 @@ restore, or update command. It requires the legacy `mtk_dump` executable and,
 for `hold`, the locally built `mtk_dump_hold`; it does not install
 dependencies. See [the battery RAM runbook](../docs/BATTERY_RAM_VALIDATION.md).
 
-For the first kernel attempt, `tools/mt6261/lavos_boot.py` reuses the pinned
-legacy `mtk_dump` transport and the audited Image, package and stage. The
-owner enters battery-installed BootROM manually, then runs:
+For RAM diagnostics, first build the small SYSRAM variants and the local
+patched copy of the pinned transport:
 
 ```sh
+make mt6261-stage-diagnostics
+tools/mt6261/build_mtk_dump_hold.sh
 python3 tools/mt6261/lavos_boot.py status
+```
+
+The build does not rebuild Linux. Diagnostic stage 0 is the normal loader;
+stages 1–9 park with the keypad LED on at progressively later boundaries.
+The manifest records sizes and hashes. `mtk_dump_diagnostics.patch` is
+applied to a working copy under ignored `build/out/`; the legacy submodule
+is unchanged. RAM writes must return status 1 in both protocol phases or
+the patched tool exits with the address, phase and actual status. The
+historical warning saying “odd bytes” referred to these status mismatches,
+not alignment. A `jump_da` response is logged numerically but is not treated
+as execution evidence.
+
+The owner enters battery-installed BootROM manually and runs one boundary at
+a time, starting with:
+
+```sh
+python3 tools/mt6261/lavos_boot.py diagnose 1
+```
+
+Only stage 1 is transferred. Report whether the keypad LED turns on and
+remains on. Do not reset until the result is recorded. If boundary 1 is
+verified, coordinate a new BootROM entry before testing boundary 2, then
+continue in order. Boundaries 5–9 additionally transfer the already
+verified PSRAM package. A dark LED or unavailable USB response is
+inconclusive. Boundary 9 parks before the kernel branch.
+
+The normal Linux RAM attempt is separate and must wait until stage
+boundaries are understood:
+
+```sh
 python3 tools/mt6261/lavos_boot.py boot
 ```
 
-`boot` validates pinned artifact lengths/hashes and package CRC, performs the
-documented cache-off/invalidate/PSRAM-remap sequence, transfers the existing
-package and SYSRAM stage, verifies register and full RAM readback, clears the
-stage status, reapplies controls in the same connection as the stage jump,
-then makes one bounded best-effort read of stage status and kernel trace.
-Host logs and collected bytes go under ignored `build/out/mt6261/hardware/`.
-No NOR/flash command is exposed. Readback may be unavailable after a
-successful jump because the raw kernel does not yet provide USB. Tool exit
-or USB enumeration is not boot evidence; only valid stage/kernel trace
-bytes count. See [RAM boot architecture](../docs/BOOT_ARCHITECTURE.md) and
-[hardware log](../docs/HARDWARE_BRINGUP_LOG.md).
+It validates the pinned Image/package, verifies full RAM staging, clears and
+reads stage status, applies and reads final cache/remap controls in the same
+session as jump, and records every raw artifact under ignored
+`build/out/mt6261/hardware/`. No NOR/flash command is exposed. The tool does
+not reconnect after jump. Jump response, tool exit and USB enumeration do
+not prove Linux execution; only a valid stage/kernel checkpoint or an
+independent observable indication does. See [RAM boot architecture](../docs/BOOT_ARCHITECTURE.md)
+and [hardware log](../docs/HARDWARE_BRINGUP_LOG.md).

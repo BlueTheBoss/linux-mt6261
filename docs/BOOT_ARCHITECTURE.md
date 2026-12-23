@@ -82,11 +82,24 @@ A failed precondition stops the stage without jumping to Linux. An
 authorized transport and a safe diagnostic readback path still need
 to be established on the target.
 
-The SYSRAM result word at 0x7000a800 records 1 on entry, 2 for wrong remap,
-3 for active cache, 4 for a bad package header, 5 or 6 for source or
-destination CRC failure, and 7 before branching to the kernel. Read the
-stage result before interpreting PSRAM since a failed stage can leave
-a trace from a previous attempt.
+The current SYSRAM stage has compile-time diagnostic stops at boundaries
+1–9. The normal stage records 3 at C entry, 4 after cache/remap checks, 5
+after package validation, 6 after source CRC, 7 after copy, 8 after
+destination CRC, and 9 immediately before the Linux branch. Error values
+are `0x101`–`0x105` for remap, cache, header, source CRC and destination CRC
+failures. Diagnostic variants park at one selected checkpoint and turn on
+the documented keypad LED; they do not enter Linux. Checkpoints 1 and 2 are
+written by assembly before C. A parked LED is independent visible evidence
+that the selected stage path executed, while a dark LED is inconclusive
+about reset, LED power state or execution before the selected boundary.
+
+`make mt6261-stage-diagnostics` rebuilds only these small SYSRAM artifacts,
+not the Linux kernel. It verifies ARMv5TE ELF attributes, rejects selected
+coprocessor/later-ISA instructions, checks stage bounds and writes a SHA-256
+manifest. The normal stage and every diagnostic binary are copied into the
+ignored output tree. Readback files and command logs from the host utility
+remain under the session directory. The diagnostic stop at boundary 9 is
+still before the actual branch; only a normal stage run can test Linux entry.
 
 The kernel record at 0x3000 has seven little-endian u32 fields: magic
 `0x4c415654`, format version 1, checkpoint, entry r0, r1, r2, and software
@@ -148,11 +161,44 @@ exception, USB loss and destroyed/lost trace are all still possible. Do not
 use a changed USB device number, a blank display, a timeout, or a lost DA
 protocol as proof of Linux execution or of reset.
 
-Before another Linux jump, improve independent evidence at the handoff
-boundary. Preserve a stage-side checkpoint before and after the branch and
-provide a way to read SYSRAM/PSRAM evidence after a possible USB transition
-without relying on the old DA handle. First characterize the repeated
-BootROM behavior without changing power or undocumented registers. Any
-candidate PMU/WDT change must be justified from pinned source and separately
-validated with a bounded reversible experiment. Do not repeat the same
-unchanged Linux jump.
+## Phase 3.6 handoff instrumentation (host prepared; hardware pending)
+
+Source audit of pinned legacy `mtk_dump.c` at submodule commit
+`630d5e3652751ba615e855f7d25c2177e86890c7` resolves the warning text. In
+`send_buf()`, the tool reads a status after a RAM-write command header and
+again after the data payload. It expects both to equal 1. Any other value
+sets a generic flag, then prints `warning: odd bytes are zeroed by BROM`.
+This is not an alignment diagnostic: `send_buf()` rejects unaligned
+address/length before transfer. The old message does not identify command,
+address, phase or actual status. In the previous handoff log it followed the
+final session's stage-status/cache/remap writes; the captured output cannot
+identify which one or whether its value was 0, another status, or a protocol
+issue. Earlier RAM readbacks were from a different session and cannot
+verify the final settings.
+
+The local pinned-source build patch now prints failing write address, phase
+and status and exits before continuing. Its `jump_da` log records protocol
+status but explicitly leaves execution unknown. The updated controller keeps
+status clear, readback, final cache/remap writes, final readback and jump on
+one BootROM handle. It persists command stdout/stderr, raw readbacks, staged
+inputs and a text state classification in each ignored session directory.
+It does not reconnect automatically after jump.
+
+The stage variants park with the keypad LED on at: 1 initial assembly entry;
+2 SVC mode/stack setup; 3 C entry; 4 cache/remap validation; 5 package
+header; 6 source CRC; 7 copy complete; 8 destination CRC; 9 final handoff
+preparation. Boundaries 1 and 2 need only the stage transfer. Boundaries 5–9
+also require the previously verified PSRAM package. Boundary 9 stops before
+branching; it is not Linux execution. The regular stage is needed afterward
+to test raw kernel entry and the existing kernel trace.
+
+The host build verified ARMv5TE ELF attributes, instruction exclusions and
+SYSRAM bounds for the ten artifacts. No Phase 3.6 diagnostic stage has yet
+run on hardware. The loader retains the 13-million-bit-step CRC workload
+(two passes over 816,288 Image bytes); no runtime cost has been measured and
+CRC was not removed. Static review finds a word-aligned stage entry, SVC
+mode setup with IRQ/FIQ masked, an eight-byte-aligned stack at `0x7000b000`,
+read-only cache/remap checks, bounded package checks, a non-overlapping copy
+to the `0x8000` kernel destination, CRC validation, and ATAGs at `0x2000`.
+The BROM entry mode/register state and Linux ABI acceptance remain unverified
+on hardware.

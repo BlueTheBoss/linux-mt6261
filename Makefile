@@ -68,13 +68,26 @@ mt6261-image:
 
 mt6261-audit: mt6261-image
 	@mkdir -p "$(MT6261_BUILD_DIR)/handoff"
-	"$(CROSS_COMPILE)gcc" -march=armv5te -marm -msoft-float -Os -ffreestanding \
-		-fno-pic -fno-pie -fno-stack-protector -nostdlib -Wl,--build-id=none,-z,noexecstack \
-		-I"$(PREPARED_SRC)/arch/arm/include" -T tools/mt6261/stage.lds \
-		-o "$(MT6261_BUILD_DIR)/handoff/stage.elf" tools/mt6261/stage.S tools/mt6261/stage.c
-	"$(CROSS_COMPILE)objcopy" -O binary "$(MT6261_BUILD_DIR)/handoff/stage.elf" \
-		"$(MT6261_BUILD_DIR)/handoff/stage.bin"
+	@$(MAKE) mt6261-stage-diagnostics
 	@CROSS_COMPILE="$(CROSS_COMPILE)" python3 tools/mt6261/audit.py "$(MT6261_BUILD_DIR)"
+
+# Builds only small SYSRAM stage variants; this target never invokes Kbuild.
+mt6261-stage-diagnostics:
+	@mkdir -p "$(MT6261_BUILD_DIR)/handoff/diagnostic"
+	@for checkpoint in 0 1 2 3 4 5 6 7 8 9; do \
+		"$(CROSS_COMPILE)gcc" -march=armv5te -marm -msoft-float -Os -ffreestanding \
+			-fno-pic -fno-pie -fno-stack-protector -nostdlib -Wl,--build-id=none,-z,noexecstack \
+			-DLAVOS_DIAG_STOP=$$checkpoint -I"$(PREPARED_SRC)/arch/arm/include" \
+			-T tools/mt6261/stage.lds -o "$(MT6261_BUILD_DIR)/handoff/diagnostic/stage-$$checkpoint.elf" \
+			 tools/mt6261/stage.S tools/mt6261/stage.c || exit $$?; \
+		"$(CROSS_COMPILE)objcopy" -O binary \
+			"$(MT6261_BUILD_DIR)/handoff/diagnostic/stage-$$checkpoint.elf" \
+			"$(MT6261_BUILD_DIR)/handoff/diagnostic/stage-$$checkpoint.bin" || exit $$?; \
+	done
+	@cp "$(MT6261_BUILD_DIR)/handoff/diagnostic/stage-0.elf" "$(MT6261_BUILD_DIR)/handoff/stage.elf"
+	@cp "$(MT6261_BUILD_DIR)/handoff/diagnostic/stage-0.bin" "$(MT6261_BUILD_DIR)/handoff/stage.bin"
+	@CROSS_COMPILE="$(CROSS_COMPILE)" python3 tools/mt6261/manifest_stages.py \
+		"$(MT6261_BUILD_DIR)/handoff/diagnostic"
 
 size-report: build
 	@CROSS_COMPILE="$(CROSS_COMPILE)" ./tools/kernel_size_report.py "$(BUILD_DIR)"
