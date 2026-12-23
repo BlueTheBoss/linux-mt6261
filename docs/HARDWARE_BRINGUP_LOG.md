@@ -728,10 +728,9 @@ It does not execute the branch instruction or prove Linux entry. The stale
 pre-existing status was `0x0a086a3c`. Artifacts are under
 `build/out/mt6261/hardware/stage-boundary-9-20261224-010851/`.
 
-The next blocker was post-branch observability. The existing kernel trace is
-in PSRAM at `0x3000`, but BootROM readback has not worked after prior
-non-returning handoffs. The next entry-marker build and hardware result are
-recorded below.
+The existing kernel trace is in PSRAM at `0x3000`, but BootROM readback has
+not worked after prior non-returning handoffs. A visual entry marker was
+added and then observed as described below.
 
 ### Linux raw-entry LED marker prepared
 
@@ -759,8 +758,25 @@ The kernel text grew by 16 bytes; Image size and linked `start_kernel`
 address are unchanged. Audit found the named
 `mt6261_kernel_entry_led_checkpoint` symbol, and the ARM instruction and
 ELF checks passed. These are host build results only; the marker has not
-yet been observed on hardware. The previous 816,288-byte Image must not be
-used for the next test. The host utility now pins the new Image/package
-hashes. Next is a normal RAM boot using this audited Image and stage, with
-the battery installed; observe whether the LED turns on after the stage
-clears it. LED-on is the raw-kernel-entry checkpoint, not `start_kernel()`.
+The host utility pins these new Image/package hashes.
+
+### First Linux raw-entry marker observed
+
+The owner ran the updated `lavos_boot.py boot` with the battery installed.
+The package and 556-byte stage read back exactly; final cache/remap controls
+read back correctly; `jump_da` returned `0x0000`. The stale pre-existing
+SYSRAM word was `0x0a884b3c` and was not interpreted. About five seconds
+later, the owner reports the keypad LED turned on and remained on. The
+normal stage clears the LED immediately before branching. In the new Image,
+the LED-on store is after `head-nommu.S` validates `r0`, `r1`, `r2` and the
+ATAG terminator. This is independent visible evidence that execution entered
+Linux and passed those ABI checks. It is the first verified MT6261 raw
+kernel entry; it does not prove `start_kernel()`, since processor lookup and
+initialization continue after this marker. No automatic BROM reconnect was
+attempted and no flash write occurred. Artifacts remain under
+`build/out/mt6261/hardware/linux-ram-20261224-012310/`.
+
+The remaining early-kernel checkpoint is `start_kernel()`. The existing
+trace writes the C checkpoint to PSRAM, but has not been recovered from a
+running image. An explicit second visual marker is needed to distinguish
+raw entry from the first C checkpoint before the intentional IRQ-gate stop.

@@ -214,9 +214,12 @@ preparation and ATAG construction, parking immediately before the branch.
 Linux entry remains unverified. The existing trace at `0x3000` has not been
 read after prior non-returning handoffs. Patch 0006 adds a raw-entry marker
 after the kernel validates `r0`–`r2` and the ATAG terminator; the normal
-SYSRAM stage clears the LED just before branching. Thus LED-on after this
-stage is an independent raw-entry/ABI indication. This is host-built but
-not yet run on hardware. The loader retains the 13-million-bit-step CRC workload
+SYSRAM stage clears the LED just before branching. The owner observed LED-on
+about five seconds after the new normal-stage jump, and it stayed on. This
+confirms raw Linux entry and accepted ABI/ATAGs. It does not confirm
+`start_kernel()`: processor lookup and initialization follow the marker.
+The next observability step is a C-entry marker, separate from raw entry.
+The loader retains the 13-million-bit-step CRC workload
 (two passes over 816,288 Image bytes); no runtime cost has been measured and
 CRC was not removed. Static review finds a word-aligned stage entry, SVC
 mode setup with IRQ/FIQ masked, an eight-byte-aligned stack at `0x7000b000`,
