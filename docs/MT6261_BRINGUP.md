@@ -89,8 +89,8 @@ Host compilation and ELF inspection are separate from device execution.
 No device USB interface was accessible in the build environment. The
 physical map, cold PSRAM setup, transport, runtime exceptions and the
 `start_kernel` PSRAM trace remains unverified on hardware. The raw-entry LED
-has been observed; the separate LED-off marker at `start_kernel()` is built
-and audited but awaits a hardware observation.
+and separate LED-off marker at the first C checkpoint in `start_kernel()`
+have both been observed. Execution after that marker remains unverified.
 
 ## Host measurements
 

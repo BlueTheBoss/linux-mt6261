@@ -111,5 +111,7 @@ The current audited Image includes a keypad-LED marker after Linux validates
 its raw-entry registers and ATAG terminator, then turns the LED off at
 `start_kernel()`. Stage 0 clears the LED before branching. The on-then-off
 sequence indicates raw entry followed by the first C kernel entry. The
-second indication has passed host audit but still needs hardware validation.
-The kernel later intentionally halts during platform IRQ initialization.
+second indication has now been observed on hardware. This confirms entry to
+the instrumented `start_kernel()` path, not completion of kernel
+initialization. The kernel later intentionally halts during platform IRQ
+initialization.

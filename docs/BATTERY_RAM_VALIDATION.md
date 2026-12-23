@@ -158,7 +158,8 @@ The current Image/stage pair has two visual boundaries: the stage clears
 the keypad LED immediately before the branch, Linux turns it on after
 validating the entry registers and ATAG list, and `start_kernel()` turns it
 off. Report whether the LED stays off, turns on, or turns on then off. The
-on-then-off sequence is the expected evidence for reaching `start_kernel()`;
-the second indication still needs hardware validation. The kernel
-deliberately stops later during platform IRQ initialization. The tool does
-not reconnect after jump; preserve the printed session directory.
+on-then-off sequence has been observed and confirms reaching the
+instrumented `start_kernel()` path. It does not establish completion of
+kernel initialization. The kernel deliberately stops later during platform
+IRQ initialization. The tool does not reconnect after jump; preserve the
+printed session directory.

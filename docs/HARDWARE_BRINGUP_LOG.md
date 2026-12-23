@@ -759,8 +759,7 @@ The kernel text grew by 44 bytes for patch 0007; Image size and linked
 `mt6261_start_kernel_led_checkpoint` symbols, and ARM instruction and ELF
 checks passed. Disassembly shows `start_kernel()` calls the second marker
 before processor setup; it writes the LED OFF value to `0xa0700c80`. The
-host utility pins these new Image/package hashes. This marker is built and
-audited but has not yet been observed on hardware.
+host utility pins these new Image/package hashes.
 
 ### First Linux raw-entry marker observed
 
@@ -778,9 +777,19 @@ initialization continue after this marker. No automatic BROM reconnect was
 attempted and no flash write occurred. Artifacts remain under
 `build/out/mt6261/hardware/linux-ram-20261224-012310/`.
 
-The remaining early-kernel checkpoint is `start_kernel()`. The current
-Image has a second marker for this boundary: after the normal stage clears
-the LED and raw kernel entry turns it on, `start_kernel()` turns it off.
-Seeing that on-then-off sequence is the next hardware check. The existing
-trace writes the C checkpoint to PSRAM, but has not been recovered from a
-running image.
+### First `start_kernel()` checkpoint observed
+
+The owner ran `lavos_boot.py boot` with battery-installed BootROM. Artifact
+validation passed; the 816,304-byte package and 556-byte stage were read
+back; final cache/remap controls matched; `jump_da` returned status zero.
+The pre-existing SYSRAM status `0x0a884bbc` was stale and not treated as
+evidence. About seven seconds after the command, the owner observed the LED
+turn on briefly, then turn off. The stage turns it off immediately before
+branching; the raw kernel head turns it on only after validating the entry
+registers and ATAG terminator; `start_kernel()` turns it off in its first C
+checkpoint before processor setup. This on-then-off sequence independently
+confirms that execution reached the instrumented `start_kernel()` path.
+It does not establish completion of remaining kernel initialization,
+reaching the later IRQ gate, or a usable Linux system. The PSRAM trace has
+still not been recovered. No flash writes occurred. Session artifacts are
+at `build/out/mt6261/hardware/linux-ram-20261224-013306/`.

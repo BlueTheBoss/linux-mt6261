@@ -162,7 +162,7 @@ confirm `start_kernel()` or explain the earlier uninstrumented handoffs.
 USB loss, blank display, timeout, or lost DA protocol still cannot alone
 prove execution or reset.
 
-## Phase 3.6 handoff instrumentation (raw entry observed; C marker pending)
+## Phase 3.6 handoff instrumentation (raw entry and `start_kernel()` observed)
 
 Source audit of pinned legacy `mtk_dump.c` at submodule commit
 `630d5e3652751ba615e855f7d25c2177e86890c7` resolves the warning text. In
@@ -220,9 +220,11 @@ the new normal-stage jump, and it stayed on. This confirms raw Linux entry
 and accepted ABI/ATAGs. It does not confirm `start_kernel()`: processor
 lookup and initialization follow the marker. Patch 0007 adds a second
 marker at the first C checkpoint: `start_kernel()` writes LED OFF before
-processor setup. Its symbol and generated instructions passed host audit;
-hardware confirmation is pending. Expected evidence is LED on at raw entry,
-then off at `start_kernel()`.
+processor setup. The owner observed the LED turn on briefly and then off
+about seven seconds after the normal RAM boot jump. This matches the two
+instrumented writes and confirms execution reached the `start_kernel()`
+checkpoint. It does not prove later kernel initialization or successful
+operation beyond the marker; the PSRAM trace remains unread.
 The loader retains the 13-million-bit-step CRC workload
 (two passes over 816,288 Image bytes); no runtime cost has been measured and
 CRC was not removed. Static review finds a word-aligned stage entry, SVC
@@ -230,5 +232,6 @@ mode setup with IRQ/FIQ masked, an eight-byte-aligned stack at `0x7000b000`,
 read-only cache/remap checks, bounded package checks, a non-overlapping copy
 to the `0x8000` kernel destination, CRC validation, and ATAGs at `0x2000`.
 The BROM entry mode/register state before the stage remains unverified on
-hardware. Raw Linux ABI and ATAG acceptance are now supported by the observed
-entry LED marker; execution through `start_kernel()` remains pending.
+hardware. Raw Linux ABI and ATAG acceptance are supported by the observed
+entry LED marker. The separate `start_kernel()` LED-off checkpoint has also
+been observed; execution after that first C checkpoint remains unverified.
