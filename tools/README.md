@@ -7,8 +7,7 @@ It needs Python 3 and the pinned ARM cross tools. It uses only host files.
 
 The Phase 1 transport audit references the legacy tools in
 [Legacy integration](../docs/LEGACY_INTEGRATION.md). The Linux RAM loader
-requires a verified boot contract before implementation. The current host
-tools offer no device or flash operations.
+requires a verified boot contract before implementation.
 
 `make mt6261-audit` audits the native raw Image and SYSRAM stage and writes
 a staging package for an independently verified RAM transport. These tools
@@ -37,3 +36,24 @@ probe has been cross-compiled and disassembled, then transferred and
 byte-verified before jump. A run requires the owner to observe the LED and
 coordinate recovery; the probe does not return to the DA. Results are in
 [hardware log Phase 3.2](../docs/HARDWARE_BRINGUP_LOG.md#probe-run--standalone-sysram-entry).
+
+A separate LavOS controller at `tools/mt6261/lavos_ram_probe.py` repurposes
+the legacy flasher's RAM-only workflow (USB status, transfer/readback, then
+explicit jump) while leaving the pinned legacy submodule unchanged. Its
+commands are:
+
+```sh
+python3 tools/mt6261/lavos_ram_probe.py status
+python3 tools/mt6261/lavos_ram_probe.py prepare
+python3 tools/mt6261/lavos_ram_probe.py verify
+python3 tools/mt6261/lavos_ram_probe.py jump
+python3 tools/mt6261/lavos_ram_probe.py hold 30
+```
+
+`status` reads sysfs enumeration. `prepare` transfers exactly the verified
+20-byte probe and checks readback. `jump` and `hold` re-read and compare the
+probe before jumping. `hold 30` leaves the libusb handle open for 30 seconds
+without sending traffic. This utility contains no flash, erase, backup,
+restore, or update command. It requires the legacy `mtk_dump` executable and,
+for `hold`, the locally built `mtk_dump_hold`; it does not install
+dependencies. See [the battery RAM runbook](../docs/BATTERY_RAM_VALIDATION.md).
