@@ -1,0 +1,3 @@
+[submodule "references/re-mt6261"]
+	path = references/re-mt6261
+	url = https://github.com/BlueTheBoss/re-mt6261.git

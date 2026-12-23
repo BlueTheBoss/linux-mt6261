@@ -1,0 +1,51 @@
+# RAM-only Linux boot architecture
+
+## Current evidence
+
+The Lava A3 legacy RAM boot path uploads and executes one small image in
+SYSRAM. The host checks a 10,240-byte window and stack headroom, then runs
+the BootROM transfer using the firmware's expected load address. The legacy
+source has generic USB transfer support and device commands, but no measured
+direct BootROM upload of a Linux-sized image into newly initialized PSRAM.
+See `lava_flasher.py:22–43,145–201,441–472`,
+`mediatek_flash/mtk_dump.c:270–330,572–610`,
+`firmware/boot/ram.ld:4–9,38–59` and hardware evidence MEM-1/MEM-2/DIAG-1.
+
+The existing PSRAM copy/remap in `firmware/hal/irq.c:197–227` depends on a
+flash load image, and `firmware/main.c:3798–3803` shows a remap before use in
+the flash build. A remap changes the address view. It does not demonstrate
+PSRAM initialization from the BROM handoff. The PSRAM capture host utility
+receives data from a specialized payload and supplies no reverse transfer.
+The legacy flash updater's staging and execution assumptions apply to running
+BareOS, not to a standalone SYSRAM loader. The existing RAM-only loader
+therefore cannot be credited with loading a complete Linux image.
+
+## Proposed handoff and gates
+
+1. Use the legacy RAM boot mechanism's bounded SYSRAM stage as a transport
+   reference. Capture entry registers and CPSR and establish the watchdog,
+   power, clock and remap state. Keep code and stacks in SYSRAM.
+2. Confirm physical PSRAM capacity, initialization and aliasing from this
+   entry path. Validate an agreed scratch interval before mapping a kernel
+   destination. Reserve vectors and stubs, parameter storage, RAM trace and
+   any modem or firmware carve-outs. A capacity figure is not an allocation.
+3. A dedicated stage would receive offset/length bounded chunks into the
+   agreed PSRAM window with an end-to-end transfer check and explicit
+   completion. Define timeouts and reset recovery. Report progress via a
+   bounded RAM trace, with USB or UART treated as optional readers.
+4. For a raw Image, verify entry, load span, BSS and address overlap from the
+   final MT6261 ELF. Use ARM SVC state, IRQ/FIQ masked, r0=0, r1 matching
+   the machine descriptor and r2 pointing to validated ATAGs for the first
+   legacy-style boot. Docking base, accessible RAM and parameter placement
+   must agree with the final port. See Linux `Documentation/arm/Booting`,
+   sections 1, 4 and 6, and `arch/arm/kernel/head-nommu.S:45–85`.
+5. Confirm instruction visibility and leave the agreed cache policy in place
+   before transfer of control. Arrange diagnostic milestones across first
+   instruction, BSS clear and start_kernel. Bring up IRQs and timer only
+   after exception handling is established.
+
+The loaded Image, BSS, parameter block and staged transport data require
+disjoint or explicitly released ranges. A compressed path adds relocation
+and decompression workspace. See [Memory feasibility](MEMORY_FEASIBILITY.md).
+Phase 1 made no device connection, created no loader, and used no persistent
+storage operations.

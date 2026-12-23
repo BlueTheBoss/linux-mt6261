@@ -1,0 +1,5 @@
+url=https://github.com/BlueTheBoss/re-mt6261.git
+path=references/re-mt6261
+commit=630d5e3652751ba615e855f7d25c2177e86890c7
+archive_format=git-archive-tar
+archive_sha256=15b30b57af51a4d5aefc36a672626c2e86a6cef12f0033ec2c86888fa42ffd8c

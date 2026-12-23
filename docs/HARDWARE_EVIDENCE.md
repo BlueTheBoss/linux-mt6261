@@ -1,0 +1,31 @@
+# MT6261 hardware evidence
+
+All legacy file and line references below resolve under the pinned
+`references/re-mt6261` gitlink, commit
+`630d5e3652751ba615e855f7d25c2177e86890c7`. Variant A means Lava A3,
+board tag LAVA61M_2432_11C_HW, 2019 stock build (README.md:13–21).
+The legacy reports mention two panel variants without establishing whether
+these findings generalize across other PCB revisions. CODE means inspected
+implementation, RE means inherited static analysis, HW means inherited
+on-device report, and OPEN means a missing observation. Phase 1 used no board.
+
+| ID / area | Level / variant | Finding and source |
+|---|---|---|
+| CPU-1 | CODE, RE / A | Reported ARM7EJ-S. Firmware C targets ARMv5TE with Thumb interworking, startup uses ARM. See README.md:14, docs/STOCK_RE.md:35–42, firmware/Makefile:22, firmware/boot/start.S:1–8. Compiler flags alone do not identify the chip. |
+| CPU-2 | CODE / A | CPSR transitions set banked UND, ABT, IRQ and SVC stacks with IRQ/FIQ masked. FIQ shares UND storage in BareOS. See firmware/boot/start.S:35–73 and firmware/boot/ram.ld:47–59. ARM mask helpers preserve other CPSR fields. See firmware/kernel/port/port_arm.S:11–39. |
+| CPU-3 | CODE / A | BareOS exercises ARM exception entry and Thumb return paths. Its SWI saved LR points to the next instruction, unlike IRQ adjustment. See firmware/hal/irq.c:45–81 and firmware/kernel/port/port.c:31–57,74–119. Linux owns its own context frames and exception return. |
+| MEM-1 | CODE, HW / A | SYSRAM bootstrap window is 0x70008800 through 0x7000AFFF, 10,240 bytes including static state and stack. Legacy image execution is reported. The full stated span is 44 KiB, conflicting with the 52 KB label. See firmware/boot/ram.ld:4–9,38–59, docs/HARDWARE_NOTES.md:157–169, README.md:19. |
+| MEM-2 | CODE, RE / A | Reported 4 MiB PSRAM at zero after 16-bit EMI_REMAP at 0xA0510000 selects bank zero RAM. Existing paths remap and use PSRAM, without a cold-state initialization guarantee. BareOS reserves low vectors and its top 20 KiB staging interval, and places XIP data/code buffers in a separate linker window. See firmware/hal/mt6261.h:22–27, firmware/hal/irq.c:197–227, firmware/boot/flash.ld:6–15,44–63,101–102. |
+| MEM-3 | HW / A | A 4 MiB NOR with JEDEC EF7016 and XIP window 0x10000000 is reported. The legacy slot and settings region are separate. See README.md:16–19,107–110. These are storage observations, with zero NOR allocated in the proposed RAM-only design. |
+| BOOT-1 | CODE, HW / A | Reset switches modes, clears the watchdog enable with a 32-bit access, disables/invalidate AHB cache, initializes data and zeros BSS. A retained crash record and watchdog reset are used on faults. See firmware/boot/start.S:35–99,120–200, docs/HARDWARE_NOTES.md:159–170,185–187. |
+| BOOT-2 | CODE, HW / A | Battery boot has distinct RTC/PMU power hold and USB download mode handling. See README.md:83, docs/HARDWARE_NOTES.md:168–170 and firmware/main.c:3682–3709. Adopt only after determining what the RAM handoff leaves initialized. |
+| CACHE-1 | CODE, RE / A | AHB cache base 0xA0530000, control u16 +0, operation u32 +4, enable u32 +0x2c. Legacy startup clears low control bits then issues operation 3. Stock static analysis reports a programmed 4 MiB bank-zero window. See firmware/hal/mt6261.h:245–250, firmware/boot/start.S:63–70 and MPU_RESEARCH.md:19–35,46–67. |
+| CACHE-2 | CODE / A | XIP build later caches NOR and optionally CPU-only framebuffer pages while leaving DMA buffers outside those regions. The startup policy and XIP policy thus differ. See firmware/main.c:3627–3655 and firmware/boot/flash.ld:65–75. Cache coherency and instruction visibility for a RAM loader remain OPEN. |
+| MPU-1 | CODE, RE / A | AHB MPU at 0xA0540000, 16 pairs of u32 start/end registers at +0/+0x40 with stride four. Static stock scan reports no CP15 MPU writes. Region policy, bus ordering and abort behavior need independent verification. See MPU_RESEARCH.md:13–35,69–80 and firmware/hal/mt6261.h:245–250. |
+| IRQ-1 | CODE / A | CIRQ at 0xA0060000 uses two u32 banks. IRQ_STA2 +0x1a0 reports NOIRQ bit 8 and a six-bit source. Driver dispatches, masks unhandled inputs to avoid storms, then writes the source to EOI +0x1a8, with a 64-pass guard. GPT/USB/LCD codes are 0x17/0x19/0x1c. See firmware/hal/mt6261.h:300–348 and firmware/hal/irq.c:114–150,220–285. |
+| IRQ-2 | CODE / A | Legacy installs 64 bytes of ARM vectors/literals at zero after the remap. A Linux vector page and its stub page take more space. Verify FIQ policy, trigger polarity and stale pending sources before enabling device IRQs. See firmware/hal/irq.c:11–28,220–265. |
+| TIME-1 | CODE, RE / A | GPT at 0xA00C0000. u32 GPT4 control/data +0x28/+0x2c, 26,041 ticks/ms nominal in firmware, start by setting control to 1. Clock gate is CTL2 bit 2. Timeouts use unsigned wrap arithmetic and bounded polling. At the nominal rate, wrap is about 165 seconds. See firmware/hal/mt6261.h:19,40–49,281–298, firmware/main.c:90–101,3705–3712 and docs/HARDWARE_NOTES.md:183–185. |
+| TIME-2 | CODE / A | GPT1 uses u32 control/data/prescaler at +0/+4/+0x14, approximate 5 ms repeat in firmware. Shared GPT status at +0x10 is read-clear. IRQ acknowledge must account for both peripheral and CIRQ. Measure the actual input rate across clock modes. See firmware/hal/irq.c:165–180,271–275 and firmware/hal/mt6261.h:281–293. |
+| DIAG-1 | CODE, HW / A | USB base 0xA0900000, byte endpoint/status registers, word control and PHY registers, CDC console with bulk fallback. Reported working after RAM boot, earlier cold boot could be silent. Controller reset, USB clock and bounded enumeration matter. See firmware/hal/mt6261.h:186–238, firmware/hal/usb_serial.c:1188–1235, firmware/main.c:3705–3737 and docs/HARDWARE_NOTES.md:159–169. |
+| DIAG-2 | CODE, OPEN / A | UART1/2 MMIO bases 0xA0080000/0xA0090000. UART1 THR/LSR are declared as word accesses. No verified Lava A3 TX pad, pinmux or voltage level established in this audit. See firmware/hal/mt6261.h:16–17,240–243 and docs/HARDWARE_NOTES.md:13. |
+| DIAG-3 | CODE / A | Retained crash data and boot milestones offer a useful pattern for a small independent RAM log. Warm-reset preservation depends on path. See firmware/boot/start.S:99–200, firmware/boot/ram.ld:38–45 and firmware/main.c:578–601. |
