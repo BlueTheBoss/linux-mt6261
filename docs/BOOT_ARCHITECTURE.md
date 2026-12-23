@@ -206,10 +206,11 @@ setup instructions. Boundary 3 reached the first C loader checkpoint, as
 the LED changed from off in the assembly prefix to on in C. Boundaries 4
 and 5 reached their LED indications: the C loader passed cache/remap checks
 and validated the staged package header/bounds; package readback matched.
-Boundary 6 completed source CRC and reached its LED indication after about
-six seconds in one owner-timed run. Copy completion, destination CRC and
-Linux entry remain unverified. The loader retains the 13-million-bit-step
-CRC workload
+Boundary 6 completed source CRC after about six seconds, and boundary 7
+completed the kernel copy after about eight seconds in owner-timed runs.
+Destination CRC and Linux entry remain unverified. These are single-run
+approximate observations. The loader retains the 13-million-bit-step CRC
+workload
 (two passes over 816,288 Image bytes); no runtime cost has been measured and
 CRC was not removed. Static review finds a word-aligned stage entry, SVC
 mode setup with IRQ/FIQ masked, an eight-byte-aligned stack at `0x7000b000`,

@@ -680,3 +680,19 @@ BootROM, run `python3 tools/mt6261/lavos_boot.py diagnose 7`. It copies the
 Image to the kernel destination and parks after the copy loop, before the
 destination CRC. Report whether the LED turns on; do not proceed to boundary
 8 until observed.
+
+### Boundary 7 — kernel copy completed
+
+The owner ran `diagnose 7`. The package and 420-byte stage readbacks
+matched; final cache/remap checks passed and `jump_da` returned `0x0000`.
+The owner reports the LED turned on after approximately eight seconds. This
+confirms the loader completed its byte-copy loop from staging PSRAM to the
+kernel destination and reached the checkpoint. It does not yet verify the
+destination contents. The timing is one approximate device observation.
+The stale pre-existing status was `0x0a884abc`. Artifacts are under
+`build/out/mt6261/hardware/stage-boundary-7-20261224-010557/`.
+
+**Next bounded test:** after manually returning to battery-installed
+BootROM, run `python3 tools/mt6261/lavos_boot.py diagnose 8`. It computes
+the destination CRC and turns on the LED after the check passes. Report
+whether the LED turns on and the approximate wait.
