@@ -744,21 +744,23 @@ LED-on state therefore indicates kernel raw entry passed the boot-ABI/ATAG
 checks; a jump response or loss of BROM alone remains insufficient.
 
 The repository-required `bc 1.08.2` was installed by the owner after the
-environment check found it missing. `make mt6261-audit JOBS=4` then applied
-all six tracked patches and passed the ARMv5TE/platform audit. Host results:
+environment check found it missing. `make mt6261-audit JOBS=4` applied all
+seven tracked patches and passed the ARMv5TE/platform audit. Host results:
 
 | Artifact | Size | SHA-256 |
 |---|---:|---|
-| MT6261 `vmlinux` text | 743,980 B | — |
-| Raw Linux Image | 816,288 B | `06be177953bd6e63c776d1686716bb6789b05ee03e81d7be22f40cdc9800a822` |
-| Staging package | 816,304 B | `86dc0d08534086856fcdb4dabfe8a3584cb2cba33b1bf55707387b63101889e3` |
+| MT6261 `vmlinux` text | 744,024 B | — |
+| Raw Linux Image | 816,288 B | `c7d43ac5dd332815380fe1e110570e257be8a3b0434d799b21c79b53fea34914` |
+| Staging package | 816,304 B | `30cba143d6b6901a7478c71870e6f15886210391435c0f6c6b0be2c9fc07ef8e` |
 | Normal SYSRAM stage | 556 B | `2efb47bbc62f2abb96b8b22c9c7908c0f77d4d947cd2cfafd5911c1394abe9f3` |
 
-The kernel text grew by 16 bytes; Image size and linked `start_kernel`
-address are unchanged. Audit found the named
-`mt6261_kernel_entry_led_checkpoint` symbol, and the ARM instruction and
-ELF checks passed. These are host build results only; the marker has not
-The host utility pins these new Image/package hashes.
+The kernel text grew by 44 bytes for patch 0007; Image size and linked
+`start_kernel` address are unchanged. Audit found the raw-entry and
+`mt6261_start_kernel_led_checkpoint` symbols, and ARM instruction and ELF
+checks passed. Disassembly shows `start_kernel()` calls the second marker
+before processor setup; it writes the LED OFF value to `0xa0700c80`. The
+host utility pins these new Image/package hashes. This marker is built and
+audited but has not yet been observed on hardware.
 
 ### First Linux raw-entry marker observed
 
@@ -776,7 +778,9 @@ initialization continue after this marker. No automatic BROM reconnect was
 attempted and no flash write occurred. Artifacts remain under
 `build/out/mt6261/hardware/linux-ram-20261224-012310/`.
 
-The remaining early-kernel checkpoint is `start_kernel()`. The existing
+The remaining early-kernel checkpoint is `start_kernel()`. The current
+Image has a second marker for this boundary: after the normal stage clears
+the LED and raw kernel entry turns it on, `start_kernel()` turns it off.
+Seeing that on-then-off sequence is the next hardware check. The existing
 trace writes the C checkpoint to PSRAM, but has not been recovered from a
-running image. An explicit second visual marker is needed to distinguish
-raw entry from the first C checkpoint before the intentional IRQ-gate stop.
+running image.

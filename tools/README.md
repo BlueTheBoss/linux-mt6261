@@ -108,7 +108,8 @@ independent observable indication does. See [RAM boot architecture](../docs/BOOT
 and [hardware log](../docs/HARDWARE_BRINGUP_LOG.md).
 
 The current audited Image includes a keypad-LED marker after Linux validates
-its raw-entry registers and ATAG terminator. Stage 0 clears the LED before
-branching. If the LED turns on after `boot`, that is evidence of raw Linux
-entry and accepted ABI/ATAGs; it does not establish `start_kernel()`. The
-kernel still intentionally halts during platform IRQ initialization.
+its raw-entry registers and ATAG terminator, then turns the LED off at
+`start_kernel()`. Stage 0 clears the LED before branching. The on-then-off
+sequence indicates raw entry followed by the first C kernel entry. The
+second indication has passed host audit but still needs hardware validation.
+The kernel later intentionally halts during platform IRQ initialization.

@@ -152,16 +152,17 @@ sequence attributed to `fernly/main.c` (`PMIC_CTRL10=0x8000`,
 `PMIC_CTRL9=0x0002`). That is a historical reference, not a validated
 instruction for this board/session or a safe sequence to transplant.
 
-The earliest confirmed execution boundary remains the returning native RAM
-marker in the legacy custom DA. It wrote and returned to the DA command loop.
-No fresh stage status, raw Linux entry record, or `start_kernel()` trace has
-been read. The previously attempted non-returning Linux handoffs therefore
-remain unclassified: bad entry state, missing initialization, reset, early
-exception, USB loss and destroyed/lost trace are all still possible. Do not
-use a changed USB device number, a blank display, a timeout, or a lost DA
-protocol as proof of Linux execution or of reset.
+The earliest confirmed boundary has advanced beyond the returning custom-DA
+marker. With the battery installed, the owner observed the keypad LED turn
+on about five seconds after the normal RAM-stage jump and remain on. The
+stage clears this LED immediately before branching; the Linux head turns it
+on only after validating the entry registers and bounded ATAG list. This
+independently confirms raw Linux entry and accepted ABI/ATAGs. It does not
+confirm `start_kernel()` or explain the earlier uninstrumented handoffs.
+USB loss, blank display, timeout, or lost DA protocol still cannot alone
+prove execution or reset.
 
-## Phase 3.6 handoff instrumentation (host prepared; hardware pending)
+## Phase 3.6 handoff instrumentation (raw entry observed; C marker pending)
 
 Source audit of pinned legacy `mtk_dump.c` at submodule commit
 `630d5e3652751ba615e855f7d25c2177e86890c7` resolves the warning text. In
@@ -211,19 +212,23 @@ completed the kernel copy after about eight seconds, and boundary 8 passed
 the destination CRC after about eight seconds in owner-timed runs. These
 are approximate single-run observations. Boundary 9 reached final handoff
 preparation and ATAG construction, parking immediately before the branch.
-Linux entry remains unverified. The existing trace at `0x3000` has not been
-read after prior non-returning handoffs. Patch 0006 adds a raw-entry marker
-after the kernel validates `r0`–`r2` and the ATAG terminator; the normal
-SYSRAM stage clears the LED just before branching. The owner observed LED-on
-about five seconds after the new normal-stage jump, and it stayed on. This
-confirms raw Linux entry and accepted ABI/ATAGs. It does not confirm
-`start_kernel()`: processor lookup and initialization follow the marker.
-The next observability step is a C-entry marker, separate from raw entry.
+The existing trace at `0x3000` has not been read after prior non-returning
+handoffs. Patch 0006 adds a raw-entry marker after the kernel validates
+`r0`–`r2` and the ATAG terminator; the normal SYSRAM stage clears the LED
+just before branching. The owner observed LED-on about five seconds after
+the new normal-stage jump, and it stayed on. This confirms raw Linux entry
+and accepted ABI/ATAGs. It does not confirm `start_kernel()`: processor
+lookup and initialization follow the marker. Patch 0007 adds a second
+marker at the first C checkpoint: `start_kernel()` writes LED OFF before
+processor setup. Its symbol and generated instructions passed host audit;
+hardware confirmation is pending. Expected evidence is LED on at raw entry,
+then off at `start_kernel()`.
 The loader retains the 13-million-bit-step CRC workload
 (two passes over 816,288 Image bytes); no runtime cost has been measured and
 CRC was not removed. Static review finds a word-aligned stage entry, SVC
 mode setup with IRQ/FIQ masked, an eight-byte-aligned stack at `0x7000b000`,
 read-only cache/remap checks, bounded package checks, a non-overlapping copy
 to the `0x8000` kernel destination, CRC validation, and ATAGs at `0x2000`.
-The BROM entry mode/register state and Linux ABI acceptance remain unverified
-on hardware.
+The BROM entry mode/register state before the stage remains unverified on
+hardware. Raw Linux ABI and ATAG acceptance are now supported by the observed
+entry LED marker; execution through `start_kernel()` remains pending.

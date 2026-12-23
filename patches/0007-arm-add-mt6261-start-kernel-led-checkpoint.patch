@@ -1,0 +1,27 @@
+--- a/init/main.c
++++ b/init/main.c
+@@ -500,6 +500,14 @@
+ 	vmalloc_init();
+ }
+ 
++#ifdef CONFIG_ARCH_MT6261
++static noinline void mt6261_start_kernel_led_checkpoint(void)
++{
++	/* Distinguish start_kernel() from the raw-entry LED marker. */
++	*(volatile unsigned short *)0xa0700c80 = 0;
++}
++#endif
++
+ asmlinkage __visible void __init start_kernel(void)
+ {
+ 	char *command_line;
+@@ -509,6 +517,9 @@
+ 	*(volatile unsigned int *)(MT6261_TRACE + MT6261_TRACE_STAGE_OFF) =
+ 		MT6261_STAGE_START;
+ #endif
++#ifdef CONFIG_ARCH_MT6261
++	mt6261_start_kernel_led_checkpoint();
++#endif
+ 
+ 	/*
+ 	 * Need to run as early as possible, to initialize the
