@@ -122,7 +122,21 @@ with Phase 4C.
 `make mt6261-audit JOBS=4` passed. The Image is 824,480 bytes and the
 package is 824,496 bytes. Their digests are pinned in `lavos_boot.py`.
 ELF text/data/BSS are 748,964/65,572/44,604 bytes. The 556-byte handoff
-stage has the same digest as Phase 4C. Hardware validation is pending.
+stage has the same digest as Phase 4C.
+
+In session `build/out/mt6261/hardware/linux-ram-20261224-021826/`, the
+package staged to RAM and its readback both match the Phase 4D SHA-256
+`a55b2a6b431aef08f34f95cc65495b412ca21b112aa01a46c6a5facc797d6ebb`.
+The stage readback also matches. The jump returned status 0. The owner
+reported the same white screen and lit keypad as in Phase 4C. The keypad
+marker is set before LCD setup, so Phase 4D confirms no later boundary
+independently. Panel ID, completion of the black fill, and visible pixel
+transfer remain unverified.
+
+Phase 4 pauses after three distinct unsuccessful runs (4B, 4C, 4D).
+The next diagnostic needs independent markers for panel detection and
+fill completion, plus a way to report the selected panel ID. This would
+distinguish early setup failure from completed writes with no panel response.
 
 This log records observations made on a physical MT6261 target. Host-only
 build and static audit results belong in
