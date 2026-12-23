@@ -639,3 +639,27 @@ BootROM, run `python3 tools/mt6261/lavos_boot.py diagnose 4`. It proceeds
 through C entry and both remap/cache checks before turning on the LED.
 Report whether it turns on; do not proceed to boundary 5 until that is
 observed.
+
+### Boundaries 4 and 5 — loader checks and package header observed
+
+The owner ran `diagnose 4` and reported it worked. The 168-byte stage and
+initial/final register readbacks verified; the selected C path then read
+`EMI_REMAP` and `CACHE_CON`, passed both programmed-state checks and reached
+its LED checkpoint. The jump protocol response was `0x0000`; stale
+pre-existing status was `0x0a084b3c`. Session artifacts:
+`build/out/mt6261/hardware/stage-boundary-4-20261224-010249/`.
+
+The owner then ran `diagnose 5`. The 816,304-byte staging package, including
+its header and Image, was transferred and read back byte-for-byte; the
+280-byte stage also matched. The stage reached the package-header/bounds
+checkpoint and the owner reports the LED is currently on. Jump response was
+`0x0000`; pre-existing status `0x0e884a3c` was treated as stale. This
+confirms execution through header validation, not CRC or kernel entry.
+Session artifacts:
+`build/out/mt6261/hardware/stage-boundary-5-20261224-010312/`.
+
+**Next bounded test:** after manually returning to battery-installed
+BootROM, run `python3 tools/mt6261/lavos_boot.py diagnose 6`. It verifies
+the source CRC before turning on the LED. Allow time for this full-image
+pass and report the LED state and approximate wait; do not infer failure
+solely from delay.
