@@ -106,3 +106,69 @@ Linux package transport, stage execution, kernel entry or `start_kernel()`.
 The next required evidence is a documented, reversible RAM bootstrap path
 that establishes the stage preconditions and permits bounded PSRAM
 readback. Do not change stage logic to bypass these preconditions.
+
+## Session 2 — PSRAM samples, package transfer and inconclusive handoff
+
+**Date:** 2026-12-23
+**Target:** BootROM reports `6261:8000`, SW `CB01:0001`
+**Persistent writes:** none
+
+### Bounded PSRAM tests
+
+The register sequence was performed within a single `mtk_dump` connection:
+write `CACHE_CON=0x010c`, issue the legacy 32-bit cache invalidation at
+`0xA0530004`, then write `EMI_REMAP=3`. Same-session reads returned
+`CACHE_CON=0x010c` and `EMI_REMAP=3`. Splitting this sequence across host
+connections did not preserve the cache-off state; a fresh connection read
+`CACHE_CON=0x010d`. All tests below therefore kept setup, operation and
+restoration in one command session.
+
+Three existing legacy probe locations (`0x00100000`, `0x00200000`,
+`0x00300000`) each accepted a distinct 32-bit pattern and read back the
+exact pattern. Each original word was restored and verified. The planned
+kernel destination (`0x00008000` through `0x000cf49f`) and staging package
+range (`0x00200000` through `0x002c74af`) each passed reversible four-byte
+tests at their start, midpoint and final word. All six patterns read back;
+all six snapshots were restored byte-for-byte. The session restored and
+verified the original controls, `EMI_REMAP=0` and `CACHE_CON=0x010d`.
+
+These are point probes, not an exhaustive destructive or non-destructive
+test of every byte. Existing legacy notes report a previous 4 MiB probe on
+the Lava A3, but this session did not repeat a full-range test.
+
+### Full RAM package and stage transfer
+
+The 816,304-byte package was transferred to the checked staging range at
+`0x00200000` and read back in full through BootROM. Host and device
+readback SHA-256 both equal
+`363bce59493550710a50d40ae91c1a0b970d0bc46fdad12f02aff58f133028c1`.
+The separate 488-byte stage readback at `0x70008800` matched the host
+artifact SHA-256 `84334fd4601763c1afa00605ae35bb73c4170b59b85534fbd39cd749cca58ce3`.
+Both transfers were RAM-only.
+
+The legacy custom DA was separately verified with a 24-byte ARM function
+that wrote marker `0x4c415650` to a snapshotted SYSRAM word, returned to
+the DA command loop, and allowed the host to read the marker. The original
+word was restored and verified. This confirms execution and readback for
+the legacy custom DA path; it does not verify the Linux stage.
+
+### Linux jump attempts and last evidence
+
+Two RAM-only Linux stage jumps were attempted, first through BROM
+`jump_da` and then through the documented custom DA. The first attempt was
+followed by a successful BROM read request, but the status word did not
+contain a defined stage code. After the second attempt, both the BROM
+handshake and direct custom DA read returned protocol errors. The target
+was then reset back into BootROM. The user reported the display remained
+blank after the first attempt.
+
+After reset, BootROM version access worked. A read of the reserved 28-byte
+trace at `0x00003000` did not contain the trace magic `0x4c415654`; the
+SYSRAM status word also did not contain a defined stage status. The reset
+may have erased volatile evidence. Neither observation proves that the
+stage ran or that it did not run.
+
+**Last confirmed checkpoint:** exact RAM package and stage readback before
+the jump. No valid stage checkpoint, raw kernel entry checkpoint, or
+`start_kernel()` checkpoint has been read. No kernel boot is claimed.
+The handoff execution and checkpoint recovery path remain unresolved.
