@@ -28,3 +28,11 @@ changes. Build requires a C compiler and libusb development files. The
 legacy source remains unchanged in its pinned submodule. See
 [hardware log Session 3](../docs/HARDWARE_BRINGUP_LOG.md#session-3--batteryless-operation-and-handoff-observability)
 for the measured limits and interpretation.
+
+`tools/mt6261/standalone_probe.S` is a separate 20-byte ARMv5TE probe for
+execution-boundary testing. It writes the documented 16-bit keypad LED ON
+value at `PMU_KPLED_CON0` and loops in SYSRAM. It does not initialize the
+PMU, alter watchdog state, depend on USB after entry, or touch flash. The
+probe has been cross-compiled and disassembled but has not been sent to the
+device. A run requires the owner to observe the LED and coordinate recovery;
+the probe does not return to the DA.

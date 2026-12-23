@@ -262,3 +262,38 @@ controlled characterization of the owner-reported BootROM cycling. Do not
 infer reset from USB enumeration. Do not alter PMU or watchdog behavior
 without a source-backed, bounded plan and explicit reversible validation.
 The stock firmware and persistent flash remain untouched.
+
+## Phase 3.2 preparation — standalone execution probe
+
+**Date:** 2026-12-23
+**Physical execution:** not performed
+**Persistent writes:** none
+
+The pinned legacy `docs/HARDWARE_NOTES.md:159–168` reports that the RAM
+BareOS image boots from SYSRAM at `0x70008800` and provides USB diagnostics.
+It does not state that the battery was absent for those runs, so this is
+evidence of standalone RAM execution on the board but not evidence under the
+current batteryless operating condition. The successful Linux marker
+experiment differs because its 24-byte function returned to the custom DA
+command loop. The custom DA keeps USB command handling alive; the kernel
+handoff does not return. The failed Linux trials also include stage checks,
+PSRAM copy, ATAG construction and a kernel branch, so they do not isolate
+whether any instruction at the final transfer destination executed.
+
+To isolate that boundary, added `tools/mt6261/standalone_probe.S`. It is
+linked for SYSRAM at `0x70008800`, writes `3` with a 16-bit store to the
+documented `PMU_KPLED_CON0` (`0xA0700C80`) and loops without USB, stack,
+PMU initialization or watchdog access. Legacy `firmware/main.c:3718` uses
+the same documented ON value; the register is defined as `REG16` in
+`firmware/hal/mt6261.h:153`. The image is 20 bytes, SHA-256
+`73593dc242a473d592b794ce5a38d34d59583c0d65be59d160f7af14c4dbaace`.
+Host disassembly confirms ARM instructions and the literal register address.
+The binary remains under ignored `build/out/`.
+
+This probe has not been transferred or run. Its visible indication can
+confirm execution without relying on USB readback; absence of LED light
+would remain ambiguous because the LED/power path may fail independently.
+The probe does not return to the DA, and recovery/readback may require a
+coordinated reset. Do not send it until the owner is ready to observe the
+device and coordinate recovery. The test is RAM-only and does not change
+the stock firmware or persistent flash.
