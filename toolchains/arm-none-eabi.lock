@@ -1,0 +1,9 @@
+target=arm-none-eabi
+gcc_version=16.2.0
+gcc_package=arm-none-eabi-gcc-16.2.0-1-x86_64.pkg.tar.zst
+gcc_package_sha256=b3fca2319f030bafe17873b4cbcaef3d643043a99f18317cc2793bcaf563b702
+binutils_version=2.47
+binutils_reported_version=2.47.20260726
+binutils_package=arm-none-eabi-binutils-2.47-1-x86_64.pkg.tar.zst
+binutils_package_sha256=b494d4e01cc35c4bcef8522c28d32a9b086460f1037eaaa7a046f2c378d0d7d1
+required_multilib=arm/v5te/softfp

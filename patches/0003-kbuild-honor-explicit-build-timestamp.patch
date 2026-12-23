@@ -1,0 +1,32 @@
+diff --git a/scripts/mkcompile_h b/scripts/mkcompile_h
+index 6fdc97ef..f04544dc 100755
+--- a/scripts/mkcompile_h
++++ b/scripts/mkcompile_h
+@@ -82,16 +82,22 @@ UTS_TRUNCATE="cut -b -$UTS_LEN"
+ # Only replace the real compile.h if the new one is different,
+ # in order to preserve the timestamp and avoid unnecessary
+ # recompilations.
+-# We don't consider the file changed if only the date/time changed.
++# Ignore a timestamp change only when the build chose the current time.
+ # A kernel config change will increase the generation number, thus
+ # causing compile.h to be updated (including date/time) due to the
+ # changed comment in the
+ # first line.
+ 
+-if [ -r $TARGET ] && \
+-      grep -v 'UTS_VERSION' $TARGET > .tmpver.1 && \
+-      grep -v 'UTS_VERSION' .tmpcompile > .tmpver.2 && \
+-      cmp -s .tmpver.1 .tmpver.2; then
++same=no
++if [ -n "$KBUILD_BUILD_TIMESTAMP" ]; then
++   cmp -s "$TARGET" .tmpcompile && same=yes
++elif [ -r "$TARGET" ]; then
++   grep -v 'UTS_VERSION' "$TARGET" > .tmpver.1 &&
++      grep -v 'UTS_VERSION' .tmpcompile > .tmpver.2 &&
++      cmp -s .tmpver.1 .tmpver.2 && same=yes
++fi
++
++if [ "$same" = yes ]; then
+    rm -f .tmpcompile
+ else
+    vecho "  UPD     $TARGET"

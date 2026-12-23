@@ -1,45 +1,63 @@
-# Helpers for building an external Linux kernel source tree for this project.
-# The kernel sources are not vendored here.
-
 ARCH ?= arm
-CROSS_COMPILE ?= arm-linux-gnueabi-
-BUILD_DIR ?= $(CURDIR)/build
+CONFIG ?= configs/at91x40_minimal_defconfig
+CROSS_COMPILE ?= arm-none-eabi-
+JOBS ?= 4
 KERNEL_SRC ?= $(CURDIR)/build/linux-3.18.140
-KERNEL_BASELINE ?= 3.18.140
-JOBS ?= 1
+PREPARED_SRC ?= $(CURDIR)/build/prepared/linux-3.18.140
+BUILD_DIR ?= $(CURDIR)/build/out/at91x40-reference
 
-ifeq ($(strip $(KERNEL_SRC)),)
-KERNEL_MAKE = @echo "Set KERNEL_SRC to a Linux source tree (for example, make KERNEL_SRC=../linux menuconfig)"; exit 2
-else
-KERNEL_MAKE = $(MAKE) -C "$(KERNEL_SRC)" O="$(abspath $(BUILD_DIR))" ARCH="$(ARCH)" CROSS_COMPILE="$(CROSS_COMPILE)"
-endif
+KBUILD_ENV = env LC_ALL=C TZ=UTC KBUILD_BUILD_USER=builder \
+	KBUILD_BUILD_HOST=mt6261-build \
+	KBUILD_BUILD_TIMESTAMP='2026-12-23 00:00:00 UTC' \
+	KBUILD_BUILD_VERSION=1 KCONFIG_NOTIMESTAMP=1
+KERNEL_MAKE = $(KBUILD_ENV) HOSTCC=gcc HOSTCXX=g++ $(MAKE) -C "$(PREPARED_SRC)" \
+	O="$(abspath $(BUILD_DIR))" ARCH="$(ARCH)" \
+	CROSS_COMPILE="$(CROSS_COMPILE)"
 
-.PHONY: help check-env menuconfig build clean
+.PHONY: help kernel-source check-env prepare-kernel reference-config \
+	menuconfig build size-report clean
 
 help:
-	@echo "Linux MT6261 NOMMU build helpers"
-	@echo "  make check-env KERNEL_SRC=/path/to/linux"
-	@echo "  make menuconfig KERNEL_SRC=/path/to/linux"
-	@echo "  make build KERNEL_SRC=/path/to/linux [JOBS=4]"
-	@echo "  make clean KERNEL_SRC=/path/to/linux"
-	@echo "Variables: ARCH=$(ARCH) CROSS_COMPILE=$(CROSS_COMPILE) BUILD_DIR=$(BUILD_DIR)"
+	@echo "Pinned Linux 3.18.140 AT91X40 NOMMU reference build"
+	@echo "  make kernel-source     fetch/check the pinned upstream source"
+	@echo "  make check-env         validate source, checksum, tools, config and patches"
+	@echo "  make reference-config  reset output config to the tracked AT91X40 reference"
+	@echo "  make menuconfig        edit the ignored output config for export"
+	@echo "  make build             build the generic ARM7TDMI/NOMMU zImage"
+	@echo "  make size-report       build and report ELF/Image/zImage sizes"
+	@echo "  make clean             clean only the output directory"
+	@echo "Variables: ARCH=$(ARCH) CROSS_COMPILE=$(CROSS_COMPILE) JOBS=$(JOBS)"
 
-check-env:
-	@test -n "$(KERNEL_SRC)" || { echo "KERNEL_SRC must point to a Linux source tree"; exit 2; }
-	@test -f "$(KERNEL_SRC)/Makefile" || { echo "No kernel Makefile found under $(KERNEL_SRC)"; exit 2; }
-	@version=$$($(MAKE) -s -C "$(KERNEL_SRC)" kernelversion); \
-	 test "$$version" = "$(KERNEL_BASELINE)" || { echo "Expected Linux $(KERNEL_BASELINE), found $$version"; exit 2; }
-	@command -v "$(CROSS_COMPILE)gcc" >/dev/null || { echo "Compiler not found: $(CROSS_COMPILE)gcc"; exit 2; }
-	@echo "Kernel version: $(KERNEL_BASELINE)"
-	@echo "Kernel source: $(KERNEL_SRC)"
-	@echo "Compiler: $$(command -v $(CROSS_COMPILE)gcc)"
-	@echo "Build output: $(abspath $(BUILD_DIR))"
+kernel-source:
+	@KERNEL_SRC="$(KERNEL_SRC)" ./scripts/fetch-kernel.sh
 
-menuconfig:
-	$(KERNEL_MAKE) menuconfig
+check-env: kernel-source
+	@test "$(ARCH)" = arm || { echo "Expected ARCH=arm"; exit 2; }
+	@test -r "$(CONFIG)" || { echo "Missing CONFIG=$(CONFIG)"; exit 2; }
+	@case "$(JOBS)" in ''|*[!0-9]*) echo "JOBS must be a positive integer"; exit 2 ;; esac
+	@test "$(JOBS)" -gt 0 || { echo "JOBS must be a positive integer"; exit 2; }
+	@KERNEL_SRC="$(KERNEL_SRC)" CROSS_COMPILE="$(CROSS_COMPILE)" \
+		./scripts/check-env.sh
 
-build:
-	$(KERNEL_MAKE) -j$(JOBS)
+prepare-kernel: check-env
+	@KERNEL_SRC="$(KERNEL_SRC)" PREPARED_SRC="$(PREPARED_SRC)" \
+		./scripts/prepare-kernel-source.py
+
+reference-config: prepare-kernel
+	@mkdir -p "$(BUILD_DIR)"
+	@cp "$(CONFIG)" "$(BUILD_DIR)/.config"
+	$(KERNEL_MAKE) olddefconfig
+
+menuconfig: prepare-kernel
+	@mkdir -p "$(BUILD_DIR)"
+	@if [ ! -f "$(BUILD_DIR)/.config" ]; then cp "$(CONFIG)" "$(BUILD_DIR)/.config"; fi
+	$(KERNEL_MAKE) olddefconfig menuconfig
+
+build: reference-config
+	$(KERNEL_MAKE) -j$(JOBS) zImage
+
+size-report: build
+	@CROSS_COMPILE="$(CROSS_COMPILE)" ./tools/kernel_size_report.py "$(BUILD_DIR)"
 
 clean:
-	$(KERNEL_MAKE) clean
+	@if [ -d "$(PREPARED_SRC)" ]; then $(KERNEL_MAKE) clean; else echo "No prepared source to clean"; fi
