@@ -118,8 +118,7 @@ initialization.
 
 ## Phase 4 LCD solid-colour test
 
-The current `mt6261_minimal_defconfig` selects
-`CONFIG_MT6261_LCD_TEST_SOLID=y`. This diagnostic build initializes the
+The Phase 4A build selected `CONFIG_MT6261_LCD_TEST_SOLID=y`. It initializes the
 documented panel path at the existing IRQ gate, fills the 128x160 RGB565
 display white, then remains at that gate. It does not print simulated text
 or remove the IRQ stop. Run the normal audited RAM command after manually
@@ -133,10 +132,15 @@ Expected visual result is a white screen with the keypad LED still on. The
 LED is the independent init-in-progress fallback; it is not proof that LCD
 initialization succeeded. Report the screen and LED separately. This test
 has no persistent flash operation. Recovery requires a manual reset and
-BootROM re-entry. The next configuration revision will disable solid mode,
-register a `CON_BOOT | CON_PRINTBUFFER` printk console and show real buffered
-kernel messages. See [LCD early console](../docs/LCD_EARLY_CONSOLE.md).
-The tested Image SHA-256 is
+BootROM re-entry. The tracked configuration disables solid mode and the
+current image registers a `CON_BOOT | CON_PRINTBUFFER` printk console to show
+real buffered kernel messages. The Phase 4B host audit passed. Its Image
+SHA-256 is `b3d7ed89b6b641a8412b6034d754aa576793f3add5d38545b0a968f731633a51`
+and its staged package SHA-256 is
+`f7b7f7ace9fb39de9c6656c6f9d88e48a3b800e78e107aeb20ae71443faa0932`. After
+manually entering battery-installed BootROM, run the command above. Report the
+screen and LED separately. See
+[LCD early console](../docs/LCD_EARLY_CONSOLE.md). The Phase 4A Image SHA-256 was
 `39ad3efb2ef200961bc05dba3a04355e30b57c2c354576e308eed52e966487c8` and the
-package SHA-256 is
+package SHA-256 was
 `6d2310d9127ac72eb429fe1c4aef7b389035f706c8e81415a7aabe9ecce57c96`.

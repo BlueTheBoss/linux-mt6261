@@ -44,6 +44,37 @@ on. Do not infer Linux progress from the jump response. This remains a
 RAM-only test; no flash command is involved. Returning from the gate requires
 a manual reset and BootROM re-entry.
 
+The owner ran the command on the battery-installed device. RAM staging and
+readback passed, final cache/remap reads matched, and `jump_da` returned
+status 0. The owner observed a white screen and the keypad light illuminated.
+This is independent visual evidence that this Linux image initialized the
+panel and transferred the solid RGB565 fill. The keypad light is the
+intentional diagnostic marker; it is not an LCD status signal. The session
+artifacts are under
+`build/out/mt6261/hardware/linux-ram-20261224-020153/`. No flash write
+occurred. The kernel remained parked at the existing IRQ gate.
+
+### Phase 4B host build — real printk console
+
+After the Phase 4A result, `CONFIG_MT6261_LCD_TEST_SOLID` was disabled. The
+Phase 4B image passed `make mt6261-audit`; it initializes the LCD, clears it
+black, registers the native `CON_BOOT | CON_PRINTBUFFER` console and replays
+buffered kernel messages. Symbol `mt6261_lcd_console_init` is present in
+`System.map`. This is host evidence only; hardware console output is still
+unverified. The image is 824,544 bytes with SHA-256
+`b3d7ed89b6b641a8412b6034d754aa576793f3add5d38545b0a968f731633a51`; the
+staged package is 824,560 bytes with SHA-256
+`f7b7f7ace9fb39de9c6656c6f9d88e48a3b800e78e107aeb20ae71443faa0932`. ELF
+text/data/BSS are 749,344/65,632/44,604 bytes. Relative to the solid-test
+image, text increases by 484 bytes and data by 76 bytes. No framebuffer is
+allocated. The IRQ gate remains in place, and console registration occurs
+from the machine callback at that gate.
+
+Next physical observation required: RAM boot this exact Phase 4B image and
+report the screen contents and keypad LED state. Buffered kernel text on the
+LCD will verify printk output; a black/blank screen or LED indication must
+be recorded without inferring a later execution boundary.
+
 This log records observations made on a physical MT6261 target. Host-only
 build and static audit results belong in
 [MT6261 bring-up](MT6261_BRINGUP.md), not in the hardware result column.

@@ -135,9 +135,14 @@ measured on hardware.
 
 ## Validation record
 
-The first compile-time solid-colour variant is host-built and passed
-`make mt6261-audit`. It keeps the IRQ gate and uses the audited 556-byte
-RAM stage. The Image is 824,480 bytes, SHA-256
+The first compile-time solid-colour variant passed `make mt6261-audit` and
+was run on hardware with the battery installed. The owner observed a white
+screen and the keypad light. This verifies panel init and a visible solid
+RGB565 transfer through the Linux path. It does not establish console
+registration or execution beyond the existing IRQ gate. The session is
+`build/out/mt6261/hardware/linux-ram-20261224-020153/`.
+
+The Phase 4A Image was 824,480 bytes, SHA-256
 `39ad3efb2ef200961bc05dba3a04355e30b57c2c354576e308eed52e966487c8`;
 the staged package is 824,496 bytes, SHA-256
 `6d2310d9127ac72eb429fe1c4aef7b389035f706c8e81415a7aabe9ecce57c96`.
@@ -146,9 +151,17 @@ The build reports text 748,860 B, data 65,556 B, BSS 44,604 B, linked span
 BSS grew 864 B. The 6x10 font data and LCD code are built in; no framebuffer
 or line buffer was added. The boot tool pins the new artifact hashes.
 
-This host build does not establish panel initialization or output. The first
-hardware run must report the isolated white fill. Subsequent builds will
-disable the solid-only option, register the printk console and replay actual
-kernel messages. A visible Linux message is success for this phase; the
-later IRQ gate remains an intentional stop and does not establish a complete
-boot.
+The Phase 4B build disabled solid-only mode and passed `make mt6261-audit`.
+`mt6261_lcd_console_init` is present in `System.map`; `CONFIG_PRINTK=y` and
+`CONFIG_MT6261_LCD_TEST_SOLID` is unset. The Image is 824,544 bytes, SHA-256
+`b3d7ed89b6b641a8412b6034d754aa576793f3add5d38545b0a968f731633a51`; its
+staged package is 824,560 bytes, SHA-256
+`f7b7f7ace9fb39de9c6656c6f9d88e48a3b800e78e107aeb20ae71443faa0932`.
+ELF text/data/BSS are 749,344/65,632/44,604 bytes. The audit reports an
+868,100-byte linked RAM span and kernel resident end `0x000dbf04`. The console
+adds no framebuffer or line buffer. Host build and symbol checks do not prove
+that the console callback runs or that text is visible on the device.
+
+The next physical test uses the battery-installed RAM loader. Actual kernel
+messages visible on the LCD verify this phase's console objective; the
+intentional IRQ gate remains and does not establish a complete boot.
