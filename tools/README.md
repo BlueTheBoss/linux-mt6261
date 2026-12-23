@@ -57,3 +57,24 @@ without sending traffic. This utility contains no flash, erase, backup,
 restore, or update command. It requires the legacy `mtk_dump` executable and,
 for `hold`, the locally built `mtk_dump_hold`; it does not install
 dependencies. See [the battery RAM runbook](../docs/BATTERY_RAM_VALIDATION.md).
+
+For the first kernel attempt, `tools/mt6261/lavos_boot.py` reuses the pinned
+legacy `mtk_dump` transport and the audited Image, package and stage. The
+owner enters battery-installed BootROM manually, then runs:
+
+```sh
+python3 tools/mt6261/lavos_boot.py status
+python3 tools/mt6261/lavos_boot.py boot
+```
+
+`boot` validates pinned artifact lengths/hashes and package CRC, performs the
+documented cache-off/invalidate/PSRAM-remap sequence, transfers the existing
+package and SYSRAM stage, verifies register and full RAM readback, clears the
+stage status, reapplies controls in the same connection as the stage jump,
+then makes one bounded best-effort read of stage status and kernel trace.
+Host logs and collected bytes go under ignored `build/out/mt6261/hardware/`.
+No NOR/flash command is exposed. Readback may be unavailable after a
+successful jump because the raw kernel does not yet provide USB. Tool exit
+or USB enumeration is not boot evidence; only valid stage/kernel trace
+bytes count. See [RAM boot architecture](../docs/BOOT_ARCHITECTURE.md) and
+[hardware log](../docs/HARDWARE_BRINGUP_LOG.md).

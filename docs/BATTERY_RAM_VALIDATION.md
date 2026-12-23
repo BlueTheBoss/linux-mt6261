@@ -98,3 +98,31 @@ for ending the test.
   behavior has not been established for this standalone probe.
 - Do not proceed to Linux or persistent installation based only on this
   probe. See [persistent installation readiness](PERSISTENT_INSTALLATION_READINESS.md).
+
+## One-command Linux RAM attempt
+
+For the battery-assisted Linux test, the owner still performs the precisely
+timed BootROM entry. After BootROM is visible, run from the repository root:
+
+```sh
+python3 tools/mt6261/lavos_boot.py status
+python3 tools/mt6261/lavos_boot.py boot
+```
+
+`boot` validates the already audited Image/package/stage hashes and package
+CRC, sets the previously used cache/remap controls, sends the package and
+stage, reads back both complete RAM ranges plus the controls, then clears
+the stage status, reapplies cache/remap in the same BootROM command session
+as the stage jump, and makes one bounded checkpoint read attempt. It writes
+host logs and any readbacks under ignored `build/out/mt6261/hardware/`.
+Expect several minutes for transfer/readback. Keep the battery installed.
+Do not interrupt the host command once it starts. No flash command exists in
+this utility.
+
+The status command only sees USB VID/PID and cannot confirm that BootROM
+protocol commands will work. The boot command fails before handoff if an
+artifact, transfer or RAM readback check fails. After a jump, unavailable
+checkpoint readback is recorded as unavailable; it is not interpreted as a
+boot failure or success. Only fresh stage status or valid kernel trace bytes
+establish those checkpoints. Do not manually reset after a jump until the
+tool finishes its one checkpoint collection attempt.

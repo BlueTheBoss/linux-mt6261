@@ -461,3 +461,21 @@ measurement. This is a substantial improvement over the approximately
 22-second batteryless interval. Longer-duration stability, the exact reset
 mechanism in batteryless mode and independent CPU-state evidence beyond the
 LED indication remain open. No flash writes or Linux rebuild occurred.
+
+### Phase 3.5 host workflow prepared
+
+No Linux handoff has been attempted in this phase yet. Added
+`tools/mt6261/lavos_boot.py` as a separate RAM-only companion to the
+standalone probe controller. It pins the existing artifact hashes, checks
+the package structure/CRC, runs the previously hardware-used cache/remap
+sequence, transfers and fully reads back the existing package and SYSRAM
+stage, clears the stale stage status, reapplies controls in the same
+connection as the stage jump, and attempts one bounded status/trace
+collection. It does not rebuild the kernel or expose any flash command.
+
+The user performs BootROM entry manually with the battery installed, then
+uses one `boot` command; session logs and raw checkpoint reads are kept under
+ignored `build/out/mt6261/hardware/`. This host workflow is documented in
+`tools/README.md` and `docs/BATTERY_RAM_VALIDATION.md`. No hardware command
+was run as part of preparing this tool. The next result must separately
+classify stage status, kernel trace checkpoints and readback availability.
