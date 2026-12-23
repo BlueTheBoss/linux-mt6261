@@ -108,6 +108,22 @@ reported a white screen and a lit keypad. The keypad marks entry to LCD
 initialization. Visible pixel transfer and IRQ-gate completion remain
 unverified. No persistent flash operation occurred.
 
+### Phase 4D — retain the panel-ID read selector
+
+The Linux panel-ID routine selected read mode, then called a helper that
+cleared the selector before fetching the ID bytes. The pinned legacy
+`firmware/hal/lcd.c:18-32,172-195` uses pacing alone during those reads.
+Patch 0008 now follows that ordering with bounded waits and restores write
+mode on completion or timeout. An incorrect ID could select the wrong
+initialization sequence. The physical panel ID and the cause of the white
+screen are still unverified. The black fill is retained for comparison
+with Phase 4C.
+
+`make mt6261-audit JOBS=4` passed. The Image is 824,480 bytes and the
+package is 824,496 bytes. Their digests are pinned in `lavos_boot.py`.
+ELF text/data/BSS are 748,964/65,572/44,604 bytes. The 556-byte handoff
+stage has the same digest as Phase 4C. Hardware validation is pending.
+
 This log records observations made on a physical MT6261 target. Host-only
 build and static audit results belong in
 [MT6261 bring-up](MT6261_BRINGUP.md), not in the hardware result column.

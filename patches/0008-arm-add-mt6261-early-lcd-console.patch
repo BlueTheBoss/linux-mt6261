@@ -43,7 +43,7 @@
  	 * IRQs. No CIRQ/GPT driver or unverified access is needed to get here.
 --- /dev/null
 +++ b/arch/arm/mach-mt6261/lcd_console.c
-@@ -0,0 +1,321 @@
+@@ -0,0 +1,332 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +#include <linux/console.h>
 +#include <linux/init.h>
@@ -136,22 +136,33 @@
 +	u8 hi, lo;
 +	u32 cs = SIF_CS;
 +
++	if (!sif_wait())
++		return false;
 +	SIF_CS = cs & ~(1U << 24);
 +	SIF_RDCTL &= ~1U;
-+	if (!sif_cmd(0x04))
-+		return false;
++	SIF_CMD = 0x04;
++	if (!sif_wait())
++		goto timeout;
 +	SIF_CS = (SIF_CS & ~7U) | 1U;
 +	(void)R16(LCD + 0xf90);
-+	if (!sif_wait())
-+		return false;
++	/* Keep the read selector active while pacing the data reads. */
++	if (!lcd_delay_ticks(sif_ticks) || !lcd_delay_ticks(sif_ticks))
++		goto timeout;
 +	hi = SIF_DATA;
-+	if (!sif_wait())
-+		return false;
++	if (!lcd_delay_ticks(sif_ticks))
++		goto timeout;
 +	lo = SIF_DATA;
++	if (!lcd_delay_ticks(sif_ticks))
++		goto timeout;
 +	SIF_RDCTL |= 1U;
-+	SIF_CS |= 1U << 24;
++	SIF_CS = (SIF_CS & ~7U) | (1U << 24);
 +	*id = ((u16)hi << 8) | lo;
 +	return true;
++
++timeout:
++	SIF_RDCTL |= 1U;
++	SIF_CS = (SIF_CS & ~7U) | (1U << 24);
++	return false;
 +}
 +
 +struct lcd_seq { u8 cmd, count, data[16]; };

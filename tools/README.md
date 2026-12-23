@@ -118,16 +118,17 @@ initialization.
 
 ## Phase 4 LCD tests
 
-The Phase 4A build selected `CONFIG_MT6261_LCD_TEST_SOLID=y`, initialized the
-documented panel path and filled the 128x160 RGB565 display white. The Phase
+The Phase 4A build selected `CONFIG_MT6261_LCD_TEST_SOLID=y` and attempted a
+white fill on the 128x160 RGB565 display. The Phase
 4B printk-console build staged successfully, but the owner observed a white
 screen without visible text. The current tracked config selects a solid
 black-fill diagnostic to test pixel transfer after display-on independently
-of console registration. It does not print simulated text or remove the IRQ
-stop. Its Image SHA-256 is
-`15f194ec507616c63fba7505af366c6de013bb3eab187a4048f11694d2118517`; the
+of console registration. Phase 4C stayed white. Phase 4D repeats the fill
+with corrected panel-ID read timing and read-selector handling. The
+diagnostic parks at the IRQ gate. The Phase 4D Image SHA-256 is
+`c1bc2fa1358a5ab3efbf1e8e3425227964b14703a8c6a9196fe6c1e38e608aa4`. The
 staged package SHA-256 is
-`1eecc72b112440514f7b3b26b7f1b5b228a07a53316337a1cf822b7a054dd0f0`. Run the
+`a55b2a6b431aef08f34f95cc65495b412ca21b112aa01a46c6a5facc797d6ebb`. Run the
 RAM command after manually entering battery-installed BootROM:
 
 ```sh
