@@ -1,5 +1,10 @@
 # Technical handoff — 2026-12-23
 
+The Phase 1 audit is in [Hardware evidence](HARDWARE_EVIDENCE.md),
+[Legacy integration](LEGACY_INTEGRATION.md), [CPU compatibility](CPU_COMPATIBILITY.md)
+and [Memory feasibility](MEMORY_FEASIBILITY.md). The notes below capture
+the original handoff and its historical assumptions.
+
 ## Scope and provenance
 
 Reference: https://github.com/BlueTheBoss/re-mt6261 (master). Reviewed public README and MPU_RESEARCH.md on 2026-12-23; full checkout failed because the execution environment could not resolve GitHub. No source build or hardware test was performed. Commit hash not captured. All hardware results below are inherited reports, not independent verification. The owner has chosen a separate Linux project; the previous conversation proposed 2.6.33, with 2.6.12 as fallback, not a binding decision.

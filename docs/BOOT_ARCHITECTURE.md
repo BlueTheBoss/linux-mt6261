@@ -20,6 +20,16 @@ The legacy flash updater's staging and execution assumptions apply to running
 BareOS, not to a standalone SYSRAM loader. The existing RAM-only loader
 therefore cannot be credited with loading a complete Linux image.
 
+The legacy notes report a RAM probe that initially found the boot view at
+zero, then read and wrote probe words after remap. This supports PSRAM
+access on the reported board, with sparse coverage. See
+`docs/HARDWARE_NOTES.md:248–282,383–417`. The running flash firmware also
+has a 512 KiB USB staging buffer with bounded chunks
+(`firmware/main.c:1039,3097–3125`). That is larger than the compressed
+reference but smaller than the raw Image. Its receive logic is a design
+reference for a RAM loader. Its existing execution path serves the old
+firmware updater, and it depends on USB and PSRAM already being operational.
+
 ## Proposed handoff and gates
 
 1. Use the legacy RAM boot mechanism's bounded SYSRAM stage as a transport
@@ -36,7 +46,7 @@ therefore cannot be credited with loading a complete Linux image.
 4. For a raw Image, verify entry, load span, BSS and address overlap from the
    final MT6261 ELF. Use ARM SVC state, IRQ/FIQ masked, r0=0, r1 matching
    the machine descriptor and r2 pointing to validated ATAGs for the first
-   legacy-style boot. Docking base, accessible RAM and parameter placement
+   legacy-style boot. Load base, accessible RAM and parameter placement
    must agree with the final port. See Linux `Documentation/arm/Booting`,
    sections 1, 4 and 6, and `arch/arm/kernel/head-nommu.S:45–85`.
 5. Confirm instruction visibility and leave the agreed cache policy in place

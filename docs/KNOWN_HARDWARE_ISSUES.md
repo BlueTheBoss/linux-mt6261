@@ -7,7 +7,7 @@ The legacy report index and changelog are preserved through the gitlink
 | Issue | Legacy result | Linux gate |
 |---|---|---|
 | SYSRAM size | 52 KB label contradicts the 44 KiB range. Bootable link window is 10 KiB (MEM-1). | Use only the documented window for planning. Measure retained space separately. |
-| PSRAM state | Legacy remaps an existing memory bank. Initialization from BROM-only state, aliasing, bank end and warm-reset retention are unresolved (MEM-2). | Check volatile PSRAM from a bounded stage before declaring memory to Linux. |
+| PSRAM state | Legacy remaps an existing memory bank and reports sparse word probes after an initial wrong-view failure. Initialization from BROM-only state, aliasing, bank end and warm-reset retention are unresolved (MEM-2/4). | Check volatile PSRAM from a bounded stage before declaring memory to Linux. |
 | Watchdog and power | RAM and cold battery paths differ. Wrong access width or missed power hold can reset the board (BOOT-1/2). | Record entry power and watchdog state, and distinguish reset from an exception. |
 | IRQ storm and SWI loop | Legacy masks an unhandled level and corrected an SWI return that repeated the instruction (CPU-3, IRQ-1). | Confirm peripheral ACK before controller EOI, and validate IRQ, SWI and abort returns independently. |
 | Timer ambiguity | GPT4 is used as a clock source. GPT1 repeat rate is approximate. Reads of GPT status consume pending bits (TIME-1/2). | Measure frequency and wrap. Give the timer driver exclusive ownership of status reads. |

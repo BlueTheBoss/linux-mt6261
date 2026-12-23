@@ -1,45 +1,42 @@
 # Linux MT6261 NOMMU
 
-An experimental Linux NOMMU port for the MediaTek MT6261 in the Lava A3 feature
-phone. Linux kernel source is supplied separately and is not vendored here.
-Hardware reports, provenance, and open questions are tracked in
-[docs/HANDOFF.md](docs/HANDOFF.md).
+Experimental Linux port for the MediaTek MT6261 in the Lava A3. The baseline
+is **Linux 3.18.140**. Phase 1 builds and measures an AT91X40 ARM7TDMI NOMMU
+reference on the host. MT6261 boot and hardware support are unverified.
 
-The project baseline is **Linux 3.18.140**, selected by the owner. Hardware
-feasibility remains unverified; the handoff document records the evidence and
-checks needed before claiming a successful boot.
+## Build the reference kernel
 
-## Build setup
-
-The official Linux `v3.18.140` source is checked out at
-`build/linux-3.18.140` (ignored by Git); this is the default `KERNEL_SRC`. A
-matching ARM Linux cross-compiler is also required. The defaults are
-`ARCH=arm` and `CROSS_COMPILE=arm-linux-gnueabi-`; override them to match your
-toolchain. The kernel tree must already have a configuration suitable for the
-target before `make build` can produce an image.
+Install the [pinned cross tools and host prerequisites](docs/toolchains/README.md),
+then run from a clean checkout:
 
 ```sh
 make check-env
-make menuconfig
 make build JOBS=4
+make size-report
 ```
 
-Build output goes to `build/` by default. Set `BUILD_DIR` to use another output
-directory. The wrapper checks that the supplied source tree reports kernel
-version 3.18.140, then passes `ARCH`, `CROSS_COMPILE`, and the output directory to
-its make system.
+The wrapper fetches the official stable tag when necessary and verifies its
+commit and SHA-256 of the Git tar archive. It applies the
+[tracked patch series](patches/README.md) in a generated source directory.
+The default output is `build/out/at91x40-reference/`. Source and output are
+ignored by Git. `KERNEL_SRC` can point to an existing clean and pinned
+checkout. Use `BUILD_DIR` for independent output folders.
 
-## Port status
+Every build starts with the tracked minimal defconfig. To build the fuller
+original AT91X40 reference, use
+`CONFIG=configs/at91x40_reference_defconfig` and a separate `BUILD_DIR`.
+For experiments, run `make menuconfig`, save the output `.config` to a
+separate file and pass it as `CONFIG`. This keeps the build input explicit.
 
-This is an experimental bring-up. A target configuration, boot flow, memory
-map, interrupt controller, timer, UART, and board-specific peripheral support
-still need to be established and documented. Do not treat a generic ARM kernel
-configuration as evidence that the MT6261 can boot Linux.
+## Phase 1 reports
 
-Record the exact kernel revision and toolchain used for each build. Keep
-hardware-specific findings and known limitations in the repository as they are
-confirmed.
+- [Legacy repository and host tools](docs/LEGACY_INTEGRATION.md)
+- [Hardware evidence](docs/HARDWARE_EVIDENCE.md) and [known issues](docs/KNOWN_HARDWARE_ISSUES.md)
+- [CPU compatibility](docs/CPU_COMPATIBILITY.md) and [RAM boot architecture](docs/BOOT_ARCHITECTURE.md)
+- [Reference build measurements and memory feasibility](docs/MEMORY_FEASIBILITY.md)
+- [Original handoff](docs/HANDOFF.md)
 
 ## License
 
-This project is licensed under GPL-2.0-only. See [LICENSE](LICENSE).
+GPL-2.0-only. See [LICENSE](LICENSE). The reference submodule retains its
+original provenance and terms.
