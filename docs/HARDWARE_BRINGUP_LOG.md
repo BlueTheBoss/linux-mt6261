@@ -663,3 +663,20 @@ BootROM, run `python3 tools/mt6261/lavos_boot.py diagnose 6`. It verifies
 the source CRC before turning on the LED. Allow time for this full-image
 pass and report the LED state and approximate wait; do not infer failure
 solely from delay.
+
+### Boundary 6 — source CRC completed
+
+The owner ran `diagnose 6`. The package and 384-byte stage readbacks
+matched; final cache/remap checks passed and `jump_da` returned `0x0000`.
+The owner reports the LED turned on after approximately six seconds. This
+confirms the stage completed its source CRC check and reached the checkpoint
+without finding a CRC mismatch. The timing is a single approximate
+observation for this run, not a general performance result. The stale
+pre-existing status was `0x0a082a3c`. Artifacts are under
+`build/out/mt6261/hardware/stage-boundary-6-20261224-010457/`.
+
+**Next bounded test:** after manually returning to battery-installed
+BootROM, run `python3 tools/mt6261/lavos_boot.py diagnose 7`. It copies the
+Image to the kernel destination and parks after the copy loop, before the
+destination CRC. Report whether the LED turns on; do not proceed to boundary
+8 until observed.
