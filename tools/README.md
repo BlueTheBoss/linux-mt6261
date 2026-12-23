@@ -33,6 +33,7 @@ for the measured limits and interpretation.
 execution-boundary testing. It writes the documented 16-bit keypad LED ON
 value at `PMU_KPLED_CON0` and loops in SYSRAM. It does not initialize the
 PMU, alter watchdog state, depend on USB after entry, or touch flash. The
-probe has been cross-compiled and disassembled but has not been sent to the
-device. A run requires the owner to observe the LED and coordinate recovery;
-the probe does not return to the DA.
+probe has been cross-compiled and disassembled, then transferred and
+byte-verified before jump. A run requires the owner to observe the LED and
+coordinate recovery; the probe does not return to the DA. Results are in
+[hardware log Phase 3.2](../docs/HARDWARE_BRINGUP_LOG.md#probe-run--standalone-sysram-entry).

@@ -290,10 +290,50 @@ the same documented ON value; the register is defined as `REG16` in
 Host disassembly confirms ARM instructions and the literal register address.
 The binary remains under ignored `build/out/`.
 
-This probe has not been transferred or run. Its visible indication can
-confirm execution without relying on USB readback; absence of LED light
-would remain ambiguous because the LED/power path may fail independently.
-The probe does not return to the DA, and recovery/readback may require a
-coordinated reset. Do not send it until the owner is ready to observe the
-device and coordinate recovery. The test is RAM-only and does not change
+Before physical execution, the expected indication was the keypad LED;
+absence of light would be ambiguous because the LED/power path may fail
+independently. The probe does not return to the DA, and recovery/readback
+may require a coordinated reset. The test is RAM-only and does not change
 the stock firmware or persistent flash.
+
+### Probe run — standalone SYSRAM entry
+
+**Date:** 2026-12-23
+**Owner authorized RAM-only execution:** yes
+**Persistent writes:** none
+
+The first attempted command had malformed `send_da` arguments. It printed
+`unknown command`; it did not issue `jump_da`, and the owner observed no LED
+change. A subsequent attempt returned BootROM status `0x1d0e`, also with no
+LED change. No claim is based on either attempt.
+
+After owner-coordinated reset/re-entry to BootROM, the host saved the 20
+bytes at `0x70008800` to `/tmp/mt6261-standalone-before.bin` (SHA-256
+`f7bdb4e76b6ebd1a43c175d5f7ab2806ec88fdacaeff3d650c545b3f6e280150`). It
+then transferred the 20-byte probe and read back all 20 bytes. Readback
+matched the built probe exactly (SHA-256
+`73593dc242a473d592b794ce5a38d34d59583c0d65be59d160f7af14c4dbaace`). A
+separate `mtk_dump connect jump_da 0x70008800` returned after the BootROM
+version query, and the owner observed the keypad LED turn on. This confirms
+the probe executed through the 16-bit `PMU_KPLED_CON0` store. It is the first
+independent evidence of a non-returning native payload reaching an
+observable instruction after leaving the DA command context.
+
+The owner reported the LED turned off after about 30 seconds. They clarified
+that the device bootloops about once per second whenever it is not being
+written or held by a host process. A later read-only `lsusb -d 0e8d:0003`
+showed `0e8d:0003`, but this ID is not a reset detector. The host jump
+process had already exited; its USB handle was not retained. The LED
+transition is consistent with the reported idle bootloop, but no reset
+cause or exact timing was independently measured. Sustained standalone
+execution is therefore **not** established. Earliest confirmed boundary:
+probe entry and its LED MMIO store. The first unverified boundary is
+continued execution after that store under an idle/no-host-process condition.
+
+The original SYSRAM snapshot remains in `/tmp`; it was not restored because
+the probe did not return and the target state after the LED went out was
+uncertain. No further jump or register modification was made. Next work
+must account for the reported requirement to maintain an active host
+process, and must distinguish a host-session-dependent reset from a
+standalone code failure before revisiting Linux. Do not infer reset solely
+from USB enumeration.
