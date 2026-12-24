@@ -75,7 +75,9 @@ Before any future installation request, all of the following must be true:
    concrete image, ranges, backup hash and recovery procedure.
 
 None of these gates authorize this repository to run a flash write now.
-No installer or flash-write backend is included. The appropriate next work
-is a boot-stage design and read-only image/layout validator, followed by
-RAM-only execution of the same candidate stage before any installation
-proposal.
+No installer or flash-write backend is included. The read-only
+`tools/mt6261/gfh_audit.py` can validate basic candidate GFH structure and
+address arithmetic, but it is not a flash-layout validator and cannot prove
+bootloader acceptance. The next work is a boot-stage design and a layout
+validator based on a separately verified handset backup, followed by RAM-only
+execution of the same candidate stage before any installation proposal.

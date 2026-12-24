@@ -11,3 +11,5 @@ modules.order
 .config.old
 
 /userspace/lavvm/test_lavvm
+
+__pycache__/

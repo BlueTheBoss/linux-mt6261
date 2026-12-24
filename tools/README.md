@@ -116,6 +116,16 @@ the instrumented `start_kernel()` path, not completion of kernel
 initialization. The kernel later intentionally halts during platform IRQ
 initialization.
 
+`gfh_audit.py` is a read-only structural checker for candidate GFH FILE_INFO
+images. It reports declared length, payload/jump offsets, address arithmetic,
+entry word and SHA-256. It neither creates nor modifies images, does not
+authenticate signatures, and does not prove that a bootloader accepts an
+image or that it can boot Linux. Its synthetic host tests run with:
+
+```sh
+python3 tools/mt6261/test_gfh_audit.py -v
+```
+
 ## Phase 4.1 core bring-up
 
 From the repository root, run the current audited RAM image with the

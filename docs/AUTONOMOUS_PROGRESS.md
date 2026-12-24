@@ -35,7 +35,7 @@ Updated: 2026-12-24
 | 8-a | Memory profiling/reduced config | `TODO` | Current measured baseline is recorded below. |
 | 8-b | LavVM file-backed buffer library | `HOST_VALIDATED` | `userspace/lavvm/` implements explicit offset reads/writes, fixed clean-first LRU cache, dirty writeback and explicit sync. Tests check clean-first eviction, partial blocks, sync and bounds; `make -C userspace/lavvm check` and ASan/UBSan pass with leak detection disabled because LeakSanitizer is unsupported here. No device integration or hardware claim. |
 | 8-c | Cache/XIP/boot-time investigations | `TODO` | Require documented evidence; cache-disabled configuration remains the baseline. |
-| 9-a | Flash layout, persistent image and recovery tooling | `HOST_VALIDATED` | Source-based readiness assessment and A/B update/recovery proposal are in `docs/PERSISTENT_BOOT_READINESS.md` and `docs/UPDATE_AND_RECOVERY.md`. Current raw Image lacks GFH/cold RAM setup. No installer or write backend exists. |
+| 9-a | Flash layout, persistent image and recovery tooling | `HOST_VALIDATED` | Source-based readiness/update proposal is in `docs/PERSISTENT_BOOT_READINESS.md` and `docs/UPDATE_AND_RECOVERY.md`. Read-only `gfh_audit.py` passes synthetic tests but is not a layout validator. Current raw Image lacks GFH/cold RAM setup; no installer/write backend exists. |
 | 9-b | Cold persistent boot and rollback | `BLOCKED` | No Linux boot stage, handset-specific verified backup, proven recovery test or separate persistent-write authorization. |
 
 ## Current build record
