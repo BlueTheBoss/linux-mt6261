@@ -4,8 +4,8 @@ Updated: 2026-12-24
 
 ## Current state
 
-- **Current phase:** 6, isolated MSDC response diagnostic; Phase 7 driver
-  validation is next once this diagnostic is queued.
+- **Current phase:** 6, isolated MSDC response diagnostic, with independent
+  Phase 09 host tooling work in progress.
 - **Current task:** resume read-only live-device diagnostics without resetting
   the phone. At 2026-12-24 13:48:51 UTC, the host no longer enumerated either
   the LavOS gadget or BootROM; the most recent visible kernel-journal event
@@ -21,7 +21,8 @@ Updated: 2026-12-24
   sessions, and a multi-record `meminfo` response arrived once. Arbitrary
   payload, prolonged traffic, and physical cable reconnect are still
   unverified. The default queue-depth-16 configuration remains unchanged.
-- **Latest relevant commits:** `d28c4b0` Phase 6/7 validation ledger,
+- **Latest relevant commits:** `7614698` legacy-timed MSDC candidate,
+  `d28c4b0` Phase 6/7 validation ledger,
   `5ccc69e` bounded USB stream decoder, `5cbcd05` serial queue diagnostic,
   `aef9694` MSDC diagnostic, `ed224b7` keypad LED class; earlier milestones
   include `667d164` read-only RTC support,
@@ -29,8 +30,9 @@ Updated: 2026-12-24
   `bcbedf5` cache feasibility audit, `789a6f5` isolated keypad implementation,
   `ee566a4` MMC response-ordering blocker,
   `2c7420b` bounded transfer frame codec, `ca7794c` LavVM writeback failure
-  coverage, `8da628e` read-only GFH auditor. The working tree is clean at
-  `d28c4b0`; the pinned legacy submodule is unchanged.
+  coverage, `8da628e` read-only GFH auditor. `main` is one commit ahead of
+  `origin/main`; the Phase 09 validator changes are uncommitted. The pinned
+  legacy submodule is unchanged.
 - **Preserved hardware baseline:** Linux 3.18.140 ARMv5TEJ/NOMMU, verified
   RAM boot, first userspace, USB EP0 enumeration, EP1 bulk transport, and
   generic gadget serial remain separate from the pending diagnostic image.
@@ -48,6 +50,7 @@ Updated: 2026-12-24
 | 5.4-d | Single-request-at-a-time queue isolation | `HARDWARE_VERIFIED` | q1 candidate passed the payload check as exactly 64 A + 48 B, unlike the depth-16 run. Candidate Image 977,504 bytes, SHA-256 `e6e19279aa1cbca808beba99ef1707c93b41b66e74ede555f64e8d9e77ba7f69`. Four probes and one multi-record meminfo response passed in one session. |
 | 5.4-e | Repeated/multi-output q1 integrity | `HARDWARE_VERIFIED` | Four exact 64-A/48-B txprobe pairs and a multi-record meminfo response arrived without observed duplicate data in the saved q1 trace. This remains a bounded known-payload test, not arbitrary or sustained integrity. |
 | 5.4-f | q1 host bridge reconnect | `HARDWARE_VERIFIED` | Without reboot, bridge reopened; three more exact 64-A/48-B pairs arrived and uptime advanced 1241.28 to 1243.76 seconds. Physical cable reconnect and prolonged traffic remain unverified. |
+| 5.4-g | Default-depth EP1 in-flight guard | `HOST_VALIDATED` | Patch 0021 prevents `ep1_kick_in()` from resubmitting a request while the completion IRQ still owns its current packet. This source-level race candidate matches the queue-depth-16 duplicate and q1 isolation evidence; it is not a proven hardware root cause. Isolated default-depth Image 977,504 bytes, SHA-256 `c2e4ed60466d53839bb3f4d895b7e0d6cf883c17e5b2d15cb10133aed8bfa8e2`; ARM/layout audit passed. USB-007 hardware verification is pending. |
 | 5.5-a | Audit NOMMU userspace toolchain and bFLT path | `BLOCKED` | Rechecked locally: `arm-none-eabi-gcc` 16.2 and Clang 23 are present, but no ARM Linux/uClinux compiler, `elf2flt`, or NOMMU libc is installed. The cached BusyBox package is x86_64 `mkinitcpio-busybox`, not target userspace; no matching BusyBox/uClibc/elf2flt/Buildroot archives were found in checked local cache/source locations. Prior source-fetch attempt was blocked by DNS; no network restriction was bypassed. Preserve the assembly init and revisit when a permitted source mirror or compatible toolchain is available. |
 | 5.5-b | Build minimal BusyBox bFLT shell and resolve initial console | `BLOCKED` | A real shell needs the unavailable NOMMU userspace toolchain. The console warning is explained in `docs/USB_CONSOLE_ROADMAP.md`: initramfs lacks an early console node and generic gadget TTY is not a printk console. The userspace command loop still works. |
 | 5.6-a | Binary-safe host/device file transfer | `HOST_VALIDATED` | `docs/USB_TRANSFER_PROTOCOL.md` specifies bounded CRC32 frames and idempotent sequence handling. `FrameStreamDecoder` handles fragmented/concatenated input and bounded resynchronization after corruption; all 11 codec tests pass. Device receiver/file writer remains `TODO`, dependent on raw tty and userspace/toolchain work. |
@@ -61,7 +64,7 @@ Updated: 2026-12-24
 | 8-b | LavVM file-backed buffer library | `HOST_VALIDATED` | `userspace/lavvm/` implements explicit offset reads/writes, fixed clean-first LRU cache, dirty writeback and explicit sync. Tests check eviction, partial blocks, sync, bounds and dirty-data retention after writeback failure; `make -C userspace/lavvm check` and ASan/UBSan pass with leak detection disabled because LeakSanitizer is unsupported here. No device integration or hardware claim. |
 | 8-c | External AHB cache feasibility | `BLOCKED` | Read-only audit in `docs/CACHE_FEASIBILITY.md` found no Linux-safe maintenance path or verified controller completion/coherency contract. Keep cache disabled; do not test raw controller writes. |
 | 8-d | NOR kernel/application execute-in-place | `BLOCKED` | `docs/XIP_FEASIBILITY.md` records Linux NOMMU and bFLT mapping requirements. XIP kernel probe at `0x1000A000` fails the current MT6261 raw-Image linker assertions; application XIP needs a validated direct-mapping file backend. No NOR reads/writes or hardware claim. |
-| 9-a | Flash layout, persistent image and recovery tooling | `HOST_VALIDATED` | Source-based readiness/update proposal is in `docs/PERSISTENT_BOOT_READINESS.md` and `docs/UPDATE_AND_RECOVERY.md`. Read-only `gfh_audit.py` now bounds GFH header, payload, entry word and 32-bit loaded range; seven synthetic tests pass. It is not a full layout validator. Current raw Image lacks GFH/cold RAM setup; no installer/write backend exists. |
+| 9-a | Flash layout, persistent image and recovery tooling | `HOST_VALIDATED` | Source-based readiness/update proposal is in `docs/PERSISTENT_BOOT_READINESS.md` and `docs/UPDATE_AND_RECOVERY.md`. `gfh_audit.py` validates candidate GFH structure; new `flash_layout_audit.py` validates only an explicit manifest's geometry, region/placement bounds, overlap and hashes. Eight manifest/CLI tests pass. No handset layout manifest is checked in because device NOR was not read; tool never reports installation readiness. Current raw Image lacks GFH/cold RAM setup; no installer/write backend exists. |
 | 9-b | Cold persistent boot and rollback | `BLOCKED` | No Linux boot stage, handset-specific verified backup, proven recovery test or separate persistent-write authorization. |
 
 ## Current build record
@@ -134,12 +137,16 @@ Updated: 2026-12-24
 
 When the device is available again, first collect read-only runtime
 diagnostics from the already-running image before selecting any new image.
-Then run the clock-corrected SD-001 image; the first image stopped at CMD0
-and was not retried unchanged. The protocol codec suite passes 11 tests and
-the GFH auditor suite passes 7. Keep INPUT-001, RTC-001, MEM-002 and LED-001
-queued for hardware; no result is inferred from their host builds.
+Next test the isolated USB-007 EP1 guard at default request depth, then run
+the clock-corrected SD-001 image; its first predecessor stopped at CMD0 and
+was not retried unchanged. The layout validator passes 8 tests, transfer
+codec 11, GFH auditor 7, and LavVM host checks pass. Keep INPUT-001, RTC-001,
+MEM-002 and LED-001 queued for hardware; no result is inferred from their
+host builds.
 Do not implement speculative R2 response parsing or sector writes. BusyBox
 and the device transfer receiver remain blocked by missing NOMMU toolchain/raw
 TTY support. External cache enablement remains blocked; see
-`docs/CACHE_FEASIBILITY.md`. Continue Phase 09 read-only image/recovery review.
+`docs/CACHE_FEASIBILITY.md`. Continue Phase 09 read-only image/recovery review;
+`flash_layout_audit.py` is host-only and cannot replace the pending handset
+backup and NOR measurement.
 There is no verified Linux cold-boot stage, installer, or flash-write backend.

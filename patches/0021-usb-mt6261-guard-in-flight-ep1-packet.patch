@@ -1,0 +1,14 @@
+--- a/drivers/usb/gadget/udc/mt6261_udc.c
++++ b/drivers/usb/gadget/udc/mt6261_udc.c
+@@ -125,4 +125,10 @@ static void ep1_kick_in(struct mt_udc *u)
+ 	if (list_empty(&e->q)) { ep1_mode(u, false); return; }
+ 	q = list_first_entry(&e->q, struct mt_req, r.list);
++	/* TXPKTRDY can clear before the completion IRQ updates actual. Do not
++	 * resubmit the current offset from queue() in that interrupt window. */
++	if (q->in_flight) {
++		ep1_mode(u, false);
++		return;
++	}
+ 	if (q->r.actual == q->r.length &&
+ 	    (!q->need_zlp || q->zlp_sent)) { ep1_mode(u, false); return; }
+ 	n = min_t(unsigned int, q->r.length - q->r.actual, e->ep.maxpacket);

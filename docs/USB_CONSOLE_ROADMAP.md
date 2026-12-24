@@ -204,6 +204,15 @@ From pinned legacy `firmware/hal/usb_serial.c` and `mt6261.h`:
    untested. The default depth-16 configuration is unchanged. The gadget TTY
    is not a printk console; logs are retrieved from the kernel buffer by
    userspace.
+7. Source inspection found a specific race candidate: `ep1_kick_in()` used
+   only `TXPKTRDY` to decide whether a packet was still pending, while the
+   request offset is advanced later in `ep1_in_done()`. A newly queued request
+   can call the kick function after hardware clears `TXPKTRDY` but before the
+   completion IRQ advances `actual`, resubmitting the same offset. Patch 0021
+   makes the software `in_flight` flag authoritative until the completion
+   handler clears it. The candidate built and passed the ARM/layout audit at
+   default g_serial queue depth; hardware validation remains pending. This
+   is a source-supported hypothesis, not a confirmed root cause or fix.
 
 A polling-only private printk transport remains deferred. The generic gadget
 TTY and buffered kernel-log retrieval work, but a registered printk console is
@@ -229,8 +238,9 @@ not supported by this gadget.
 - Generic `g_serial` TTY transfers bidirectionally. At the default queue depth
   16, a traced response duplicated bytes in separate IN completions. At queue
   depth 1, seven known-pattern probes and one multi-record response passed,
-  including one host-bridge close/reopen. Arbitrary payload, prolonged
-  traffic, and cable reconnect validation remain open.
+  including one host-bridge close/reopen. Patch 0021 has a source-derived
+  guard candidate at default depth 16; its hardware test is USB-007. Arbitrary
+  payload, prolonged traffic, and cable reconnect validation remain open.
 - Actual procfs and kernel-log output is returned by repeated userspace
   commands. `/proc/version`, `/proc/meminfo`, `/proc/interrupts`, advancing
   `/proc/uptime`, and `dmesg` have been observed. USB data duplication remains

@@ -19,6 +19,38 @@ identity/runtime snapshot is queued as LIVE-001 in
 `PENDING_HARDWARE_TESTS.md`; it requires an already enumerated gadget and no
 reboot.
 
+## 2026-12-24 — Phase 09 read-only layout validator
+
+Added `tools/mt6261/flash_layout_audit.py` to validate explicit NOR layout
+manifest claims without opening a device. The host tool checks capacity and
+region/placement arithmetic, rejects overlaps and path traversal, and records
+candidate hashes. It distinguishes `verified`, `reported`, and `unknown`
+source labels and never emits an installation-ready result. Eight synthetic
+manifest tests pass. No handset manifest was created: there is still no
+verified full NOR read, and historical layout offsets remain reported rather
+than measured. This is host validation only and changes no device state.
+
+## 2026-12-24 — USB serial EP1 in-flight guard candidate
+
+The depth-16 duplicate trace and clean q1 traces were compared with the
+prepared Linux UDC and g_serial source. `queue_req()` can call
+`ep1_kick_in()` when another request is queued. The kick function previously
+used the hardware `TXPKTRDY` bit as its only busy check, but the request's
+`actual` offset advances in the completion IRQ. In the interval after the
+host acknowledges the packet and before that IRQ updates `actual`, the kick
+can therefore submit the same offset a second time. Patch 0021 now also
+checks the request's `in_flight` flag, which remains set until the completion
+handler advances the offset. This source-level mechanism is consistent with
+the observed symptom; hardware confirmation is pending and the normal
+queue-depth-16 config remains unmodified.
+
+An isolated default-depth serial candidate built as Image size 977,504 bytes,
+SHA-256 `c2e4ed60466d53839bb3f4d895b7e0d6cf883c17e5b2d15cb10133aed8bfa8e2`.
+The 977,520-byte staging package hash is
+`4642b84a58624b92a7b7b60de7969747af3c957f57d1d619b125fd2c77bb8ce1`.
+The ARM/layout audit passed. No device was present and the candidate was not
+booted. The procedure and exact hashes are queued as USB-007.
+
 ## Phase 5 USB attach probe — host build only
 
 Commit `ee2562b` selects a native MT6261 PIO UDC over Linux's gadget API.

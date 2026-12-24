@@ -135,6 +135,17 @@ sequence behavior without USB hardware:
 python3 tools/mt6261/test_lavos_xfer_protocol.py -v
 ```
 
+`flash_layout_audit.py` validates an author-supplied NOR layout manifest
+without opening a device or writing storage. It checks declared capacity,
+region and placement bounds, overlaps, evidence labels and candidate file
+hashes. It does not infer layout from legacy notes or decide that an image is
+safe to install. No verified handset manifest currently exists.
+
+```sh
+python3 tools/mt6261/flash_layout_audit.py --help
+python3 tools/mt6261/test_flash_layout_audit.py -v
+```
+
 This is protocol validation only. The Linux device init still lacks a raw TTY
 receiver and temporary-file writer, so no file transfer is yet available.
 

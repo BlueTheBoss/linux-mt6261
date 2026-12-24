@@ -18,3 +18,4 @@
 0018-leds-add-mt6261-keypad-led-class.patch
 0019-usb-gadget-add-mt6261-single-request-debug-option.patch
 0020-mmc-add-mt6261-msdc-r2-diagnostic.patch
+0021-usb-mt6261-guard-in-flight-ep1-packet.patch

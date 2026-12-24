@@ -94,10 +94,26 @@ execution of the same candidate stage before any installation proposal.
 
 The host-side GFH auditor checks a candidate file's FILE_INFO signature,
 declared header and file lengths, payload and entry-word bounds, and 32-bit
-load-range arithmetic. Seven synthetic cases pass. It does not validate a
-complete BRLYT/NOR layout, authenticate signatures, or establish bootloader
-acceptance.
-It cannot inspect this handset's layout, derive a safe write range, or prove
-BootROM acceptance. No write planner or flash writer is implemented. The SD
-A/B design proposal in `docs/UPDATE_AND_RECOVERY.md` is also blocked on an
-independently validated SD block driver and durable update semantics.
+load-range arithmetic. Seven synthetic cases pass. `tools/mt6261/flash_layout_audit.py`
+adds read-only validation of explicitly supplied NOR geometry, named regions
+and file placements. It checks range arithmetic, overlap and containment and
+reports input hashes. It refuses path traversal outside the manifest
+directory. The `--require-verified-evidence` option rejects regions marked
+`reported` or `unknown`.
+
+The v1 JSON manifest supplies `device.capacity_bytes` plus an evidence state
+and citation, a `regions` array with explicit offset/length/evidence for each
+named range, and optional `placements` with a candidate path, absolute NOR
+offset and containing region. The tool reports uncovered bytes instead of
+silently assigning them. Do not populate it from the historical table above
+and label those ranges verified.
+
+The layout tool does not read the phone, fill unknown regions, infer a safe
+slot from legacy notes, authenticate GFH signatures, or establish bootloader
+acceptance. Its `installation_ready` output is deliberately always false:
+structural consistency of claims is not an installation authorization. No
+handset manifest is checked in because the exact device NOR has not been
+read and independently verified. No write planner or flash writer is
+implemented. The SD A/B design proposal in `docs/UPDATE_AND_RECOVERY.md` is
+also blocked on an independently validated SD block driver and durable update
+semantics.

@@ -204,6 +204,65 @@ returned to the prompt. The raw trace contains exactly three 64-A/48-B
 `Unknown command`; it did not affect later responses. Physical cable
 reconnect, arbitrary payloads, and soak testing remain unverified.
 
+## USB-007 — EP1 in-flight completion race candidate
+
+- **Phase:** 5.4, serial transport reliability.
+- **State:** `HARDWARE_PENDING` (source-based candidate is built and audited;
+  no device run has been made).
+- **Purpose:** test whether the default 16-request g_serial queue stops
+  duplicating an IN packet after the UDC refuses to kick an EP1 request while
+  its software `in_flight` flag remains set.
+- **Evidence and hypothesis:** USB-004 showed the first 64-byte A chunk in
+  three completed IN transfers with the default queue. USB-005/006 showed
+  exact responses using queue depth one. In the audited UDC, `ep1_in_done()`
+  advances `actual` only in the completion IRQ, while `queue_req()` can call
+  `ep1_kick_in()` for a newly queued request. Before the guard, that function
+  checks hardware `TXPKTRDY` but not `q->in_flight`; an acknowledged packet
+  whose completion IRQ has not yet updated `actual` can therefore be
+  resubmitted from the same offset. Patch 0021 guards that state. This is a
+  concrete source-level race candidate matching the symptom, not yet a
+  hardware-confirmed root cause or correction.
+- **Configuration:** `configs/mt6261_usb_serial_defconfig`; default
+  `USB_G_SERIAL_SINGLE_REQUEST` is unset, so generic g_serial uses its normal
+  queue depth 16.
+- **Artifact:**
+  `build/out/mt6261-usb-serial-ep1guard/arch/arm/boot/Image`.
+- **SHA-256:**
+  `c2e4ed60466d53839bb3f4d895b7e0d6cf883c17e5b2d15cb10133aed8bfa8e2`.
+- **Size:** 977,504 bytes; ELF text/data/BSS 901,788/73,028/48,336 bytes.
+  Staging package is 977,520 bytes, SHA-256
+  `4642b84a58624b92a7b7b60de7969747af3c957f57d1d619b125fd2c77bb8ce1`.
+- **Working directory:** `/home/armevox/linux-mt6261`.
+- **Boot requirement:** a battery-installed RAM boot of this candidate is
+  required; do not use the unattended device or any persistent-write mode.
+- **Boot command (fish-compatible):**
+
+  ```fish
+  python3 tools/mt6261/lavos_boot.py --build-dir build/out/mt6261-usb-serial-ep1guard --observe-seconds 180 --wait-for-gadget boot
+  ```
+
+- **Host command after `0525:a4a6` enumerates:**
+
+  ```fish
+  sudo ./build/out/mt6261-usb-serial/host-tools/usb_serial_terminal --trace 2> build/out/mt6261-usb-serial-ep1guard/hardware/usb-007-trace.txt | tee build/out/mt6261-usb-serial-ep1guard/hardware/usb-007-terminal.txt
+  ```
+
+- **Procedure:** wait for the greeting, then run `txprobe` ten times,
+  sequentially, and `meminfo` once. Save both trace and terminal output.
+- **Expected result:** each probe has exactly one 64-byte A IN completion
+  followed by one 48-byte B completion. The prompt and `meminfo` response
+  should appear once. This validates only the tested traffic on this run.
+- **Timeout:** up to 180 seconds for gadget enumeration, then 60 seconds for
+  all commands.
+- **Failure conditions:** any duplicate/missing/reordered payload, stuck
+  command, USB disconnect, kernel reset, or failure to enumerate.
+- **Recovery:** Ctrl-C exits the host bridge. No flash or SD write occurs.
+  If the gadget disconnects, preserve the host log; do not repeatedly reboot
+  unchanged candidates.
+- **Fallback:** the already hardware-verified q1 image remains available at
+  `build/out/mt6261-usb-serial-q1/`; retain it regardless of this candidate's
+  result.
+
 ## INPUT-001 — Polled MT6261 keypad events
 
 - **Phase:** 7, native keypad input.
@@ -471,6 +530,7 @@ queued.
 |---|---|---|---|---|---|
 | LIVE-001 | 5.3/5.4/8 | Read-only snapshot from existing Linux session | Gadget re-enumerates; no reboot | `HARDWARE_PENDING` | No |
 | USB-006 | 5.4 | Host bridge reconnect and repeated q1 response validation | USB-005 single-request diagnostic comparison | `HARDWARE_VERIFIED` | No |
+| USB-007 | 5.4 | Verify EP1 in-flight guard at default g_serial queue depth | Patch 0021 candidate, host build/audit passed | `HARDWARE_PENDING` | No |
 | SD-001 | 6 | Raw CMD2 response after documented reset/clock timing | First CMD0 timeout; v2 timing candidate host-audited | `HARDWARE_PENDING` | No |
 | MEM-002 | 8 | SLOB/control runtime memory comparison | Existing isolated artifact pair | `HARDWARE_PENDING` | No |
 | INPUT-001 | 7 | Keypad press/release and debounce validation | Existing isolated keypad artifact | `HARDWARE_PENDING` | No |
