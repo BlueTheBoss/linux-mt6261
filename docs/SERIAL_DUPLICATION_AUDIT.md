@@ -7,9 +7,12 @@ identical payload bytes in separate completed EP1 bulk-IN transfers. The
 repetition therefore precedes terminal rendering. The prior trace also
 showed a clean static `help` response and repeated packet-sized chunks for
 `/proc/version`; this is evidence against a simple terminal-only rendering
-problem, not a complete layer diagnosis. Hardware test `USB-004` remains
-pending and uses the 112-byte `txprobe` response to separate the first
-64-byte packet from the following 48-byte packet.
+problem, not a complete layer diagnosis. USB-004 captured one 112-byte
+`txprobe` write (64 `A` bytes then 48 `B` bytes) as three 64-byte `A` IN
+completions followed by one 48-byte `B` completion. The separate static
+`help` response in that session was received once. This confirms duplication
+in the device-to-host stream for this multi-packet response, but does not yet
+identify its source.
 
 ## Source path reviewed
 
@@ -54,11 +57,16 @@ prove that the direction switch cannot expose stale status/FIFO state.
 
 ## Result and next evidence
 
-No code change is made from this static audit. The root cause remains
-`BLOCKED` on hardware evidence, rather than being attributed to `g_serial`,
-the UDC, or the host bridge. Run `USB-004` and save the trace. If the
-112-byte response repeats, correlate host transfer records with bounded
-device-side counters for request pointer/length/actual, packet byte count,
-TXPKTRDY and completion count. Keep tracing out of the USB stream under
-test. Do not add unbounded logs or change interrupt acknowledgement based on
-the current evidence.
+The captured host payloads rule out terminal-only rendering and demonstrate
+that the 64-byte segment is repeated in the USB IN stream at queue depth 16.
+The q1 diagnostic (`CONFIG_USB_G_SERIAL_SINGLE_REQUEST=y`) produced four
+single 64-byte-A/48-byte-B responses in one Linux session, followed by a
+successful host-bridge close/reopen and three more exact responses. Uptime
+advanced across the bridge reconnect. This implicates the multi-request
+queueing path but does not identify whether the defect is in g_serial request
+chaining or EP1 FIFO/request accounting, nor does it establish arbitrary
+payload or long-run integrity. The planned usbmon capture was unavailable
+because the host kernel lacks the usbmon module. Preserve q1 as an isolated
+diagnostic; do not change the stable queue depth until the root cause or a
+broader correction is verified. Do not change interrupt acknowledgement
+without documented status semantics.

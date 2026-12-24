@@ -1238,3 +1238,144 @@ until every byte from a completed USB IN transfer is written, retrying
 output truncation only; it does not explain the repeated payloads already
 seen as separate USB IN completions. The updated host tool compiles with
 `-Wall -Wextra -Werror`.
+
+### 2026-12-24 — USB-004 attempt blocked before `txprobe`
+
+The user first connected to a pre-existing Linux session and entered
+`txprobe`; that session's `/init` returned `Unknown command`, so no probe
+payload was sent. The saved test image still contains the `txprobe` command.
+The user then ran the queued RAM boot with
+`build/out/mt6261-usb-serial/`; session
+`build/out/mt6261-usb-serial/hardware/linux-ram-20261224-162720/` records
+verified staging and a Linux gadget add at 16:28:39 local time as
+`0525:a4a6`, full speed, configuration 1.
+
+Three subsequent host bridge launches exited. The retained retry trace ends
+with the bridge banner followed by `USB IN: LIBUSB_ERROR_IO`; the associated
+stdout capture is empty. A later `lsusb -d 0525:a4a6` still found device 030.
+The user-provided host journal shows Linux enumeration at 16:28:39 and no
+later USB disconnect in the displayed interval. This establishes that the
+host could still enumerate the Linux gadget while the bridge's IN transfer
+failed. It does not establish a `txprobe` response, duplication behavior, or
+whether the transfer error originates in host libusb, the endpoint, or the
+UDC. USB-004 remains pending; the next diagnostic is a bounded usbmon capture
+of one bridge launch while the existing gadget remains enumerated. No reboot
+or persistent write is needed for that capture.
+
+### 2026-12-24 — USB-004 payload duplication reproduced
+
+The user then ran `txprobe` once through the generic serial bridge against
+the RAM-booted image. The source command performs one Linux `write()` of 112
+bytes: 64 `A` bytes followed by 48 `B` bytes. The saved bridge trace at
+`build/out/mt6261-usb-serial/hardware/usb-004-transfer-trace-2.txt` records
+four device-to-host completions for that response: 64 `A`, 64 `A`, 64 `A`,
+then 48 `B`. The separate `help` response in that session appears once.
+Thus the captured device-to-host stream contained 192 `A` bytes plus 48 `B`
+bytes for a single 112-byte command response. Duplication is present before
+terminal rendering and is specific to this multi-packet response in this
+sample. The exact responsible layer is not yet proven.
+
+The attempted host usbmon capture could not start because the host lacks
+`usbmon` for kernel `7.3.9-arch1-1`; `/sys/kernel/debug/usb/usbmon/1u` was
+absent. A later bridge run received the real Linux greeting and prompt, then
+the payload. No reboot was needed for the successful payload capture. No
+persistent writes occurred.
+
+### 2026-12-24 — one-request USB serial diagnostic build
+
+To distinguish g_serial's multiple queued writes from EP1 packet handling,
+an isolated configuration enables `CONFIG_USB_G_SERIAL_SINGLE_REQUEST`. It
+limits the generic serial read and write request queue to one request at a
+time and is disabled in the stable serial configuration. Host build and
+`tools/mt6261/audit.py` passed. Candidate Image:
+`build/out/mt6261-usb-serial-q1/arch/arm/boot/Image`, 977,504 bytes,
+SHA-256 `e6e19279aa1cbca808beba99ef1707c93b41b66e74ede555f64e8d9e77ba7f69`.
+Embedded bFLT `/init` is 2,988 bytes, SHA-256
+`d5d43c2ee47a5fb83ea8d80c22b9985f81a7d92c5843fb77173b302b4d306bfa`;
+staged package is 977,520 bytes, SHA-256
+`b4dbf9606b657e1109525c818766ce077ac5a6d987955ceca443b241cfa5d724`.
+At build time the candidate had no hardware result. The following test entry
+records the later physical comparison. The stable image/config remain
+untouched.
+
+The user booted this q1 candidate in RAM and ran `txprobe` once. The trace at
+`build/out/mt6261-usb-serial-q1/hardware/usb-005-transfer-trace-user.txt`
+records one 64-byte A completion and one 48-byte B completion, then the
+prompt. The help response also arrived once. This contrasts with the normal
+queue-depth-16 image's three 64-byte A completions plus one 48-byte B
+completion. Limiting g_serial to one outstanding request removed the
+duplication in this comparison. This is evidence that request queueing is
+involved, but it does not identify the exact race or establish sustained
+integrity. The stable configuration has not been changed.
+
+The user then repeated `txprobe` three more times in the same session and
+read `/proc/meminfo`. Parsing the complete q1 trace found four exact
+64-byte-A/48-byte-B pairs total (the first run plus three repeats), with no
+extra full-A IN completion. The multi-record `meminfo` response appeared
+once and returned to the prompt. Its sample reported MemTotal 3016 KiB,
+MemFree 1876 KiB, MemAvailable 1724 KiB, Slab 1016 KiB,
+SReclaimable 228 KiB, SUnreclaim 788 KiB, and KernelStack 104 KiB.
+This is hardware evidence that the q1 image passed repeated probe and one
+multi-record response in one session; reconnect, prolonged traffic and
+arbitrary-payload integrity remain untested.
+
+### 2026-12-24 — USB-006 q1 host-bridge reconnect
+
+Without changing the running q1 Linux image or entering BootROM, the user
+closed and reopened `usb_serial_terminal`. The host bridge reopened the
+enumerated gadget and returned to the `lavos>` prompt. The saved trace at
+`build/out/mt6261-usb-serial-q1/hardware/usb-006-reconnect-trace.txt`
+contains exactly three adjacent 64-byte A / 48-byte B `txprobe` response
+pairs (IN records 13/14, 29/30, and 40/41), with no extra A packet. Two
+`uptime` replies were returned and advanced from 1241.28 to 1243.76 seconds.
+The initial `Unknown command` output corresponds to a leading carriage return
+when the bridge opened; subsequent commands worked. This verifies one host
+bridge reconnect and three further known-payload responses in the same Linux
+boot. It does not verify physical USB cable reconnect, arbitrary payloads,
+long-duration integrity, or the underlying queue race. No persistent writes
+occurred.
+
+### 2026-12-24 — SD-001 diagnostic host build
+
+An isolated q1 serial image with `CONFIG_MT6261_MSDC_R2_DIAG=y` was built
+from the tracked patch series. The first compile found a 5 ms `udelay()` use
+that ARM rejected; it was replaced with `mdelay(5)` before the successful
+build. The final raw Image is 977,504 bytes, SHA-256
+`4ad5a0e9ba06a4b17e557e97639a54d998f75ed634ce47bf513e42ed42e46709`.
+The ELF reports text 902,764, data 73,028 and BSS 48,336 bytes. The 977,520
+byte staging package SHA-256 is
+`24222e254193dbaccb2f7a1dd7f0cbf9cfece3ea6a8646cc9d04cd7f474eec87`.
+`tools/mt6261/audit.py` passed, including ARMv5TE instruction checks and
+staging layout validation. The diagnostic sends only card identification
+commands through CMD2 and logs raw RESP0–RESP3; it does not read or write
+sectors. The first hardware result follows below.
+
+The user then booted the first SD-001 diagnostic image and retrieved its
+kernel log over the working USB TTY. The diagnostic entered MSDC setup but
+reported `CMD0 failed (-110), status=00000000`; it did not reach CMD2, so no
+R2 response evidence was collected. Review against the pinned
+`firmware/hal/sd.c:61–65` found the diagnostic had not toggled SDC_CFG bit 16
+around the MSDC clock-divider write, as legacy `msdc_set_clock()` does. This
+is a supported candidate cause, not a confirmed one. The first image remains
+in `build/out/mt6261-usb-msdc-r2/` for provenance.
+
+A second isolated image now includes that exact clock-update toggle and has
+passed host build and ARM audit. It remains hardware-pending. Image size is
+977,504 bytes, SHA-256
+`7c203d660dc1dd3cf68dd5f8848a674cb122c0e08ba324ff4aa48cfe4af1080a`;
+staging package SHA-256 is
+`877402e9a79887977b33951e612a637f375cbb911c8142fa459457c381c13edb`.
+This variant still performs identification commands only and does not issue
+sector access.
+
+### 2026-12-24 — LED-001 host validation
+
+The isolated keypad LED image built with the userspace `ledon`/`ledoff`
+commands, SYSFS, LED class, and the already-tested single-request USB serial
+queue. `tools/mt6261/audit.py` passed. The raw Image is 985,856 bytes,
+SHA-256
+`3faa0ab52561f59ae8937cd7aaa5d9283d14a9c2686283483773a28bb292cbe9`;
+ELF text/data/BSS are 903,708/73,220/48,340 bytes. The staged package hash
+is `5f198a231d8e543794d7ad4c8089c55419457b514fd6fb98ac8731fdf0e55e49`.
+This is host validation only: the LED has not yet been exercised through the
+Linux LED class on hardware.

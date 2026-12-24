@@ -35,11 +35,32 @@ Before hardware validation, establish correct command/response flag
 conversion, R2 register ordering, status clear semantics, timeout sources,
 FIFO completion/error handling, clock divider meaning, card presence and
 reset/retry behavior. Do not advertise multi-block support unless implemented.
-No Linux SD driver is implemented or hardware-tested by this audit. Prepare a
-disposable image-card fixture before requesting use of the owner's card; never
-format or repartition that card during bring-up.
+No Linux MMC host driver or hardware-tested SD block path exists. An opt-in
+`MT6261_MSDC_R2_DIAG` initcall now performs only the source-derived one-bit
+card identification sequence and logs raw RESP0–RESP3 after CMD2. It does not
+decode the CID or issue sector commands. The diagnostic image has passed host
+compilation and ARM instruction audit, but has not been run on hardware. This
+is not MMC core integration. Never format or repartition the owner's card
+during bring-up.
 
 The legacy command wait allows for delayed card programming, and its
 `SDC_STA` bit-15 value is not a busy indication. An older IOCON brute-force
 search was removed because it could stall firmware for seconds. Linux probe
 and recovery paths must stay bounded.
+
+## Isolated R2 diagnostic boundary
+
+The diagnostic uses the documented gate/power/pin setup in legacy
+`firmware/hal/sd.c:501–533`, SD v2 setup through CMD0, CMD8 and CMD55/ACMD41,
+and the stock CMD2 template `0x0502` identified in the pinned stock binary
+audit at `docs/reports/re2-artifacts/sddma/cmd_templates.csv`. It polls
+command completion with 100 ms and controller-idle with 250 ms deadlines;
+ACMD41 has a 100-iteration bound. On success it prints the raw register words
+in ascending address order. It makes no claim that ascending register order
+matches CID byte order. No FIFO, DMA, interrupt, block transfer, or card data
+write path is enabled.
+
+The diagnostic reads only the card's identification response, but it does
+change documented controller, pinmux and VMC power state for the diagnostic
+boot. Physical operation and actual response values remain pending in
+`docs/PENDING_HARDWARE_TESTS.md` as SD-001.

@@ -7,7 +7,7 @@ do not modify persistent storage.
 ## USB-004 — Distinguishable 112-byte serial transmit probe
 
 - **Phase:** 5.4, serial transport reliability.
-- **State:** `HARDWARE_PENDING`.
+- **State:** `HARDWARE_VERIFIED` (integrity failure reproduced; transport fix pending).
 - **Purpose:** determine whether a single known userspace write is duplicated
   in the device-to-host data stream, independently of `/proc` reads.
 - **Dependencies:** `USB-001` Linux gadget enumeration and `USB-003` interactive
@@ -50,6 +50,122 @@ do not modify persistent storage.
   needed.
 - **Evidence to retain:** both output files and timestamps. No host kernel
   module installation is required.
+
+### Latest attempt (2026-12-24)
+
+The pre-existing userspace returned `Unknown command` for `txprobe`. After a
+RAM boot of the queued image, Linux gadget `0525:a4a6` appeared. One bridge
+launch returned `LIBUSB_ERROR_IO` before a payload, but a subsequent launch
+received the Linux greeting and prompt. The user ran `txprobe` once: the host
+trace recorded 64 A bytes three times followed by 48 B bytes once, while the
+separate `help` response appeared once. Host usbmon is unavailable because
+the module is missing for kernel `7.3.9-arch1-1` and the debugfs node is
+absent. The duplicate stream is hardware-verified; its source and correction
+remain open. The saved outputs are listed in the hardware bring-up log.
+
+Next, isolate single-packet TX from request chaining using a bounded
+diagnostic variant. The current `txprobe` result is sufficient to establish
+the failure and does not need another identical run.
+
+## USB-005 — one-request-at-a-time serial diagnostic
+
+- **Phase:** 5.4, USB serial integrity.
+- **State:** `HARDWARE_VERIFIED` (single 112-byte response correct in one run; extended validation pending).
+- **Purpose:** isolate g_serial's multiple outstanding EP1 requests from the
+  UDC's per-packet FIFO/completion handling.
+- **Dependencies:** USB-004 payload trace; verified RAM loader and gadget
+  serial. USBMON is not required.
+- **Configuration:** `configs/mt6261_usb_serial_q1_defconfig`, with
+  `CONFIG_USB_G_SERIAL_SINGLE_REQUEST=y` (diagnostic only).
+- **Artifact:** `build/out/mt6261-usb-serial-q1/arch/arm/boot/Image`.
+- **Image SHA-256:**
+  `e6e19279aa1cbca808beba99ef1707c93b41b66e74ede555f64e8d9e77ba7f69`.
+- **Image size:** 977,504 bytes. Embedded bFLT `/init`: 2,988 bytes,
+  SHA-256 `d5d43c2ee47a5fb83ea8d80c22b9985f81a7d92c5843fb77173b302b4d306bfa`.
+- **RAM/persistent:** RAM-only; no NOR or SD writes.
+- **Boot requirement:** battery-installed BootROM entry, then boot this
+  separate candidate. The currently running stable image cannot change
+  configuration without a reboot.
+- **Boot command (fish-compatible, repository root):**
+
+  ```fish
+  python3 tools/mt6261/lavos_boot.py --build-dir build/out/mt6261-usb-serial-q1 --observe-seconds 180 --wait-for-gadget boot
+  ```
+
+- **Host command after Linux gadget `0525:a4a6` appears:**
+
+  ```fish
+  sudo ./build/out/mt6261-usb-serial/host-tools/usb_serial_terminal --trace 2> build/out/mt6261-usb-serial-q1/hardware/usb-005-transfer-trace.txt | tee build/out/mt6261-usb-serial-q1/hardware/usb-005-terminal-output.txt
+  ```
+
+- **Input:** at `lavos>`, enter `txprobe` once. Expected source is 64 A
+  bytes plus 48 B bytes. The q1 init also lists optional `rtc`, `ledon`,
+  `ledoff`, and `keys` commands; these are unrelated to this test.
+- **Expected observations:** one 64-byte A completion followed by one
+  48-byte B completion would indicate that limiting in-flight requests
+  removes the symptom and points toward queue interaction. Repeated A
+  completions would point lower in EP1 packet handling. Neither outcome
+  alone proves a final fix; preserve the trace and prompt response.
+- **Timeout:** 180 seconds for gadget detection; 30 seconds after `txprobe`.
+- **Recovery:** Ctrl-C exits only the host terminal. No flash/SD writes.
+
+### USB-005 observed result
+
+The q1 RAM candidate produced exactly one 64-byte A IN completion followed
+by one 48-byte B IN completion for `txprobe`; the following prompt and the
+separate help response were each received once. This contrasts with the
+normal configuration's three A completions. Queue-depth limitation removes
+the symptom in this run. Extended repeated/multi-output testing remains
+needed before considering a default change. The user then ran three more
+probes and one `meminfo` command. Parsing the complete trace found four exact
+64-A/48-B pairs total and no duplicated `meminfo` fields. The user's retained trace is
+`build/out/mt6261-usb-serial-q1/hardware/usb-005-transfer-trace-user.txt`.
+
+## USB-006 — q1 host bridge reconnect and repeated response check
+
+- **Phase:** 5.4, serial transport integrity.
+- **State:** `HARDWARE_VERIFIED` (one host-tool reconnect and three further
+  exact known-payload responses; no device reboot).
+- **Purpose:** check whether closing and reopening the host libusb terminal
+  leaves the running q1 gadget TTY responsive and whether known multi-packet
+  replies remain exact after that reconnect.
+- **Dependencies:** q1 RAM image currently running and Linux gadget
+  `0525:a4a6` enumerated.
+- **Configuration/artifact:** `configs/mt6261_usb_serial_q1_defconfig`,
+  `build/out/mt6261-usb-serial-q1/arch/arm/boot/Image`, SHA-256
+  `e6e19279aa1cbca808beba99ef1707c93b41b66e74ede555f64e8d9e77ba7f69`.
+- **RAM/persistent:** no reboot or BootROM entry; stop/reopen only the host
+  bridge. No NOR or SD writes.
+- **Working directory:** `/home/armevox/linux-mt6261`.
+- **Procedure:** press Ctrl-C in the current `usb_serial_terminal` process,
+  then run the command below and wait for the prompt. At `lavos>` run
+  `txprobe` three times and `uptime` twice, waiting for each response.
+- **Host command (fish-compatible):**
+
+  ```fish
+  sudo ./build/out/mt6261-usb-serial/host-tools/usb_serial_terminal --trace 2> build/out/mt6261-usb-serial-q1/hardware/usb-006-reconnect-trace.txt | tee build/out/mt6261-usb-serial-q1/hardware/usb-006-reconnect-terminal.txt
+  ```
+
+- **Expected observations:** host bridge opens the existing `0525:a4a6`
+  gadget; prompt returns; each `txprobe` produces exactly 64 `A` bytes then
+  48 `B` bytes, once; both uptime responses are present and increasing.
+- **Timeout:** 30 seconds to reopen, 60 seconds for commands.
+- **Failure conditions:** device disconnect/reset, bridge I/O error, missing
+  prompt/response, duplicated or missing A/B packet, or non-advancing uptime.
+- **Recovery:** Ctrl-C exits only the bridge. If the gadget itself disappears,
+  report the host log before attempting a coordinated RAM reboot.
+- **Evidence:** preserve the two output files and report reconnect result and
+  whether all five command responses were complete. This test does not validate
+  arbitrary binary transfers or long-duration operation.
+
+### USB-006 observed result
+
+The user closed and reopened the host bridge without rebooting Linux. It
+returned to the prompt. The raw trace contains exactly three 64-A/48-B
+`txprobe` pairs and no duplicate A packet. Two uptime replies advanced from
+1241.28 to 1243.76 seconds. A leading carriage return produced one initial
+`Unknown command`; it did not affect later responses. Physical cable
+reconnect, arbitrary payloads, and soak testing remain unverified.
 
 ## INPUT-001 — Polled MT6261 keypad events
 
@@ -103,6 +219,47 @@ do not modify persistent storage.
 - **Evidence:** save both files above and report keys that fail or repeat.
   This test is not evidence of LCD, interrupt-driven keypad or power-key
   behavior.
+
+## LED-001 — Linux keypad LED class on/off
+
+- **Phase:** 7, indicators.
+- **State:** `HARDWARE_PENDING` (host build and ARM audit passed).
+- **Purpose:** verify that the Linux LED class driver maps `ledon` and
+  `ledoff` writes to the documented keypad LED register.
+- **Dependencies:** battery-installed RAM boot and Linux gadget serial.
+- **Configuration:** `configs/mt6261_usb_serial_led_defconfig`.
+- **Artifact:** `build/out/mt6261-usb-led/arch/arm/boot/Image`.
+- **Image SHA-256:**
+  `3faa0ab52561f59ae8937cd7aaa5d9283d14a9c2686283483773a28bb292cbe9`.
+- **Image size:** 985,856 bytes; ELF text/data/BSS 903,708/73,220/48,340
+  bytes. Staging package SHA-256
+  `5f198a231d8e543794d7ad4c8089c55419457b514fd6fb98ac8731fdf0e55e49`.
+- **RAM/persistent:** RAM-only. BootROM entry required for the new image.
+  No flash or SD writes.
+- **Working directory:** `/home/armevox/linux-mt6261`.
+- **Boot command (fish-compatible):**
+
+  ```fish
+  python3 tools/mt6261/lavos_boot.py --build-dir build/out/mt6261-usb-led --observe-seconds 180 --wait-for-gadget boot
+  ```
+
+- **Host terminal command:**
+
+  ```fish
+  sudo ./build/out/mt6261-usb-serial/host-tools/usb_serial_terminal | tee build/out/mt6261-usb-led/led-terminal.txt
+  ```
+
+- **Input:** at `lavos>`, run `ledon`, observe the keypad LED, then run
+  `ledoff` and observe it again. Do not use direct physical register writes.
+- **Expected observations:** the first command reports its sysfs action and
+  the keypad LED turns on; the second reports its action and the LED turns
+  off. The prompt remains responsive.
+- **Timeout:** 180 seconds for gadget; 30 seconds for both commands.
+- **Failure conditions:** driver reports unavailable, sysfs write fails,
+  LED does not follow the two commands, or USB/userspace becomes unresponsive.
+- **Recovery:** Ctrl-C exits only the host bridge; RAM boot can be repeated.
+  No persistent operation occurs.
+- **Evidence:** preserve the transcript and report the two visible LED states.
 
 ## RTC-001 — Read-only MT6261 calendar access
 
@@ -202,17 +359,82 @@ do not modify persistent storage.
 - **Evidence:** record the exact transcript and elapsed time. This test
   does not authorize replacing the stable configuration.
 
-## Later tests not yet build-ready
+## SD-001 — Read-only CMD2/R2 raw response capture
 
-These tests are tracked but do not yet have validated artifacts; exact hashes
-and commands will be added after implementation and host audit.
+- **Phase:** 6, MSDC bring-up.
+- **State:** `HARDWARE_PENDING` (first hardware attempt stopped at CMD0;
+  clock-update variant is built and audited).
+- **Purpose:** capture the four raw MSDC response registers after card
+  identification and CMD2, without guessing their CID word ordering.
+- **Dependencies:** battery-installed RAM boot; a microSD card inserted. This
+  diagnostic sends CMD0, CMD8, CMD55/ACMD41 and CMD2 only. It does not issue
+  sector reads, writes, erase, format, or partition commands.
+- **Configuration:** `configs/mt6261_usb_serial_msdc_r2_clock_defconfig`;
+  retains the q1 USB serial diagnostic queue setting and performs the legacy
+  `SDC_CFG` bit-16 clock-update toggle around the slow divider write.
+- **Artifact:** `build/out/mt6261-usb-msdc-r2-clock/arch/arm/boot/Image`.
+- **Image SHA-256:**
+  `7c203d660dc1dd3cf68dd5f8848a674cb122c0e08ba324ff4aa48cfe4af1080a`.
+- **Image size:** 977,504 bytes. Staging package is 977,520 bytes with
+  SHA-256 `877402e9a79887977b33951e612a637f375cbb911c8142fa459457c381c13edb`.
+- **RAM/persistent:** RAM-only; no persistent writes. BootROM entry is
+  required to boot the new diagnostic image. Keep the card inserted and do
+  not format or otherwise alter it.
+- **Working directory:** `/home/armevox/linux-mt6261` (repository root).
+- **Boot command (fish-compatible):**
+
+  ```fish
+  python3 tools/mt6261/lavos_boot.py --build-dir build/out/mt6261-usb-msdc-r2-clock --observe-seconds 180 --wait-for-gadget boot
+  ```
+
+- **Host terminal command after Linux gadget appears:**
+
+  ```fish
+  sudo ./build/out/mt6261-usb-serial/host-tools/usb_serial_terminal | tee build/out/mt6261-usb-msdc-r2-clock/msdc-r2-terminal.txt
+  ```
+
+- **Input:** at `lavos>`, run `dmesg` once. The diagnostic runs automatically
+  during late kernel initialization and logs a bounded result.
+- **Expected observations:** successful card initialization ends with one
+  line containing `MT6261-MSDC-R2: CMD2 ready` and raw `RESP0` through
+  `RESP3` values. Do not interpret ordering until the captured values are
+  compared with an independent CID reference. A CMD8/ACMD41 error means CMD2
+  was not reached; retain the error line.
+- **Timeout:** 180 seconds for Linux gadget enumeration, then 30 seconds for
+  the `dmesg` response. Card initialization is bounded.
+- **Failure conditions:** no gadget, Linux hang/reset, no MSDC diagnostic
+  line, or command failure. A failed CMD8 is not proof of a hardware defect
+  if the card is absent or not SD v2 compatible.
+- **Recovery:** Ctrl-C exits only the host bridge. To retry after booting a
+  different image, use the established battery-installed RAM procedure. No
+  persistent write or recovery operation is needed.
+- **Evidence:** save the full terminal transcript and report the exact
+  `MT6261-MSDC-R2` lines. No sector data should be accessed.
+
+### SD-001 first attempt
+
+On the first diagnostic image, the kernel reached the MSDC initcall but CMD0
+timed out after 100 ms; the printed CMDSTA value was zero. CMD2 was not
+issued. The revised candidate adds the `SDC_CFG` bit-16 off/on toggle around
+the divider update used by legacy `msdc_set_clock()` (`firmware/hal/sd.c:61–65`).
+This is a source-supported correction, not proof of the failure cause.
+
+## Additional queued hardware and host tasks
+
+The detailed hardware procedures above take precedence for SD-001, INPUT-001,
+RTC-001, MEM-002 and LED-001. Other implementation tasks remain queued.
 
 | Test ID | Phase | Purpose | Dependencies | State | Persistent writes |
 |---|---|---|---|---|---|
-| USB-005 | 5.4 | Repeated sequence/checksum transport and reconnect validation | USB-004 source boundary diagnosis | `TODO` | No |
+| USB-006 | 5.4 | Host bridge reconnect and repeated q1 response validation | USB-005 single-request diagnostic comparison | `HARDWARE_VERIFIED` | No |
+| SD-001 | 6 | Clock-corrected raw CMD2 response capture | SD-001 first CMD0 timeout; clock-toggle variant prepared | `HARDWARE_PENDING` | No |
+| MEM-002 | 8 | SLOB/control runtime memory comparison | Existing isolated artifact pair | `HARDWARE_PENDING` | No |
+| INPUT-001 | 7 | Keypad press/release and debounce validation | Existing isolated keypad artifact | `HARDWARE_PENDING` | No |
+| RTC-001 | 7 | RTC read/progression validation | Existing read-only RTC artifact | `HARDWARE_PENDING` | No |
+| LED-001 | 7 | Keypad LED class on/off | Existing isolated LED artifact | `HARDWARE_PENDING` | No |
 | USER-001 | 5.5 | Minimal BusyBox/bFLT shell and initial console | NOMMU toolchain audit | `TODO` | No |
 | XFER-001 | 5.6 | Binary transfer with sequence, length and checksum validation | Reliable or error-detecting USB serial | `TODO` | No |
-| SD-001 | 6 | Read-only SD/SDHC discovery and block reads | MSDC audit complete; Linux driver and disposable-card fixture pending | `TODO` | No |
+| SD-002 | 6 | Read-only SD block read and MMC-core integration | SD-001 raw response and card-init evidence | `TODO` | No |
 | LCD-001 | 7 | Isolated panel ID and colour-pattern validation | LCD evidence review | `TODO` | No |
 | MEM-001 | 8 | Runtime memory profile after shell/storage services | Userspace and diagnostics | `TODO` | No |
 | BOOT-001 | 9 | Persistent cold boot and recovery | Readiness report and separate explicit owner approval | `BLOCKED` | Yes, only if separately authorized |

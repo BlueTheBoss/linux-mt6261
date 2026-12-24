@@ -4,18 +4,19 @@ Updated: 2026-12-24
 
 ## Current state
 
-- **Current phase:** 7, keypad and read-only RTC additions are host-validated;
-  physical validation is queued. Continue independent Phase 8/9 host-only
-  work while device tests await hardware access.
-- **Current task:** Phase 08 memory candidate is host-validated; runtime
-  comparison remains pending. Continue independent Phase 09 recovery-format
-  review. External cache stays disabled; do not alter the stable serial
-  configuration.
+- **Current phase:** 6, isolated MSDC response diagnostic; Phase 7 driver
+  validation is next once this diagnostic is queued.
+- **Current task:** clock-corrected read-only MSDC CMD2/R2 diagnostic. Its
+  first image timed out at CMD0; the new variant applies the legacy SDC_CFG
+  bit-16 clock-update toggle and is host-audited, awaiting hardware.
+  Continue independent host-validation tasks while that result is pending.
 - **Phase 6 dependency:** SD/MMC remains `BLOCKED`; legacy source declares
   RESP0–RESP3 but does not read long R2 responses, so the exact MT6261
   CID/CSD word order is unverified. Do not guess it.
-- **Serial reliability side task:** `txprobe` is built but remains
-  `HARDWARE_PENDING`; implementation continues independently.
+- **Serial reliability side task:** USB-004 reproduced the duplicate stream;
+  USB-005 showed that one outstanding g_serial request removes the observed
+  duplicate in repeated same-session probes. The default queue-depth-16
+  configuration is unchanged pending reconnect and broader integrity tests.
 - **Latest relevant commits:** `667d164` read-only RTC support,
   `fa819c2` persistent readiness reconciliation,
   `bcbedf5` cache feasibility audit, `789a6f5` isolated keypad implementation,
@@ -36,19 +37,24 @@ Updated: 2026-12-24
 |---|---|---|---|
 | 5.3-a | Interactive bFLT command loop over generic gadget serial | `HARDWARE_VERIFIED` | User received greeting and repeated `help`, `uname`, `meminfo`, `interrupts`, `uptime`, `dmesg`; `/proc/uptime` advanced and IRQ counters progressed. |
 | 5.4-a | Host USB IN/OUT payload tracing | `HOST_VALIDATED` | `tools/mt6261/usb_serial_terminal.c` `--trace` logs completed transfers; stdout now handles short writes and `EINTR`. Host GCC build passes `-Wall -Wextra -Werror`; this does not account for duplicate IN completions. |
-| 5.4-b | Locate duplicate payload | `HARDWARE_PENDING` | Source audit in `docs/SERIAL_DUPLICATION_AUDIT.md` traces userspace, `g_serial`, UDC request completion and EP1 FIFO. No proven source-only duplicate or safe speculative fix; `txprobe` trace is required. |
-| 5.4-c | Test `txprobe` on device and identify layer | `HARDWARE_PENDING` | Boot `mt6261_usb_serial_defconfig` image and capture `--trace`; see pending test `USB-004`. |
+| 5.4-b | Locate duplicate payload | `HARDWARE_VERIFIED` | A/B hardware runs differ with the g_serial request depth: depth 16 produced 64 A bytes three times then 48 B; depth 1 produced 64 A once then 48 B once. Queue interaction is implicated, but exact UDC/g_serial race remains unproven. |
+| 5.4-c | Test `txprobe` on device and identify layer | `HARDWARE_VERIFIED` | Hardware trace `build/out/mt6261-usb-serial/hardware/usb-004-transfer-trace-2.txt` records the duplicated A segment in separate completed EP1 IN transfers. Integrity failure confirmed; no fix or source attribution claimed. |
+| 5.4-d | Single-request-at-a-time queue isolation | `HARDWARE_VERIFIED` | q1 candidate passed the payload check as exactly 64 A + 48 B, unlike the depth-16 run. Candidate Image 977,504 bytes, SHA-256 `e6e19279aa1cbca808beba99ef1707c93b41b66e74ede555f64e8d9e77ba7f69`. Four probes and one multi-record meminfo response passed in one session. Reconnect/long-run remain pending; q1 is not yet promoted to stable default. |
+| 5.4-e | Repeated/multi-output q1 integrity | `HARDWARE_VERIFIED` | Full trace contains four exact 64-A/48-B txprobe pairs; meminfo fields arrive once across multiple USB IN completions. No reconnect or extended soak evidence. |
+| 5.4-f | q1 host bridge reconnect | `HARDWARE_VERIFIED` | Without reboot, bridge reopened; three more exact 64-A/48-B pairs arrived and uptime advanced 1241.28 to 1243.76 seconds. Physical cable reconnect and long-run integrity remain pending. |
 | 5.5-a | Audit NOMMU userspace toolchain and bFLT path | `BLOCKED` | Only bare-metal `arm-none-eabi-*` tools are installed; no Linux target compiler, elf2flt or NOMMU libc is available. DNS prevents fetching Buildroot/source archives in this host environment. Preserve the current assembly init; revisit when a source mirror or compatible toolchain is available. |
 | 5.5-b | Build minimal BusyBox bFLT shell and resolve initial console | `BLOCKED` | A real shell needs the unavailable NOMMU userspace toolchain. The console warning is explained in `docs/USB_CONSOLE_ROADMAP.md`: initramfs lacks an early console node and generic gadget TTY is not a printk console. The userspace command loop still works. |
-| 5.6-a | Binary-safe host/device file transfer | `HOST_VALIDATED` | `docs/USB_TRANSFER_PROTOCOL.md` specifies bounded CRC32 frames and idempotent sequence handling. Stdlib codec/tests are in `tools/mt6261/lavos_xfer_protocol.py`; device receiver/file writer remains `TODO`, dependent on raw tty and userspace/toolchain work. |
-| 6-a | MSDC/MMC SD driver and read-only card validation | `BLOCKED` | Source audit in `docs/MSDC_AUDIT.md` verified register addresses, command sequence and polling bits, but the legacy source never establishes R2 response word ordering. Search of the pinned legacy tree found no other references. Driver implementation is deferred until an exact MT6261 source or hardware-readback method is available. No card writes or formatting. |
+| 5.6-a | Binary-safe host/device file transfer | `HOST_VALIDATED` | `docs/USB_TRANSFER_PROTOCOL.md` specifies bounded CRC32 frames and idempotent sequence handling. `FrameStreamDecoder` handles fragmented/concatenated input and bounded resynchronization after corruption; all 11 codec tests pass. Device receiver/file writer remains `TODO`, dependent on raw tty and userspace/toolchain work. |
+| 6-a | MSDC R2 response-order diagnostic and read-only card validation | `HARDWARE_PENDING` | First image reported `CMD0 failed (-110), status=00000000`. A source-backed clock-update toggle from legacy `sd.c:61–65` was added. Current 977,504-byte image SHA-256 `7c203d660dc1dd3cf68dd5f8848a674cb122c0e08ba324ff4aa48cfe4af1080a`; `tools/mt6261/audit.py` passed. It sends CMD0/CMD8/ACMD41/CMD2 only and logs raw RESP0–RESP3; no sector access. Awaiting second SD-001 hardware result. |
 | 6-b | SD rootfs and controlled write configuration | `TODO` | Depends on read-only card and block integrity evidence. |
 | 7-a | LCD/framebuffer and supporting drivers | `TODO` | LCD investigation remains intentionally separate and unresolved. Stable serial config still disables LCD. |
 | 7-b | Polled MT6261 keypad and Linux evdev | `HOST_VALIDATED` | Tracked patch 0016, isolated serial+keypad config, ARM audit, and `keys` evdev reader are implemented. Image is 1,002,912 bytes; physical key events remain `HARDWARE_PENDING` in `INPUT-001`. |
 | 7-c | Read-only MT6261 RTC class driver | `HOST_VALIDATED` | Patch 0017 and isolated serial+RTC config build and pass ARM audit; no RTC writes and HCTOSYS/SYSTOHC disabled. Physical register validity and progression remain `HARDWARE_PENDING` in `RTC-001`. |
+| 7-d | Keypad LED class driver | `HOST_VALIDATED` | Patch 0018 and isolated `mt6261_usb_serial_led_defconfig` build and pass ARM audit. One-request g_serial is enabled. Image is 985,856 bytes, SHA-256 `3faa0ab52561f59ae8937cd7aaa5d9283d14a9c2686283483773a28bb292cbe9`; SYSFS and LED class are enabled. Physical on/off remains `HARDWARE_PENDING` in `LED-001`. |
 | 8-a | Memory profiling/reduced config | `HOST_VALIDATED` | `docs/MEMORY_PROFILE.md` records a matched serial-control/SLOB candidate build. Candidate Image is 8,320 B smaller and BSS 8,288 B smaller; actual runtime memory, allocator behavior and serial reliability remain `HARDWARE_PENDING` in `MEM-002`. |
 | 8-b | LavVM file-backed buffer library | `HOST_VALIDATED` | `userspace/lavvm/` implements explicit offset reads/writes, fixed clean-first LRU cache, dirty writeback and explicit sync. Tests check eviction, partial blocks, sync, bounds and dirty-data retention after writeback failure; `make -C userspace/lavvm check` and ASan/UBSan pass with leak detection disabled because LeakSanitizer is unsupported here. No device integration or hardware claim. |
 | 8-c | External AHB cache feasibility | `BLOCKED` | Read-only audit in `docs/CACHE_FEASIBILITY.md` found no Linux-safe maintenance path or verified controller completion/coherency contract. Keep cache disabled; do not test raw controller writes. |
+| 8-d | NOR kernel/application execute-in-place | `BLOCKED` | `docs/XIP_FEASIBILITY.md` records Linux NOMMU and bFLT mapping requirements. XIP kernel probe at `0x1000A000` fails the current MT6261 raw-Image linker assertions; application XIP needs a validated direct-mapping file backend. No NOR reads/writes or hardware claim. |
 | 9-a | Flash layout, persistent image and recovery tooling | `HOST_VALIDATED` | Source-based readiness/update proposal is in `docs/PERSISTENT_BOOT_READINESS.md` and `docs/UPDATE_AND_RECOVERY.md`. Read-only `gfh_audit.py` now bounds GFH header, payload, entry word and 32-bit loaded range; seven synthetic tests pass. It is not a full layout validator. Current raw Image lacks GFH/cold RAM setup; no installer/write backend exists. |
 | 9-b | Cold persistent boot and rollback | `BLOCKED` | No Linux boot stage, handset-specific verified backup, proven recovery test or separate persistent-write authorization. |
 
@@ -112,9 +118,13 @@ Updated: 2026-12-24
 
 ## Current actionable work
 
-Keep USB-004, INPUT-001, RTC-001 and MEM-002 pending. MMC is blocked by
-unverified R2 word ordering; do not implement speculative response parsing. BusyBox and the
-device transfer receiver are blocked by the missing NOMMU toolchain / raw TTY
-support. External cache enablement is blocked; see `docs/CACHE_FEASIBILITY.md`.
-Continue Phase 09 read-only image/recovery review. There is no verified Linux
-cold-boot stage, installer or flash-write operation.
+Run the clock-corrected SD-001 image when hardware is available; the first
+image stopped at CMD0 and was not retried unchanged. The protocol codec suite
+passes 11 tests and the GFH auditor suite passes 7. Keep INPUT-001, RTC-001,
+MEM-002 and LED-001 queued for hardware; no result is inferred from their
+host builds.
+Do not implement speculative R2 response parsing or sector writes. BusyBox
+and the device transfer receiver remain blocked by missing NOMMU toolchain/raw
+TTY support. External cache enablement remains blocked; see
+`docs/CACHE_FEASIBILITY.md`. Continue Phase 09 read-only image/recovery review.
+There is no verified Linux cold-boot stage, installer, or flash-write backend.
