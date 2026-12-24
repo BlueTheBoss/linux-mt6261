@@ -1220,3 +1220,14 @@ The earlier repeated USB row was not reproduced in the raw capture.
 Long-duration interactive stability,
 reconnect recovery, and BusyBox remain unverified. No persistent flash
 operation occurred.
+
+### 2026-12-24 — read-only host observation of the active Linux gadget
+
+At `2026-12-24T09:42:42Z`, host sysfs reported USB device `1-7` as
+`0525:a4a6`, `bcdDevice=0318`, manufacturer `Linux 3.18.140 with mt6261-udc`,
+product `Gadget Serial v2.4`, full speed (`12`), configuration `1`, and
+authorized. This is distinct from BootROM `0e8d:0003` and is consistent with
+an enumerated Linux gadget. The check was read-only; no endpoint or userspace
+data request was issued. `lsusb` could not initialize libusb in this
+environment (`-99`), and no `/dev/ttyACM*` or `/dev/ttyUSB*` node was present.
+This does not establish host TTY binding or live data transport.

@@ -61,6 +61,9 @@ Updated: 2026-12-24
 - Device: Lava A3, MT6261, battery-installed RAM development.
 - EP0 enumeration and EP1 bidirectional bulk transfer verified in prior
   sessions; generic gadget serial enumerated as `0525:a4a6`.
+- Read-only host sysfs check at `2026-12-24T09:42:42Z` found Linux Gadget
+  Serial `0525:a4a6` at full speed/configuration 1. Host libusb initialization
+  was unavailable and no TTY node existed, so no live shell query was made.
 - Interactive userspace commands returned actual Linux `/proc` and kernel log
   data. Measured `MemFree=1876 KiB`, `MemAvailable=1724 KiB`, `Slab=1020 KiB`,
   and `KernelStack=104 KiB` in one session.
