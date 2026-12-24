@@ -5,13 +5,15 @@ Updated: 2026-12-24
 ## Current state
 
 - **Current phase:** 6, SD/MMC infrastructure after host-only LavVM work.
-- **Current task:** source audit for a bounded PIO MMC host, with read-only
-  operation as the first target.
-- **State:** audit `HOST_VALIDATED`; no Linux MSDC driver or device test yet.
+- **Current task:** turn the documented MSDC0 sequence into an optional Linux
+  MMC host with bounded one-bit PIO reads and write protection.
+- **State:** implementation `IN_PROGRESS`; no Linux MSDC driver or device test
+  exists yet. Do not enable it in the known-working USB config.
 - **Serial reliability side task:** `txprobe` is built but remains
   `HARDWARE_PENDING`; implementation continues independently.
-- **Latest related commits:** `34abe1e` deterministic serial write probe,
-  `9bfd07c` ledger and hardware queue.
+- **Latest relevant commits:** `8a10fb4` LavVM/MSDC source audit,
+  `6d33e1b` LavVM dirty-state durability fix, `8da628e` read-only GFH auditor,
+  `c07d929` USB host partial-write handling.
 - **Preserved hardware baseline:** Linux 3.18.140 ARMv5TEJ/NOMMU, verified
   RAM boot, first userspace, USB EP0 enumeration, EP1 bulk transport, and
   generic gadget serial remain separate from the pending diagnostic image.
@@ -31,7 +33,7 @@ Updated: 2026-12-24
 | 5.6-a | Binary-safe host/device file transfer | `TODO` | Design bounded framing with sequence, length and checksum; transport duplicate issue must be detected even if not fixed. |
 | 6-a | MSDC/MMC SD driver and read-only card validation | `IN_PROGRESS` | Source audit in `docs/MSDC_AUDIT.md` is host validated. Next implement an optional one-bit PIO MMC host, then prepare an image-card test. No card writes or formatting. |
 | 6-b | SD rootfs and controlled write configuration | `TODO` | Depends on read-only card and block integrity evidence. |
-| 7-a | LCD/framebuffer, keypad and supporting drivers | `TODO` | Isolated configs; prior LCD work preserved; no combined experimental boot image. |
+| 7-a | LCD/framebuffer, keypad and supporting drivers | `IN_PROGRESS` | Keypad/indicator source dependency audit in `docs/PHASE07_INPUT_AUDIT.md`. No new Linux driver or physical test; isolate key pinmux before implementation. LCD remains disabled in stable config. |
 | 8-a | Memory profiling/reduced config | `TODO` | Current measured baseline is recorded below. |
 | 8-b | LavVM file-backed buffer library | `HOST_VALIDATED` | `userspace/lavvm/` implements explicit offset reads/writes, fixed clean-first LRU cache, dirty writeback and explicit sync. Tests check clean-first eviction, partial blocks, sync and bounds; `make -C userspace/lavvm check` and ASan/UBSan pass with leak detection disabled because LeakSanitizer is unsupported here. No device integration or hardware claim. |
 | 8-c | Cache/XIP/boot-time investigations | `TODO` | Require documented evidence; cache-disabled configuration remains the baseline. |
