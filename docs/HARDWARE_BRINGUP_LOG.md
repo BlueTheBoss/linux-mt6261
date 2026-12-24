@@ -1208,8 +1208,15 @@ without an intervening newline. Its reported memory values remained stable at
 payloads (`USB IN #77` and `#78`). Thus that duplicate was already in the
 device-to-host transfer stream before terminal rendering. This narrows the
 fault to the gadget/userspace/UDC path; it does not yet distinguish among
-those layers. In that trace, `SwapCached` and `SReclaimable` each appeared
-once. The earlier repeated USB row was not reproduced in the raw capture.
+those layers. A second traced run returned the static `help` response once,
+then duplicated the `/proc/version` response as two identical 64-byte IN
+completions followed by two identical 48-byte completions. The bytes match
+the same response's packet-sized portions. In the first trace,
+`SwapCached` and `SReclaimable` each appeared once, while `Bounce` duplicated.
+This makes host terminal rendering an unlikely source and points toward
+multi-packet/device-stream handling, but does not yet prove whether the
+duplicate is produced by `/proc` reads, `g_serial`, or UDC request/FIFO state.
+The earlier repeated USB row was not reproduced in the raw capture.
 Long-duration interactive stability,
 reconnect recovery, and BusyBox remain unverified. No persistent flash
 operation occurred.
