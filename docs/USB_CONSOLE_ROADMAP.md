@@ -49,31 +49,87 @@ Linux `USB_G_SERIAL` in `drivers/usb/gadget/legacy/Kconfig` depends on TTY
 and the gadget composite stack. It still requires a working UDC. Merely
 turning on `USB_G_SERIAL` or generic MUSB would not create a usable console.
 
-## Recommended implementation order
+## Architecture decision — MT6261 UDC over Linux gadget API
 
-1. Add an MT6261 UDC implementation that starts with only EP0 enumeration and
-   the EP1 bulk IN/OUT endpoints needed for CDC ACM. Use the documented legacy
-   byte accesses, USB clock/PHY sequence and reset handling. Keep endpoint
-   queues bounded and use the established Linux CIRQ path. Avoid DMA initially.
-2. Validate host enumeration and repeated host bus reset while Linux remains
-   alive. Use read-only register observations and transfer readback where the
-   device allows it. Do not infer successful USB operation from an LED or
-   host-side USB presence alone.
-3. Connect the UDC to Linux 3.18.140 gadget infrastructure and `g_serial` so
-   the host receives a standard CDC ACM TTY. This keeps the next line discipline
-   and console behavior in native Linux.
-4. Update the tiny init to attach a shell to `/dev/ttyGS0` after a
-   NOMMU-compatible shell is available. First validate the tty with a small
-   userspace read/write probe. Then measure the BusyBox/bFLT runtime and
-   memory budget before enabling a shell configuration.
+Choose path B: a compact MT6261-specific PIO UDC registered with
+`usb_add_gadget_udc()`. Keep Linux's gadget/composite and CDC ACM function
+above it; the MT6261 driver will implement only hardware endpoint operations,
+control-stage plumbing, reset/suspend/resume, and bounded FIFO service.
 
-A polling-only early printk implementation is not the preferred immediate
-step now that PID 1 and a syscall have been reached. USB still requires EP0
-control handling, bus reset recovery, endpoint FIFO service, clock/PHY bring-up
-and a host re-enumeration cycle; a second private logging protocol would add
-work without itself providing the requested TTY. If UDC integration proves too
-large, a bounded polling backend can be reconsidered as an isolated first
-transport experiment.
+Reasons:
+
+- Linux 3.18's MUSB access helpers are raw register reads/writes, not
+  per-platform offset/width callbacks. The MT6261 byte-wide indexed window and
+  different global interrupt-enable offsets require changing generic MUSB
+  assumptions as well as adding SoC glue.
+- The currently evidenced MT6261 hardware profile is a fixed small device
+  endpoint set. It needs EP0, EP1 IN/OUT and EP2 IN for the legacy CDC
+  descriptor, not host mode, OTG, DMA, or MUSB's broad controller modes.
+- The gadget API already provides the portable endpoint request and class
+  driver interface. A device-specific UDC avoids a second CDC/protocol stack
+  while isolating controller-specific register access from Linux MUSB.
+
+The UDC should expose the legacy endpoint identities: EP1 bulk IN `0x81`, EP1
+bulk OUT `0x01`, and EP2 interrupt IN `0x82`. EP2's 16-byte maximum-packet
+configuration is present in legacy source, but its interrupt-enable/status
+bit and actual notification transfer have not been demonstrated. The
+conventional endpoint-number bit mapping in the MUSB status register is a
+working hypothesis until host enumeration and an ACM notification transfer
+verify it. Do not claim this endpoint operational before that test.
+
+## Hardware evidence and open behavior
+
+From pinned legacy `firmware/hal/usb_serial.c` and `mt6261.h`:
+
+- Controller base is `0xA0900000`; controller reset is byte write `0x80`
+  then `0x00` at `+0x0f`. The legacy cold sequence enables UPLL bit 0, clears
+  PHY CON4 bit 15, sets PHY CON0 bit 11, waits about 10 ms, resets the
+  controller, clears FADDR, and configures POWER/pull-up. This is verified in
+  BareOS startup, not after Linux RAM handoff.
+- USB gate is `CLKGATE_CTL1_CLR` (`0xA0010324`) bit 2. USB IRQ is CIRQ source
+  `0x19`; legacy registration sets its sensitivity, routes it to IRQ rather
+  than FIQ, and unmasks it. Linux currently masks this source until a driver
+  requests it.
+- Global endpoint interrupt status is read at `+0x02`; OUT status at `+0x04`;
+  USB bus status at `+0x06`. Legacy code reads these registers during service.
+  The exact status clearing semantics should be confirmed from observed Linux
+  behavior before adding retries or writes.
+- EP0 setup/data uses the EP0 CSR at indexed `+0x11` and FIFO `+0x20`.
+  EP1 has byte registers at `+0x10..+0x17` and FIFO `+0x24`; FIFO byte
+  transfers are used in verified legacy CDC operation. EP1 OUT is acknowledged
+  by writing zero to its CSR1 after consuming the reported count. EP0 has
+  distinct SOUTPKTRDY/DATAEND/SETUPEND handling in the legacy code.
+- EP1 is configured for 64-byte bulk in both directions. EP2 is configured
+  for 16-byte IN. EP0 max packet is 64 bytes in the descriptor. Legacy setup
+  handles GET_DESCRIPTOR, SET_ADDRESS, SET_CONFIGURATION, GET_STATUS, CDC
+  line coding and control-line state; Linux gadget composite code will own
+  class and descriptor policy in LavOS.
+- BareOS uses `usb_service()` polling from its main loop and calls it in
+  `usb_isr()` when the IRQ source fires. Linux must service bounded PIO work
+  in its IRQ path and complete queued Linux gadget requests without sleeping.
+
+## Implementation and validation order
+
+1. Add the MT6261 UDC with explicit byte accessors, a fixed EP0/EP1/EP2 map,
+   a CIRQ IRQ handler, and one bounded packet of PIO work per endpoint event.
+   Keep DMA, host mode, isochronous transfers and power-management states out.
+2. Enable the USB gate, UPLL/PHY sequence and controller reset from the UDC
+   lifecycle. Control the pull-up through the gadget API so the host sees a
+   fresh Linux-controlled connection rather than the old BootROM session.
+3. Register with Linux gadget core and bind built-in `g_serial` in CDC ACM
+   mode. Let the core handle descriptors and class requests through the UDC's
+   EP0 setup callback.
+4. Test separately: fresh Linux enumeration; EP0 setup/address/configuration;
+   host-to-device EP1 OUT; device-to-host EP1 IN; EP2 ACM notification; repeated
+   bus reset/re-enumeration; then TTY character transfer. Host enumeration
+   alone does not verify bulk data.
+5. Attach init to `/dev/ttyGS0` only after tty creation and bidirectional data
+   pass. Retrieve buffered `dmesg` through userspace first; do not block the
+   shell milestone on a USB printk console.
+
+A polling-only private printk transport is deferred. The current milestone is
+standard CDC ACM plus a userspace TTY; a registered printk console is a separate
+later change.
 
 ## Validation gates
 

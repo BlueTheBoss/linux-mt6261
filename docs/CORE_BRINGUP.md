@@ -187,12 +187,12 @@ reserved low-memory trace word. Pulse counts are:
 | 4 | 13 | Immediately before `/init` exec |
 | 5 | 14 | `/init` exec returned an error |
 | brief single flash after the 4-pulse group | userspace | bFLT entry executed its first user-mode instruction sequence |
-| steady on after the brief entry flash | userspace syscall | the bFLT program returned from a complete Linux write to `/dev/kmsg` |
+| brief single flash after the 4-pulse group | userspace | bFLT entry executed its first user-mode instruction sequence |
+| steady on after the brief entry flash | userspace syscall | the bFLT program returned from a complete Linux write syscall |
 
 The CPU-loop lengths are only intended to make pulse groups visible; they are
 not calibrated time measurements. GPT markers still precede these later
-checkpoints. A final five-pulse group means the attempted `/init` exec failed.
-A five-pulse group means `/init` exec returned an error. A four-pulse group
+checkpoints. A five-pulse group means `/init` exec returned an error. A four-pulse group
 followed by the short userspace-entry flash but no steady light means the
 bFLT entry ran, but its complete `/dev/kmsg` write did not return; a missing
 flash leaves the pre-exec/exec boundary unresolved. User-mode MMIO remains
