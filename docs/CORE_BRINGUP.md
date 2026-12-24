@@ -2,17 +2,30 @@
 
 ## First host build
 
-The first image with the LCD path excluded and Linux CIRQ/GPT support linked
-passed `make mt6261-image JOBS=12` plus `tools/mt6261/audit.py`. It is 816,576
-bytes. ELF text/data/BSS are 744,900/65,836/43,596 bytes. The linked span is
-860,132 bytes. The existing SYSRAM stage remains 556 bytes. The image audit
-checks CPU attributes, entry, low vector/stub placement and required platform
-symbols. The image has no initramfs yet. These are host build results only.
+The first CIRQ/GPT image passed `mt6261-audit` at 816,576 bytes. The
+incremental initramfs image also passed `mt6261-audit`. It contains a 184-byte
+static ARM EABI bFLT PID 1. It writes a kernel message to `/dev/kmsg`, writes
+the documented keypad LED ON value as a one-time userspace checkpoint, then
+waits. No C library is included. `Makefile` builds the bFLT and cpio source
+list in the output tree and configures Kbuild to embed it. ELF
+text/data/BSS are 761,852/66,732/44,036 bytes. Linked span is 876,580 bytes.
+The 556-byte SYSRAM stage is unchanged. A host build cannot verify bFLT
+execution or that user-mode MMIO access works on hardware.
 
-The RAM loader now pins Image SHA-256
-`4fb02c096699f210394f29e5da6d0492bd52f14244726fc5894532d50b8813e1` and
+The RAM loader pins Image SHA-256
+`2a8037a29c8dd5c0a91e8b765e66b07da2b8ef7eb94c1e4a4d3900885e666454` and
 package SHA-256
-`c0501e4788ae429ca572d0ae822d65b180fa7499bb07e57daf9e14505c53e059`.
+`02a043cc96d3d166742bbdae182fca31fe6b8b62ff22daa1529aa82191f19c50`.
+
+## First physical CIRQ and GPT run
+
+Session `build/out/mt6261/hardware/linux-ram-20261224-112634/` staged and
+read back the full package and stage. Cache and remap readbacks passed, then
+the jump command returned status 0. The owner saw the keypad blink twice and
+then turn off. That is consistent with the image's CIRQ setup marker and GPT1
+tick markers at roughly 0.25, 0.5 and 1 second. It is not a register readback
+and does not prove which marker caused each transition. Scheduler progress
+and userspace remain unverified. No flash write occurred.
 
 Linux 3.18.140 starts from the RAM loader and ARM7EJ-S NOMMU ABI used by
 the physically verified `start_kernel()` checkpoint at `4d2ed97`. The local

@@ -60,6 +60,10 @@ menuconfig: prepare-kernel
 
 build: reference-config
 	@if grep -qx 'CONFIG_ARCH_MT6261=y' "$(BUILD_DIR)/.config"; then \
+		python3 tools/mt6261/userspace/build_init.py "$(MT6261_BUILD_DIR)/userspace"; \
+		"$(PREPARED_SRC)/scripts/config" --file "$(BUILD_DIR)/.config" \
+			--enable BLK_DEV_INITRD --set-str INITRAMFS_SOURCE "$(MT6261_BUILD_DIR)/userspace/initramfs.list"; \
+		$(KERNEL_MAKE) olddefconfig; \
 		$(KERNEL_MAKE) -j$(JOBS) Image; \
 	else \
 		$(KERNEL_MAKE) -j$(JOBS) zImage; \
