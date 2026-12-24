@@ -78,9 +78,11 @@ devtmpfs, procfs and the existing MT6261 UDC, with Gadget Zero disabled. Its
 small relocation-free bFLT `/init` mounts devtmpfs and procfs, opens
 `/dev/ttyGS0`, and provides a repeated command loop. `uname` reads
 `/proc/version`; `meminfo`, `interrupts` and `uptime` stream their live procfs
-files; `dmesg` uses `SYSLOG_ACTION_READ_ALL`. These outputs are from the
-running kernel. Host output confirms only the image and artifacts until the
-terminal is tested on hardware.
+files; `dmesg` uses `SYSLOG_ACTION_READ_ALL`. The greeting, prompt, `help`,
+`uname`, `meminfo` and progressing `uptime` have now been observed over the
+physical connection. Duplicated text in the reported `uname` and `meminfo`
+responses remains a transport-integrity issue; do not consider prolonged
+terminal reliability proven yet.
 
 The generic serial gadget uses Linux `u_serial`'s fixed 16-request RX/TX
 queues and 8 KiB TX circular buffer (Linux 3.18.140
@@ -193,10 +195,10 @@ From pinned legacy `firmware/hal/usb_serial.c` and `mt6261.h`:
    Gadget Zero source/sink configuration 3, across 1–4095 byte OUT requests
    and 4096-byte IN reads. This does not establish CDC ACM, a gadget TTY or an
    interactive shell.
-5. Validate generic serial enumeration, device-side TTY creation, greeting,
-   concurrent host input/output, repeated diagnostic commands, and reconnect
-   behavior. Then investigate EP2 and CDC ACM separately. Enumeration and the
-   earlier alternating bulk test do not establish a usable TTY.
+5. Fix or characterize the duplicated response data, then validate all
+   diagnostic commands, concurrent host input/output, and reconnect behavior.
+   Next investigate EP2 and CDC ACM separately. The greeting and repeated
+   command loop are observed, while long-duration integrity is not.
 6. Attach init to `/dev/ttyGS0` only after tty creation and bidirectional data
    pass. Retrieve buffered `dmesg` through userspace first; do not block the
    shell milestone on a USB printk console.
@@ -214,9 +216,12 @@ later change.
 - EP1 bulk traffic is bidirectional and bounded under reconnects. Basic
   payload-checked transfers passed; reset/reconnect stress remains open.
 - Generic `g_serial` TTY transfers bidirectionally under concurrent input and
-  output, and reconnects recover.
+  output without duplicated/lost payload, and reconnects recover. Initial
+  greeting, command input, and live procfs output now work; one transcript
+  showed duplicated response text and needs follow-up.
 - Actual procfs and kernel-log output is returned by repeated userspace
-  commands.
+  commands. `/proc/version`, `/proc/meminfo`, and advancing `/proc/uptime`
+  have been observed; `/proc/interrupts` and kernel-log retrieval remain open.
 - `/dev/ttyGS0` transfers data to and from userspace; only then attach a shell.
 
 No persistent installation is implemented by this roadmap. BareOS remains

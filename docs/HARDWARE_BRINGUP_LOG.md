@@ -1164,3 +1164,31 @@ running Arch kernel `7.3.9-arch1-1`, for which `modprobe usbserial` reported
 that the module was absent. No `ttyUSB` availability is therefore claimed.
 A separate libusb terminal was built to test the same EP1 transport without a
 host serial kernel module; it has not yet been run on hardware.
+
+### Phase 5.3 — interactive Linux userspace reached
+
+The user ran the direct libusb terminal against the already enumerated
+`0525:a4a6` gadget without a host `usbserial` module. The host tool claimed
+interface 0 (OUT `0x01`, IN `0x81`), received the userspace greeting and
+prompt, accepted repeated input, and received responses to `help`, `uname`,
+`meminfo`, and `uptime`. This verifies a bidirectional interactive path from
+the host through Linux gadget bulk endpoints to the running bFLT `/init`.
+`help` returned the expected command list; `uname` and memory data came from
+`/proc/version` and `/proc/meminfo`.
+
+At the sampled moment `/proc/meminfo` reported `MemTotal=3016 kB`,
+`MemFree=1876 kB`, `MemAvailable=1724 kB`, `Slab=1020 kB`, and
+`KernelStack=104 kB`. These are measured running-kernel values from one
+session, not a steady-state budget; memory changed by roughly a few kilobytes
+between reads and should be measured again after more services are enabled.
+`/proc/uptime` advanced from `406.99` to `413.92` seconds across successive
+requests, verifying timekeeping progress over that interval.
+
+The pasted terminal transcript contains duplicated text in the `/proc/version`
+response and a repeated `AnonPages` line in `/proc/meminfo`. The user also
+pressed Up, which arrived as the literal escape sequence `^[[A` and was
+reported as an unknown command; shell history is not implemented. The data
+duplication means transport integrity under sustained/concurrent TTY traffic
+still needs investigation. `/proc/interrupts`, `dmesg`, long-duration
+interactive stability, reconnect recovery, and BusyBox remain unverified. No
+persistent flash operation occurred.
