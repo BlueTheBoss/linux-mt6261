@@ -162,6 +162,8 @@ later change.
 - `/dev/ttyGS0` transfers data to and from userspace; only then attach a shell.
 
 No persistent installation is implemented by this roadmap. BareOS remains
-pinned and unchanged. Patch 0013 is host-build validated only until the
-device produces Linux-specific descriptors and the host records successful
-EP0 enumeration.
+pinned and unchanged. Patch 0013 has now enumerated as Linux Gadget Zero on
+hardware. The host removed BootROM `0e8d:0003`, added `0525:a4a0`, read the
+Linux manufacturer and product strings, and reported active configuration 3.
+This verifies initial EP0 descriptor/configuration handling. Bulk endpoint
+traffic and CDC ACM remain unverified; Gadget Zero is a bring-up identity.

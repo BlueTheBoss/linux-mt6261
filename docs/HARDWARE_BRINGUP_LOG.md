@@ -1067,3 +1067,22 @@ pull-up off before PHY settling and controller reset, then reconnects after
 configuration so the host can discard the BootROM instance. This correction
 is not yet built or hardware-tested. Whether Linux reaches UDC startup
 remains unresolved.
+
+### Linux Gadget Zero enumerated on the host
+
+The next run, session
+`build/out/mt6261-usb-ep0/hardware/linux-ram-20261224-132212/`, used the
+explicit pull-up disconnect correction. Host sysfs and udev events now
+provide positive Linux USB evidence. The jump began at monotonic 7293.451.
+The host removed BootROM `0e8d:0003` at 7358.250, then added `0525:a4a0` at
+7358.619, about 65.2 seconds after the jump. The new device reported product
+`Gadget Zero`, manufacturer `Linux 3.18.140 with mt6261-udc`, and EP0 max
+packet 64. The final sysfs snapshot reported two configurations and active
+configuration value 3, with interface `3.0`.
+
+This confirms Linux-controlled enumeration and successful standard EP0
+descriptor/configuration exchanges. It proves execution reached UDC startup
+and gadget bind. USB endpoint data transfers, interrupt notifications, CDC
+ACM, a Linux TTY and an interactive shell remain unverified. Host dmesg was
+inaccessible (`Operation not permitted`); unprivileged udev events and sysfs
+identity/configuration are retained. No persistent flash operation occurred.
