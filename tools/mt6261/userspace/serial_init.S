@@ -60,6 +60,8 @@ command_loop:
 	beq	show_dmesg
 	cmp	r1, #'t'
 	beq	show_tx_probe
+	cmp	r1, #'k'
+	beq	check_k_command
 	cmp	r1, #'u'
 	beq	check_u_command
 	b	unknown_command
@@ -73,6 +75,14 @@ check_u_command:
 	cmp	r1, #'p'
 	beq	show_uptime
 	b	unknown_command
+
+check_k_command:
+	cmp	r9, #2
+	blt	unknown_command
+	ldrb	r1, [r6, #1]
+	cmp	r1, #'e'
+	bne	unknown_command
+	b	show_keys
 
 show_help:
 	mov	r0, r8
@@ -91,6 +101,89 @@ show_tx_probe:
 	mov	r7, #4
 	svc	#0
 	b	show_prompt
+
+@ Read /dev/input/event0 for up to ten seconds of idle time. Each Linux
+@ input_event is printed byte-for-byte as hex so no syscall struct layout is
+@ assumed by this tiny NOMMU diagnostic program.
+show_keys:
+	adrl	r0, keyscan_start_text
+	mov	r2, #keyscan_start_end - keyscan_start_text
+	bl	write_tty
+	adrl	r0, event_path
+	mov	r1, #0x800		@ O_RDONLY | O_NONBLOCK
+	mov	r7, #5
+	svc	#0
+	cmp	r0, #0
+	blt	keyscan_unavailable
+	mov	r10, r0
+	adrl	r1, key_pollfd
+	str	r10, [r1]
+	mov	r11, #0		@ consecutive one-second idle polls
+keyscan_poll:
+	adrl	r0, key_pollfd
+	mov	r1, #1
+	mov	r2, #1000
+	mov	r7, #168		@ __NR_poll
+	svc	#0
+	cmp	r0, #0
+	bgt	keyscan_read
+	add	r11, r11, #1
+	cmp	r11, #10
+	bge	keyscan_close
+	b	keyscan_poll
+keyscan_read:
+	mov	r11, #0
+	mov	r0, r10
+	adrl	r1, key_event
+	mov	r2, #16
+	mov	r7, #3
+	svc	#0
+	cmp	r0, #16
+	bne	keyscan_poll
+	adrl	r4, key_event
+	adrl	r5, hex_digits
+	adrl	r6, key_hex_line
+	mov	r7, #0
+keyscan_hex:
+	ldrb	r0, [r4, r7]
+	mov	r1, r0, lsr #4
+	ldrb	r1, [r5, r1]
+	strb	r1, [r6], #1
+	and	r1, r0, #15
+	ldrb	r1, [r5, r1]
+	strb	r1, [r6], #1
+	mov	r1, #' '
+	strb	r1, [r6], #1
+	add	r7, r7, #1
+	cmp	r7, #16
+	bne	keyscan_hex
+	mov	r1, #13
+	strb	r1, [r6], #1
+	mov	r1, #10
+	strb	r1, [r6]
+	mov	r0, r8
+	adrl	r1, key_hex_line
+	mov	r2, #key_hex_line_end - key_hex_line
+	mov	r7, #4
+	svc	#0
+	b	keyscan_poll
+keyscan_unavailable:
+	adrl	r0, keyscan_unavailable_text
+	mov	r2, #keyscan_unavailable_end - keyscan_unavailable_text
+	bl	write_tty
+	b	show_prompt
+keyscan_close:
+	mov	r0, r10
+	mov	r7, #6
+	svc	#0
+	b	show_prompt
+
+write_tty:
+	mov	r1, r0
+	mov	r0, r8
+	mov	r7, #4
+	svc	#0
+	bx	lr
 
 show_version:
 	adrl	r0, version_path
@@ -202,7 +295,7 @@ greeting: .ascii "LavOS Linux serial ready. Type help.\r\n"
 greeting_end:
 prompt: .ascii "lavos> "
 prompt_end:
-help_text: .ascii "Commands: help uname meminfo interrupts uptime dmesg txprobe\r\n"
+help_text: .ascii "Commands: help uname meminfo interrupts uptime dmesg txprobe keys\r\n"
 help_end:
 tx_probe_text:
 	.ascii "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
@@ -214,6 +307,18 @@ unavailable_text: .ascii "Requested Linux interface unavailable.\r\n"
 unavailable_end:
 dmesg_empty_text: .ascii "Kernel log read returned no bytes.\r\n"
 dmesg_empty_end:
+
+keyscan_start_text: .ascii "Key event bytes (16-byte Linux input_event), 10s idle ends scan:\r\n"
+keyscan_start_end:
+keyscan_unavailable_text: .ascii "Cannot open /dev/input/event0; enable MT6261 keypad and evdev.\r\n"
+keyscan_unavailable_end:
+event_path: .asciz "/dev/input/event0"
+hex_digits: .ascii "0123456789abcdef"
+	.balign 4
+key_pollfd: .word 0, 1, 0
+key_event: .space 16
+key_hex_line: .space 50
+key_hex_line_end:
 	.balign 4
 input_buffer: .space 128
 io_buffer: .space 512

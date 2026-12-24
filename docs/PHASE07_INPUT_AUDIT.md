@@ -16,21 +16,38 @@ operation. References point to the pinned legacy source at
 | Interrupt | CIRQ source 0x15 is named KPAD. | `firmware/hal/mt6261.h:374`. Linux currently enables GPT and USB, not KPAD. Legacy implementation polls MEM, so polling is the lower-risk first Linux path after pin setup is isolated. |
 | Timing | END debounce uses a 20 ms GPT4 interval; matrix scan path has no software debounce in the cited function. | `keypad.c:66–85,91–108`. Linux scan interval and hardware debounce behavior require device measurements. |
 
-## Implementation gate
+## Linux keypad implementation status
 
-The kernel should eventually use the Linux input subsystem, with a bounded
-polling driver and a documented keymap. Before coding a probe, extract only
-the KCOL/KROW pinmux and pull configuration from the stock board table into
-per-pin read/modify/write operations; do not call the whole LCD GPIO setup.
-Verify that those pins are not already claimed and that their mode fields are
-not shared with an active peripheral. Keep the separate analog-die power key
-disabled until its read-only power/clock prerequisites are documented.
+An optional built-in driver is tracked in patch
+`0016-input-add-mt6261-polled-keypad.patch`. It uses Linux 3.18's polled
+input API, seeds the initial matrix state from the five documented 16-bit
+KPD MEM words, and applies a 20 ms stable-state debounce. The map above is
+translated to Linux key codes. It does not enable the separate analog-die
+power key or KPAD interrupt.
 
-The active Linux USB serial configuration has no LCD dependency, and the
-previous LCD path is intentionally disabled. Keypad support must be built as
-an isolated optional configuration. Its hardware test should press and
-release each key once and report Linux input events, with no LED state used as
-the sole evidence.
+The driver changes only GPIO pins 12–21. It read/modify/writes the documented
+pull-enable, pull-select and pull-up/down-enable fields from the stock board
+table, and sets each corresponding MODE nibble to mode 1. Other register
+fields are preserved. This is source-derived and host-compiled; it has not
+been validated against a live keypad, and the fields' electrical behavior
+remains a hardware test item.
+
+The driver is selected only by `configs/mt6261_usb_serial_kpd_defconfig`.
+The stable serial configuration does not enable it. `CONFIG_INPUT_EVDEV` is
+enabled in the isolated configuration so Linux exposes `/dev/input/event0`
+after init mounts devtmpfs.
+
+The isolated bFLT serial init now accepts `keys`. It opens
+`/dev/input/event0` nonblocking, polls once per second, prints each returned
+16-byte Linux input event as hex, and returns to the prompt after ten seconds
+without an event. This test interface avoids assuming the userspace event
+structure layout.
+
+Host validation passed: the tracked patch series applies from the pinned
+upstream tree, the ARM7EJ-S driver compiles, and `tools/mt6261/audit.py`
+accepts the isolated raw Image and 556-byte SYSRAM stage. No keypad key has
+yet been observed by Linux on physical hardware. See `INPUT-001` in
+`docs/PENDING_HARDWARE_TESTS.md` for the queued test.
 
 ## Indicators and backlight
 

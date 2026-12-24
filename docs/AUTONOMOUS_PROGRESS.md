@@ -4,17 +4,21 @@ Updated: 2026-12-24
 
 ## Current state
 
-- **Current phase:** 6, SD/MMC infrastructure after host-only LavVM work.
-- **Current task:** locate exact MT6261 R2/CID/CSD response word ordering
-  needed before implementing Linux MMC card identification.
-- **State:** `BLOCKED`; legacy source declares RESP0–RESP3 but does not read
-  the long response words. No Linux MSDC driver or device test exists. Do not
-  guess the order or enable SD in the known-working USB config.
+- **Current phase:** 7, optional keypad input host validation complete; hardware
+  validation queued. Continue independent Phase 8/9 host-only work while the
+  keypad and serial tests await device access.
+- **Current task:** complete source-only external-cache and memory-footprint
+  feasibility review; do not enable cache or alter the stable serial config.
+- **Phase 6 dependency:** SD/MMC remains `BLOCKED`; legacy source declares
+  RESP0–RESP3 but does not read long R2 responses, so the exact MT6261
+  CID/CSD word order is unverified. Do not guess it.
 - **Serial reliability side task:** `txprobe` is built but remains
   `HARDWARE_PENDING`; implementation continues independently.
 - **Latest relevant commits:** `ee566a4` MMC response-ordering blocker,
   `2c7420b` bounded transfer frame codec, `ca7794c` LavVM writeback failure
-  coverage, `8da628e` read-only GFH auditor.
+  coverage, `8da628e` read-only GFH auditor. Current uncommitted Phase 07
+  work tracks kernel patch `0016-input-add-mt6261-polled-keypad.patch` and
+  adds an evdev diagnostic command to the isolated serial init.
 - **Preserved hardware baseline:** Linux 3.18.140 ARMv5TEJ/NOMMU, verified
   RAM boot, first userspace, USB EP0 enumeration, EP1 bulk transport, and
   generic gadget serial remain separate from the pending diagnostic image.
@@ -34,7 +38,8 @@ Updated: 2026-12-24
 | 5.6-a | Binary-safe host/device file transfer | `HOST_VALIDATED` | `docs/USB_TRANSFER_PROTOCOL.md` specifies bounded CRC32 frames and idempotent sequence handling. Stdlib codec/tests are in `tools/mt6261/lavos_xfer_protocol.py`; device receiver/file writer remains `TODO`, dependent on raw tty and userspace/toolchain work. |
 | 6-a | MSDC/MMC SD driver and read-only card validation | `BLOCKED` | Source audit in `docs/MSDC_AUDIT.md` verified register addresses, command sequence and polling bits, but the legacy source never establishes R2 response word ordering. Search of the pinned legacy tree found no other references. Driver implementation is deferred until an exact MT6261 source or hardware-readback method is available. No card writes or formatting. |
 | 6-b | SD rootfs and controlled write configuration | `TODO` | Depends on read-only card and block integrity evidence. |
-| 7-a | LCD/framebuffer, keypad and supporting drivers | `IN_PROGRESS` | Keypad/indicator source dependency audit in `docs/PHASE07_INPUT_AUDIT.md`. No new Linux driver or physical test; isolate key pinmux before implementation. LCD remains disabled in stable config. |
+| 7-a | LCD/framebuffer and supporting drivers | `TODO` | LCD investigation remains intentionally separate and unresolved. Stable serial config still disables LCD. |
+| 7-b | Polled MT6261 keypad and Linux evdev | `HOST_VALIDATED` | Tracked patch 0016, isolated serial+keypad config, ARM audit, and `keys` evdev reader are implemented. Image is 1,002,912 bytes; physical key events remain `HARDWARE_PENDING` in `INPUT-001`. |
 | 8-a | Memory profiling/reduced config | `TODO` | Current measured baseline is recorded below. |
 | 8-b | LavVM file-backed buffer library | `HOST_VALIDATED` | `userspace/lavvm/` implements explicit offset reads/writes, fixed clean-first LRU cache, dirty writeback and explicit sync. Tests check eviction, partial blocks, sync, bounds and dirty-data retention after writeback failure; `make -C userspace/lavvm check` and ASan/UBSan pass with leak detection disabled because LeakSanitizer is unsupported here. No device integration or hardware claim. |
 | 8-c | Cache/XIP/boot-time investigations | `TODO` | Require documented evidence; cache-disabled configuration remains the baseline. |
@@ -58,6 +63,14 @@ Updated: 2026-12-24
   Linux 3.18/GCC 16 warnings, including RWX `vmlinux` LOAD segment; no new
   warning was assessed as a hardware result.
 - The new `txprobe` image has not been booted on hardware.
+- Isolated keypad config `configs/mt6261_usb_serial_kpd_defconfig` builds a
+  1,002,912-byte raw Image (SHA-256
+  `407f6bc4b3f38590e27025e19604b4c8302e0e0bf6b05e2187dd79d928a8eb8f`),
+  with ELF text/data/BSS 924,684/73,668/48,376 bytes. The embedded bFLT
+  `/init` is 2,444 bytes (SHA-256
+  `0a001fc508d2c0d47e1a74234da86d6ee6fa1439058c0fc11c87b75db80d3bc5`).
+  The project ARMv5TE/CP15 audit passed. These are host results only; no
+  keypad event has been seen on hardware.
 
 ## Verified hardware baseline
 
@@ -77,9 +90,9 @@ Updated: 2026-12-24
 
 ## Current actionable work
 
-Keep USB-004 pending. MMC is blocked by unverified R2 word ordering; do not
-implement speculative response parsing. BusyBox and the device transfer
-receiver are blocked by the missing NOMMU toolchain / raw TTY support. Continue
-with source-auditable, isolated Phase 07 work and host-only Phase 08 profiling.
-Phase 09 readiness is in `docs/PERSISTENT_BOOT_READINESS.md`; no boot stage,
-installer or write operation is ready.
+Keep USB-004 and INPUT-001 pending. MMC is blocked by unverified R2 word
+ordering; do not implement speculative response parsing. BusyBox and the
+device transfer receiver are blocked by the missing NOMMU toolchain / raw TTY
+support. Continue with host-only Phase 08 cache and memory analysis, then
+deepen Phase 09 read-only boot-image/recovery audits. Phase 09 has no verified
+Linux boot stage, installer or flash-write operation.

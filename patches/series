@@ -13,3 +13,4 @@
 0013-usb-gadget-add-mt6261-ep0-udc.patch
 0014-usb-mt6261-add-ep1-pio-bulk.patch
 0015-usb-gadget-default-mt6261-g_serial-to-generic-bulk.patch
+0016-input-add-mt6261-polled-keypad.patch

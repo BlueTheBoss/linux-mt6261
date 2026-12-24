@@ -51,6 +51,59 @@ do not modify persistent storage.
 - **Evidence to retain:** both output files and timestamps. No host kernel
   module installation is required.
 
+## INPUT-001 — Polled MT6261 keypad events
+
+- **Phase:** 7, native keypad input.
+- **State:** `HARDWARE_PENDING`.
+- **Purpose:** verify Linux KPD matrix reads, source-derived KCOL/KROW pin
+  setup, key mapping, press/release reporting and debounce on the Lava A3.
+- **Dependencies:** verified Linux USB serial baseline; new optional keypad
+  patch and isolated `keys` bFLT command. No SD/LCD dependency.
+- **Configuration:** `configs/mt6261_usb_serial_kpd_defconfig`.
+- **Artifact:** `build/out/mt6261-usb-kpd/arch/arm/boot/Image`.
+- **Image SHA-256:**
+  `407f6bc4b3f38590e27025e19604b4c8302e0e0bf6b05e2187dd79d928a8eb8f`.
+- **Image size:** 1,002,912 bytes. The embedded bFLT `/init` is 2,444
+  bytes, SHA-256
+  `0a001fc508d2c0d47e1a74234da86d6ee6fa1439058c0fc11c87b75db80d3bc5`.
+- **RAM/persistent:** RAM-only; does not write NOR or SD.
+- **Working directory:** `/home/armevox/linux-mt6261` (repository root).
+- **Boot command (fish-compatible):**
+
+  ```fish
+  python3 tools/mt6261/lavos_boot.py --build-dir build/out/mt6261-usb-kpd --observe-seconds 180 --wait-for-gadget boot
+  ```
+
+- **Host serial command:**
+
+  ```fish
+  sudo ./build/out/mt6261-usb-kpd/host-tools/usb_serial_terminal --trace 2> build/out/mt6261-usb-kpd/hardware/keypad-usb-trace.txt | tee build/out/mt6261-usb-kpd/hardware/keypad-terminal.txt
+  ```
+
+- **Input sequence:** after the `lavos>` prompt, type `keys`. It prints one
+  line of hexadecimal bytes for each Linux `struct input_event`, then returns
+  to the prompt after ten seconds with no event. Press and release each of
+  these matrix keys once during a scan: digits 0–9, `*`, `#`, four directions,
+  OK, both soft keys and call/send. Keep each press/release pair distinct.
+- **Expected observation:** `EV_KEY` type 1 events with value 1 on press and
+  0 on release; each configured key should have a consistent, distinct code.
+  Each printed record is native little-endian `timeval`, type, code and value
+  (16 bytes on this ARM ABI). The host transcript may show serial duplication;
+  inspect event lines and USB completion traces before attributing duplicates
+  to the keypad driver.
+- **Timeout:** up to 180 seconds for Linux gadget `0525:a4a6`; allow up to
+  three minutes to exercise the matrix. The scan ends after ten seconds idle.
+- **Failure conditions:** no Linux gadget; `keys` reports `/dev/input/event0`
+  unavailable; no events; a key does not produce a stable press/release pair;
+  unexpected repeated events; device reset/disconnect.
+- **Recovery:** Ctrl-C stops only the host bridge. Do not send BootROM
+  commands while Linux is running. If a new attempt is needed, use the
+  established battery-installed RAM BootROM entry and boot the known-good
+  serial configuration. There are no persistent writes to undo.
+- **Evidence:** save both files above and report keys that fail or repeat.
+  This test is not evidence of LCD, interrupt-driven keypad or power-key
+  behavior.
+
 ## Later tests not yet build-ready
 
 These tests are tracked but do not yet have validated artifacts; exact hashes
@@ -63,6 +116,5 @@ and commands will be added after implementation and host audit.
 | XFER-001 | 5.6 | Binary transfer with sequence, length and checksum validation | Reliable or error-detecting USB serial | `TODO` | No |
 | SD-001 | 6 | Read-only SD/SDHC discovery and block reads | MSDC audit complete; Linux driver and disposable-card fixture pending | `TODO` | No |
 | LCD-001 | 7 | Isolated panel ID and colour-pattern validation | LCD evidence review | `TODO` | No |
-| INPUT-001 | 7 | Key press/release and debounce validation | Keypad driver build | `TODO` | No |
 | MEM-001 | 8 | Runtime memory profile after shell/storage services | Userspace and diagnostics | `TODO` | No |
 | BOOT-001 | 9 | Persistent cold boot and recovery | Readiness report and separate explicit owner approval | `BLOCKED` | Yes, only if separately authorized |
