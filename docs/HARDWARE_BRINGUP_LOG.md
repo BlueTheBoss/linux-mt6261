@@ -31,10 +31,12 @@ readback passed and `jump_da` returned protocol status 0.
 This host enumeration is not evidence of the Linux attach probe: the probe
 does not implement EP0, so it cannot return the descriptors that the host
 successfully parsed. The VID:PID is also the known BootROM identity. The
-provided dmesg excerpt has no time correlation to the final jump, and the
-session's host log records no post-jump USB readback. Attribute this event to
-BootROM/legacy USB until a fresh host attach is observed after the jump. No
-Linux-controlled USB enumeration, data transfer or TTY is verified yet.
+owner subsequently recalled that this enumeration probably happened before
+`jump_da` returned. That timing and the rapid disconnect after the legacy
+`option` driver bound make BootROM/legacy USB the likely source. The session
+host log records no post-jump USB event. Attribution remains uncertain because
+host dmesg was not timestamp-correlated to the final jump. No Linux-controlled
+USB enumeration, data transfer or TTY is verified yet.
 
 ## Phase 4 LCD console audit (host-side)
 
