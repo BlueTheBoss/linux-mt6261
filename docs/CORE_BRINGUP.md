@@ -200,7 +200,7 @@ unvalidated. A steady indication means the complete write syscall returned
 and the process executed its following store; it still does not prove a usable
 shell. The next physical test should use the new pinned Image once and
 report the complete later pulse sequence after the familiar early timer
-transitions. No test has yet been run with this diagnostic image.
+transitions. The first physical result is recorded below.
 
 Current host artifact after patch `0011`:
 
@@ -227,11 +227,13 @@ zero, which alone is not execution evidence.
 
 The final persistent LED state matches the new bFLT code path: after the
 pulse-coded kernel checkpoints, `/init` emits a brief entry indication,
-opens `/dev/kmsg`, writes its message, verifies the returned byte count, and
-only then sets the LED steadily on before pausing. The reported repeated
+attempts `/dev/kmsg` (with a stdout fallback), writes its message, verifies
+the returned byte count, and only then sets the LED steadily on before
+pausing. The reported repeated
 pulses followed by steady-on are therefore independent physical evidence that
 Linux progressed through the PID 1 startup path, entered the bFLT userspace
-program, and returned from a complete write syscall. The long pulse interval
+program, and returned from a complete write syscall (to `/dev/kmsg` or its
+stdout fallback). The long pulse interval
 is consistent with the deliberately uncalibrated CPU-loop pulse code; it is
 not a GPT frequency measurement.
 

@@ -944,7 +944,8 @@ Audited the Linux 3.18.140 `start_kernel()` → `rest_init()` → `kernel_init()
 → `kernel_init_freeable()` → `run_init_process()` order and active ARM7EJ-S
 NOMMU configuration. Added patch `0011` with CPU-loop pulse-coded stages 10–14,
 plus a brief userspace-entry flash and a steady LED marker only after the
-bFLT program returns from a complete `/dev/kmsg` write. Pulse timing is not
+bFLT program returns from a complete write syscall (`/dev/kmsg`, with a
+stdout fallback). Pulse timing is not
 interpreted as GPT time. User-mode LED access and syscall behavior have not
 been physically verified.
 
@@ -959,7 +960,7 @@ Host build and audit passed with the new diagnostic image:
 The next hardware test must distinguish the 1-pulse pre-`rest_init()` marker,
 2-pulse `kernel_init()` entry, 3-pulse return from `kernel_init_freeable()`,
 4-pulse pre-exec marker, 5-pulse exec-failure marker, a brief flash at bFLT
-entry, and steady LED state after a complete `/dev/kmsg` write returns. Keep the battery installed and use the
+entry, and steady LED state after a complete write syscall returns. Keep the battery installed and use the
 normal RAM-only command. No persistent flash writes occurred.
 
 ### Phase 4.2 — first bFLT userspace syscall observed
