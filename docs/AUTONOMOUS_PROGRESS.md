@@ -33,8 +33,8 @@ Updated: 2026-12-24
   `bcbedf5` cache feasibility audit, `789a6f5` isolated keypad implementation,
   `ee566a4` MMC response-ordering blocker,
   `2c7420b` bounded transfer frame codec, `ca7794c` LavVM writeback failure
-  coverage, `8da628e` read-only GFH auditor. `main` is six commits ahead of
-  `origin/main`; the pinned legacy submodule is unchanged.
+  coverage, `8da628e` read-only GFH auditor. The new local commits are on
+  `main` and have not been pushed; the pinned legacy submodule is unchanged.
 - **Preserved hardware baseline:** Linux 3.18.140 ARMv5TEJ/NOMMU, verified
   RAM boot, first userspace, USB EP0 enumeration, EP1 bulk transport, and
   generic gadget serial remain separate from the pending diagnostic image.
