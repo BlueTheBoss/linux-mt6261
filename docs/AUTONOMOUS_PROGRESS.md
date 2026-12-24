@@ -12,9 +12,9 @@ Updated: 2026-12-24
   guess the order or enable SD in the known-working USB config.
 - **Serial reliability side task:** `txprobe` is built but remains
   `HARDWARE_PENDING`; implementation continues independently.
-- **Latest relevant commits:** `8a10fb4` LavVM/MSDC source audit,
-  `6d33e1b` LavVM dirty-state durability fix, `8da628e` read-only GFH auditor,
-  `c07d929` USB host partial-write handling.
+- **Latest relevant commits:** `ee566a4` MMC response-ordering blocker,
+  `2c7420b` bounded transfer frame codec, `ca7794c` LavVM writeback failure
+  coverage, `8da628e` read-only GFH auditor.
 - **Preserved hardware baseline:** Linux 3.18.140 ARMv5TEJ/NOMMU, verified
   RAM boot, first userspace, USB EP0 enumeration, EP1 bulk transport, and
   generic gadget serial remain separate from the pending diagnostic image.
