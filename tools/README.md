@@ -146,6 +146,18 @@ python3 tools/mt6261/flash_layout_audit.py --help
 python3 tools/mt6261/test_flash_layout_audit.py -v
 ```
 
+`usb_trace_audit.py` reads the `--trace` output from the libusb serial
+terminal. It reconstructs the captured IN stream, recognizes `txprobe` after
+terminal backspace editing, and checks each response against exactly 64 `A`
+bytes followed by 48 `B` bytes. For a fixed-count hardware run, use
+`--expect-count N`; a missing, incomplete, extra or malformed reply returns
+failure. It does not communicate with the phone.
+
+```sh
+python3 tools/mt6261/usb_trace_audit.py --expect-count 10 path/to/trace.txt
+python3 tools/mt6261/test_usb_trace_audit.py -v
+```
+
 This is protocol validation only. The Linux device init still lacks a raw TTY
 receiver and temporary-file writer, so no file transfer is yet available.
 

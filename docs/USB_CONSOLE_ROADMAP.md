@@ -197,13 +197,14 @@ From pinned legacy `firmware/hal/usb_serial.c` and `mt6261.h`:
    command loop worked. Actual procfs and `dmesg` data were observed, and
    `/proc/uptime` and IRQ counts progressed.
 6. The queue-depth-16 serial image duplicated part of the known 112-byte
-   `txprobe` response. The isolated queue-depth-1 image returned seven exact
-   A/B probe responses over two host-bridge sessions, and returned one
-   multi-record `meminfo` response. This workaround is not a root-cause fix:
-   arbitrary payloads, prolonged traffic, and physical cable reconnect remain
-   untested. The default depth-16 configuration is unchanged. The gadget TTY
-   is not a printk console; logs are retrieved from the kernel buffer by
-   userspace.
+   `txprobe` response. Reanalysis of retained q1 traces with
+   `usb_trace_audit.py` found four exact responses in USB-005, then two exact
+   responses of three in USB-006; the first USB-006 reply contained one extra
+   48-byte B transfer. Queue depth one reduces but does not eliminate the
+   failure. Arbitrary payloads, prolonged traffic, and physical cable
+   reconnect remain untested. The default depth-16 configuration is unchanged.
+   The gadget TTY is not a printk console; logs are retrieved from the kernel
+   buffer by userspace.
 7. Source inspection found a specific race candidate: `ep1_kick_in()` used
    only `TXPKTRDY` to decide whether a packet was still pending, while the
    request offset is advanced later in `ep1_in_done()`. A newly queued request

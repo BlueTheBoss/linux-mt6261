@@ -14,12 +14,13 @@ Updated: 2026-12-24
 - **Phase 6 dependency:** SD/MMC remains `BLOCKED`; legacy source declares
   RESP0–RESP3 but does not read long R2 responses, so the exact MT6261
   CID/CSD word order is unverified. Do not guess it.
-- **Serial reliability side task:** USB-004 reproduced the duplicate stream;
-  USB-005 and USB-006 showed that one outstanding g_serial request removed
-  the observed duplicate in seven `txprobe` responses across two bridge
-  sessions, and a multi-record `meminfo` response arrived once. Arbitrary
-  payload, prolonged traffic, and physical cable reconnect are still
-  unverified. The default queue-depth-16 configuration remains unchanged.
+- **Serial reliability side task:** USB-004 reproduced the duplicate stream.
+  Reanalysis of saved USB traces found USB-005 had four exact q1 responses,
+  but USB-006 had only two exact responses of three; its first response had
+  the 48-byte B packet twice. Queue depth one reduces but does not eliminate
+  the symptom. Arbitrary payload, prolonged traffic, and physical cable
+  reconnect remain unverified. The default queue-depth-16 config remains
+  unchanged pending USB-007.
 - **Latest relevant commits:** `180cabd` unattended device-state evidence,
   `b94c4db` USB EP1 guard candidate and NOR layout validator,
   `7614698` legacy-timed MSDC candidate, `d28c4b0` Phase 6/7 validation ledger,
@@ -44,12 +45,13 @@ Updated: 2026-12-24
 |---|---|---|---|
 | 5.3-a | Interactive bFLT command loop over generic gadget serial | `HARDWARE_VERIFIED` | User received greeting and repeated `help`, `uname`, `meminfo`, `interrupts`, `uptime`, `dmesg`; `/proc/uptime` advanced and IRQ counters progressed. |
 | 5.4-a | Host USB IN/OUT payload tracing | `HOST_VALIDATED` | `tools/mt6261/usb_serial_terminal.c` `--trace` logs completed transfers; stdout now handles short writes and `EINTR`. Host GCC build passes `-Wall -Wextra -Werror`; this does not account for duplicate IN completions. |
-| 5.4-b | Locate duplicate payload | `HARDWARE_VERIFIED` | A/B hardware runs differ with the g_serial request depth: depth 16 produced 64 A bytes three times then 48 B; depth 1 produced 64 A once then 48 B once. Queue interaction is implicated, but exact UDC/g_serial race remains unproven. |
+| 5.4-b | Locate duplicate payload | `HARDWARE_VERIFIED` | A/B hardware runs differ with g_serial request depth: depth 16 duplicated the A portion; q1's first test had four exact responses, but a later q1 reconnect trace contained one duplicate B packet in the first of three attempts. Queue interaction is implicated, but q1 does not fully eliminate the symptom. |
 | 5.4-c | Test `txprobe` on device and identify layer | `HARDWARE_VERIFIED` | Hardware trace `build/out/mt6261-usb-serial/hardware/usb-004-transfer-trace-2.txt` records the duplicated A segment in separate completed EP1 IN transfers. Integrity failure confirmed; no fix or source attribution claimed. |
 | 5.4-d | Single-request-at-a-time queue isolation | `HARDWARE_VERIFIED` | q1 candidate passed the payload check as exactly 64 A + 48 B, unlike the depth-16 run. Candidate Image 977,504 bytes, SHA-256 `e6e19279aa1cbca808beba99ef1707c93b41b66e74ede555f64e8d9e77ba7f69`. Four probes and one multi-record meminfo response passed in one session. |
 | 5.4-e | Repeated/multi-output q1 integrity | `HARDWARE_VERIFIED` | Four exact 64-A/48-B txprobe pairs and a multi-record meminfo response arrived without observed duplicate data in the saved q1 trace. This remains a bounded known-payload test, not arbitrary or sustained integrity. |
-| 5.4-f | q1 host bridge reconnect | `HARDWARE_VERIFIED` | Without reboot, bridge reopened; three more exact 64-A/48-B pairs arrived and uptime advanced 1241.28 to 1243.76 seconds. Physical cable reconnect and prolonged traffic remain unverified. |
+| 5.4-f | q1 host bridge reconnect | `HARDWARE_VERIFIED` | Without reboot, bridge reopened; trace audit found two exact 64-A/48-B replies of three attempts, with one extra 48-byte B packet in the first reply. Uptime advanced 1241.28 to 1243.76 seconds. Physical cable reconnect and prolonged traffic remain unverified. |
 | 5.4-g | Default-depth EP1 in-flight guard | `HOST_VALIDATED` | Patch 0021 prevents `ep1_kick_in()` from resubmitting a request while the completion IRQ still owns its current packet. This source-level race candidate matches the queue-depth-16 duplicate and q1 isolation evidence; it is not a proven hardware root cause. Isolated default-depth Image 977,504 bytes, SHA-256 `c2e4ed60466d53839bb3f4d895b7e0d6cf883c17e5b2d15cb10133aed8bfa8e2`; ARM/layout audit passed. USB-007 hardware verification is pending. |
+| 5.4-h | Saved USB trace response auditor | `HOST_VALIDATED` | New stdlib-only `usb_trace_audit.py` reconstructs IN data, accounts for terminal backspace editing, and checks txprobe response contents. Five synthetic tests pass. It reanalyzed saved evidence: USB-005 4/4 exact; USB-006 2/3 exact (the first had one extra B packet). No device interaction. |
 | 5.5-a | Audit NOMMU userspace toolchain and bFLT path | `BLOCKED` | Rechecked locally: `arm-none-eabi-gcc` 16.2 and Clang 23 are present, but no ARM Linux/uClinux compiler, `elf2flt`, or NOMMU libc is installed. The cached BusyBox package is x86_64 `mkinitcpio-busybox`, not target userspace; no matching BusyBox/uClibc/elf2flt/Buildroot archives were found in checked local cache/source locations. Prior source-fetch attempt was blocked by DNS; no network restriction was bypassed. Preserve the assembly init and revisit when a permitted source mirror or compatible toolchain is available. |
 | 5.5-b | Build minimal BusyBox bFLT shell and resolve initial console | `BLOCKED` | A real shell needs the unavailable NOMMU userspace toolchain. The console warning is explained in `docs/USB_CONSOLE_ROADMAP.md`: initramfs lacks an early console node and generic gadget TTY is not a printk console. The userspace command loop still works. |
 | 5.6-a | Binary-safe host/device file transfer | `HOST_VALIDATED` | `docs/USB_TRANSFER_PROTOCOL.md` specifies bounded CRC32 frames and idempotent sequence handling. `FrameStreamDecoder` handles fragmented/concatenated input and bounded resynchronization after corruption; all 11 codec tests pass. Device receiver/file writer remains `TODO`, dependent on raw tty and userspace/toolchain work. |

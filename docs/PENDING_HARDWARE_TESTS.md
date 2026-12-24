@@ -161,8 +161,8 @@ probes and one `meminfo` command. Parsing the complete trace found four exact
 ## USB-006 — q1 host bridge reconnect and repeated response check
 
 - **Phase:** 5.4, serial transport integrity.
-- **State:** `HARDWARE_VERIFIED` (one host-tool reconnect and three further
-  exact known-payload responses; no device reboot).
+- **State:** `HARDWARE_VERIFIED` (host bridge reconnect succeeded without a
+  device reboot; integrity was mixed: two exact responses of three).
 - **Purpose:** check whether closing and reopening the host libusb terminal
   leaves the running q1 gadget TTY responsive and whether known multi-packet
   replies remain exact after that reconnect.
@@ -198,11 +198,14 @@ probes and one `meminfo` command. Parsing the complete trace found four exact
 ### USB-006 observed result
 
 The user closed and reopened the host bridge without rebooting Linux. It
-returned to the prompt. The raw trace contains exactly three 64-A/48-B
-`txprobe` pairs and no duplicate A packet. Two uptime replies advanced from
+returned to the prompt. Reanalysis with the host trace auditor found three
+`txprobe` responses: the first returned A64+B96 (one extra 48-byte B transfer),
+and the next two returned exact A64+B48. Two uptime replies advanced from
 1241.28 to 1243.76 seconds. A leading carriage return produced one initial
-`Unknown command`; it did not affect later responses. Physical cable
-reconnect, arbitrary payloads, and soak testing remain unverified.
+`Unknown command`; later terminal backspace editing made an echo-only parser
+under-count commands, which is why the current auditor normalizes the echoed
+command line. Physical cable reconnect, arbitrary payloads, and soak testing
+remain unverified.
 
 ## USB-007 — EP1 in-flight completion race candidate
 
@@ -249,6 +252,12 @@ reconnect, arbitrary payloads, and soak testing remain unverified.
 
 - **Procedure:** wait for the greeting, then run `txprobe` ten times,
   sequentially, and `meminfo` once. Save both trace and terminal output.
+  From another host prompt, validate the captured responses with:
+
+  ```fish
+  python3 tools/mt6261/usb_trace_audit.py --expect-count 10 build/out/mt6261-usb-serial-ep1guard/hardware/usb-007-trace.txt
+  ```
+
 - **Expected result:** each probe has exactly one 64-byte A IN completion
   followed by one 48-byte B completion. The prompt and `meminfo` response
   should appear once. This validates only the tested traffic on this run.

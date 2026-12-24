@@ -1384,15 +1384,23 @@ Without changing the running q1 Linux image or entering BootROM, the user
 closed and reopened `usb_serial_terminal`. The host bridge reopened the
 enumerated gadget and returned to the `lavos>` prompt. The saved trace at
 `build/out/mt6261-usb-serial-q1/hardware/usb-006-reconnect-trace.txt`
-contains exactly three adjacent 64-byte A / 48-byte B `txprobe` response
-pairs (IN records 13/14, 29/30, and 40/41), with no extra A packet. Two
-`uptime` replies were returned and advanced from 1241.28 to 1243.76 seconds.
+contains three `txprobe` attempts. IN records 13/14/15 show the first reply
+as A64+B96, with an extra 48-byte B transfer. Records 29/30 and 40/41 are
+the two exact A64+B48 replies. Two `uptime` replies were returned and advanced
+from 1241.28 to 1243.76 seconds.
 The initial `Unknown command` output corresponds to a leading carriage return
 when the bridge opened; subsequent commands worked. This verifies one host
 bridge reconnect and three further known-payload responses in the same Linux
-boot. It does not verify physical USB cable reconnect, arbitrary payloads,
-long-duration integrity, or the underlying queue race. No persistent writes
-occurred.
+boot. This corrects the earlier interpretation of this trace: queue depth one
+did not eliminate duplication in this run. `usb_trace_audit.py` replays the
+saved transfers and reports two exact responses of three. Physical USB cable
+reconnect, arbitrary payloads, long-duration integrity, and the underlying
+queue race remain open. No persistent writes occurred.
+
+The same host analyzer found four exact A64+B48 responses in the earlier
+USB-005 user trace. Across these two captured files, six of seven attempted
+responses were exact. USB-007 tests the source-derived in-flight guard at the
+default queue depth; its result is pending.
 
 ### 2026-12-24 — SD-001 diagnostic host build
 
