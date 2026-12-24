@@ -92,10 +92,12 @@ execution of the same candidate stage before any installation proposal.
 
 ## Implementation state
 
-The host-side GFH auditor checks a candidate file's basic FILE_INFO header,
-length, offsets, entry word and address arithmetic. Synthetic cases pass.
-It cannot inspect this handset's layout, derive a safe write range, validate
-signatures, or prove BootROM acceptance. No write planner or flash writer is
-implemented. The SD A/B design proposal in `docs/UPDATE_AND_RECOVERY.md` is
-also blocked on an independently validated SD block driver and durable update
-semantics.
+The host-side GFH auditor checks a candidate file's FILE_INFO signature,
+declared header and file lengths, payload and entry-word bounds, and 32-bit
+load-range arithmetic. Seven synthetic cases pass. It does not validate a
+complete BRLYT/NOR layout, authenticate signatures, or establish bootloader
+acceptance.
+It cannot inspect this handset's layout, derive a safe write range, or prove
+BootROM acceptance. No write planner or flash writer is implemented. The SD
+A/B design proposal in `docs/UPDATE_AND_RECOVERY.md` is also blocked on an
+independently validated SD block driver and durable update semantics.

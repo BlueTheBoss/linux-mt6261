@@ -25,6 +25,7 @@ def audit(path: Path) -> dict:
         raise ValueError("image is shorter than a GFH FILE_INFO header")
     if data[:4] != b"MMM\x01" or data[8:17] != b"FILE_INFO":
         raise ValueError("missing GFH FILE_INFO signature")
+    header_len = struct.unpack_from("<I", data, 4)[0]
     file_type = struct.unpack_from("<H", data, 0x18)[0]
     flash_dev = data[0x1A]
     sig_type = data[0x1B]
@@ -32,12 +33,17 @@ def audit(path: Path) -> dict:
         struct.unpack_from("<7I", data, 0x1C)
     if file_len != len(data):
         raise ValueError(f"declared file_len {file_len} does not match actual {len(data)}")
-    if offset < FILE_INFO_SIZE or offset >= file_len:
+    if header_len < FILE_INFO_SIZE or header_len > file_len:
+        raise ValueError(
+            f"declared GFH header length 0x{header_len:x} is outside the image")
+    if offset < header_len or offset >= file_len:
         raise ValueError(f"payload offset 0x{offset:x} is outside the image")
-    if jump_offset < offset or jump_offset >= file_len:
+    if jump_offset < offset or jump_offset + 4 > file_len:
         raise ValueError(f"jump offset 0x{jump_offset:x} is outside the image")
     if load_addr + jump_offset > MAX_U32:
         raise ValueError("load address plus jump offset overflows 32-bit address space")
+    if load_addr + file_len > MAX_U32 + 1:
+        raise ValueError("loaded image range overflows 32-bit address space")
     if sig_type == 0 and sig_len != 0:
         result["warnings"].append("unsigned header has nonzero sig_len")
     if sig_type != 0:
@@ -54,6 +60,7 @@ def audit(path: Path) -> dict:
         "flash_dev": flash_dev,
         "sig_type": sig_type,
         "sig_len": sig_len,
+        "header_len": header_len,
         "load_addr": f"0x{load_addr:08x}",
         "entry_addr": f"0x{load_addr + jump_offset:08x}",
         "file_len": file_len,
