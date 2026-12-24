@@ -1231,3 +1231,10 @@ an enumerated Linux gadget. The check was read-only; no endpoint or userspace
 data request was issued. `lsusb` could not initialize libusb in this
 environment (`-99`), and no `/dev/ttyACM*` or `/dev/ttyUSB*` node was present.
 This does not establish host TTY binding or live data transport.
+
+The host terminal's stdout path was subsequently audited and changed to loop
+until every byte from a completed USB IN transfer is written, retrying
+`EINTR` and detecting zero-progress writes. This addresses possible host
+output truncation only; it does not explain the repeated payloads already
+seen as separate USB IN completions. The updated host tool compiles with
+`-Wall -Wextra -Werror`.

@@ -38,6 +38,25 @@ static void trace_bytes(const char *direction, unsigned int sequence,
 	fputc('\n', stderr);
 }
 
+static int write_all(int fd, const unsigned char *data, size_t length)
+{
+	size_t done = 0;
+	while (done < length) {
+		ssize_t n = write(fd, data + done, length - done);
+		if (n < 0) {
+			if (errno == EINTR)
+				continue;
+			return -1;
+		}
+		if (n == 0) {
+			errno = EIO;
+			return -1;
+		}
+		done += (size_t)n;
+	}
+	return 0;
+}
+
 static void *read_device(void *opaque)
 {
 	struct reader_args *a = opaque;
@@ -55,7 +74,7 @@ static void *read_device(void *opaque)
 		}
 		if (a->trace && n > 0)
 			trace_bytes("IN", ++sequence, data, (size_t)n);
-		if (n > 0 && write(STDOUT_FILENO, data, (size_t)n) < 0) {
+		if (n > 0 && write_all(STDOUT_FILENO, data, (size_t)n) < 0) {
 			perror("write stdout");
 			atomic_store(&a->stop, 1);
 		}

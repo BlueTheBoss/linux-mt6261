@@ -23,7 +23,7 @@ Updated: 2026-12-24
 | ID | Task | State | Evidence / next action |
 |---|---|---|---|
 | 5.3-a | Interactive bFLT command loop over generic gadget serial | `HARDWARE_VERIFIED` | User received greeting and repeated `help`, `uname`, `meminfo`, `interrupts`, `uptime`, `dmesg`; `/proc/uptime` advanced and IRQ counters progressed. |
-| 5.4-a | Host USB IN/OUT payload tracing | `HOST_VALIDATED` | `tools/mt6261/usb_serial_terminal.c` `--trace` logs completed transfers; host GCC build passes `-Wall -Wextra -Werror`. Commit `9c4c066`. |
+| 5.4-a | Host USB IN/OUT payload tracing | `HOST_VALIDATED` | `tools/mt6261/usb_serial_terminal.c` `--trace` logs completed transfers; stdout now handles short writes and `EINTR`. Host GCC build passes `-Wall -Wextra -Werror`; this does not account for duplicate IN completions. |
 | 5.4-b | Locate duplicate payload | `IN_PROGRESS` | Separate duplicate IN completions observed. Static `help` is clean; `/proc/version` chunks duplicate. Added `txprobe` diagnostic that performs one 112-byte write with distinguishable 64-byte A and 48-byte B sections. |
 | 5.4-c | Test `txprobe` on device and identify layer | `HARDWARE_PENDING` | Boot `mt6261_usb_serial_defconfig` image and capture `--trace`; see pending test `USB-004`. |
 | 5.5-a | Audit NOMMU userspace toolchain and bFLT path | `BLOCKED` | Only bare-metal `arm-none-eabi-*` tools are installed; no Linux target compiler, elf2flt or NOMMU libc is available. DNS prevents fetching Buildroot/source archives in this host environment. Preserve the current assembly init; revisit when a source mirror or compatible toolchain is available. |
