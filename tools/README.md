@@ -126,6 +126,17 @@ image or that it can boot Linux. Its synthetic host tests run with:
 python3 tools/mt6261/test_gfh_audit.py -v
 ```
 
+The host-only binary transfer codec and sequence guard are in
+`lavos_xfer_protocol.py`. Its frame bound, CRC, session and sequence behavior
+are tested without USB hardware:
+
+```sh
+python3 tools/mt6261/test_lavos_xfer_protocol.py -v
+```
+
+This is protocol validation only. The Linux device init still lacks a raw TTY
+receiver and temporary-file writer, so no file transfer is yet available.
+
 ## Phase 4.1 core bring-up
 
 From the repository root, run the current audited RAM image with the

@@ -1,0 +1,90 @@
+#!/usr/bin/env python3
+"""Binary-safe LavOS transfer frame codec and duplicate-sequence guard."""
+
+from dataclasses import dataclass
+import struct
+import zlib
+
+MAGIC = b"LXF1"
+VERSION = 1
+MAX_PAYLOAD = 1024
+HEADER = struct.Struct(">4sBBBBIIH")
+TRAILER = struct.Struct(">I")
+
+DATA = 1
+ACK = 2
+COMMIT = 3
+ERROR = 4
+FRAME_TYPES = {DATA, ACK, COMMIT, ERROR}
+
+
+@dataclass(frozen=True)
+class Frame:
+    kind: int
+    session: int
+    sequence: int
+    payload: bytes
+    flags: int = 0
+
+
+def encode(frame: Frame) -> bytes:
+    if frame.kind not in FRAME_TYPES:
+        raise ValueError("unknown frame type")
+    if not 0 <= frame.flags <= 0xFF:
+        raise ValueError("flags out of range")
+    if not 1 <= frame.session <= 0xFFFFFFFF:
+        raise ValueError("session must be nonzero and in range")
+    if not 0 <= frame.sequence <= 0xFFFFFFFF:
+        raise ValueError("sequence out of range")
+    if len(frame.payload) > MAX_PAYLOAD:
+        raise ValueError("payload exceeds bounded frame size")
+    header = HEADER.pack(MAGIC, VERSION, frame.kind, frame.flags, 0,
+                         frame.session, frame.sequence, len(frame.payload))
+    body = header + frame.payload
+    return body + TRAILER.pack(zlib.crc32(body) & 0xFFFFFFFF)
+
+
+def decode(data: bytes) -> Frame:
+    if len(data) < HEADER.size + TRAILER.size:
+        raise ValueError("truncated frame")
+    magic, version, kind, flags, reserved, session, seq, length = \
+        HEADER.unpack_from(data)
+    if magic != MAGIC or version != VERSION:
+        raise ValueError("bad frame signature or version")
+    if kind not in FRAME_TYPES or reserved != 0 or flags != 0:
+        raise ValueError("bad frame type or reserved field")
+    if length > MAX_PAYLOAD:
+        raise ValueError("declared payload exceeds bound")
+    expected_len = HEADER.size + length + TRAILER.size
+    if len(data) != expected_len:
+        raise ValueError("frame length mismatch")
+    actual_crc, = TRAILER.unpack_from(data, HEADER.size + length)
+    if actual_crc != zlib.crc32(data[:-TRAILER.size]) & 0xFFFFFFFF:
+        raise ValueError("frame checksum mismatch")
+    return Frame(kind, session, seq,
+                 data[HEADER.size:HEADER.size + length], flags)
+
+
+class SequenceGuard:
+    """Accept contiguous DATA frames once; allow exact retransmission of last."""
+
+    def __init__(self, session: int, first_sequence: int = 0):
+        if not 1 <= session <= 0xFFFFFFFF:
+            raise ValueError("session must be nonzero and in range")
+        if not 0 <= first_sequence <= 0xFFFFFFFF:
+            raise ValueError("sequence out of range")
+        self.session = session
+        self.expected = first_sequence
+        self.last_payload = None
+
+    def accept(self, frame: Frame) -> bool:
+        """Return True for new data, False for exact duplicate of last frame."""
+        if frame.kind != DATA or frame.session != self.session:
+            raise ValueError("unexpected frame type or session")
+        if frame.sequence == self.expected:
+            self.last_payload = frame.payload
+            self.expected += 1
+            return True
+        if frame.sequence == self.expected - 1 and self.last_payload == frame.payload:
+            return False
+        raise ValueError("unexpected or conflicting sequence")

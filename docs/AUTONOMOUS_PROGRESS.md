@@ -30,7 +30,7 @@ Updated: 2026-12-24
 | 5.4-c | Test `txprobe` on device and identify layer | `HARDWARE_PENDING` | Boot `mt6261_usb_serial_defconfig` image and capture `--trace`; see pending test `USB-004`. |
 | 5.5-a | Audit NOMMU userspace toolchain and bFLT path | `BLOCKED` | Only bare-metal `arm-none-eabi-*` tools are installed; no Linux target compiler, elf2flt or NOMMU libc is available. DNS prevents fetching Buildroot/source archives in this host environment. Preserve the current assembly init; revisit when a source mirror or compatible toolchain is available. |
 | 5.5-b | Build minimal BusyBox bFLT shell and resolve initial console | `TODO` | Depends on toolchain audit. Do not replace diagnostic init until host and hardware evidence exists. |
-| 5.6-a | Binary-safe host/device file transfer | `TODO` | Design bounded framing with sequence, length and checksum; transport duplicate issue must be detected even if not fixed. |
+| 5.6-a | Binary-safe host/device file transfer | `HOST_VALIDATED` | `docs/USB_TRANSFER_PROTOCOL.md` specifies bounded CRC32 frames and idempotent sequence handling. Stdlib codec/tests are in `tools/mt6261/lavos_xfer_protocol.py`; device receiver/file writer remains `TODO`, dependent on raw tty and userspace/toolchain work. |
 | 6-a | MSDC/MMC SD driver and read-only card validation | `IN_PROGRESS` | Source audit in `docs/MSDC_AUDIT.md` is host validated. Next implement an optional one-bit PIO MMC host, then prepare an image-card test. No card writes or formatting. |
 | 6-b | SD rootfs and controlled write configuration | `TODO` | Depends on read-only card and block integrity evidence. |
 | 7-a | LCD/framebuffer, keypad and supporting drivers | `IN_PROGRESS` | Keypad/indicator source dependency audit in `docs/PHASE07_INPUT_AUDIT.md`. No new Linux driver or physical test; isolate key pinmux before implementation. LCD remains disabled in stable config. |
@@ -78,7 +78,7 @@ Updated: 2026-12-24
 
 Continue with the optional Linux MSDC PIO host driver and a separate read-only
 configuration. Keep USB-004 pending. BusyBox is blocked by the missing NOMMU
-toolchain dependency; do not claim a shell build. After the MMC work, continue
-with a checksummed binary-transfer protocol. The Phase 09 source readiness
+toolchain dependency; do not claim a shell build. After the MMC work, implement
+the device-side framed receiver and host transfer command. The Phase 09 source readiness
 assessment is recorded in `docs/PERSISTENT_BOOT_READINESS.md`; no boot stage,
 installer or write operation is ready.
