@@ -212,3 +212,32 @@ Current host artifact after patch `0011`:
 - `make mt6261-image JOBS=12` and `make mt6261-audit JOBS=12` passed. This
   verifies host compilation, ARMv5TE/NOMMU static checks and package integrity,
   not execution on hardware.
+
+### First userspace `/init` syscall observed
+
+In the RAM boot associated with session
+`build/out/mt6261/hardware/linux-ram-20261224-115955/`, the owner reports that
+after the initial kernel indication and roughly 16 seconds, the LED produced
+repeated long pulses at roughly 5–10 second intervals for about 2–3 minutes,
+then remained lit. The session package readback is 841,200 bytes and matches
+SHA-256 `551aabd0fbb7dd429ecf4c4657968478d322b91e40aa7d9626999309e4786bac`;
+stage readback is 556 bytes and matches the expected artifact. Cache and EMI
+remap readbacks matched the prepared configuration. `jump_da` returned status
+zero, which alone is not execution evidence.
+
+The final persistent LED state matches the new bFLT code path: after the
+pulse-coded kernel checkpoints, `/init` emits a brief entry indication,
+opens `/dev/kmsg`, writes its message, verifies the returned byte count, and
+only then sets the LED steadily on before pausing. The reported repeated
+pulses followed by steady-on are therefore independent physical evidence that
+Linux progressed through the PID 1 startup path, entered the bFLT userspace
+program, and returned from a complete write syscall. The long pulse interval
+is consistent with the deliberately uncalibrated CPU-loop pulse code; it is
+not a GPT frequency measurement.
+
+This verifies first userspace execution and a syscall round trip. It does not
+verify a persistent console, a shell, reliable periodic timekeeping, or a
+complete functional Linux boot. In particular, entry of the initial PID 1
+thread does not by itself establish sustained GPT ticks. No raw kernel log or
+PSRAM trace was read back during this run. No persistent flash writes
+occurred.

@@ -961,3 +961,30 @@ The next hardware test must distinguish the 1-pulse pre-`rest_init()` marker,
 4-pulse pre-exec marker, 5-pulse exec-failure marker, a brief flash at bFLT
 entry, and steady LED state after a complete `/dev/kmsg` write returns. Keep the battery installed and use the
 normal RAM-only command. No persistent flash writes occurred.
+
+### Phase 4.2 — first bFLT userspace syscall observed
+
+Session `build/out/mt6261/hardware/linux-ram-20261224-115955/` contains the
+matching 841,200-byte staging package and 556-byte SYSRAM stage. The package
+readback matches SHA-256
+`551aabd0fbb7dd429ecf4c4657968478d322b91e40aa7d9626999309e4786bac`; cache
+and EMI remap readbacks match the values written by the host workflow. The
+host log records `jump_da` status `0x0000`; that response is not counted as
+execution evidence.
+
+The owner reports initial pulses, then repeated long LED pulses roughly every
+5–10 seconds for about 2–3 minutes, followed by the LED remaining lit. In the
+pinned image, the pulse groups are bounded CPU-loop markers through
+`rest_init()`, the PID 1 kernel thread, `kernel_init_freeable()` and the
+pre-exec/failure boundary. The userspace probe gives a brief LED flash on bFLT
+entry and holds the LED on only after a full-length `/dev/kmsg` write returns.
+The final steady indication is therefore evidence of bFLT userspace entry and
+completion of that Linux syscall. The reported slow pulse spacing is
+consistent with the deliberately uncalibrated diagnostic loops; it is not a
+timer measurement.
+
+This is the first verified userspace execution milestone. Scheduler dispatch
+and at least one kernel-to-userspace transition and SVC round trip occurred.
+Repeated GPT delivery, continued timekeeping, shell availability and a full
+boot remain unverified. The session has no post-handoff kernel-log or trace
+readback. No persistent flash write occurred.
