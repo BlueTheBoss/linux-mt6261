@@ -1,0 +1,77 @@
+# Autonomous development progress
+
+Updated: 2026-12-24
+
+## Current state
+
+- **Current phase:** 5.4, USB serial reliability; following task: Phase 5.5
+  NOMMU BusyBox userspace.
+- **Current task:** distinguish duplicate USB IN payloads from userspace and
+  UDC behavior with a single known 112-byte `txprobe` write.
+- **State:** `HOST_VALIDATED`; device test is `HARDWARE_PENDING`.
+- **Latest related commits:** `9c4c066` host payload tracing,
+  `de8941f` first trace evidence, `b0d2aa9` second trace evidence.
+- **Preserved hardware baseline:** Linux 3.18.140 ARMv5TEJ/NOMMU, verified
+  RAM boot, first userspace, USB EP0 enumeration, EP1 bulk transport, and
+  generic gadget serial remain separate from the pending diagnostic image.
+- **Pinned legacy submodule:** unchanged.
+- **Flash writes:** none.
+
+## Implementation and validation ledger
+
+| ID | Task | State | Evidence / next action |
+|---|---|---|---|
+| 5.3-a | Interactive bFLT command loop over generic gadget serial | `HARDWARE_VERIFIED` | User received greeting and repeated `help`, `uname`, `meminfo`, `interrupts`, `uptime`, `dmesg`; `/proc/uptime` advanced and IRQ counters progressed. |
+| 5.4-a | Host USB IN/OUT payload tracing | `HOST_VALIDATED` | `tools/mt6261/usb_serial_terminal.c` `--trace` logs completed transfers; host GCC build passes `-Wall -Wextra -Werror`. Commit `9c4c066`. |
+| 5.4-b | Locate duplicate payload | `IN_PROGRESS` | Separate duplicate IN completions observed. Static `help` is clean; `/proc/version` chunks duplicate. Added `txprobe` diagnostic that performs one 112-byte write with distinguishable 64-byte A and 48-byte B sections. |
+| 5.4-c | Test `txprobe` on device and identify layer | `HARDWARE_PENDING` | Boot `mt6261_usb_serial_defconfig` image and capture `--trace`; see pending test `USB-004`. |
+| 5.5-a | Audit NOMMU userspace toolchain and bFLT path | `TODO` | Find a supported ARM NOMMU libc/BusyBox route; preserve current assembly init as recovery. |
+| 5.5-b | Build minimal BusyBox bFLT shell and resolve initial console | `TODO` | Depends on toolchain audit. Do not replace diagnostic init until host and hardware evidence exists. |
+| 5.6-a | Binary-safe host/device file transfer | `TODO` | Design bounded framing with sequence, length and checksum; transport duplicate issue must be detected even if not fixed. |
+| 6-a | MSDC/MMC SD driver and read-only card validation | `TODO` | Audit only documented legacy register and timing evidence first. No format or repartition. |
+| 6-b | SD rootfs and controlled write configuration | `TODO` | Depends on read-only card and block integrity evidence. |
+| 7-a | LCD/framebuffer, keypad and supporting drivers | `TODO` | Isolated configs; prior LCD work preserved; no combined experimental boot image. |
+| 8-a | Memory profiling/reduced config | `TODO` | Current measured baseline is recorded below. |
+| 8-b | LavVM file-backed buffer library | `TODO` | Host implementation and file-backed tests can proceed independently of SD hardware. |
+| 8-c | Cache/XIP/boot-time investigations | `TODO` | Require documented evidence; cache-disabled configuration remains the baseline. |
+| 9-a | Flash layout, persistent image and recovery tooling | `TODO` | Host read-only/dry-run work only; no persistent write without separate explicit authorization. |
+| 9-b | Cold persistent boot and rollback | `HARDWARE_PENDING` | Requires verified image, recovery path and later explicit owner authorization for any write. |
+
+## Current build record
+
+- Config: `configs/mt6261_usb_serial_defconfig`.
+- Output: `build/out/mt6261-usb-serial/`.
+- Toolchain: `arm-none-eabi-gcc (Arch Repository) 16.2.0`; GNU assembler
+  2.47.20260726.
+- `Image`: 977,504 bytes; SHA-256
+  `d2634e70d839f90691a480fa0d69893303060d0c4500a4c39a21ba39d5e7803a`.
+- bFLT `/init`: 1,836 bytes; SHA-256
+  `a75f633d9b4f4c74bf25610df830a7b7e0406639ae95f6b247c2f06dbb798da7`.
+- Kernel ELF: text 901,788; data 72,492; BSS 48,336 bytes.
+- Kernel linked RAM span: 1,025,840 bytes; runtime `MemTotal` measured on
+  device: 3,016 KiB. These values describe separate image and runtime views.
+- Host `make build` and `tools/mt6261/audit.py` passed. Build emitted old
+  Linux 3.18/GCC 16 warnings, including RWX `vmlinux` LOAD segment; no new
+  warning was assessed as a hardware result.
+- The new `txprobe` image has not been booted on hardware.
+
+## Verified hardware baseline
+
+- Device: Lava A3, MT6261, battery-installed RAM development.
+- EP0 enumeration and EP1 bidirectional bulk transfer verified in prior
+  sessions; generic gadget serial enumerated as `0525:a4a6`.
+- Interactive userspace commands returned actual Linux `/proc` and kernel log
+  data. Measured `MemFree=1876 KiB`, `MemAvailable=1724 KiB`, `Slab=1020 KiB`,
+  and `KernelStack=104 KiB` in one session.
+- Duplicate text is confirmed in saved host output. Host traces show repeated
+  payloads in separate completed bulk IN transfers; source layer remains
+  unresolved.
+- No shell history; arrow keys are passed as literal escape bytes.
+
+## Next task after the pending serial test
+
+Audit available compiler/binutils, libc and elf2flt options for the minimal
+NOMMU BusyBox shell. Record exact versions and build feasibility. Keep the
+diagnostic bFLT init selectable as a known-good recovery image. Continue with
+host-only work while hardware is unavailable, then audit MSDC evidence and
+prepare read-only SD tests.
