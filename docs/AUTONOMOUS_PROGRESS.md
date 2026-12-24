@@ -34,7 +34,7 @@ Updated: 2026-12-24
 | 5.4-b | Locate duplicate payload | `IN_PROGRESS` | Separate duplicate IN completions observed. Static `help` is clean; `/proc/version` chunks duplicate. Added `txprobe` diagnostic that performs one 112-byte write with distinguishable 64-byte A and 48-byte B sections. |
 | 5.4-c | Test `txprobe` on device and identify layer | `HARDWARE_PENDING` | Boot `mt6261_usb_serial_defconfig` image and capture `--trace`; see pending test `USB-004`. |
 | 5.5-a | Audit NOMMU userspace toolchain and bFLT path | `BLOCKED` | Only bare-metal `arm-none-eabi-*` tools are installed; no Linux target compiler, elf2flt or NOMMU libc is available. DNS prevents fetching Buildroot/source archives in this host environment. Preserve the current assembly init; revisit when a source mirror or compatible toolchain is available. |
-| 5.5-b | Build minimal BusyBox bFLT shell and resolve initial console | `TODO` | Depends on toolchain audit. Do not replace diagnostic init until host and hardware evidence exists. |
+| 5.5-b | Build minimal BusyBox bFLT shell and resolve initial console | `BLOCKED` | A real shell needs the unavailable NOMMU userspace toolchain. The console warning is explained in `docs/USB_CONSOLE_ROADMAP.md`: initramfs lacks an early console node and generic gadget TTY is not a printk console. The userspace command loop still works. |
 | 5.6-a | Binary-safe host/device file transfer | `HOST_VALIDATED` | `docs/USB_TRANSFER_PROTOCOL.md` specifies bounded CRC32 frames and idempotent sequence handling. Stdlib codec/tests are in `tools/mt6261/lavos_xfer_protocol.py`; device receiver/file writer remains `TODO`, dependent on raw tty and userspace/toolchain work. |
 | 6-a | MSDC/MMC SD driver and read-only card validation | `BLOCKED` | Source audit in `docs/MSDC_AUDIT.md` verified register addresses, command sequence and polling bits, but the legacy source never establishes R2 response word ordering. Search of the pinned legacy tree found no other references. Driver implementation is deferred until an exact MT6261 source or hardware-readback method is available. No card writes or formatting. |
 | 6-b | SD rootfs and controlled write configuration | `TODO` | Depends on read-only card and block integrity evidence. |
@@ -42,7 +42,7 @@ Updated: 2026-12-24
 | 7-b | Polled MT6261 keypad and Linux evdev | `HOST_VALIDATED` | Tracked patch 0016, isolated serial+keypad config, ARM audit, and `keys` evdev reader are implemented. Image is 1,002,912 bytes; physical key events remain `HARDWARE_PENDING` in `INPUT-001`. |
 | 8-a | Memory profiling/reduced config | `TODO` | Current measured baseline is recorded below. |
 | 8-b | LavVM file-backed buffer library | `HOST_VALIDATED` | `userspace/lavvm/` implements explicit offset reads/writes, fixed clean-first LRU cache, dirty writeback and explicit sync. Tests check eviction, partial blocks, sync, bounds and dirty-data retention after writeback failure; `make -C userspace/lavvm check` and ASan/UBSan pass with leak detection disabled because LeakSanitizer is unsupported here. No device integration or hardware claim. |
-| 8-c | Cache/XIP/boot-time investigations | `TODO` | Require documented evidence; cache-disabled configuration remains the baseline. |
+| 8-c | External AHB cache feasibility | `BLOCKED` | Read-only audit in `docs/CACHE_FEASIBILITY.md` found no Linux-safe maintenance path or verified controller completion/coherency contract. Keep cache disabled; do not test raw controller writes. |
 | 9-a | Flash layout, persistent image and recovery tooling | `HOST_VALIDATED` | Source-based readiness/update proposal is in `docs/PERSISTENT_BOOT_READINESS.md` and `docs/UPDATE_AND_RECOVERY.md`. Read-only `gfh_audit.py` passes synthetic tests but is not a layout validator. Current raw Image lacks GFH/cold RAM setup; no installer/write backend exists. |
 | 9-b | Cold persistent boot and rollback | `BLOCKED` | No Linux boot stage, handset-specific verified backup, proven recovery test or separate persistent-write authorization. |
 
@@ -93,6 +93,6 @@ Updated: 2026-12-24
 Keep USB-004 and INPUT-001 pending. MMC is blocked by unverified R2 word
 ordering; do not implement speculative response parsing. BusyBox and the
 device transfer receiver are blocked by the missing NOMMU toolchain / raw TTY
-support. Continue with host-only Phase 08 cache and memory analysis, then
-deepen Phase 09 read-only boot-image/recovery audits. Phase 09 has no verified
-Linux boot stage, installer or flash-write operation.
+support. External cache enablement is blocked; see `docs/CACHE_FEASIBILITY.md`.
+Continue Phase 09 read-only image/recovery review. There is no verified Linux
+cold-boot stage, installer or flash-write operation.

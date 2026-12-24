@@ -79,20 +79,21 @@ small relocation-free bFLT `/init` mounts devtmpfs and procfs, opens
 `/dev/ttyGS0`, and provides a repeated command loop. `uname` reads
 `/proc/version`; `meminfo`, `interrupts` and `uptime` stream their live procfs
 files; `dmesg` uses `SYSLOG_ACTION_READ_ALL`. The greeting, prompt, `help`,
-`uname`, `meminfo` and progressing `uptime` have now been observed over the
-physical connection. Duplicated text in the reported `uname` and `meminfo`
-responses remains a transport-integrity issue; do not consider prolonged
-terminal reliability proven yet.
+`uname`, `meminfo`, `interrupts`, advancing `uptime`, and live `dmesg` output
+have been observed over the physical connection. GPT1 and USB interrupt
+counters advanced across commands. Duplicated portions of some procfs output
+remain visible in separate USB IN completions, so sustained terminal data
+integrity is still unproven.
 
 The generic serial gadget uses Linux `u_serial`'s fixed 16-request RX/TX
 queues and 8 KiB TX circular buffer (Linux 3.18.140
-`drivers/usb/gadget/function/u_serial.c`). The built bFLT image is 1,680
-bytes with a 2 KiB stack; it uses 128-byte input and 512-byte log buffers.
-Runtime allocations and total userspace/kernel memory headroom have not yet
-been measured on device. The new raw kernel Image is 977,504 bytes; ELF
-text/data/BSS are 901,788/72,468/48,336 bytes. The image links through
-`0x00102730` in the established 4 MiB PSRAM map, leaving room for runtime
-validation but not proving the actual peak or free memory.
+`drivers/usb/gadget/function/u_serial.c`). The verified diagnostic bFLT image
+is 1,836 bytes with a 2 KiB stack; it uses 128-byte input and 512-byte log
+buffers. A later isolated keypad image extends that init and is tracked
+separately. Runtime `/proc/meminfo` reported 3,016 KiB total, 1,876 KiB free,
+and 1,724 KiB available in one hardware session. The serial raw Image is
+977,504 bytes; ELF text/data/BSS are 901,788/72,492/48,336 bytes. These values
+do not establish boot-time peak memory or long-duration stability.
 
 For host testing after boot, use the session's USB monitor to see `0525:a4a6`,
 then run `sudo modprobe usbserial vendor=0x0525 product=0xa4a6`. Read the
@@ -162,50 +163,56 @@ From pinned legacy `firmware/hal/usb_serial.c` and `mt6261.h`:
 
 ## Implementation and validation order
 
-0. A first opt-in attach probe is tracked as patch 0012 and built with
+0. Historical attach-only probe: patch 0012 and
    `configs/mt6261_usb_attach_probe_defconfig`. It applies the legacy clock
    gate, UPLL, PHY and reset sequence, waits a bounded 10 ms using GPT4, then
    enables the documented pull-up. EP0 and USB IRQ service remain disabled,
    so this probe can only test host-observed attachment and failed descriptor
    requests. Host compilation does not demonstrate physical PHY operation.
    The ordinary minimal defconfig remains unchanged.
-1. Patch 0013 now adds an opt-in MT6261-specific PIO UDC using byte-wide USB
+1. Patch 0013 adds an opt-in MT6261-specific PIO UDC using byte-wide USB
    register accesses, the fixed EP0/EP1 register layout and CIRQ source 25.
    It uses Linux's gadget UDC API and exposes EP0 plus EP1 bulk endpoint
    objects. Patch 0014 adds bounded PIO request handling for both directions
    and changes the indexed EP1 MODE bit around FIFO access. The configured
-   first gadget is Linux Gadget Zero
-   (`0525:a4a0`, test-only identity); it is distinct from BootROM
-   (`0e8d:0003`) and is not the LavOS production identity. EP1 transport is
-   still hardware-unverified; EP2 notifications and CDC ACM are not
-   implemented.
+   first Gadget Zero (`0525:a4a0`) enumerated on hardware and is distinct from
+   BootROM (`0e8d:0003`). EP2 notifications and CDC ACM are not implemented.
 2. The UDC lifecycle includes the legacy-documented USB gate, UPLL/PHY,
    bounded GPT4 settling wait, controller reset, interrupt enables and
    pull-up. It explicitly drops the pull-up before reset so the host gets a
    fresh connection rather than retaining BootROM's device instance. These
-   register operations are source-derived; their operation after a Linux RAM
-   handoff is not yet hardware-verified.
+   register operations are source-derived; Linux enumeration now verifies the
+   resulting device path, but not every controller status bit independently.
 3. The driver delegates setup requests to the bound Linux gadget driver and
    delays SET_ADDRESS application until the status-IN completion. Fixed
    trace values at `0x3008` record UDC entry, PHY ready, controller ready,
    pull-up, bus reset, SETUP, response and configuration stages. The trace is
-   in PSRAM and is not yet exposed to the host after handoff.
+   in PSRAM. It was an initial bring-up aid; host collection remains limited.
 4. Linux enumeration and EP0 descriptor/configuration exchange passed on
    hardware. EP1 bulk OUT and IN then passed 21 paired payload checks against
    Gadget Zero source/sink configuration 3, across 1–4095 byte OUT requests
-   and 4096-byte IN reads. This does not establish CDC ACM, a gadget TTY or an
-   interactive shell.
-5. Fix or characterize the duplicated response data, then validate all
-   diagnostic commands, concurrent host input/output, and reconnect behavior.
-   Next investigate EP2 and CDC ACM separately. The greeting and repeated
-   command loop are observed, while long-duration integrity is not.
-6. Attach init to `/dev/ttyGS0` only after tty creation and bidirectional data
-   pass. Retrieve buffered `dmesg` through userspace first; do not block the
-   shell milestone on a USB printk console.
+   and 4096-byte IN reads.
+5. Patch 0015 selected Linux generic `g_serial` over CDC ACM. The physical
+   gadget enumerated as `0525:a4a6`; the device TTY and a userspace diagnostic
+   command loop worked. Actual procfs and `dmesg` data were observed, and
+   `/proc/uptime` and IRQ counts progressed.
+6. Characterize duplicate IN completions with the deterministic `txprobe`,
+   then test key events and reconnect behavior. A serial integrity issue
+   remains. The gadget TTY has not been registered as a Linux printk console;
+   logs are retrieved from the kernel buffer by userspace.
 
-A polling-only private printk transport is deferred. The current milestone is
-standard CDC ACM plus a userspace TTY; a registered printk console is a separate
-later change.
+A polling-only private printk transport remains deferred. The generic gadget
+TTY and buffered kernel-log retrieval work, but a registered printk console is
+a separate change. BusyBox is blocked by the missing compatible NOMMU
+userspace toolchain.
+
+The captured boot log still includes `Warning: unable to open an initial
+console.` The serial initramfs does not create a `/dev/console` node, and the
+generic gadget TTY is not registered as a kernel console. The warning occurs
+before `/init` mounts devtmpfs, so it is currently expected and does not
+prevent the userspace TTY command loop. Removing it properly requires a real
+console backend and early node setup; naming `ttyGS0` as a console alone is
+not supported by this gadget.
 
 ## Validation gates
 
@@ -220,13 +227,15 @@ later change.
   greeting, command input, and live procfs output now work; one transcript
   showed duplicated response text and needs follow-up.
 - Actual procfs and kernel-log output is returned by repeated userspace
-  commands. `/proc/version`, `/proc/meminfo`, and advancing `/proc/uptime`
-  have been observed; `/proc/interrupts` and kernel-log retrieval remain open.
-- `/dev/ttyGS0` transfers data to and from userspace; only then attach a shell.
+  commands. `/proc/version`, `/proc/meminfo`, `/proc/interrupts`, advancing
+  `/proc/uptime`, and `dmesg` have been observed. USB data duplication remains
+  a reliability issue.
+- `/dev/ttyGS0` transfers data to and from userspace. It currently runs a tiny
+  command loop rather than a complete shell.
 
 No persistent installation is implemented by this roadmap. BareOS remains
-pinned and unchanged. Patch 0013 enumerated as Linux Gadget Zero on hardware;
-patch 0014 now passed bidirectional EP1 PIO payload checks with three rounds
-of multiple OUT sizes and 4096-byte IN reads. Gadget Zero remains a bring-up
-identity. Reset/reconnect behavior, EP2 notification support, CDC ACM and an
-interactive TTY remain unverified.
+pinned and unchanged. Patch 0013 enumerated as Linux Gadget Zero; patch 0014
+passed bidirectional EP1 PIO payload checks; later serial-gadget work exposed
+a userspace TTY and actual Linux diagnostics. Reset/reconnect stress, EP2
+notification support, CDC ACM, BusyBox and sustained uncorrupted serial output
+remain unverified.
