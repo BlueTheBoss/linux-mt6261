@@ -32,12 +32,20 @@ These boundaries are inherited research, not permission to write. The legacy
 README also gives a broad `0x00A000–0x2B5000` writable range; this is not a
 Linux allocation map and must not be used as a partition plan.
 
+The legacy repository also records a read-only BareOS status sample from
+2026-12-24: firmware `lava-a3`, hash `630d5e3`, capabilities
+`MEM,REG,SYS,LOG,SD,I2C,FM,BT,AUD,IO`; its `diag` response reported
+`CSTG=9 RUN=15 SCH=1 TICK=50`, battery 4064 mV, charger present, and USB
+traffic. This was a healthy BareOS session only. It did not inspect the
+current NOR contents or prove restore from a failed replacement image.
+
 ## Current Linux package compatibility
 
-The Phase 5.3 Linux raw Image is about 978 KB and is linked for the RAM
-bring-up address. It has no GFH boot header, does not initialize PSRAM from a
-cold reset, and expects the verified SYSRAM handoff to establish remapping,
-copy the image and pass ATAGs. The existing handoff is a RAM-only tool. A raw
+The currently verified Phase 5.3 serial Linux raw Image is 977,504 bytes and
+is linked for the RAM bring-up address. It has no GFH boot header, does not
+initialize PSRAM from a cold reset, and expects the verified SYSRAM handoff to
+establish remapping, copy the image and pass ATAGs. The separate Phase 07
+keypad Image is 1,002,912 bytes and has the same RAM-only contract. A raw
 Image cannot be copied to NOR and expected to boot directly.
 
 The legacy chain demonstrates a vendor GFH route: BL1 loads a signed EXT
@@ -81,3 +89,13 @@ address arithmetic, but it is not a flash-layout validator and cannot prove
 bootloader acceptance. The next work is a boot-stage design and a layout
 validator based on a separately verified handset backup, followed by RAM-only
 execution of the same candidate stage before any installation proposal.
+
+## Implementation state
+
+The host-side GFH auditor checks a candidate file's basic FILE_INFO header,
+length, offsets, entry word and address arithmetic. Synthetic cases pass.
+It cannot inspect this handset's layout, derive a safe write range, validate
+signatures, or prove BootROM acceptance. No write planner or flash writer is
+implemented. The SD A/B design proposal in `docs/UPDATE_AND_RECOVERY.md` is
+also blocked on an independently validated SD block driver and durable update
+semantics.
