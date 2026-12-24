@@ -9,3 +9,5 @@ Module.symvers
 modules.order
 .config
 .config.old
+
+/userspace/lavvm/test_lavvm
