@@ -27,6 +27,13 @@ tick markers at roughly 0.25, 0.5 and 1 second. It is not a register readback
 and does not prove which marker caused each transition. Scheduler progress
 and userspace remain unverified. No flash write occurred.
 
+The user then tested the bFLT initramfs build with the `kernel_init()` and
+pre-`/init` checkpoints. They reported the same two-blink, then off pattern
+as the prior run. The new checkpoint markers did not produce a distinct
+reported indication. This leaves the boundary after timer IRQ setup
+unresolved. The run does not verify `/init`, and does not establish whether
+the init task started, the bFLT exec failed, or the userspace LED store ran.
+
 The next image contains the bFLT initramfs above. In session
 `build/out/mt6261/hardware/linux-ram-20261224-113836/`, the user saw the same
 two blinks followed by LED off. This does not confirm entry into the init
