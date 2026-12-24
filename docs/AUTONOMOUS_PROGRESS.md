@@ -20,7 +20,7 @@ Updated: 2026-12-24
   sessions, and a multi-record `meminfo` response arrived once. Arbitrary
   payload, prolonged traffic, and physical cable reconnect are still
   unverified. The default queue-depth-16 configuration remains unchanged.
-- **Latest relevant commits:** `7614698` legacy-timed MSDC candidate,
+- **Latest relevant commits:** `180cabd` unattended device-state evidence,
   `b94c4db` USB EP1 guard candidate and NOR layout validator,
   `7614698` legacy-timed MSDC candidate, `d28c4b0` Phase 6/7 validation ledger,
   `5ccc69e` bounded USB stream decoder, `5cbcd05` serial queue diagnostic,
@@ -30,7 +30,7 @@ Updated: 2026-12-24
   `bcbedf5` cache feasibility audit, `789a6f5` isolated keypad implementation,
   `ee566a4` MMC response-ordering blocker,
   `2c7420b` bounded transfer frame codec, `ca7794c` LavVM writeback failure
-  coverage, `8da628e` read-only GFH auditor. `main` is two commits ahead of
+  coverage, `8da628e` read-only GFH auditor. `main` is three commits ahead of
   `origin/main`; the pinned legacy submodule is unchanged.
 - **Preserved hardware baseline:** Linux 3.18.140 ARMv5TEJ/NOMMU, verified
   RAM boot, first userspace, USB EP0 enumeration, EP1 bulk transport, and
