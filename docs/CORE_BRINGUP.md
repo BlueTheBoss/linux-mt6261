@@ -241,3 +241,9 @@ complete functional Linux boot. In particular, entry of the initial PID 1
 thread does not by itself establish sustained GPT ticks. No raw kernel log or
 PSRAM trace was read back during this run. No persistent flash writes
 occurred.
+
+The next PC-accessible shell dependency is Linux USB gadget support. The pinned
+BareOS CDC ACM hardware evidence, Linux 3.18.140 MUSB register-width mismatch,
+and proposed UDC-to-`g_serial` path are recorded in
+[USB console roadmap](USB_CONSOLE_ROADMAP.md). No Linux USB code has been
+implemented or enabled yet.
