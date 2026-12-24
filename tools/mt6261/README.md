@@ -36,5 +36,42 @@ The test may need elevated host permissions to open the USB device node. The
 first attempt's generic `device ... not openable` result can be a host libusb
 permission failure; retry the host utility with `sudo` before treating it as a
 device-side failure. The EP1 image passed three rounds of all OUT sizes and
-verified 4096-byte IN reads on the Lava A3. EP2 notifications, CDC ACM and a
-TTY shell remain future steps.
+verified 4096-byte IN reads on the Lava A3. EP2 notifications and CDC ACM
+remain unverified.
+
+## Generic USB serial terminal
+
+Build the dedicated serial image with:
+
+```sh
+make build CONFIG="$PWD/configs/mt6261_usb_serial_defconfig" \
+  BUILD_DIR="$PWD/build/out/mt6261-usb-serial" \
+  MT6261_BUILD_DIR="$PWD/build/out/mt6261-usb-serial"
+```
+
+This config uses native Linux `g_serial` in generic bulk mode (`0525:a4a6`)
+because only EP1 bulk IN/OUT are verified. On a Linux host, after Linux
+enumerates, bind the generic USB serial driver:
+
+```fish
+sudo modprobe usbserial vendor=0x0525 product=0xa4a6
+```
+
+Use the device path printed by the host kernel, or list candidates with:
+
+```fish
+find /dev -maxdepth 1 -name 'ttyUSB*' -print
+```
+
+If `picocom` is installed, connect with `picocom -b 115200 /dev/ttyUSB0`
+(substitute the path actually reported by the host). Otherwise the repository
+includes a Python standard-library terminal:
+
+```fish
+python3 tools/mt6261/serial_terminal.py /dev/ttyUSB0
+```
+
+The terminal exits on Ctrl-C. The device's bFLT `/init` mounts devtmpfs and
+procfs and provides `help`, `uname`, `meminfo`, `interrupts`, `uptime`, and
+`dmesg` commands. This serial image is experimental until the physical TTY,
+userspace greeting, repeated commands and reconnect behavior pass.

@@ -49,6 +49,53 @@ Linux `USB_G_SERIAL` in `drivers/usb/gadget/legacy/Kconfig` depends on TTY
 and the gadget composite stack. It still requires a working UDC. Merely
 turning on `USB_G_SERIAL` or generic MUSB would not create a usable console.
 
+## Phase 5.3 architecture decision — generic gadget serial
+
+The verified UDC exposes EP0 and EP1 bulk IN/OUT. It serializes access to the
+shared indexed EP1 register view, and the host has verified alternating IN and
+OUT transfers. A TTY keeps read requests queued while output is being sent,
+so simultaneous queued traffic remains a hardware validation item. The UDC
+does not yet expose EP2; legacy BareOS source configures a separate 16-byte
+interrupt IN endpoint for CDC ACM notifications, but no Linux EP2 transaction
+or IRQ status mapping is verified.
+
+Use the existing Linux `g_serial` composite gadget in generic bulk mode for
+the first terminal. This uses the proven EP1 pair and Linux `u_serial` TTY
+glue, while avoiding an unverified CDC ACM notification endpoint. The
+MT6261-specific patch defaults `g_serial` to generic mode; other architectures
+retain upstream's CDC ACM default. Expected device identity is `0525:a4a6`.
+On a Linux host, bind the generic serial adapter with
+`modprobe usbserial vendor=0x0525 product=0xa4a6`, which creates a `ttyUSB*`
+device. This generic serial interface is test infrastructure, not the future
+LavOS product identity. CDC ACM can be reconsidered after EP2 is implemented
+and verified.
+
+The dedicated `mt6261_usb_serial_defconfig` enables TTY, `USB_G_SERIAL`,
+devtmpfs, procfs and the existing MT6261 UDC, with Gadget Zero disabled. Its
+small relocation-free bFLT `/init` mounts devtmpfs and procfs, opens
+`/dev/ttyGS0`, and provides a repeated command loop. `uname` reads
+`/proc/version`; `meminfo`, `interrupts` and `uptime` stream their live procfs
+files; `dmesg` uses `SYSLOG_ACTION_READ_ALL`. These outputs are from the
+running kernel. Host output confirms only the image and artifacts until the
+terminal is tested on hardware.
+
+The generic serial gadget uses Linux `u_serial`'s fixed 16-request RX/TX
+queues and 8 KiB TX circular buffer (Linux 3.18.140
+`drivers/usb/gadget/function/u_serial.c`). The built bFLT image is 1,680
+bytes with a 2 KiB stack; it uses 128-byte input and 512-byte log buffers.
+Runtime allocations and total userspace/kernel memory headroom have not yet
+been measured on device. The new raw kernel Image is 977,504 bytes; ELF
+text/data/BSS are 901,788/72,468/48,336 bytes. The image links through
+`0x00102730` in the established 4 MiB PSRAM map, leaving room for runtime
+validation but not proving the actual peak or free memory.
+
+For host testing after boot, use the session's USB monitor to see `0525:a4a6`,
+then run `sudo modprobe usbserial vendor=0x0525 product=0xa4a6`. Read the
+attached `ttyUSB*` path from `dmesg` or `find /dev -maxdepth 1 -name
+'ttyUSB*' -print`, and connect with `picocom -b 115200 /dev/ttyUSBN`. This
+command path is fish-compatible. Host driver availability and permissions
+must be checked on the development PC.
+
 ## Architecture decision — MT6261 UDC over Linux gadget API
 
 Choose path B: a compact MT6261-specific PIO UDC registered with
@@ -143,10 +190,10 @@ From pinned legacy `firmware/hal/usb_serial.c` and `mt6261.h`:
    Gadget Zero source/sink configuration 3, across 1–4095 byte OUT requests
    and 4096-byte IN reads. This does not establish CDC ACM, a gadget TTY or an
    interactive shell.
-5. Next validate reset/re-enumeration recovery, then EP2 interrupt IN and a
-   standard CDC ACM or generic gadget-serial endpoint arrangement. After TTY
-   character transfer works, attach the userspace shell. Enumeration alone
-   does not verify bulk data.
+5. Validate generic serial enumeration, device-side TTY creation, greeting,
+   concurrent host input/output, repeated diagnostic commands, and reconnect
+   behavior. Then investigate EP2 and CDC ACM separately. Enumeration and the
+   earlier alternating bulk test do not establish a usable TTY.
 6. Attach init to `/dev/ttyGS0` only after tty creation and bidirectional data
    pass. Retrieve buffered `dmesg` through userspace first; do not block the
    shell milestone on a USB printk console.
@@ -163,7 +210,10 @@ later change.
   requests correctly.
 - EP1 bulk traffic is bidirectional and bounded under reconnects. Basic
   payload-checked transfers passed; reset/reconnect stress remains open.
-- The host enumerates a standard CDC ACM device after Linux takes control.
+- Generic `g_serial` TTY transfers bidirectionally under concurrent input and
+  output, and reconnects recover.
+- Actual procfs and kernel-log output is returned by repeated userspace
+  commands.
 - `/dev/ttyGS0` transfers data to and from userspace; only then attach a shell.
 
 No persistent installation is implemented by this roadmap. BareOS remains

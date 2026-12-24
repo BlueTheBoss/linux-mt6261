@@ -1,0 +1,22 @@
+From: LavOS maintainers <lavos@localhost>
+Subject: [PATCH] usb: gadget: default MT6261 serial to generic bulk mode
+
+The MT6261 UDC currently exposes one shared EP1 IN/OUT bulk pair. EP2
+interrupt notifications have not been implemented or verified, so CDC ACM is
+not the safe default. Select the generic g_serial function, which uses only
+the already validated bulk pair and can bind through the host usbserial
+generic driver.
+
+--- a/drivers/usb/gadget/legacy/serial.c
++++ b/drivers/usb/gadget/legacy/serial.c
+@@ -105,3 +105,7 @@
+-static bool use_acm = true;
++#ifdef CONFIG_ARCH_MT6261
++static bool use_acm;
++#else
++static bool use_acm = true;
++#endif
+ module_param(use_acm, bool, 0);
+-MODULE_PARM_DESC(use_acm, "Use CDC ACM, default=yes");
++MODULE_PARM_DESC(use_acm, "Use CDC ACM; disabled by default on MT6261");
+ 

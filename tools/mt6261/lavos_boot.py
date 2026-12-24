@@ -117,6 +117,13 @@ def device_present(vendor: str = "0e8d", product: str = "0003") -> bool:
     return False
 
 
+def lavos_gadget_id() -> str | None:
+    for product in ("a4a0", "a4a6"):
+        if device_present("0525", product):
+            return f"0525:{product}"
+    return None
+
+
 def utc_now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="milliseconds")
 
@@ -354,21 +361,22 @@ def run_session(checkpoint: int | None, observe_seconds: float, wait_for_gadget:
         finally:
             session.close()
         if wait_for_gadget and checkpoint is None:
-            print(f"waiting up to {observe_seconds:g} seconds for Linux gadget 0525:a4a0")
+            print(f"waiting up to {observe_seconds:g} seconds for LavOS gadget 0525:a4a0 or 0525:a4a6")
             deadline = time.monotonic() + observe_seconds
-            found = False
+            found_id = None
             while time.monotonic() < deadline:
-                if device_present("0525", "a4a0"):
-                    found = True
+                found_id = lavos_gadget_id()
+                if found_id:
                     break
                 time.sleep(0.25)
             (directory / "gadget-detection.txt").write_text(
-                f"detected={str(found).lower()}\n"
+                f"detected={str(bool(found_id)).lower()}\n"
+                f"device={found_id or 'none'}\n"
                 f"captured_utc={utc_now()}\n"
                 f"captured_monotonic={time.monotonic():.6f}\n"
             )
-            print("Linux Gadget Zero detected; stopping event wait early." if found else
-                  "Linux Gadget Zero not detected before timeout.")
+            print(f"Linux gadget {found_id} detected; stopping event wait early." if found_id else
+                  "Linux gadget not detected before timeout.")
         else:
             print(f"collecting host USB events for {observe_seconds:g} seconds")
             time.sleep(observe_seconds)
@@ -395,7 +403,7 @@ def main() -> int:
     parser.add_argument("--observe-seconds", type=float, default=300,
                         help="collect unprivileged USB events for this long after jump (default: 300)")
     parser.add_argument("--wait-for-gadget", action="store_true",
-                        help="stop waiting early when Linux Gadget Zero 0525:a4a0 appears")
+                        help="stop waiting early when Linux Gadget Zero or generic serial appears")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("status", help="inspect USB enumeration only")
     sub.add_parser("boot", help="stage and attempt the current Linux Image in RAM")

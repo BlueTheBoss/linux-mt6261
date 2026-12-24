@@ -1131,3 +1131,25 @@ The pasted successful transcript is the recorded evidence; a corresponding
 `bulk-test.log` was not present in the repository session directory when
 checked. No persistent flash operation occurred. CDC ACM, the Linux gadget
 TTY and an interactive shell remain unverified.
+
+### Phase 5.3 — generic serial image built, hardware pending
+
+The UDC exposes EP0 and EP1 IN/OUT but not EP2. CDC ACM therefore remains
+deferred: although the legacy firmware documents an EP2 interrupt notification
+endpoint, neither its Linux interrupt mapping nor a notification transaction
+has been proven. A new tracked patch defaults only the MT6261 build of Linux
+`g_serial` to generic bulk mode; non-MT6261 builds retain upstream's CDC ACM
+default. The dedicated `configs/mt6261_usb_serial_defconfig` disables Gadget
+Zero and enables native TTY, `g_serial`, devtmpfs, and procfs.
+
+The kernel host build and ARM audit passed. Raw Image is 977,504 bytes, SHA-256
+`d6bc3d9596e6d2219877539cebc82c5f9f0448e5109c1cfb9739f10ba228dc80`. ELF
+text/data/BSS are 901,788/72,468/48,336 bytes; linked resident end is
+`0x00102730`. Staged package is 977,520 bytes and the SYSRAM stage is the
+verified 556-byte stage. The bFLT terminal init is 1,680 bytes with a 2 KiB
+stack and no relocations. It mounts devtmpfs and procfs, opens `/dev/ttyGS0`,
+and serves live `/proc/version`, `/proc/meminfo`, `/proc/interrupts`,
+`/proc/uptime`, and `SYSLOG_ACTION_READ_ALL` output over a repeated command
+loop. These are host-side results only. On-device enumeration as `0525:a4a6`,
+dynamic tty creation, concurrent input/output, command responses, and actual
+memory headroom remain unverified. No persistent flash operation occurred.
