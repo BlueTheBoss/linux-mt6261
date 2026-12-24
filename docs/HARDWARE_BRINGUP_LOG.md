@@ -1027,3 +1027,27 @@ and at least one kernel-to-userspace transition and SVC round trip occurred.
 Repeated GPT delivery, continued timekeeping, shell availability and a full
 boot remain unverified. The session has no post-handoff kernel-log or trace
 readback. No persistent flash write occurred.
+
+### Phase 5.1 — opt-in EP0 UDC host build
+
+Patch `0013-usb-gadget-add-mt6261-ep0-udc.patch` adds a separate experimental
+MT6261 PIO UDC configuration. It uses the byte-wide controller map and USB
+IRQ 25 documented in the pinned legacy source, and configures Linux Gadget
+Zero (`0525:a4a0`) as a test identity. This differs from the BootROM
+`0e8d:0003` identity. The UDC source includes PSRAM trace values for UDC
+entry, PHY ready, controller ready, pull-up, bus reset, SETUP, response and
+configuration.
+
+The host build and ARM image audit pass for `build/out/mt6261-usb-ep0/`:
+Image 927,776 bytes; ELF text 845,168, data 71,460 and BSS 47,852 bytes.
+This is host-side evidence only. Linux-controlled attachment, EP0 transfers,
+successful enumeration and trace recovery have not been observed on hardware.
+The `0e8d:0003` event reported before handoff is treated as BootROM activity,
+not Linux enumeration. No hardware test or persistent write is recorded for
+this build.
+
+The host utility records pre/post sysfs inventory, unprivileged udev kernel
+events, a jump timeline and available dmesg output in each session. Its
+post-jump observation defaults to 300 seconds and is configurable up to 900
+seconds. EP1 PIO request completion, EP2 notifications and CDC ACM remain
+unimplemented; this configuration does not provide a shell path.

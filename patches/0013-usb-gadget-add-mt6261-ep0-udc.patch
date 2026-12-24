@@ -1,0 +1,330 @@
+diff --git a/arch/arm/mach-mt6261/board.c b/arch/arm/mach-mt6261/board.c
+index a30027d..dcaf8e1 100644
+--- a/arch/arm/mach-mt6261/board.c
++++ b/arch/arm/mach-mt6261/board.c
+@@ -1,6 +1,8 @@
+ /* SPDX-License-Identifier: GPL-2.0-only */
+ #include <linux/init.h>
++#include <linux/err.h>
+ #include <linux/memblock.h>
++#include <linux/platform_device.h>
+ #include <asm/mach/arch.h>
+ #include <asm/mt6261-boot.h>
+ 
+@@ -21,6 +23,17 @@ static void __init mt6261_reserve(void)
+ 	memblock_reserve(0, MT6261_IMAGE_BASE);
+ }
+ 
++#ifdef CONFIG_USB_MT6261
++static int __init mt6261_register_udc(void)
++{
++	struct platform_device *pdev;
++
++	pdev = platform_device_register_simple("mt6261-udc", -1, NULL, 0);
++	return IS_ERR(pdev) ? PTR_ERR(pdev) : 0;
++}
++arch_initcall(mt6261_register_udc);
++#endif
++
+ #ifdef CONFIG_MT6261_IRQ_GATE
+ static void __init mt6261_irq_gate(void)
+ {
+diff --git a/arch/arm/mach-mt6261/core.c b/arch/arm/mach-mt6261/core.c
+index 5508271..04557f9 100644
+--- a/arch/arm/mach-mt6261/core.c
++++ b/arch/arm/mach-mt6261/core.c
+@@ -21,6 +21,7 @@
+ #define NOIRQ BIT(8)
+ #define SOURCE_MASK 0x3f
+ #define GPT_IRQ 0x17
++#define USB_IRQ 0x19
+ #define GPT 0xa00c0000
+ #define GPT1_CON REG32(GPT)
+ #define GPT1_DAT REG32(GPT + 4)
+@@ -67,26 +68,26 @@ static void mark(unsigned int stage, u16 led)
+ 	*(volatile u16 *)0xa0700c80 = led;
+ }
+ 
+-static void gpt_mask(struct irq_data *data)
++static void cirq_mask(struct irq_data *data)
+ {
+-	MASK_SET(0) = BIT(GPT_IRQ);
++	MASK_SET(data->irq >> 5) = BIT(data->irq & 31);
+ }
+ 
+-static void gpt_unmask(struct irq_data *data)
++static void cirq_unmask(struct irq_data *data)
+ {
+-	MASK_CLR0 = BIT(GPT_IRQ);
++	REG32(CIRQ + 0x40 + (data->irq >> 5) * 4) = BIT(data->irq & 31);
+ }
+ 
+-static void gpt_eoi(struct irq_data *data)
++static void cirq_eoi(struct irq_data *data)
+ {
+-	EOI2 = GPT_IRQ;
++	EOI2 = data->irq;
+ }
+ 
+ static struct irq_chip mt6261_cirq_chip = {
+ 	.name = "MT6261-CIRQ",
+-	.irq_mask = gpt_mask,
+-	.irq_unmask = gpt_unmask,
+-	.irq_eoi = gpt_eoi,
++	.irq_mask = cirq_mask,
++	.irq_unmask = cirq_unmask,
++	.irq_eoi = cirq_eoi,
+ };
+ 
+ void __exception_irq_entry mt6261_handle_irq(struct pt_regs *regs)
+@@ -98,8 +99,8 @@ void __exception_irq_entry mt6261_handle_irq(struct pt_regs *regs)
+ 
+ 		if (raw & NOIRQ)
+ 			break;
+-		if (source == GPT_IRQ) {
+-			handle_IRQ(GPT_IRQ, regs);
++		if (source == GPT_IRQ || source == USB_IRQ) {
++			handle_IRQ(source, regs);
+ 		} else {
+ 			MASK_SET(source >> 5) = BIT(source & 31);
+ 			EOI2 = source;
+@@ -123,10 +124,14 @@ void __init mt6261_init_cirq(void)
+ 
+ 	if (!irq_to_desc(GPT_IRQ) && irq_alloc_desc_at(GPT_IRQ, 0) < 0)
+ 		panic("MT6261: cannot allocate GPT IRQ");
+-	FSEL0 &= ~BIT(GPT_IRQ);
+-	SENS_SET0 = BIT(GPT_IRQ);
++	if (!irq_to_desc(USB_IRQ) && irq_alloc_desc_at(USB_IRQ, 0) < 0)
++		panic("MT6261: cannot allocate USB IRQ");
++	FSEL0 &= ~(BIT(GPT_IRQ) | BIT(USB_IRQ));
++	SENS_SET0 = BIT(GPT_IRQ) | BIT(USB_IRQ);
+ 	irq_set_chip_and_handler(GPT_IRQ, &mt6261_cirq_chip, handle_fasteoi_irq);
++	irq_set_chip_and_handler(USB_IRQ, &mt6261_cirq_chip, handle_fasteoi_irq);
+ 	set_irq_flags(GPT_IRQ, IRQF_VALID);
++	set_irq_flags(USB_IRQ, IRQF_VALID);
+ 	mark(MT6261_STAGE_IRQ_READY, 3);
+ }
+ 
+diff --git a/drivers/usb/gadget/udc/Kconfig b/drivers/usb/gadget/udc/Kconfig
+index 217365d..d5036f4 100644
+--- a/drivers/usb/gadget/udc/Kconfig
++++ b/drivers/usb/gadget/udc/Kconfig
+@@ -25,6 +25,13 @@
+ #
+ menu "USB Peripheral Controller"
+ 
++config USB_MT6261
++	bool "MediaTek MT6261 USB device controller"
++	depends on ARCH_MT6261 && USB_GADGET
++	help
++	  PIO-only USB device controller for the MT6261. The initial driver
++	  supports EP0 control transfers and exposes the fixed EP1 bulk pair.
++
+ #
+ # Integrated controllers
+ #
+diff --git a/drivers/usb/gadget/udc/Makefile b/drivers/usb/gadget/udc/Makefile
+index a7f4491..f5dab36 100644
+--- a/drivers/usb/gadget/udc/Makefile
++++ b/drivers/usb/gadget/udc/Makefile
+@@ -1,6 +1,7 @@
+ #
+ # USB peripheral controller drivers
+ #
++obj-$(CONFIG_USB_MT6261)	+= mt6261_udc.o
+ obj-$(CONFIG_USB_GADGET)	+= udc-core.o
+ obj-$(CONFIG_USB_DUMMY_HCD)	+= dummy_hcd.o
+ obj-$(CONFIG_USB_NET2272)	+= net2272.o
+diff --git a/drivers/usb/gadget/udc/mt6261_udc.c b/drivers/usb/gadget/udc/mt6261_udc.c
+new file mode 100644
+index 0000000..d0b0c4e
+--- /dev/null
++++ b/drivers/usb/gadget/udc/mt6261_udc.c
+@@ -0,0 +1,187 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/* Minimal PIO UDC: MT6261 EP0 control plus fixed EP1 bulk endpoints. */
++#include <linux/errno.h>
++#include <linux/interrupt.h>
++#include <linux/io.h>
++#include <linux/kernel.h>
++#include <linux/module.h>
++#include <linux/platform_device.h>
++#include <linux/slab.h>
++#include <linux/spinlock.h>
++#include <linux/usb/ch9.h>
++#include <linux/usb/gadget.h>
++
++#define B 0xa0900000
++#define R(o) readb((void __iomem *)(B + (o)))
++#define W(o,v) writeb((v), (void __iomem *)(B + (o)))
++#define USBIRQ 25
++#define RESET BIT(2)
++#define RXREADY BIT(0)
++#define TXREADY BIT(0)
++#define TXCOMP BIT(0)
++#define INREADY BIT(1)
++#define DATAEND BIT(3)
++#define SETUPEND BIT(4)
++#define SENDSTALL BIT(5)
++#define SOUTPKTRDY BIT(6)
++#define SSETUPEND BIT(7)
++#define TRACE_STAGE (*(volatile u32 *)0x00003008)
++#define TRACE_UDC_ENTER 0x40
++#define TRACE_PHY_READY 0x41
++#define TRACE_CTRL_READY 0x42
++#define TRACE_PULLUP 0x43
++#define TRACE_BUS_RESET 0x44
++#define TRACE_SETUP 0x45
++#define TRACE_RESPONSE 0x46
++#define TRACE_CONFIGURED 0x47
++
++struct mt_udc;
++struct mt_ep { struct usb_ep ep; struct mt_udc *u; struct list_head q;
++	unsigned int n; bool in, enabled; };
++struct mt_req { struct usb_request r; unsigned int sent; };
++struct mt_udc { struct usb_gadget g; struct mt_ep ep0, in1, out1;
++	struct usb_gadget_driver *driver; spinlock_t lock; u8 pending;
++	bool addr_pending, config_pending; };
++static struct mt_ep *E(struct usb_ep *e) { return container_of(e, struct mt_ep, ep); }
++static struct mt_udc *U(struct usb_gadget *g) { return container_of(g, struct mt_udc, g); }
++static struct mt_req *Q(struct usb_request *r) { return container_of(r, struct mt_req, r); }
++
++static void finish(struct mt_ep *e, struct mt_req *q, int status)
++{
++	list_del_init(&q->r.list); q->r.status = status;
++	spin_unlock(&e->u->lock); usb_gadget_giveback_request(&e->ep, &q->r);
++	spin_lock(&e->u->lock);
++}
++static int enable(struct usb_ep *x, const struct usb_endpoint_descriptor *d)
++{
++	struct mt_ep *e=E(x); unsigned long f;
++	if (!d || e->n != 1 || usb_endpoint_xfer_isoc(d) || usb_endpoint_maxp(d)>64)
++		return -EINVAL;
++	spin_lock_irqsave(&e->u->lock,f); W(0x0e,1);
++	if (e->in) { W(0x10,64); W(0x12,BIT(5)); W(0x11,BIT(6)); }
++	else { W(0x13,64); W(0x12,0); W(0x14,BIT(7)); }
++	x->desc=d; x->maxpacket=64; e->enabled=true;
++	spin_unlock_irqrestore(&e->u->lock,f); return 0;
++}
++static int disable(struct usb_ep *x)
++{
++	struct mt_ep *e=E(x); struct mt_req *q,*n; unsigned long f;
++	spin_lock_irqsave(&e->u->lock,f);
++	list_for_each_entry_safe(q,n,&e->q,r.list) finish(e,q,-ESHUTDOWN);
++	e->enabled=false; x->desc=NULL; spin_unlock_irqrestore(&e->u->lock,f); return 0;
++}
++static struct usb_request *alloc_req(struct usb_ep *e,gfp_t g)
++{ struct mt_req *q=kzalloc(sizeof(*q),g); if(q) INIT_LIST_HEAD(&q->r.list); return q?&q->r:NULL; }
++static void free_req(struct usb_ep *e,struct usb_request *r) { kfree(Q(r)); }
++static void ep0_send(struct mt_udc *u)
++{
++	struct mt_ep *e=&u->ep0; struct mt_req *q; unsigned int i,n;
++	if(list_empty(&e->q)) { W(0x11,INREADY|DATAEND); return; }
++	q=list_first_entry(&e->q,struct mt_req,r.list);
++	n=min_t(unsigned int,q->r.length-q->r.actual,64);
++	for(i=0;i<n;i++) W(0x20,((u8 *)q->r.buf)[q->r.actual+i]);
++	q->sent=n; W(0x11,INREADY|((n<64 || q->r.actual+n==q->r.length)?DATAEND:0));
++}
++static int queue_req(struct usb_ep *x,struct usb_request *r,gfp_t g)
++{
++	struct mt_ep *e=E(x); unsigned long f;
++	if(!r || !r->complete || (!r->buf && r->length)) return -EINVAL;
++	spin_lock_irqsave(&e->u->lock,f);
++	if(e!=&e->u->ep0 && !e->enabled) { spin_unlock_irqrestore(&e->u->lock,f); return -ESHUTDOWN; }
++	r->status=-EINPROGRESS; r->actual=0; list_add_tail(&r->list,&e->q);
++	if(e==&e->u->ep0) ep0_send(e->u);
++	spin_unlock_irqrestore(&e->u->lock,f); return 0;
++}
++static int dequeue_req(struct usb_ep *x,struct usb_request *r)
++{ struct mt_ep *e=E(x); unsigned long f; spin_lock_irqsave(&e->u->lock,f);
++  if(list_empty(&r->list)){spin_unlock_irqrestore(&e->u->lock,f);return -EINVAL;}
++  finish(e,Q(r),-ECONNRESET);spin_unlock_irqrestore(&e->u->lock,f);return 0; }
++static int halt(struct usb_ep *x,int v)
++{ struct mt_ep *e=E(x); unsigned long f; if(!e->n)return -EINVAL;
++  spin_lock_irqsave(&e->u->lock,f);W(0x0e,1);W(e->in?0x11:0x14,v?(e->in?BIT(4):BIT(5)):(e->in?BIT(6):BIT(7)));
++  spin_unlock_irqrestore(&e->u->lock,f);return 0; }
++static const struct usb_ep_ops ep_ops={.enable=enable,.disable=disable,
++	.alloc_request=alloc_req,.free_request=free_req,.queue=queue_req,
++	.dequeue=dequeue_req,.set_halt=halt};
++
++static int pullup(struct usb_gadget *g,int on)
++{ void __iomem *p=(void __iomem *)0xa0900240; u32 v=readl(p);writel(on?v|BIT(0):v&~BIT(0),p);return 0; }
++static int gadget_start(struct usb_gadget *g,struct usb_gadget_driver *d)
++{
++	struct mt_udc *u=U(g); unsigned long f; u32 start,guard;
++	TRACE_STAGE=TRACE_UDC_ENTER;
++	writel(BIT(2),(void __iomem *)0xa0010324);
++	writel(readl((void __iomem *)0xa0170140)|BIT(0),(void __iomem *)0xa0170140);
++	writel(readl((void __iomem *)0xa09108c4)&~BIT(15),(void __iomem *)0xa09108c4);
++	writel(readl((void __iomem *)0xa09108c0)|BIT(11),(void __iomem *)0xa09108c0);
++	start=readl((void __iomem *)0xa00c002c);
++	for(guard=0;guard<10000000;guard++) if((u32)(readl((void __iomem *)0xa00c002c)-start)>=260410) break;
++	if(guard==10000000)return -ETIMEDOUT;
++	TRACE_STAGE=TRACE_PHY_READY;
++	W(0x0f,0x80);W(0x0f,0);W(0,0);W(1,0x10);W(0x0e,0);W(0x10,64);
++	spin_lock_irqsave(&u->lock,f);u->driver=d;spin_unlock_irqrestore(&u->lock,f);
++	W(7,BIT(0)|BIT(1));W(9,BIT(1));W(0x0b,RESET);
++	TRACE_STAGE=TRACE_CTRL_READY;
++	if (pullup(g,1)) return -EIO;
++	TRACE_STAGE=TRACE_PULLUP;
++	return 0;
++}
++static int gadget_stop(struct usb_gadget *g,struct usb_gadget_driver *d)
++{struct mt_udc *u=U(g);unsigned long f;pullup(g,0);W(7,0);W(9,0);W(0x0b,0);
++ spin_lock_irqsave(&u->lock,f);u->driver=NULL;spin_unlock_irqrestore(&u->lock,f);return 0;}
++static const struct usb_gadget_ops gadget_ops={.pullup=pullup,
++	.udc_start=gadget_start,.udc_stop=gadget_stop};
++
++static void setup_packet(struct mt_udc *u)
++{
++	struct usb_ctrlrequest c; struct mt_req *q,*n; unsigned int i; int ret;
++	if(R(0x16)!=8){W(0x11,SENDSTALL);return;}
++	for(i=0;i<8;i++) ((u8 *)&c)[i]=R(0x20);
++	TRACE_STAGE=TRACE_SETUP;
++	W(0x11,SOUTPKTRDY);
++	list_for_each_entry_safe(q,n,&u->ep0.q,r.list)finish(&u->ep0,q,-ECONNRESET);
++	if(c.bRequest==USB_REQ_SET_ADDRESS && c.bRequestType==0){u->pending=le16_to_cpu(c.wValue)&0x7f;u->addr_pending=true;W(0x11,INREADY|DATAEND);return;}
++	if(!u->driver){W(0x11,SENDSTALL);return;}
++	spin_unlock(&u->lock);ret=u->driver->setup(&u->g,&c);spin_lock(&u->lock);
++	if(ret<0){W(0x11,SENDSTALL);return;}
++	if (c.bRequest == USB_REQ_SET_CONFIGURATION && c.bRequestType == 0)
++		u->config_pending = true;
++	if(!le16_to_cpu(c.wLength)&&list_empty(&u->ep0.q))ep0_send(u);
++}
++static irqreturn_t mt_irq(int irq,void *data)
++{
++	struct mt_udc *u=data;unsigned long f;u8 bus,tx,rx,csr;
++	spin_lock_irqsave(&u->lock,f);bus=R(6);tx=R(2);rx=R(4);
++	if(bus&RESET){u->addr_pending=false;u->config_pending=false;TRACE_STAGE=TRACE_BUS_RESET;W(0,0);W(0x0e,0);W(0x11,SSETUPEND);W(0x10,64);
++	 if(u->driver&&u->driver->disconnect){spin_unlock_irqrestore(&u->lock,f);u->driver->disconnect(&u->g);spin_lock_irqsave(&u->lock,f);}}
++	if(tx&BIT(0)){W(0x0e,0);csr=R(0x11);if(csr&SETUPEND)W(0x11,SSETUPEND);
++	 if(csr&RXREADY){
++	 if(R(0x16)==8)setup_packet(u);
++	 else W(0x11,SOUTPKTRDY);
++	 }
++	 else if(!list_empty(&u->ep0.q)){struct mt_req *q=list_first_entry(&u->ep0.q,struct mt_req,r.list);
++	 q->r.actual+=q->sent;if(q->r.actual>=q->r.length){finish(&u->ep0,q,0);TRACE_STAGE=TRACE_RESPONSE;}else ep0_send(u);}
++	 else if (u->addr_pending) { W(0,u->pending);u->addr_pending=false;TRACE_STAGE=TRACE_RESPONSE; }
++	 else if (u->config_pending) { u->config_pending=false;TRACE_STAGE=TRACE_CONFIGURED; }
++	 else TRACE_STAGE=TRACE_RESPONSE; }
++	(void)rx;spin_unlock_irqrestore(&u->lock,f);return IRQ_HANDLED;
++}
++static int mt_probe(struct platform_device *p)
++{
++	struct mt_udc *u=devm_kzalloc(&p->dev,sizeof(*u),GFP_KERNEL);int r;if(!u)return -ENOMEM;
++	spin_lock_init(&u->lock);INIT_LIST_HEAD(&u->g.ep_list);u->g.ops=&gadget_ops;u->g.name="mt6261-udc";u->g.max_speed=USB_SPEED_FULL;
++	u->ep0.u=u;u->ep0.n=0;u->ep0.in=true;u->g.ep0=&u->ep0.ep;
++	u->in1.u=u;u->in1.n=1;u->in1.in=true;u->out1.u=u;u->out1.n=1;u->out1.in=false;
++	INIT_LIST_HEAD(&u->ep0.q);INIT_LIST_HEAD(&u->in1.q);INIT_LIST_HEAD(&u->out1.q);
++	u->ep0.ep.name="ep0";u->ep0.ep.ops=&ep_ops;u->ep0.ep.maxpacket=64;
++	u->in1.ep.name="ep1in-bulk";u->in1.ep.ops=&ep_ops;u->in1.ep.maxpacket=64;
++	u->out1.ep.name="ep1out-bulk";u->out1.ep.ops=&ep_ops;u->out1.ep.maxpacket=64;
++	usb_ep_set_maxpacket_limit(&u->ep0.ep,64);usb_ep_set_maxpacket_limit(&u->in1.ep,64);usb_ep_set_maxpacket_limit(&u->out1.ep,64);
++	list_add_tail(&u->in1.ep.ep_list,&u->g.ep_list);list_add_tail(&u->out1.ep.ep_list,&u->g.ep_list);
++	r=request_irq(USBIRQ,mt_irq,0,"mt6261-usb",u);if(r)return r;
++	platform_set_drvdata(p,u);r=usb_add_gadget_udc(&p->dev,&u->g);if(r)free_irq(USBIRQ,u);return r;
++}
++static int mt_remove(struct platform_device *p){struct mt_udc *u=platform_get_drvdata(p);usb_del_gadget_udc(&u->g);free_irq(USBIRQ,u);return 0;}
++static struct platform_driver mt_driver={.probe=mt_probe,.remove=mt_remove,.driver={.name="mt6261-udc"}};
++module_platform_driver(mt_driver);
++MODULE_DESCRIPTION("MT6261 PIO USB device controller");MODULE_LICENSE("GPL");

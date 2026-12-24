@@ -10,3 +10,4 @@
 0010-init-add-MT6261-userspace-checkpoints.patch
 0011-init-add-multi-stage-MT6261-boot-diagnostics.patch
 0012-arm-mt6261-add-opt-in-usb-phy-probe.patch
+0013-usb-gadget-add-mt6261-ep0-udc.patch

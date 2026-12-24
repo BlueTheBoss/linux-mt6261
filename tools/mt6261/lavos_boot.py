@@ -4,8 +4,10 @@
 from __future__ import annotations
 
 import argparse
+from datetime import datetime, timezone
 import hashlib
 import json
+import os
 import struct
 import subprocess
 import sys
@@ -115,6 +117,96 @@ def device_present() -> bool:
     return False
 
 
+def utc_now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="milliseconds")
+
+
+def usb_inventory() -> str:
+    lines = [f"captured_utc={utc_now()}", f"captured_monotonic={time.monotonic():.6f}"]
+    root = Path("/sys/bus/usb/devices")
+    if not root.is_dir():
+        return "\n".join(lines + ["sysfs_unavailable"]) + "\n"
+    for device in sorted(root.iterdir()):
+        try:
+            values = {}
+            for key in ("idVendor", "idProduct", "bcdDevice", "manufacturer",
+                        "product", "serial", "devnum", "busnum", "speed", "authorized"):
+                path = device / key
+                if path.is_file():
+                    values[key] = path.read_text(errors="replace").strip()
+            if "idVendor" in values:
+                lines.append(f"{device.name}: " + " ".join(
+                    f"{key}={value!r}" for key, value in values.items()))
+        except OSError as exc:
+            lines.append(f"{device.name}: read_error={exc}")
+    return "\n".join(lines) + "\n"
+
+
+class USBMonitor:
+    def __init__(self, directory: Path):
+        self.directory = directory
+        self.process = None
+        self.log = None
+
+    def start(self) -> None:
+        (self.directory / "usb-before.txt").write_text(usb_inventory())
+        monitor = shutil_which("udevadm")
+        if not monitor:
+            (self.directory / "usb-monitor-error.txt").write_text("udevadm not found\n")
+            return
+        self.log = (self.directory / "usb-udev.log").open("w")
+        try:
+            self.process = subprocess.Popen(
+                [monitor, "monitor", "--kernel", "--property", "--subsystem-match=usb"],
+                stdout=self.log, stderr=subprocess.PIPE, text=True,
+            )
+            (self.directory / "usb-monitor-start.txt").write_text(
+                f"command=udevadm monitor --kernel --property --subsystem-match=usb\n"
+                f"started_utc={utc_now()}\nstarted_monotonic={time.monotonic():.6f}\n"
+            )
+        except OSError as exc:
+            (self.directory / "usb-monitor-error.txt").write_text(f"{exc}\n")
+            self.log.close()
+            self.log = None
+
+    def stop(self) -> None:
+        if self.process is not None:
+            if self.process.poll() is None:
+                self.process.terminate()
+            try:
+                _, stderr = self.process.communicate(timeout=2)
+            except subprocess.TimeoutExpired:
+                self.process.kill()
+                _, stderr = self.process.communicate()
+            if stderr:
+                (self.directory / "usb-monitor-stderr.txt").write_text(stderr)
+            (self.directory / "usb-monitor-exit.txt").write_text(
+                f"returncode={self.process.returncode}\n"
+            )
+        if self.log is not None:
+            self.log.close()
+        (self.directory / "usb-after.txt").write_text(usb_inventory())
+        try:
+            result = subprocess.run(["dmesg", "--color=never"], capture_output=True,
+                                    text=True, timeout=5, check=False)
+            if result.returncode == 0:
+                (self.directory / "host-dmesg.txt").write_text(result.stdout)
+            else:
+                reason = result.stderr.strip() or f"dmesg exited {result.returncode}"
+                (self.directory / "host-dmesg-unavailable.txt").write_text(reason + "\n")
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            (self.directory / "host-dmesg-unavailable.txt").write_text(f"{exc}\n")
+
+
+def shutil_which(command: str) -> str | None:
+    paths = os.environ.get("PATH", "").split(os.pathsep)
+    for path in paths:
+        candidate = Path(path) / command
+        if candidate.is_file() and os.access(candidate, os.X_OK):
+            return str(candidate)
+    return None
+
+
 class Session:
     def __init__(self, directory: Path):
         self.directory = directory
@@ -170,18 +262,20 @@ def check_readback(directory: Path, name: str, expected: bytes, label: str) -> N
     print(f"verified {label}: {len(actual)} bytes")
 
 
-def run_session(checkpoint: int | None) -> int:
+def run_session(checkpoint: int | None, observe_seconds: float) -> int:
     stamp = time.strftime("%Y%m%d-%H%M%S")
     label = "linux-ram" if checkpoint is None else f"stage-boundary-{checkpoint}"
     directory = OUT / "hardware" / f"{label}-{stamp}"
     directory.mkdir(parents=True, exist_ok=False)
     print(f"session directory: {directory}")
+    usb_monitor = USBMonitor(directory)
     try:
         image, package, stage = validate_artifacts(checkpoint)
         if not device_present():
             raise RuntimeError("BootROM 0e8d:0003 not detected; enter BootROM before running")
         if not MTK_DUMP.is_file():
             raise RuntimeError("patched host helper missing; build it before device entry")
+        usb_monitor.start()
         (directory / "staged-image.bin").write_bytes(package)
         (directory / "selected-stage.bin").write_bytes(stage)
         print(f"Artifact validation passed: Image={len(image)}, package={len(package)}, stage={len(stage)} bytes")
@@ -220,6 +314,12 @@ def run_session(checkpoint: int | None) -> int:
             # Keep final config, readback and jump on the same BROM handle.
             # BROM status word 3 rejected a write32 clear to SYSRAM on the
             # first diagnostic run; the stage itself publishes fresh status.
+            jump_started_utc = utc_now()
+            jump_started_mono = time.monotonic()
+            (directory / "boot-timeline.txt").write_text(
+                f"jump_command_started_utc={jump_started_utc}\n"
+                f"jump_command_started_monotonic={jump_started_mono:.6f}\n"
+            )
             session.run(
                 "connect",
                 "read32", hex(STAGE_STATUS), "4", str(status_path),
@@ -228,6 +328,12 @@ def run_session(checkpoint: int | None) -> int:
                 "read16", "0xA0510000", "2", str(remap_final),
                 "jump_da", hex(STAGE_BASE),
             )
+            jump_returned_utc = utc_now()
+            jump_returned_mono = time.monotonic()
+            with (directory / "boot-timeline.txt").open("a") as timeline:
+                timeline.write(f"jump_command_returned_utc={jump_returned_utc}\n")
+                timeline.write(f"jump_command_returned_monotonic={jump_returned_mono:.6f}\n")
+                timeline.write("jump_response=protocol returned; execution state unknown\n")
             status_before = int.from_bytes(status_path.read_bytes(), "little")
             print(
                 f"pre-existing SYSRAM status: 0x{status_before:08x} "
@@ -247,10 +353,17 @@ def run_session(checkpoint: int | None) -> int:
             raise
         finally:
             session.close()
+        print(f"collecting host USB events for {observe_seconds:g} seconds")
+        time.sleep(observe_seconds)
+        usb_monitor.stop()
+        with (directory / "boot-timeline.txt").open("a") as timeline:
+            timeline.write(f"observation_finished_utc={utc_now()}\n")
+            timeline.write(f"observation_finished_monotonic={time.monotonic():.6f}\n")
         (directory / "execution-state.txt").write_text("unknown after jump; requires independent checkpoint evidence\n")
         print(f"raw logs and readbacks retained: {directory}")
         return 0
     except (OSError, ValueError, subprocess.CalledProcessError, RuntimeError, KeyError) as exc:
+        usb_monitor.stop()
         (directory / "execution-state.txt").write_text(f"unknown; {exc}\n")
         print(f"lavos_boot: {exc}", file=sys.stderr)
         print(f"partial artifacts retained: {directory}", file=sys.stderr)
@@ -262,6 +375,8 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="RAM-only MT6261 diagnostics; no flash commands")
     parser.add_argument("--build-dir", type=Path, default=ROOT / "build/out/mt6261",
                         help="audited MT6261 build output (default: build/out/mt6261)")
+    parser.add_argument("--observe-seconds", type=float, default=300,
+                        help="collect unprivileged USB events for this long after jump (default: 300)")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("status", help="inspect USB enumeration only")
     sub.add_parser("boot", help="stage and attempt the current Linux Image in RAM")
@@ -273,12 +388,15 @@ def main() -> int:
     PACKAGE = OUT / "handoff/staged-image.bin"
     STAGE_DIR = OUT / "handoff/diagnostic"
     MANIFEST = STAGE_DIR / "manifest.json"
+    if not 1 <= args.observe_seconds <= 900:
+        parser.error("--observe-seconds must be between 1 and 900")
     if args.command == "status":
         present = device_present()
         print("0e8d:0003 detected" if present else "0e8d:0003 not detected")
         print("USB enumeration is not execution evidence")
         return 0 if present else 1
-    return run_session(None if args.command == "boot" else args.checkpoint)
+    return run_session(None if args.command == "boot" else args.checkpoint,
+                       args.observe_seconds)
 
 
 if __name__ == "__main__":

@@ -117,20 +117,31 @@ From pinned legacy `firmware/hal/usb_serial.c` and `mt6261.h`:
    so this probe can only test host-observed attachment and failed descriptor
    requests. Host compilation does not demonstrate physical PHY operation.
    The ordinary minimal defconfig remains unchanged.
-1. Add the MT6261 UDC with explicit byte accessors, a fixed EP0/EP1/EP2 map,
-   a CIRQ IRQ handler, and one bounded packet of PIO work per endpoint event.
-   Keep DMA, host mode, isochronous transfers and power-management states out.
-2. Enable the USB gate, UPLL/PHY sequence and controller reset from the UDC
-   lifecycle. Control the pull-up through the gadget API so the host sees a
-   fresh Linux-controlled connection rather than the old BootROM session.
-3. Register with Linux gadget core and bind built-in `g_serial` in CDC ACM
-   mode. Let the core handle descriptors and class requests through the UDC's
-   EP0 setup callback.
-4. Test separately: fresh Linux enumeration; EP0 setup/address/configuration;
+1. Patch 0013 now adds an opt-in MT6261-specific PIO UDC using byte-wide USB
+   register accesses, the fixed EP0/EP1 register layout and CIRQ source 25.
+   It uses Linux's gadget UDC API and currently exposes EP0 plus EP1 bulk
+   endpoint objects. The configured first gadget is Linux Gadget Zero
+   (`0525:a4a0`, test-only identity); it is distinct from BootROM
+   (`0e8d:0003`) and is not the LavOS production identity. Bulk request PIO,
+   EP2 notifications and CDC ACM are not implemented yet.
+2. The UDC lifecycle includes the legacy-documented USB gate, UPLL/PHY,
+   bounded GPT4 settling wait, controller reset, interrupt enables and
+   pull-up. These register operations are source-derived; their operation
+   after a Linux RAM handoff is not yet hardware-verified.
+3. The driver delegates setup requests to the bound Linux gadget driver and
+   delays SET_ADDRESS application until the status-IN completion. Fixed
+   trace values at `0x3008` record UDC entry, PHY ready, controller ready,
+   pull-up, bus reset, SETUP, response and configuration stages. The trace is
+   in PSRAM and is not yet exposed to the host after handoff.
+4. The current build config binds Gadget Zero for initial standard EP0
+   enumeration. It does not establish a CDC ACM TTY or interactive shell.
+   Next tests are fresh Linux enumeration, EP0 setup/address/configuration,
+   then EP1 traffic and only later CDC ACM.
+5. Test separately: fresh Linux enumeration; EP0 setup/address/configuration;
    host-to-device EP1 OUT; device-to-host EP1 IN; EP2 ACM notification; repeated
    bus reset/re-enumeration; then TTY character transfer. Host enumeration
    alone does not verify bulk data.
-5. Attach init to `/dev/ttyGS0` only after tty creation and bidirectional data
+6. Attach init to `/dev/ttyGS0` only after tty creation and bidirectional data
    pass. Retrieve buffered `dmesg` through userspace first; do not block the
    shell milestone on a USB printk console.
 
@@ -148,5 +159,7 @@ later change.
 - The host enumerates a standard CDC ACM device after Linux takes control.
 - `/dev/ttyGS0` transfers data to and from userspace; only then attach a shell.
 
-No USB Linux driver or persistent installation is implemented by this
-roadmap. BareOS remains pinned and unchanged.
+No persistent installation is implemented by this roadmap. BareOS remains
+pinned and unchanged. Patch 0013 is host-build validated only until the
+device produces Linux-specific descriptors and the host records successful
+EP0 enumeration.
