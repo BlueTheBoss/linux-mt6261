@@ -33,6 +33,12 @@ Patch 0009 makes the LCD and IRQ stop optional. The core configuration
 uses Linux IRQ dispatch, GPT1 periodic ticks and a GPT4 clocksource.
 See [core bring-up](../docs/CORE_BRINGUP.md).
 
+Patch 0012 moves MT6261 Kconfig controls out of the ARM architecture choice,
+fixing recursive dependencies on clean configurations. It adds an opt-in
+USB PHY/controller attach probe that enables the documented pull-up but does
+not service EP0 or USB IRQs. It uses GPT4 for a bounded settling interval.
+This is a host-observed attach probe, not a UDC or enumeration implementation.
+
 Patch 0011 adds CPU-loop pulse-coded checkpoints to the post-timer startup
 path and moves the `/init` LED indication to after its first Linux syscall
 returns. The pulses are independent of GPT tick timing; they are approximate

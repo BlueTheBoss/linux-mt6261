@@ -69,8 +69,27 @@ def validate_artifacts(checkpoint: int | None = None) -> tuple[bytes, bytes, byt
             raise RuntimeError(f"artifact mismatch: {path.relative_to(ROOT)}")
         return data
 
-    image = read_pinned(IMAGE, IMAGE_EXPECTED)
-    package = read_pinned(PACKAGE, PACKAGE_EXPECTED)
+    if OUT != ROOT / "build/out/mt6261":
+        report = OUT / "handoff/sizes.txt"
+        if not report.is_file():
+            raise RuntimeError(f"missing audited artifact manifest: {report}")
+        records = {}
+        for line in report.read_text().splitlines():
+            fields = line.split()
+            if len(fields) == 5 and fields[2] == "bytes," and fields[3] == "SHA-256":
+                records[fields[0].rstrip(":")] = (int(fields[1]), fields[4])
+        image_hash = records.get("Image", (None, None))[1]
+        package_hash = records.get("staged-image.bin", (None, None))[1]
+        if not image_hash or not package_hash:
+            raise RuntimeError(f"invalid audited artifact manifest: {report}")
+        image = IMAGE.read_bytes()
+        package = PACKAGE.read_bytes()
+        if ((len(image), sha(image)) != records["Image"] or
+                (len(package), sha(package)) != records["staged-image.bin"]):
+            raise RuntimeError("alternate build artifacts differ from the audit manifest")
+    else:
+        image = read_pinned(IMAGE, IMAGE_EXPECTED)
+        package = read_pinned(PACKAGE, PACKAGE_EXPECTED)
     magic, image_size, resident_end, crc = struct.unpack_from("<4I", package)
     if (magic != PACKAGE_MAGIC or image_size != len(image) or package[16:] != image or
             crc != zlib.crc32(image) or not IMAGE_BASE < resident_end <= STAGING):
@@ -239,13 +258,21 @@ def run_session(checkpoint: int | None) -> int:
 
 
 def main() -> int:
+    global OUT, IMAGE, PACKAGE, STAGE_DIR, MANIFEST
     parser = argparse.ArgumentParser(description="RAM-only MT6261 diagnostics; no flash commands")
+    parser.add_argument("--build-dir", type=Path, default=ROOT / "build/out/mt6261",
+                        help="audited MT6261 build output (default: build/out/mt6261)")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("status", help="inspect USB enumeration only")
     sub.add_parser("boot", help="stage and attempt the current Linux Image in RAM")
     diag = sub.add_parser("diagnose", help="run one isolated SYSRAM execution-boundary test")
     diag.add_argument("checkpoint", type=int, choices=range(1, 10))
     args = parser.parse_args()
+    OUT = args.build_dir.resolve()
+    IMAGE = OUT / "arch/arm/boot/Image"
+    PACKAGE = OUT / "handoff/staged-image.bin"
+    STAGE_DIR = OUT / "handoff/diagnostic"
+    MANIFEST = STAGE_DIR / "manifest.json"
     if args.command == "status":
         present = device_present()
         print("0e8d:0003 detected" if present else "0e8d:0003 not detected")

@@ -1,0 +1,119 @@
+diff --git a/arch/arm/Kconfig b/arch/arm/Kconfig
+index 92d3c79..f749654 100644
+--- a/arch/arm/Kconfig
++++ b/arch/arm/Kconfig
+@@ -573,27 +573,6 @@ config ARCH_MT6261
+ 	  Build an uncached raw Image for the MT6261 bring-up stage.
+ 	  The platform supports GPT-based timing for core RAM bring-up.
+ 
+-config MT6261_IRQ_GATE
+-	bool "Stop at MT6261 platform IRQ initialization"
+-	depends on ARCH_MT6261
+-	help
+-	  Park with interrupts masked at the platform IRQ callback.
+-
+-config MT6261_EARLY_LCD
+-	bool "Experimental MT6261 early LCD"
+-	depends on MT6261_IRQ_GATE
+-	help
+-	  Enable the experimental LCD path in the diagnostic IRQ gate.
+-
+-config MT6261_LCD_TEST_SOLID
+-	bool "MT6261 early LCD black-fill diagnostic"
+-	depends on MT6261_EARLY_LCD
+-	default n
+-	help
+-	  Initialize the LCD at the existing IRQ gate and fill it with black.
+-	  Do not register the printk console. This isolates panel initialization
+-	  and pixel transfer before enabling text rendering.
+-
+ config ARCH_MMP
+ 	bool "Marvell PXA168/910/MMP2"
+ 	depends on MMU
+@@ -820,6 +799,36 @@ config ARCH_OMAP1
+ 
+ endchoice
+ 
++config MT6261_IRQ_GATE
++	bool "Stop at MT6261 platform IRQ initialization"
++	depends on ARCH_MT6261
++	help
++	  Park with interrupts masked at the platform IRQ callback.
++
++config MT6261_EARLY_LCD
++	bool "Experimental MT6261 early LCD"
++	depends on MT6261_IRQ_GATE
++	help
++	  Enable the experimental LCD path in the diagnostic IRQ gate.
++
++
++config MT6261_LCD_TEST_SOLID
++	bool "MT6261 early LCD black-fill diagnostic"
++	depends on MT6261_EARLY_LCD
++	default n
++	help
++	  Initialize the LCD at the existing IRQ gate and fill it with black.
++	  Do not register the printk console. This isolates panel initialization
++	  and pixel transfer before enabling text rendering.
++
++config MT6261_USB_ATTACH_PROBE
++	bool "Initialize MT6261 USB PHY and expose a pull-up-only probe"
++	depends on ARCH_MT6261 && !MT6261_IRQ_GATE
++	default n
++	help
++	  Enable the documented USB gate, UPLL/PHY setup and controller reset.
++	  Connect the documented pull-up; endpoint zero is not serviced in this probe.
++
+ menu "Multiple platform selection"
+ 	depends on ARCH_MULTIPLATFORM
+ 
+diff --git a/arch/arm/mach-mt6261/core.c b/arch/arm/mach-mt6261/core.c
+index 8265659..5508271 100644
+--- a/arch/arm/mach-mt6261/core.c
++++ b/arch/arm/mach-mt6261/core.c
+@@ -35,6 +35,32 @@
+ #define GPT1_NOMINAL_RATE 16000
+ #define GPT4_NOMINAL_RATE 26041000
+ 
++#ifdef CONFIG_MT6261_USB_ATTACH_PROBE
++/* Ordered and valued from pinned re-mt6261 firmware/hal/usb_serial.c.
++ * Connect only the pull-up; EP0 and USB IRQ service are not enabled. */
++static int __init mt6261_usb_phy_probe(void)
++{
++	u32 start, guard;
++
++	REG32(0xa0010324) = BIT(2);       /* clear USB clock gate */
++	REG32(0xa0170140) |= BIT(0);      /* enable UPLL */
++	REG32(0xa09108c4) &= ~BIT(15);   /* PHY CON4 */
++	REG32(0xa09108c0) |= BIT(11);    /* PHY CON0 */
++	start = GPT4_DAT;
++	for (guard = 0; guard < 10000000; guard++)
++		if ((u32)(GPT4_DAT - start) >= GPT4_NOMINAL_RATE / 100)
++			break;
++	if (guard == 10000000)
++		return -ETIMEDOUT;
++	*(volatile u8 *)0xa090000f = 0x80;
++	*(volatile u8 *)0xa090000f = 0x00;
++	*(volatile u8 *)0xa0900000 = 0;
++	*(volatile u8 *)0xa0900001 = 0x10;
++	REG32(0xa0900240) |= BIT(0);     /* documented D+ pull-up */
++	return 0;
++}
++#endif
++
+ static void mark(unsigned int stage, u16 led)
+ {
+ 	*(volatile u32 *)(MT6261_TRACE + MT6261_TRACE_STAGE_OFF) = stage;
+@@ -154,6 +180,12 @@ void __init mt6261_init_time(void)
+ 	GPT1_CON = 0;
+ 	GPT1_PS &= ~15U;
+ 	GPT4_CON = 1;
++#ifdef CONFIG_MT6261_USB_ATTACH_PROBE
++	if (mt6261_usb_phy_probe())
++		pr_warn("MT6261 USB PHY probe delay timed out\n");
++	else
++		pr_info("MT6261 USB pull-up probe connected; EP0 service is not enabled\n");
++#endif
+ 	if (clocksource_register_hz(&mt6261_clocksource, GPT4_NOMINAL_RATE))
+ 		panic("MT6261: GPT4 clocksource registration failed");
+ 	GPT1_DAT = GPT1_NOMINAL_RATE / HZ;

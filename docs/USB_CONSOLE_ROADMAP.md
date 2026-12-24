@@ -110,6 +110,13 @@ From pinned legacy `firmware/hal/usb_serial.c` and `mt6261.h`:
 
 ## Implementation and validation order
 
+0. A first opt-in attach probe is tracked as patch 0012 and built with
+   `configs/mt6261_usb_attach_probe_defconfig`. It applies the legacy clock
+   gate, UPLL, PHY and reset sequence, waits a bounded 10 ms using GPT4, then
+   enables the documented pull-up. EP0 and USB IRQ service remain disabled,
+   so this probe can only test host-observed attachment and failed descriptor
+   requests. Host compilation does not demonstrate physical PHY operation.
+   The ordinary minimal defconfig remains unchanged.
 1. Add the MT6261 UDC with explicit byte accessors, a fixed EP0/EP1/EP2 map,
    a CIRQ IRQ handler, and one bounded packet of PIO work per endpoint event.
    Keep DMA, host mode, isochronous transfers and power-management states out.

@@ -1,5 +1,24 @@
 # Physical hardware bring-up log
 
+## Phase 5 USB attach probe — host build only
+
+Commit `ee2562b` selects a native MT6261 PIO UDC over Linux's gadget API.
+Patch 0012 adds an opt-in PHY/controller attach probe and moves all
+MT6261 feature Kconfig entries outside ARM's platform choice. Clean Kconfig
+evaluation had exposed a recursive dependency in the prior placement. The
+probe follows the legacy clock-gate, UPLL, PHY and controller-reset sequence,
+waits at most 10 ms using GPT4, then enables the documented D+ pull-up. It
+deliberately does not service EP0 or enable USB IRQs; host descriptor failure
+is expected and is not Linux gadget enumeration.
+
+The separate `configs/mt6261_usb_attach_probe_defconfig` built successfully with
+Linux 3.18.140 and the pinned ARM toolchain. `audit.py` accepted the image,
+ARMv5TEJ instruction set and handoff layout. Image size is 841,184 B; ELF
+text/data/BSS are 762,344/66,764/43,932 B. The staged package is 841,200 B.
+The USB attach feature remains disabled in the ordinary minimal config. No
+device test was run, so clock, PHY, reset and host-observed attach remain
+unverified under Linux. This image cannot enumerate as a Linux gadget.
+
 ## Phase 4 LCD console audit (host-side)
 
 The legacy audit is recorded in [LCD early console](LCD_EARLY_CONSOLE.md).
