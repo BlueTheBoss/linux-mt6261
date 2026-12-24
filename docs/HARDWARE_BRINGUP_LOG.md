@@ -19,6 +19,23 @@ The USB attach feature remains disabled in the ordinary minimal config. No
 device test was run, so clock, PHY, reset and host-observed attach remain
 unverified under Linux. This image cannot enumerate as a Linux gadget.
 
+### Owner hardware observation — USB identity not attributed
+
+The owner then RAM-booted this image in
+`build/out/mt6261-usb-probe/hardware/linux-ram-20261224-123548/`. The host
+reported a new `0e8d:0003` device, parsed two legacy-style interfaces, bound
+the `option` GSM modem driver to `ttyUSB0`, failed the `cdc_acm` probe with
+`-16`, and disconnected the device 0.43 seconds later. Artifact staging and
+readback passed and `jump_da` returned protocol status 0.
+
+This host enumeration is not evidence of the Linux attach probe: the probe
+does not implement EP0, so it cannot return the descriptors that the host
+successfully parsed. The VID:PID is also the known BootROM identity. The
+provided dmesg excerpt has no time correlation to the final jump, and the
+session's host log records no post-jump USB readback. Attribute this event to
+BootROM/legacy USB until a fresh host attach is observed after the jump. No
+Linux-controlled USB enumeration, data transfer or TTY is verified yet.
+
 ## Phase 4 LCD console audit (host-side)
 
 The legacy audit is recorded in [LCD early console](LCD_EARLY_CONSOLE.md).
