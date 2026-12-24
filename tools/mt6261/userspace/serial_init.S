@@ -62,6 +62,8 @@ command_loop:
 	beq	show_tx_probe
 	cmp	r1, #'k'
 	beq	check_k_command
+	cmp	r1, #'r'
+	beq	check_r_command
 	cmp	r1, #'u'
 	beq	check_u_command
 	b	unknown_command
@@ -83,6 +85,14 @@ check_k_command:
 	cmp	r1, #'e'
 	bne	unknown_command
 	b	show_keys
+
+check_r_command:
+	cmp	r9, #2
+	blt	unknown_command
+	ldrb	r1, [r6, #1]
+	cmp	r1, #'t'
+	bne	unknown_command
+	b	show_rtc
 
 show_help:
 	mov	r0, r8
@@ -201,6 +211,10 @@ show_uptime:
 	adrl	r0, uptime_path
 	bl	dump_file
 	b	show_prompt
+show_rtc:
+	adrl	r0, rtc_path
+	bl	dump_file
+	b	show_prompt
 
 show_dmesg:
 	mov	r0, #3			@ SYSLOG_ACTION_READ_ALL
@@ -291,11 +305,12 @@ version_path: .asciz "/proc/version"
 meminfo_path: .asciz "/proc/meminfo"
 interrupts_path: .asciz "/proc/interrupts"
 uptime_path: .asciz "/proc/uptime"
+rtc_path: .asciz "/proc/driver/rtc"
 greeting: .ascii "LavOS Linux serial ready. Type help.\r\n"
 greeting_end:
 prompt: .ascii "lavos> "
 prompt_end:
-help_text: .ascii "Commands: help uname meminfo interrupts uptime dmesg txprobe keys\r\n"
+help_text: .ascii "Commands: help uname meminfo interrupts uptime dmesg rtc txprobe keys\r\n"
 help_end:
 tx_probe_text:
 	.ascii "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"

@@ -4,17 +4,20 @@ Updated: 2026-12-24
 
 ## Current state
 
-- **Current phase:** 7, optional keypad input host validation complete; hardware
-  validation queued. Continue independent Phase 8/9 host-only work while the
-  keypad and serial tests await device access.
-- **Current task:** complete source-only external-cache and memory-footprint
-  feasibility review; do not enable cache or alter the stable serial config.
+- **Current phase:** 7, keypad and read-only RTC additions are host-validated;
+  physical validation is queued. Continue independent Phase 8/9 host-only
+  work while device tests await hardware access.
+- **Current task:** continue Phase 08 memory-footprint and reduced-config
+  host analysis. External cache stays disabled; do not alter the stable serial
+  configuration.
 - **Phase 6 dependency:** SD/MMC remains `BLOCKED`; legacy source declares
   RESP0–RESP3 but does not read long R2 responses, so the exact MT6261
   CID/CSD word order is unverified. Do not guess it.
 - **Serial reliability side task:** `txprobe` is built but remains
   `HARDWARE_PENDING`; implementation continues independently.
-- **Latest relevant commits:** `ee566a4` MMC response-ordering blocker,
+- **Latest relevant commits:** `fa819c2` persistent readiness reconciliation,
+  `bcbedf5` cache feasibility audit, `789a6f5` isolated keypad implementation,
+  `ee566a4` MMC response-ordering blocker,
   `2c7420b` bounded transfer frame codec, `ca7794c` LavVM writeback failure
   coverage, `8da628e` read-only GFH auditor. Current uncommitted Phase 07
   work tracks kernel patch `0016-input-add-mt6261-polled-keypad.patch` and
@@ -40,7 +43,8 @@ Updated: 2026-12-24
 | 6-b | SD rootfs and controlled write configuration | `TODO` | Depends on read-only card and block integrity evidence. |
 | 7-a | LCD/framebuffer and supporting drivers | `TODO` | LCD investigation remains intentionally separate and unresolved. Stable serial config still disables LCD. |
 | 7-b | Polled MT6261 keypad and Linux evdev | `HOST_VALIDATED` | Tracked patch 0016, isolated serial+keypad config, ARM audit, and `keys` evdev reader are implemented. Image is 1,002,912 bytes; physical key events remain `HARDWARE_PENDING` in `INPUT-001`. |
-| 8-a | Memory profiling/reduced config | `TODO` | Current measured baseline is recorded below. |
+| 7-c | Read-only MT6261 RTC class driver | `HOST_VALIDATED` | Patch 0017 and isolated serial+RTC config build and pass ARM audit; no RTC writes and HCTOSYS/SYSTOHC disabled. Physical register validity and progression remain `HARDWARE_PENDING` in `RTC-001`. |
+| 8-a | Memory profiling/reduced config | `IN_PROGRESS` | Runtime baseline is recorded below. Continue host-side source/config footprint analysis without changing the stable serial configuration. |
 | 8-b | LavVM file-backed buffer library | `HOST_VALIDATED` | `userspace/lavvm/` implements explicit offset reads/writes, fixed clean-first LRU cache, dirty writeback and explicit sync. Tests check eviction, partial blocks, sync, bounds and dirty-data retention after writeback failure; `make -C userspace/lavvm check` and ASan/UBSan pass with leak detection disabled because LeakSanitizer is unsupported here. No device integration or hardware claim. |
 | 8-c | External AHB cache feasibility | `BLOCKED` | Read-only audit in `docs/CACHE_FEASIBILITY.md` found no Linux-safe maintenance path or verified controller completion/coherency contract. Keep cache disabled; do not test raw controller writes. |
 | 9-a | Flash layout, persistent image and recovery tooling | `HOST_VALIDATED` | Source-based readiness/update proposal is in `docs/PERSISTENT_BOOT_READINESS.md` and `docs/UPDATE_AND_RECOVERY.md`. Read-only `gfh_audit.py` passes synthetic tests but is not a layout validator. Current raw Image lacks GFH/cold RAM setup; no installer/write backend exists. |
@@ -71,6 +75,13 @@ Updated: 2026-12-24
   `0a001fc508d2c0d47e1a74234da86d6ee6fa1439058c0fc11c87b75db80d3bc5`).
   The project ARMv5TE/CP15 audit passed. These are host results only; no
   keypad event has been seen on hardware.
+- Isolated RTC config `configs/mt6261_usb_serial_rtc_defconfig` builds a
+  994,112-byte raw Image (SHA-256
+  `92937e7907683a385972eec7036c8e24fd136eeebf0c8c74d5f0649d201eca49`),
+  with ELF text/data/BSS 913,524/73,100/48,436 bytes. The embedded bFLT
+  `/init` is 2,512 bytes (SHA-256
+  `ff134aa2337234c5a12cf1729410f98893e61bb9450fa766c7f392ee30c10f1f`).
+  Host build and ARM audit passed. RTC behavior is unverified on hardware.
 
 ## Verified hardware baseline
 
@@ -90,7 +101,7 @@ Updated: 2026-12-24
 
 ## Current actionable work
 
-Keep USB-004 and INPUT-001 pending. MMC is blocked by unverified R2 word
+Keep USB-004, INPUT-001 and RTC-001 pending. MMC is blocked by unverified R2 word
 ordering; do not implement speculative response parsing. BusyBox and the
 device transfer receiver are blocked by the missing NOMMU toolchain / raw TTY
 support. External cache enablement is blocked; see `docs/CACHE_FEASIBILITY.md`.

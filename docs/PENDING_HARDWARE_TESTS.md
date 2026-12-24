@@ -104,6 +104,52 @@ do not modify persistent storage.
   This test is not evidence of LCD, interrupt-driven keypad or power-key
   behavior.
 
+## RTC-001 — Read-only MT6261 calendar access
+
+- **Phase:** 7, RTC.
+- **State:** `HARDWARE_PENDING`.
+- **Purpose:** determine whether the source-derived RTC register map can be
+  read under Linux and whether the calendar advances during a live session.
+- **Dependencies:** verified Linux gadget serial; optional read-only RTC
+  driver and `rtc` command.
+- **Configuration:** `configs/mt6261_usb_serial_rtc_defconfig`.
+- **Artifact:** `build/out/mt6261-usb-rtc/arch/arm/boot/Image`.
+- **Image SHA-256:**
+  `92937e7907683a385972eec7036c8e24fd136eeebf0c8c74d5f0649d201eca49`.
+- **Image size:** 994,112 bytes. Embedded bFLT `/init`: 2,512 bytes,
+  SHA-256
+  `ff134aa2337234c5a12cf1729410f98893e61bb9450fa766c7f392ee30c10f1f`.
+- **RAM/persistent:** RAM-only; no NOR or SD writes.
+- **Working directory:** `/home/armevox/linux-mt6261` (repository root).
+- **Boot command (fish-compatible):**
+
+  ```fish
+  python3 tools/mt6261/lavos_boot.py --build-dir build/out/mt6261-usb-rtc --observe-seconds 180 --wait-for-gadget boot
+  ```
+
+- **Host terminal command:**
+
+  ```fish
+  sudo ./build/out/mt6261-usb-rtc/host-tools/usb_serial_terminal | tee build/out/mt6261-usb-rtc/rtc-terminal.txt
+  ```
+
+- **Input:** at the `lavos>` prompt run `rtc`, wait at least five seconds,
+  then run `rtc` again. Also run `uptime` between reads to distinguish RTC
+  calendar progress from the Linux GPT timebase.
+- **Expected observations:** gadget `0525:a4a6`; `/proc/driver/rtc` fields
+  are returned by the real kernel RTC interface. Values should be in valid
+  ranges and seconds should advance. The prompt remains available after the
+  command.
+- **Timeout:** 180 seconds for gadget appearance; 30 seconds for each
+  command response.
+- **Failure conditions:** gadget absent, `/proc/driver/rtc` missing, read
+  errors/invalid calendar values, or no progression across repeated reads.
+  Report raw output. Do not perform RTC or PMU writes.
+- **Recovery:** Ctrl-C exits only the host bridge. For another attempt use
+  the existing battery-installed RAM workflow. No persistent writes occur.
+- **Evidence:** retain the terminal transcript and timestamps. This test
+  does not verify time retention across reset or power loss.
+
 ## Later tests not yet build-ready
 
 These tests are tracked but do not yet have validated artifacts; exact hashes

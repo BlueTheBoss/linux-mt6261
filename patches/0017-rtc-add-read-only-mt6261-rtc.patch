@@ -1,0 +1,120 @@
+--- a/arch/arm/mach-mt6261/board.c
++++ b/arch/arm/mach-mt6261/board.c
+@@ -45,6 +45,17 @@
+ arch_initcall(mt6261_register_keypad);
+ #endif
+ 
++#ifdef CONFIG_RTC_DRV_MT6261
++static int __init mt6261_register_rtc(void)
++{
++	struct platform_device *pdev;
++
++	pdev = platform_device_register_simple("mt6261-rtc", -1, NULL, 0);
++	return IS_ERR(pdev) ? PTR_ERR(pdev) : 0;
++}
++arch_initcall(mt6261_register_rtc);
++#endif
++
+ #ifdef CONFIG_MT6261_IRQ_GATE
+ static void __init mt6261_irq_gate(void)
+ {
+--- a/drivers/rtc/Kconfig
++++ b/drivers/rtc/Kconfig
+@@ -16,6 +16,14 @@
+ 	  probably want to enable one or more of the interfaces below.
+ 
+ if RTC_CLASS
++
++config RTC_DRV_MT6261
++	bool "MediaTek MT6261 read-only RTC"
++	depends on ARCH_MT6261
++	help
++	  Expose the MT6261 current-time registers through the Linux RTC class.
++	  This driver does not set time, initialize power, or configure alarms.
++	  Hardware operation must be validated on a Lava A3 before use.
+ 
+ config RTC_HCTOSYS
+ 	bool "Set system time from RTC on startup and resume"
+--- a/drivers/rtc/Makefile
++++ b/drivers/rtc/Makefile
+@@ -8,6 +8,7 @@
+ obj-$(CONFIG_RTC_HCTOSYS)	+= hctosys.o
+ obj-$(CONFIG_RTC_SYSTOHC)	+= systohc.o
+ obj-$(CONFIG_RTC_CLASS)		+= rtc-core.o
++obj-$(CONFIG_RTC_DRV_MT6261)	+= rtc-mt6261.o
+ rtc-core-y			:= class.o interface.o
+ 
+ ifdef CONFIG_RTC_DRV_EFI
+--- /dev/null
++++ b/drivers/rtc/rtc-mt6261.c
+@@ -0,0 +1,70 @@
++// SPDX-License-Identifier: GPL-2.0-only
++#include <linux/module.h>
++#include <linux/platform_device.h>
++#include <linux/rtc.h>
++#include <linux/io.h>
++
++#define MT6261_RTC_BASE 0xa0710000
++#define MT6261_TC_SEC   0x0014
++#define MT6261_TC_MIN   0x0018
++#define MT6261_TC_HOU   0x001c
++#define MT6261_TC_DOM   0x0020
++#define MT6261_TC_DOW   0x0024
++#define MT6261_TC_MTH   0x0028
++#define MT6261_TC_YEA   0x002c
++
++static u16 mt6261_rtc_read(unsigned int offset)
++{
++	return readw((void __iomem *)(MT6261_RTC_BASE + offset));
++}
++
++static int mt6261_rtc_read_time(struct device *dev, struct rtc_time *tm)
++{
++	unsigned int attempt;
++	u16 sec_before, sec_after;
++
++	/* Retry across a second boundary so calendar fields cannot straddle it. */
++	for (attempt = 0; attempt < 4; attempt++) {
++		sec_before = mt6261_rtc_read(MT6261_TC_SEC) & 0x3f;
++		tm->tm_min = mt6261_rtc_read(MT6261_TC_MIN) & 0x3f;
++		tm->tm_hour = mt6261_rtc_read(MT6261_TC_HOU) & 0x1f;
++		tm->tm_mday = mt6261_rtc_read(MT6261_TC_DOM) & 0x1f;
++		tm->tm_wday = (mt6261_rtc_read(MT6261_TC_DOW) & 0x07) % 7;
++		tm->tm_mon = (mt6261_rtc_read(MT6261_TC_MTH) & 0x0f) - 1;
++		tm->tm_year = (mt6261_rtc_read(MT6261_TC_YEA) & 0x7f) + 100;
++		sec_after = mt6261_rtc_read(MT6261_TC_SEC) & 0x3f;
++		if (sec_before == sec_after) {
++			tm->tm_sec = sec_after;
++			tm->tm_yday = -1;
++			tm->tm_isdst = -1;
++			return rtc_valid_tm(tm);
++		}
++	}
++
++	dev_dbg(dev, "RTC changed during each bounded calendar sample\n");
++	return -EAGAIN;
++}
++
++static const struct rtc_class_ops mt6261_rtc_ops = {
++	.read_time = mt6261_rtc_read_time,
++};
++
++static int mt6261_rtc_probe(struct platform_device *pdev)
++{
++	struct rtc_device *rtc;
++
++	rtc = devm_rtc_device_register(&pdev->dev, "mt6261", &mt6261_rtc_ops,
++				       THIS_MODULE);
++	return IS_ERR(rtc) ? PTR_ERR(rtc) : 0;
++}
++
++static struct platform_driver mt6261_rtc_driver = {
++	.probe = mt6261_rtc_probe,
++	.driver = {
++		.name = "mt6261-rtc",
++	},
++};
++module_platform_driver(mt6261_rtc_driver);
++
++MODULE_DESCRIPTION("Read-only MT6261 real-time clock");
++MODULE_LICENSE("GPL");
