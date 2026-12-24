@@ -126,8 +126,10 @@ From pinned legacy `firmware/hal/usb_serial.c` and `mt6261.h`:
    EP2 notifications and CDC ACM are not implemented yet.
 2. The UDC lifecycle includes the legacy-documented USB gate, UPLL/PHY,
    bounded GPT4 settling wait, controller reset, interrupt enables and
-   pull-up. These register operations are source-derived; their operation
-   after a Linux RAM handoff is not yet hardware-verified.
+   pull-up. It explicitly drops the pull-up before reset so the host gets a
+   fresh connection rather than retaining BootROM's device instance. These
+   register operations are source-derived; their operation after a Linux RAM
+   handoff is not yet hardware-verified.
 3. The driver delegates setup requests to the bound Linux gadget driver and
    delays SET_ADDRESS application until the status-IN completion. Fixed
    trace values at `0x3008` record UDC entry, PHY ready, controller ready,

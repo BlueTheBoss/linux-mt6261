@@ -1051,3 +1051,19 @@ events, a jump timeline and available dmesg output in each session. Its
 post-jump observation defaults to 300 seconds and is configurable up to 900
 seconds. EP1 PIO request completion, EP2 notifications and CDC ACM remain
 unimplemented; this configuration does not provide a shell path.
+
+The first EP0-config RAM run was observed for 300 seconds in session
+`build/out/mt6261-usb-ep0/hardware/linux-ram-20261224-130806/`. Artifact and
+RAM readbacks passed. Host monitoring recorded one USB interface `unbind` at
+monotonic 6438.712, while the jump began at 6447.960. There were no USB events
+after the jump. Both pre- and post-run sysfs snapshots retained `0e8d:0003`
+with device number 17; `0525:a4a0` did not appear. Host dmesg was unavailable
+(`Operation not permitted`). This run provides no evidence of Linux UDC
+attachment, EP0 traffic or Linux execution; the only event preceded handoff.
+
+Source review found the initial UDC start path did not explicitly deassert
+the USB pull-up before reinitializing the controller. Patch 0013 now forces
+pull-up off before PHY settling and controller reset, then reconnects after
+configuration so the host can discard the BootROM instance. This correction
+is not yet built or hardware-tested. Whether Linux reaches UDC startup
+remains unresolved.

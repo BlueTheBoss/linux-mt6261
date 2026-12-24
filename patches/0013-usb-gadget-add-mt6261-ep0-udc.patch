@@ -137,10 +137,10 @@ index a7f4491..f5dab36 100644
  obj-$(CONFIG_USB_NET2272)	+= net2272.o
 diff --git a/drivers/usb/gadget/udc/mt6261_udc.c b/drivers/usb/gadget/udc/mt6261_udc.c
 new file mode 100644
-index 0000000..d0b0c4e
+index 0000000..c27f36e
 --- /dev/null
 +++ b/drivers/usb/gadget/udc/mt6261_udc.c
-@@ -0,0 +1,187 @@
+@@ -0,0 +1,189 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/* Minimal PIO UDC: MT6261 EP0 control plus fixed EP1 bulk endpoints. */
 +#include <linux/errno.h>
@@ -255,6 +255,8 @@ index 0000000..d0b0c4e
 +	TRACE_STAGE=TRACE_UDC_ENTER;
 +	writel(BIT(2),(void __iomem *)0xa0010324);
 +	writel(readl((void __iomem *)0xa0170140)|BIT(0),(void __iomem *)0xa0170140);
++	/* Force a real detach before reset so the host cannot retain BootROM. */
++	if (pullup(g,0)) return -EIO;
 +	writel(readl((void __iomem *)0xa09108c4)&~BIT(15),(void __iomem *)0xa09108c4);
 +	writel(readl((void __iomem *)0xa09108c0)|BIT(11),(void __iomem *)0xa09108c0);
 +	start=readl((void __iomem *)0xa00c002c);
