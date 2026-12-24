@@ -27,6 +27,14 @@ tick markers at roughly 0.25, 0.5 and 1 second. It is not a register readback
 and does not prove which marker caused each transition. Scheduler progress
 and userspace remain unverified. No flash write occurred.
 
+The next image contains the bFLT initramfs above. In session
+`build/out/mt6261/hardware/linux-ram-20261224-113836/`, the user saw the same
+two blinks followed by LED off. This does not confirm entry into the init
+thread or execution of `/init`. The image's embedded cpio was inspected on
+the host and contains the expected `/init` plus device nodes. The next
+instrumented image marks `kernel_init()` and the point before its `/init`
+exec separately. See hardware session logs for matching package readback.
+
 Linux 3.18.140 starts from the RAM loader and ARM7EJ-S NOMMU ABI used by
 the physically verified `start_kernel()` checkpoint at `4d2ed97`. The local
 tag `phase3.6-startkernel-4d2ed97` preserves that baseline. The LCD history

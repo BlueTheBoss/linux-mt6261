@@ -1,0 +1,34 @@
+--- a/init/main.c
++++ b/init/main.c
+@@ -87,6 +87,9 @@
+ #include <asm/setup.h>
+ #include <asm/sections.h>
+ #include <asm/cacheflush.h>
++#ifdef CONFIG_ARCH_MT6261
++#include <asm/mt6261-boot.h>
++#endif
+ 
+ #ifdef CONFIG_X86_LOCAL_APIC
+ #include <asm/smp.h>
+@@ -950,6 +953,10 @@
+ static int __ref kernel_init(void *unused)
+ {
+ 	int ret;
++#ifdef CONFIG_ARCH_MT6261
++	*(volatile unsigned int *)(MT6261_TRACE + MT6261_TRACE_STAGE_OFF) = 8;
++	*(volatile unsigned short *)0xa0700c80 = 3;
++#endif
+ 
+ 	kernel_init_freeable();
+ 	/* need to finish all async __init code before freeing the memory */
+@@ -962,6 +969,10 @@
+ 	flush_delayed_fput();
+ 
+ 	if (ramdisk_execute_command) {
++#ifdef CONFIG_ARCH_MT6261
++		*(volatile unsigned int *)(MT6261_TRACE + MT6261_TRACE_STAGE_OFF) = 9;
++		*(volatile unsigned short *)0xa0700c80 = 0;
++#endif
+ 		ret = run_init_process(ramdisk_execute_command);
+ 		if (!ret)
+ 			return 0;
