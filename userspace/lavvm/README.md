@@ -9,14 +9,16 @@ logical size and a fixed block cache. The library allocates exactly
 `block_size * cache_blocks` bytes for cached data plus bounded metadata. Reads
 load blocks on demand. Writes dirty cached blocks. It chooses the least-
 recently-used clean slot first; when every slot is dirty, it writes back the
-least-recently-used dirty slot before eviction. `lavvm_sync()` writes dirty blocks and calls
-`fsync()`. On failure, the dirty flag remains set for a retry. `destroy()` does
+least-recently-used dirty slot before eviction. `lavvm_sync()` writes dirty
+blocks and calls `fsync()` before clearing any dirty flags. On writeback or
+sync failure, dirty data remains cached for a retry. `destroy()` does
 not write implicitly, so callers must check `sync()` before treating changes
 as durable.
 
 The descriptor is borrowed and must remain open. The current implementation is
 single-threaded, uses regular files, has a fixed logical size, and has no
-crash-consistent transaction or checksum format. A failed multi-block write
+crash-consistent transaction or checksum format. Target use of files larger
+than 2 GiB requires a NOMMU libc with 64-bit `pread`/`pwrite` offsets. A failed multi-block write
 may have changed earlier blocks in cache; callers should treat the operation
 as partially applied. File-system cache memory is additional to the LavVM
 cache. This prototype is host-validated only and is not yet integrated into

@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
+#define _FILE_OFFSET_BITS 64
 #define _POSIX_C_SOURCE 200809L
 #include "lavvm.h"
 
@@ -79,7 +80,7 @@ static size_t block_length(const struct lavvm *vm, uint64_t block)
 	return remain < vm->block_size ? (size_t)remain : vm->block_size;
 }
 
-static int flush_slot(struct lavvm *vm, struct lavvm_slot *slot)
+static int write_slot(struct lavvm *vm, struct lavvm_slot *slot)
 {
 	uint64_t off;
 	if (!slot->valid || !slot->dirty)
@@ -87,8 +88,15 @@ static int flush_slot(struct lavvm *vm, struct lavvm_slot *slot)
 	off = slot->block * (uint64_t)vm->block_size;
 	if (full_pwrite(vm->fd, slot->data, block_length(vm, slot->block), off))
 		return -1;
-	slot->dirty = 0;
 	vm->stats.writebacks++;
+	return 0;
+}
+
+static int flush_slot(struct lavvm *vm, struct lavvm_slot *slot)
+{
+	if (write_slot(vm, slot))
+		return -1;
+	slot->dirty = 0;
 	return 0;
 }
 
@@ -261,9 +269,13 @@ int lavvm_sync(struct lavvm *vm)
 		return -1;
 	}
 	for (i = 0; i < vm->count; i++)
-		if (flush_slot(vm, &vm->slots[i]))
+		if (write_slot(vm, &vm->slots[i]))
 			return -1;
-	return fsync(vm->fd);
+	if (fsync(vm->fd))
+		return -1;
+	for (i = 0; i < vm->count; i++)
+		vm->slots[i].dirty = 0;
+	return 0;
 }
 
 int lavvm_get_stats(const struct lavvm *vm, struct lavvm_stats *stats)
