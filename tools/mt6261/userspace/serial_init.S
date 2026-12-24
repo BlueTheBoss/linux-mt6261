@@ -12,6 +12,13 @@ _start:
 	mov	r4, #0
 	mov	r7, #21			@ __NR_mount
 	svc	#0
+	adrl	r0, sysfs_name
+	adrl	r1, sys_dir
+	adrl	r2, sysfs_name
+	mov	r3, #0
+	mov	r4, #0
+	mov	r7, #21
+	svc	#0
 	adrl	r0, proc_name
 	adrl	r1, proc_dir
 	adrl	r2, proc_name
@@ -64,6 +71,8 @@ command_loop:
 	beq	check_k_command
 	cmp	r1, #'r'
 	beq	check_r_command
+	cmp	r1, #'l'
+	beq	check_l_command
 	cmp	r1, #'u'
 	beq	check_u_command
 	b	unknown_command
@@ -93,6 +102,28 @@ check_r_command:
 	cmp	r1, #'t'
 	bne	unknown_command
 	b	show_rtc
+
+check_l_command:
+	cmp	r9, #6
+	blt	unknown_command
+	ldrb	r1, [r6, #1]
+	cmp	r1, #'e'
+	bne	unknown_command
+	ldrb	r1, [r6, #2]
+	cmp	r1, #'d'
+	bne	unknown_command
+	ldrb	r1, [r6, #3]
+	cmp	r1, #'o'
+	bne	unknown_command
+	ldrb	r1, [r6, #4]
+	cmp	r1, #'n'
+	beq	show_led_on
+	cmp	r1, #'f'
+	bne	unknown_command
+	ldrb	r1, [r6, #5]
+	cmp	r1, #'f'
+	bne	unknown_command
+	b	show_led_off
 
 show_help:
 	mov	r0, r8
@@ -215,6 +246,51 @@ show_rtc:
 	adrl	r0, rtc_path
 	bl	dump_file
 	b	show_prompt
+show_led_on:
+	adrl	r0, led_path
+	mov	r1, #1			@ O_WRONLY
+	mov	r7, #5			@ __NR_open
+	svc	#0
+	cmp	r0, #0
+	blt	led_unavailable
+	mov	r10, r0
+	mov	r0, r10
+	adrl	r1, led_on_value
+	mov	r2, #1
+	mov	r7, #4			@ __NR_write
+	svc	#0
+	mov	r0, r10
+	mov	r7, #6			@ __NR_close
+	svc	#0
+	adrl	r0, led_on_text
+	mov	r2, #led_on_end - led_on_text
+	bl	write_tty
+	b	show_prompt
+show_led_off:
+	adrl	r0, led_path
+	mov	r1, #1
+	mov	r7, #5
+	svc	#0
+	cmp	r0, #0
+	blt	led_unavailable
+	mov	r10, r0
+	mov	r0, r10
+	adrl	r1, led_off_value
+	mov	r2, #1
+	mov	r7, #4
+	svc	#0
+	mov	r0, r10
+	mov	r7, #6
+	svc	#0
+	adrl	r0, led_off_text
+	mov	r2, #led_off_end - led_off_text
+	bl	write_tty
+	b	show_prompt
+led_unavailable:
+	adrl	r0, led_unavailable_text
+	mov	r2, #led_unavailable_end - led_unavailable_text
+	bl	write_tty
+	b	show_prompt
 
 show_dmesg:
 	mov	r0, #3			@ SYSLOG_ACTION_READ_ALL
@@ -297,8 +373,10 @@ file_unavailable:
 
 devtmpfs_name: .asciz "devtmpfs"
 devtmpfs_type: .asciz "devtmpfs"
+sysfs_name: .asciz "sysfs"
 proc_name: .asciz "proc"
 dev_dir: .asciz "/dev"
+sys_dir: .asciz "/sys"
 proc_dir: .asciz "/proc"
 tty_path: .asciz "/dev/ttyGS0"
 version_path: .asciz "/proc/version"
@@ -306,11 +384,20 @@ meminfo_path: .asciz "/proc/meminfo"
 interrupts_path: .asciz "/proc/interrupts"
 uptime_path: .asciz "/proc/uptime"
 rtc_path: .asciz "/proc/driver/rtc"
+led_path: .asciz "/sys/class/leds/lavos:keypad/brightness"
+led_on_value: .ascii "1"
+led_off_value: .ascii "0"
+led_on_text: .ascii "Keypad LED on requested.\r\n"
+led_on_end:
+led_off_text: .ascii "Keypad LED off requested.\r\n"
+led_off_end:
+led_unavailable_text: .ascii "Keypad LED interface unavailable.\r\n"
+led_unavailable_end:
 greeting: .ascii "LavOS Linux serial ready. Type help.\r\n"
 greeting_end:
 prompt: .ascii "lavos> "
 prompt_end:
-help_text: .ascii "Commands: help uname meminfo interrupts uptime dmesg rtc txprobe keys\r\n"
+help_text: .ascii "Commands: help uname meminfo interrupts uptime dmesg rtc ledon ledoff txprobe keys\r\n"
 help_end:
 tx_probe_text:
 	.ascii "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"

@@ -1,0 +1,109 @@
+--- a/arch/arm/mach-mt6261/board.c
++++ b/arch/arm/mach-mt6261/board.c
+@@ -56,6 +56,17 @@
+ arch_initcall(mt6261_register_rtc);
+ #endif
+ 
++#ifdef CONFIG_LEDS_MT6261_KPLED
++static int __init mt6261_register_kpled(void)
++{
++	struct platform_device *pdev;
++
++	pdev = platform_device_register_simple("mt6261-kpled", -1, NULL, 0);
++	return IS_ERR(pdev) ? PTR_ERR(pdev) : 0;
++}
++arch_initcall(mt6261_register_kpled);
++#endif
++
+ #ifdef CONFIG_MT6261_IRQ_GATE
+ static void __init mt6261_irq_gate(void)
+ {
+--- a/drivers/leds/Kconfig
++++ b/drivers/leds/Kconfig
+@@ -23,6 +23,14 @@
+ 	  need this to do anything useful with LEDs.  If unsure, say N.
+ 
+ comment "LED drivers"
++
++config LEDS_MT6261_KPLED
++	bool "MediaTek MT6261 keypad LED"
++	depends on ARCH_MT6261 && LEDS_CLASS
++	help
++	  Expose the documented MT6261 keypad LED through the Linux LED class.
++	  Brightness is binary: zero turns the LED off and nonzero turns it on.
++	  This does not initialize or modify other PMU controls.
+ 
+ config LEDS_88PM860X
+ 	tristate "LED Support for Marvell 88PM860x PMIC"
+--- a/drivers/leds/Makefile
++++ b/drivers/leds/Makefile
+@@ -5,6 +5,7 @@
+ obj-$(CONFIG_LEDS_TRIGGERS)		+= led-triggers.o
+ 
+ # LED Platform Drivers
++obj-$(CONFIG_LEDS_MT6261_KPLED)	+= leds-mt6261-kpled.o
+ obj-$(CONFIG_LEDS_88PM860X)		+= leds-88pm860x.o
+ obj-$(CONFIG_LEDS_BD2802)		+= leds-bd2802.o
+ obj-$(CONFIG_LEDS_LOCOMO)		+= leds-locomo.o
+--- /dev/null
++++ b/drivers/leds/leds-mt6261-kpled.c
+@@ -0,0 +1,59 @@
++// SPDX-License-Identifier: GPL-2.0-only
++#include <linux/io.h>
++#include <linux/leds.h>
++#include <linux/module.h>
++#include <linux/platform_device.h>
++#include <linux/slab.h>
++
++#define MT6261_KPLED_CON0 0xa0700c80
++
++static void mt6261_kpled_set(struct led_classdev *led,
++			     enum led_brightness brightness)
++{
++	writew(brightness ? 3 : 0,
++	       (void __iomem *)MT6261_KPLED_CON0);
++}
++
++static enum led_brightness mt6261_kpled_get(struct led_classdev *led)
++{
++	return (readw((void __iomem *)MT6261_KPLED_CON0) & 1) ? 1 : 0;
++}
++
++static int mt6261_kpled_probe(struct platform_device *pdev)
++{
++	struct led_classdev *led;
++	int ret;
++
++	led = devm_kzalloc(&pdev->dev, sizeof(*led), GFP_KERNEL);
++	if (!led)
++		return -ENOMEM;
++
++	led->name = "lavos:keypad";
++	led->max_brightness = 1;
++	led->brightness = mt6261_kpled_get(led);
++	led->brightness_set = mt6261_kpled_set;
++	led->brightness_get = mt6261_kpled_get;
++	ret = led_classdev_register(&pdev->dev, led);
++	if (ret)
++		return ret;
++	platform_set_drvdata(pdev, led);
++	return 0;
++}
++
++static int mt6261_kpled_remove(struct platform_device *pdev)
++{
++	led_classdev_unregister(platform_get_drvdata(pdev));
++	return 0;
++}
++
++static struct platform_driver mt6261_kpled_driver = {
++	.probe = mt6261_kpled_probe,
++	.remove = mt6261_kpled_remove,
++	.driver = {
++		.name = "mt6261-kpled",
++	},
++};
++module_platform_driver(mt6261_kpled_driver);
++
++MODULE_DESCRIPTION("MT6261 keypad LED class driver");
++MODULE_LICENSE("GPL");
