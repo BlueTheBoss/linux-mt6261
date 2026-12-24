@@ -1199,7 +1199,12 @@ of the `/proc/version` payload before the complete version string. The second
 showed counters advancing: GPT1 80,678 to 81,640 and USB 316 to 389, with
 `Err: 0`. This establishes duplicated host-received bytes for one response,
 but does not yet locate the fault between `g_serial`, UDC queue/completion
-handling, and host transfer handling. The earlier repeated USB line in a
-pasted transcript was not reproduced in the raw capture. Long-duration
-interactive stability, reconnect recovery, and BusyBox remain unverified. No
-persistent flash operation occurred.
+handling, and host transfer handling. A later `/proc/meminfo` response in the
+same raw capture also repeated the `SwapCached` and `SReclaimable` records
+without an intervening newline. Its reported memory values remained stable at
+`MemTotal=3016 kB`, `MemFree=1876 kB`, `MemAvailable=1724 kB`, and
+`Slab=1020 kB`. The repeated fields are therefore present in received bytes,
+not only in a manually copied transcript. The earlier repeated USB row was
+not reproduced in the raw capture. Long-duration interactive stability,
+reconnect recovery, and BusyBox remain unverified. No persistent flash
+operation occurred.

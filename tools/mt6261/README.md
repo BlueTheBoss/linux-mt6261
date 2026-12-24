@@ -87,3 +87,6 @@ Then run `sudo ./build/out/mt6261-usb-serial/host-tools/usb_serial_terminal`.
 It configures `0525:a4a6`, claims the generic bulk interface, reads device
 output in a worker thread and sends interactive host input to bulk OUT. It
 uses no host TTY node or kernel module.
+Pass `--trace` to print each completed bulk IN/OUT transfer and its bytes to
+stderr. This is useful for locating duplicated or missing data; omit it during
+normal use because it prints command contents.

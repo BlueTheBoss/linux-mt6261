@@ -24,12 +24,25 @@ struct reader_args {
 	libusb_device_handle *handle;
 	uint8_t endpoint;
 	atomic_int stop;
+	int trace;
 };
+
+static void trace_bytes(const char *direction, unsigned int sequence,
+			const unsigned char *data, size_t length)
+{
+	size_t i;
+
+	fprintf(stderr, "USB %s #%u: %zu byte(s):", direction, sequence, length);
+	for (i = 0; i < length; i++)
+		fprintf(stderr, " %02x", data[i]);
+	fputc('\n', stderr);
+}
 
 static void *read_device(void *opaque)
 {
 	struct reader_args *a = opaque;
 	unsigned char data[64];
+	unsigned int sequence = 0;
 
 	while (!atomic_load(&a->stop)) {
 		int n = 0;
@@ -40,6 +53,8 @@ static void *read_device(void *opaque)
 			atomic_store(&a->stop, 1);
 			break;
 		}
+		if (a->trace && n > 0)
+			trace_bytes("IN", ++sequence, data, (size_t)n);
 		if (n > 0 && write(STDOUT_FILENO, data, (size_t)n) < 0) {
 			perror("write stdout");
 			atomic_store(&a->stop, 1);
@@ -101,7 +116,7 @@ done:
 	return rc;
 }
 
-int main(void)
+int main(int argc, char **argv)
 {
 	libusb_context *ctx = NULL;
 	libusb_device_handle *handle = NULL;
@@ -111,6 +126,18 @@ int main(void)
 	struct pollfd input = { .fd = STDIN_FILENO, .events = POLLIN };
 	uint8_t bulk_in = 0, bulk_out = 0;
 	int iface = -1, cfg, rc, claimed = 0, raw = 0, thread_started = 0;
+	int trace = 0;
+	unsigned int out_sequence = 0;
+	int i;
+
+	for (i = 1; i < argc; i++) {
+		if (!strcmp(argv[i], "--trace"))
+			trace = 1;
+		else {
+			fprintf(stderr, "usage: %s [--trace]\n", argv[0]);
+			return 2;
+		}
+	}
 
 	if (!isatty(STDIN_FILENO)) {
 		fprintf(stderr, "run from an interactive terminal\n");
@@ -174,6 +201,7 @@ int main(void)
 	}
 	reader.handle = handle;
 	reader.endpoint = bulk_in;
+	reader.trace = trace;
 	atomic_init(&reader.stop, 0);
 	rc = pthread_create(&thread, NULL, read_device, &reader);
 	if (rc) {
@@ -208,6 +236,8 @@ int main(void)
 				rc = 1;
 				break;
 			}
+			if (trace)
+				trace_bytes("OUT", ++out_sequence, data, (size_t)sent);
 		}
 	}
 
