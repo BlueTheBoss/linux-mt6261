@@ -238,10 +238,11 @@ not supported by this gadget.
   payload-checked transfers passed; reset/reconnect stress remains open.
 - Generic `g_serial` TTY transfers bidirectionally. At the default queue depth
   16, a traced response duplicated bytes in separate IN completions. At queue
-  depth 1, seven known-pattern probes and one multi-record response passed,
-  including one host-bridge close/reopen. Patch 0021 has a source-derived
-  guard candidate at default depth 16; its hardware test is USB-007. Arbitrary
-  payload, prolonged traffic, and cable reconnect validation remain open.
+  depth 1, USB-005 had four exact probes and USB-006 had two exact replies of
+  three attempts; one reply repeated the B packet. Patch 0021 has a
+  source-derived guard candidate at default depth 16; its hardware test is
+  USB-007. Arbitrary payload, prolonged traffic, and cable reconnect
+  validation remain open.
 - Actual procfs and kernel-log output is returned by repeated userspace
   commands. `/proc/version`, `/proc/meminfo`, `/proc/interrupts`, advancing
   `/proc/uptime`, and `dmesg` have been observed. USB data duplication remains

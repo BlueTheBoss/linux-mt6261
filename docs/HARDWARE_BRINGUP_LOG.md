@@ -1400,7 +1400,9 @@ queue race remain open. No persistent writes occurred.
 The same host analyzer found four exact A64+B48 responses in the earlier
 USB-005 user trace. Across these two captured files, six of seven attempted
 responses were exact. USB-007 tests the source-derived in-flight guard at the
-default queue depth; its result is pending.
+default queue depth; its result is pending. Machine-readable analyzer output
+is retained in ignored `usb-005-trace-audit.json` and
+`usb-006-trace-audit.json` beside the original traces.
 
 ### 2026-12-24 — SD-001 diagnostic host build
 
