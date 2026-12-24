@@ -28,9 +28,15 @@ int main(void)
 
 	assert(lavvm_read(vm, 13, got, sizeof(got)) == 0);
 	assert(memcmp(got, initial + 13, sizeof(got)) == 0);
+	assert(lavvm_write(vm, 0, "dirty", 5) == 0);
+	assert(lavvm_read(vm, 256, got, 1) == 0);
+	assert(lavvm_read(vm, 512, got, 1) == 0);
+	assert(lavvm_get_stats(vm, &stats) == 0);
+	assert(stats.dirty_blocks == 1);
 	for (i = 0; i < sizeof(patch); i++)
 		patch[i] = (unsigned char)(0xE0u ^ i);
 	memcpy(expected, initial, sizeof(expected));
+	memcpy(expected, "dirty", 5);
 	memcpy(expected + 55, patch, sizeof(patch));
 	assert(lavvm_write(vm, 55, patch, sizeof(patch)) == 0);
 	assert(lavvm_get_stats(vm, &stats) == 0);

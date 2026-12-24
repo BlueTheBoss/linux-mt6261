@@ -7,8 +7,9 @@ buffers; it does not emulate pointers, paging or Linux swap.
 The caller opens and sizes a regular backing file. `lavvm_create()` accepts a
 logical size and a fixed block cache. The library allocates exactly
 `block_size * cache_blocks` bytes for cached data plus bounded metadata. Reads
-load blocks on demand. Writes dirty cached blocks. A least-recently-used slot
-is written back before eviction. `lavvm_sync()` writes dirty blocks and calls
+load blocks on demand. Writes dirty cached blocks. It chooses the least-
+recently-used clean slot first; when every slot is dirty, it writes back the
+least-recently-used dirty slot before eviction. `lavvm_sync()` writes dirty blocks and calls
 `fsync()`. On failure, the dirty flag remains set for a retry. `destroy()` does
 not write implicitly, so callers must check `sync()` before treating changes
 as durable.

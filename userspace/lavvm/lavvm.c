@@ -137,9 +137,19 @@ static struct lavvm_slot *get_slot(struct lavvm *vm, uint64_t block)
 		}
 	if (!slot) {
 		size_t oldest = 0;
-		for (i = 1; i < vm->count; i++)
-			if (vm->slots[i].used < vm->slots[oldest].used)
+		int found_clean = 0;
+		for (i = 0; i < vm->count; i++) {
+			if (vm->slots[i].dirty)
+				continue;
+			if (!found_clean || vm->slots[i].used < vm->slots[oldest].used) {
 				oldest = i;
+				found_clean = 1;
+			}
+		}
+		if (!found_clean)
+			for (i = 1; i < vm->count; i++)
+				if (vm->slots[i].used < vm->slots[oldest].used)
+					oldest = i;
 		slot = &vm->slots[oldest];
 		if (flush_slot(vm, slot))
 			return NULL;

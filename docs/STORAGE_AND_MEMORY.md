@@ -78,8 +78,8 @@ as a measurement method, with MT6261 values filled in after bring-up.
 ## LavVM prototype
 
 `userspace/lavvm/` now contains a host-buildable reference implementation.
-Its API uses explicit offsets, a fixed block cache, LRU eviction, dirty-block
-writeback and explicit `lavvm_sync()`. The caller owns and sizes a regular
+Its API uses explicit offsets, a fixed block cache, clean-first LRU eviction,
+dirty-block writeback and explicit `lavvm_sync()`. The caller owns and sizes a regular
 backing file. The prototype is single-threaded, has no crash transaction or
 checksum format, and is not integrated into device init or the SD filesystem.
 Host tests cover bounds, partial blocks, eviction and sync. This is a host
