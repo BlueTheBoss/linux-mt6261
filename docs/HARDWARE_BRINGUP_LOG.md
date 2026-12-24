@@ -19,6 +19,14 @@ identity/runtime snapshot is queued as LIVE-001 in
 `PENDING_HARDWARE_TESTS.md`; it requires an already enumerated gadget and no
 reboot.
 
+At 2026-12-24 14:12:33 UTC, `lsusb` was checked once more. Only the host root
+hubs, unrelated wireless receivers and an AIC 8800D80 were present; neither
+the LavOS `0525:a4a6` gadget nor BootROM `0e8d:0003` was visible. No existing
+serial terminal bridge process was found (the process search matched only
+its own check shell). This was an enumeration-only observation: no target
+interface was opened and no device interaction occurred. Raw capture:
+`build/out/mt6261/hardware/host-usb-state-20261224T141233Z.txt`.
+
 ## 2026-12-24 — Phase 09 read-only layout validator
 
 Added `tools/mt6261/flash_layout_audit.py` to validate explicit NOR layout

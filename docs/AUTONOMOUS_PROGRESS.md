@@ -7,11 +7,10 @@ Updated: 2026-12-24
 - **Current phase:** 6, isolated MSDC response diagnostic, with independent
   Phase 09 host tooling work in progress.
 - **Current task:** resume read-only live-device diagnostics without resetting
-  the phone. At 2026-12-24 13:48:51 UTC, the host no longer enumerated either
-  the LavOS gadget or BootROM; the most recent visible kernel-journal event
-  was a USB disconnect at 19:15:36 local time. The live image and runtime
-  configuration therefore cannot currently be identified. Continue host work
-  and do not infer that the device powered off.
+  the phone. The latest enumeration check at 2026-12-24 14:12:33 UTC found
+  neither the LavOS gadget nor BootROM, and no terminal bridge process. The
+  live image and runtime configuration cannot currently be identified.
+  Continue host work and do not infer that the device powered off.
 - **Phase 6 dependency:** SD/MMC remains `BLOCKED`; legacy source declares
   RESP0–RESP3 but does not read long R2 responses, so the exact MT6261
   CID/CSD word order is unverified. Do not guess it.
@@ -22,7 +21,8 @@ Updated: 2026-12-24
   payload, prolonged traffic, and physical cable reconnect are still
   unverified. The default queue-depth-16 configuration remains unchanged.
 - **Latest relevant commits:** `7614698` legacy-timed MSDC candidate,
-  `d28c4b0` Phase 6/7 validation ledger,
+  `b94c4db` USB EP1 guard candidate and NOR layout validator,
+  `7614698` legacy-timed MSDC candidate, `d28c4b0` Phase 6/7 validation ledger,
   `5ccc69e` bounded USB stream decoder, `5cbcd05` serial queue diagnostic,
   `aef9694` MSDC diagnostic, `ed224b7` keypad LED class; earlier milestones
   include `667d164` read-only RTC support,
@@ -30,9 +30,8 @@ Updated: 2026-12-24
   `bcbedf5` cache feasibility audit, `789a6f5` isolated keypad implementation,
   `ee566a4` MMC response-ordering blocker,
   `2c7420b` bounded transfer frame codec, `ca7794c` LavVM writeback failure
-  coverage, `8da628e` read-only GFH auditor. `main` is one commit ahead of
-  `origin/main`; the Phase 09 validator changes are uncommitted. The pinned
-  legacy submodule is unchanged.
+  coverage, `8da628e` read-only GFH auditor. `main` is two commits ahead of
+  `origin/main`; the pinned legacy submodule is unchanged.
 - **Preserved hardware baseline:** Linux 3.18.140 ARMv5TEJ/NOMMU, verified
   RAM boot, first userspace, USB EP0 enumeration, EP1 bulk transport, and
   generic gadget serial remain separate from the pending diagnostic image.

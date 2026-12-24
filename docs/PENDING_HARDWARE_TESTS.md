@@ -7,8 +7,8 @@ do not modify persistent storage.
 ## LIVE-001 — Read-only identity and runtime snapshot of existing Linux
 
 - **Phase:** 5.3/5.4/8, live development interface and memory baseline.
-- **State:** `HARDWARE_PENDING` (at the 2026-12-24 host check, no MT6261 USB
-  device was enumerated; no host terminal process was running).
+- **State:** `HARDWARE_PENDING` (the 2026-12-24 13:48 and 14:12 UTC host
+  checks found no MT6261 USB device and no terminal bridge process).
 - **Purpose:** inspect the Linux image already running on the phone without
   rebooting it, entering BootROM, or selecting a new image.
 - **Dependencies:** Linux gadget `0525:a4a6` is visible to the host. No card
