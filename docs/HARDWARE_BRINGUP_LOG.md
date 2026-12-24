@@ -1203,8 +1203,13 @@ handling, and host transfer handling. A later `/proc/meminfo` response in the
 same raw capture also repeated the `SwapCached` and `SReclaimable` records
 without an intervening newline. Its reported memory values remained stable at
 `MemTotal=3016 kB`, `MemFree=1876 kB`, `MemAvailable=1724 kB`, and
-`Slab=1020 kB`. The repeated fields are therefore present in received bytes,
-not only in a manually copied transcript. The earlier repeated USB row was
-not reproduced in the raw capture. Long-duration interactive stability,
+`Slab=1020 kB`. A subsequent optional host payload trace captured the
+`Bounce` record twice as two separate 27-byte USB IN completions with identical
+payloads (`USB IN #77` and `#78`). Thus that duplicate was already in the
+device-to-host transfer stream before terminal rendering. This narrows the
+fault to the gadget/userspace/UDC path; it does not yet distinguish among
+those layers. In that trace, `SwapCached` and `SReclaimable` each appeared
+once. The earlier repeated USB row was not reproduced in the raw capture.
+Long-duration interactive stability,
 reconnect recovery, and BusyBox remain unverified. No persistent flash
 operation occurred.
