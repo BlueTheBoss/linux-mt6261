@@ -139,12 +139,14 @@ From pinned legacy `firmware/hal/usb_serial.c` and `mt6261.h`:
    pull-up, bus reset, SETUP, response and configuration stages. The trace is
    in PSRAM and is not yet exposed to the host after handoff.
 4. Linux enumeration and EP0 descriptor/configuration exchange passed on
-   hardware. The next validation is payload-checked Gadget Zero source/sink;
-   it does not establish a CDC ACM TTY or interactive shell.
-5. Test separately: fresh Linux enumeration; EP0 setup/address/configuration;
-   host-to-device EP1 OUT; device-to-host EP1 IN; EP2 ACM notification; repeated
-   bus reset/re-enumeration; then TTY character transfer. Host enumeration
-   alone does not verify bulk data.
+   hardware. EP1 bulk OUT and IN then passed 21 paired payload checks against
+   Gadget Zero source/sink configuration 3, across 1–4095 byte OUT requests
+   and 4096-byte IN reads. This does not establish CDC ACM, a gadget TTY or an
+   interactive shell.
+5. Next validate reset/re-enumeration recovery, then EP2 interrupt IN and a
+   standard CDC ACM or generic gadget-serial endpoint arrangement. After TTY
+   character transfer works, attach the userspace shell. Enumeration alone
+   does not verify bulk data.
 6. Attach init to `/dev/ttyGS0` only after tty creation and bidirectional data
    pass. Retrieve buffered `dmesg` through userspace first; do not block the
    shell milestone on a USB printk console.
@@ -159,16 +161,14 @@ later change.
   disturbing the established RAM boot.
 - A Linux UDC handles a host bus reset and EP0 descriptor/address/configuration
   requests correctly.
-- EP1 bulk traffic is bidirectional and bounded under reconnects.
+- EP1 bulk traffic is bidirectional and bounded under reconnects. Basic
+  payload-checked transfers passed; reset/reconnect stress remains open.
 - The host enumerates a standard CDC ACM device after Linux takes control.
 - `/dev/ttyGS0` transfers data to and from userspace; only then attach a shell.
 
 No persistent installation is implemented by this roadmap. BareOS remains
-pinned and unchanged. Patch 0013 has now enumerated as Linux Gadget Zero on
-hardware. The host removed BootROM `0e8d:0003`, added `0525:a4a0`, read the
-Linux manufacturer and product strings, and reported active configuration 3.
-This verifies initial EP0 descriptor/configuration handling. Bulk endpoint
-traffic and CDC ACM remain unverified; Gadget Zero is a bring-up identity.
-Patch 0014 and the libusb test utility are prepared for EP1 validation with
-multi-packet, short-terminated payloads. This image passed the host build and
-ARM audit, but the EP1 build has not yet run on hardware.
+pinned and unchanged. Patch 0013 enumerated as Linux Gadget Zero on hardware;
+patch 0014 now passed bidirectional EP1 PIO payload checks with three rounds
+of multiple OUT sizes and 4096-byte IN reads. Gadget Zero remains a bring-up
+identity. Reset/reconnect behavior, EP2 notification support, CDC ACM and an
+interactive TTY remain unverified.

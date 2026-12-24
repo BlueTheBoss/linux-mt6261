@@ -32,6 +32,9 @@ cc -std=c11 -O2 -Wall -Wextra $(pkg-config --cflags libusb-1.0) \
   -o build/out/mt6261-usb-ep1/host-tools/usb_bulk_echo
 ```
 
-`mt6261_udc.c` now has PIO request handling for the shared EP1 IN/OUT bank.
-This host test and the new kernel image must still pass on hardware. EP2
-notifications, CDC ACM and a tty shell remain future steps.
+The test may need elevated host permissions to open the USB device node. The
+first attempt's generic `device ... not openable` result can be a host libusb
+permission failure; retry the host utility with `sudo` before treating it as a
+device-side failure. The EP1 image passed three rounds of all OUT sizes and
+verified 4096-byte IN reads on the Lava A3. EP2 notifications, CDC ACM and a
+TTY shell remain future steps.

@@ -1109,5 +1109,25 @@ as `build/out/mt6261-usb-ep1/`: Image 927,776 bytes, text 846,600, data
 `8b279f11bd79c5a0b35284481303d6c455ab4cb5925ec1b75719a62387e38b41`.
 The host libusb source/sink tool compiled against libusb 1.0.30. It tests
 zero-filled, short-terminated OUT sizes 1–4095 (checked by Gadget Zero's
-default zero pattern) and reads 4096-byte zero-filled IN requests. No Phase
-5.2 EP1 transfer has yet been run on the phone.
+default zero pattern) and reads 4096-byte zero-filled IN requests.
+
+### Phase 5.2 — bidirectional EP1 transfers verified
+
+On the EP1 image in session
+`build/out/mt6261-usb-ep1/hardware/linux-ram-20261224-135423/`, the host
+opened Linux Gadget Zero (`0525:a4a0`) in configuration 3, interface 0, with
+bulk OUT `0x01` and bulk IN `0x81`. The user-provided host test transcript
+reports three repetitions of OUT sizes 1, 63, 65, 127, 257, 1025 and 4095
+bytes. All 21 OUT transfers were accepted and validated by Gadget Zero's zero
+pattern. Each repetition also read 4096 bytes from bulk IN and verified the
+zero source payload. Reported elapsed times were 0.024–0.063 seconds per
+OUT/IN pair. This is hardware evidence of bidirectional EP1 PIO data transfer,
+including multi-packet and short-terminated requests, beyond enumeration.
+
+The first host attempt printed `device 0525:a4a0 not openable`; rerunning the
+same utility with elevated host permissions succeeded. That message is a
+generic libusb open failure and did not indicate a device-side transfer fault.
+The pasted successful transcript is the recorded evidence; a corresponding
+`bulk-test.log` was not present in the repository session directory when
+checked. No persistent flash operation occurred. CDC ACM, the Linux gadget
+TTY and an interactive shell remain unverified.
