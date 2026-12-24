@@ -1,0 +1,209 @@
+--- a/arch/arm/Kconfig
++++ b/arch/arm/Kconfig
+@@ -829,6 +829,16 @@
+ 	  Enable the documented USB gate, UPLL/PHY setup and controller reset.
+ 	  Connect the documented pull-up; endpoint zero is not serviced in this probe.
+ 
++config MT6261_MSDC_R2_DIAG
++	bool "Run bounded read-only MT6261 MSDC CMD2 response diagnostic"
++	depends on ARCH_MT6261 && !MT6261_IRQ_GATE
++	default n
++	help
++	  Initialize MSDC0 from the pinned legacy sequence, identify an inserted
++	  SD card through CMD0/CMD8/ACMD41, then log RESP0-RESP3 after CMD2 without
++	  decoding the CID or accessing card sectors. No card data writes are issued.
++	  Enable only for a dedicated hardware diagnostic image.
++
+ menu "Multiple platform selection"
+ 	depends on ARCH_MULTIPLATFORM
+ 
+--- a/arch/arm/mach-mt6261/Makefile
++++ b/arch/arm/mach-mt6261/Makefile
+@@ -1,5 +1,6 @@
+ obj-y := board.o
+ obj-$(CONFIG_MT6261_EARLY_LCD) += lcd_console.o
++obj-$(CONFIG_MT6261_MSDC_R2_DIAG) += msdc_r2_diag.o
+ ifeq ($(CONFIG_MT6261_IRQ_GATE),)
+ obj-y += core.o
+ endif
+--- /dev/null
++++ b/arch/arm/mach-mt6261/msdc_r2_diag.c
+@@ -0,0 +1,178 @@
++// SPDX-License-Identifier: GPL-2.0-only
++#include <linux/delay.h>
++#include <linux/errno.h>
++#include <linux/init.h>
++#include <linux/io.h>
++#include <linux/kernel.h>
++#include <linux/ktime.h>
++
++/* Register addresses and the one-bit bring-up sequence are sourced from
++ * references/re-mt6261/firmware/hal/sd.c at the pinned legacy commit. */
++#define MSDC_BASE       0xa0130000
++#define MSDC_CFG        (MSDC_BASE + 0x00)
++#define MSDC_CLKACB_CFG (MSDC_BASE + 0x80)
++#define SDC_CFG         (MSDC_BASE + 0x20)
++#define SDC_CMD         (MSDC_BASE + 0x24)
++#define SDC_ARG         (MSDC_BASE + 0x28)
++#define SDC_STA         (MSDC_BASE + 0x2c)
++#define SDC_RESP0       (MSDC_BASE + 0x30)
++#define SDC_RESP1       (MSDC_BASE + 0x34)
++#define SDC_RESP2       (MSDC_BASE + 0x38)
++#define SDC_RESP3       (MSDC_BASE + 0x3c)
++#define SDC_CMDSTA      (MSDC_BASE + 0x40)
++#define SDC_DATSTA      (MSDC_BASE + 0x44)
++
++#define MSDC_CLOCK_GATE_CLR 0xa0010324
++#define CLK_CONDD           0xa001010c
++#define GPIO_MODE24         0xa0020c30
++#define GPIO_MODE32         0xa0020c40
++#define PMU_VMC_CON0        0xa07001c0
++
++#define CMDSTA_READY  (1U << 0)
++#define CMDSTA_TIMEOUT (1U << 1)
++#define CMDSTA_CRCERR (1U << 2)
++
++static int mt6261_msdc_send(u32 command, u32 argument, u32 *result)
++{
++	u64 deadline;
++	u32 status;
++
++	deadline = ktime_get_ns() + 250000000ULL;
++	while (readl((void __iomem *)SDC_STA) & 1) {
++		if (ktime_get_ns() >= deadline)
++			return -EBUSY;
++	}
++	/* Legacy polling consumes stale command/data status before each command. */
++	(void)readl((void __iomem *)SDC_CMDSTA);
++	(void)readl((void __iomem *)SDC_DATSTA);
++	writel(argument, (void __iomem *)SDC_ARG);
++	writel(command, (void __iomem *)SDC_CMD);
++
++	deadline = ktime_get_ns() + 100000000ULL;
++	do {
++		status = readl((void __iomem *)SDC_CMDSTA);
++		if (status & (CMDSTA_READY | CMDSTA_TIMEOUT | CMDSTA_CRCERR))
++			break;
++	} while (ktime_get_ns() < deadline);
++
++	if (result)
++		*result = status;
++	if (status & CMDSTA_TIMEOUT)
++		return -ETIMEDOUT;
++	if (!(status & CMDSTA_READY))
++		return -ETIMEDOUT;
++	if ((status & CMDSTA_CRCERR) && command != 0x01a9)
++		return -EILSEQ;
++	return 0;
++}
++
++static void mt6261_msdc_setup(void)
++{
++	u32 value;
++
++	/* Documented clock gate, CLK_CONDD, VMC and board pin setup. */
++	writel(1U << 3, (void __iomem *)MSDC_CLOCK_GATE_CLR);
++	value = readl((void __iomem *)CLK_CONDD);
++	writel(value | 1U, (void __iomem *)CLK_CONDD);
++	writew(readw((void __iomem *)PMU_VMC_CON0) | 1U,
++	       (void __iomem *)PMU_VMC_CON0);
++
++	value = readl((void __iomem *)GPIO_MODE24);
++	writel((value & ~(0xfU << 28)) | (1U << 28),
++	       (void __iomem *)GPIO_MODE24);
++	value = readl((void __iomem *)GPIO_MODE32);
++	writel((value & ~0xfffffU) | 0x11111U,
++	       (void __iomem *)GPIO_MODE32);
++	mdelay(5);
++
++	value = readl((void __iomem *)MSDC_CFG);
++	writel(value | 1U | (1U << 1), (void __iomem *)MSDC_CFG);
++	udelay(100);
++	value = readl((void __iomem *)MSDC_CFG);
++	writel(value & ~(1U << 1), (void __iomem *)MSDC_CFG);
++
++	value = readl((void __iomem *)MSDC_CLKACB_CFG);
++	writel(value & ~((1U << 7) | (1U << 6)),
++	       (void __iomem *)MSDC_CLKACB_CFG);
++	writel(0x01280000U, (void __iomem *)(MSDC_BASE + 0x14));
++	writel(0x00022222U, (void __iomem *)(MSDC_BASE + 0x18));
++	value = readl((void __iomem *)SDC_CFG);
++	writel((value & 0x00ff0000U) | (0x50U << 24) | 512U,
++	       (void __iomem *)SDC_CFG);
++	value = readl((void __iomem *)MSDC_CFG);
++	writel(value & ~((0xfU << 24) | (1U << 17) | 0x18U),
++	       (void __iomem *)MSDC_CFG);
++	/* SDC_CFG bit 16 applies the divider update in the legacy sequence. */
++	value = readl((void __iomem *)SDC_CFG);
++	writel(value & ~(1U << 16), (void __iomem *)SDC_CFG);
++	value = readl((void __iomem *)MSDC_CFG);
++	writel((value & ~0xff00U) | (0xffU << 8),
++	       (void __iomem *)MSDC_CFG);
++	writel(readl((void __iomem *)SDC_CFG) | (1U << 16),
++	       (void __iomem *)SDC_CFG);
++
++	/* Legacy 74-clock startup pulse; remain at the slow initialization rate. */
++	writel(readl((void __iomem *)MSDC_CFG) | 0x80U,
++	       (void __iomem *)MSDC_CFG);
++	udelay(1000);
++	writel(readl((void __iomem *)MSDC_CFG) & ~0x80U,
++	       (void __iomem *)MSDC_CFG);
++	udelay(1000);
++}
++
++static int __init mt6261_msdc_r2_diag(void)
++{
++	u32 response = 0, ocr = 0, tries;
++	int ret;
++
++	pr_info("MT6261-MSDC-R2: read-only CID diagnostic starting\n");
++	mt6261_msdc_setup();
++
++	ret = mt6261_msdc_send(0x0000, 0, NULL); /* CMD0, no response */
++	if (ret) {
++		pr_info("MT6261-MSDC-R2: CMD0 failed (%d), status=%08x\n",
++			ret, readl((void __iomem *)SDC_CMDSTA));
++		return 0;
++	}
++	ret = mt6261_msdc_send(0x0088, 0x1aa, &response); /* CMD8, R7 */
++	if (ret || (readl((void __iomem *)SDC_RESP0) & 0xffU) != 0xaaU) {
++		pr_info("MT6261-MSDC-R2: CMD8 did not identify an SD v2 card; ret=%d status=%08x resp0=%08x\n",
++			ret, response, readl((void __iomem *)SDC_RESP0));
++		return 0;
++	}
++
++	for (tries = 0; tries < 100; tries++) {
++		ret = mt6261_msdc_send(0x00b7, 0, &response); /* CMD55, R1 */
++		if (ret)
++			break;
++		ret = mt6261_msdc_send(0x01a9, 0x40300000U, &response);
++		if (ret)
++			break;
++		ocr = readl((void __iomem *)SDC_RESP0);
++		if (ocr & (1U << 31))
++			break;
++		msleep(10);
++	}
++	if (ret || !(ocr & (1U << 31))) {
++		pr_info("MT6261-MSDC-R2: ACMD41 did not become ready; ret=%d tries=%u ocr=%08x status=%08x\n",
++			ret, tries + 1, ocr, response);
++		return 0;
++	}
++
++	/* Exact stock CMD2 template 0x0502 (R2 plus IDRT), from the pinned
++	 * legacy binary audit. Keep all four words raw; ordering is the subject
++	 * of this diagnostic and must not be inferred here. */
++	ret = mt6261_msdc_send(0x0502, 0, &response);
++	if (ret) {
++		pr_info("MT6261-MSDC-R2: CMD2 failed ret=%d status=%08x\n",
++			ret, response);
++		return 0;
++	}
++	pr_info("MT6261-MSDC-R2: CMD2 ready status=%08x RESP0=%08x RESP1=%08x RESP2=%08x RESP3=%08x\n",
++		response, readl((void __iomem *)SDC_RESP0),
++		readl((void __iomem *)SDC_RESP1),
++		readl((void __iomem *)SDC_RESP2),
++		readl((void __iomem *)SDC_RESP3));
++	return 0;
++}
++late_initcall(mt6261_msdc_r2_diag);
