@@ -1,0 +1,31 @@
+--- a/drivers/usb/gadget/legacy/Kconfig
++++ b/drivers/usb/gadget/legacy/Kconfig
+@@ -282,6 +282,14 @@
+ 	  which includes instructions and a "driver info file" needed to
+ 	  make MS-Windows work with CDC ACM.
+ 
++config USB_G_SERIAL_SINGLE_REQUEST
++	bool "Limit MT6261 gadget serial to one queued packet"
++	depends on ARCH_MT6261 && USB_G_SERIAL
++	help
++	  Keep only one gadget-serial USB request in flight. This diagnostic
++	  option isolates MT6261 EP1 request chaining and reduces throughput.
++	  Leave it disabled for normal builds.
++
+ config USB_MIDI_GADGET
+ 	tristate "MIDI Gadget"
+ 	depends on SND
+--- a/drivers/usb/gadget/function/u_serial.c
++++ b/drivers/usb/gadget/function/u_serial.c
+@@ -77,7 +77,11 @@
+  * next layer of buffering.  For TX that's a circular buffer; for RX
+  * consider it a NOP.  A third layer is provided by the TTY code.
+  */
++#ifdef CONFIG_USB_G_SERIAL_SINGLE_REQUEST
++#define QUEUE_SIZE		1
++#else
+ #define QUEUE_SIZE		16
++#endif
+ #define WRITE_BUF_SIZE		8192		/* TX only */
+ 
+ /* circular buffer */
