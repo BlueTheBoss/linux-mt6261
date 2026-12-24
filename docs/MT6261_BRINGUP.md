@@ -5,8 +5,9 @@ Patches 0004 and 0005 add a dedicated ARM7EJ-S processor record and an MT6261
 machine description. The persisted configuration is
 `configs/mt6261_minimal_defconfig`. This is an initial uncached,
 uniprocessor configuration using ARM state and soft-float EABI. The build
-produces a raw `Image` and intentionally stops in `start_kernel()`'s
-IRQ initialization callback while IRQ and FIQ are still masked.
+produces a raw `Image`. The active Phase 4.1 config attempts CIRQ and GPT
+bring-up. `CONFIG_MT6261_IRQ_GATE` restores the diagnostic stop with IRQ
+and FIQ masked. See [core bring-up](CORE_BRINGUP.md).
 
 ```sh
 make mt6261-audit JOBS=4

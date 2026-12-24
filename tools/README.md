@@ -116,33 +116,21 @@ the instrumented `start_kernel()` path, not completion of kernel
 initialization. The kernel later intentionally halts during platform IRQ
 initialization.
 
-## Phase 4 LCD tests
+## Phase 4.1 core bring-up
 
-The Phase 4A build selected `CONFIG_MT6261_LCD_TEST_SOLID=y` and attempted a
-white fill on the 128x160 RGB565 display. The Phase
-4B printk-console build staged successfully, but the owner observed a white
-screen without visible text. The current tracked config selects a solid
-black-fill diagnostic to test pixel transfer after display-on independently
-of console registration. Phase 4C stayed white. Phase 4D repeats the fill
-with corrected panel-ID read timing and read-selector handling. The
-diagnostic parks at the IRQ gate. The Phase 4D Image SHA-256 is
-`c1bc2fa1358a5ab3efbf1e8e3425227964b14703a8c6a9196fe6c1e38e608aa4`. The
-staged package SHA-256 is
-`a55b2a6b431aef08f34f95cc65495b412ca21b112aa01a46c6a5facc797d6ebb`. Run the
-RAM command after manually entering battery-installed BootROM:
+From the repository root, run the current audited RAM image with the
+battery installed and the device in BootROM.
 
 ```sh
 python3 tools/mt6261/lavos_boot.py boot
 ```
 
-Expected result for this isolated build is a black screen with the keypad
-LED still on. The LED is an init-in-progress marker, not proof of LCD output.
-Report the screen and LED separately. The run is RAM-only; recovery requires
-reset and BootROM re-entry. The completed Phase 4B Image SHA-256 was
-`b3d7ed89b6b641a8412b6034d754aa576793f3add5d38545b0a968f731633a51` and its
-package SHA-256 was
-`f7b7f7ace9fb39de9c6656c6f9d88e48a3b800e78e107aeb20ae71443faa0932`. See
-[LCD early console](../docs/LCD_EARLY_CONSOLE.md). The Phase 4A Image SHA-256 was
-`39ad3efb2ef200961bc05dba3a04355e30b57c2c354576e308eed52e966487c8` and the
-package SHA-256 was
-`6d2310d9127ac72eb429fe1c4aef7b389035f706c8e81415a7aabe9ecce57c96`.
+Watch the keypad after handoff. An initial entry blink is followed by the
+CIRQ setup marker (on). Repeated GPT1 interrupts should produce a further
+off, on, off sequence. Report the sequence and final keypad state.
+The screen is not a diagnostic for this image. See
+[core bring-up](../docs/CORE_BRINGUP.md) for expectations and hardware evidence.
+
+The Phase 4 LCD tests and exact historical artifacts are recorded in the
+[hardware log](../docs/HARDWARE_BRINGUP_LOG.md). Optional LCD settings are
+documented in [core bring-up](../docs/CORE_BRINGUP.md).

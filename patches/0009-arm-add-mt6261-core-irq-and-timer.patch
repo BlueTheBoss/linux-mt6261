@@ -1,0 +1,276 @@
+--- a/arch/arm/Kconfig
++++ b/arch/arm/Kconfig
+@@ -571,11 +571,23 @@
+ 	select ATAGS
+ 	help
+ 	  Build an uncached raw Image for the MT6261 bring-up stage.
+-	  The platform stops before enabling interrupts.
++	  The platform supports GPT-based timing for core RAM bring-up.
++
++config MT6261_IRQ_GATE
++	bool "Stop at MT6261 platform IRQ initialization"
++	depends on ARCH_MT6261
++	help
++	  Park with interrupts masked at the platform IRQ callback.
++
++config MT6261_EARLY_LCD
++	bool "Experimental MT6261 early LCD"
++	depends on MT6261_IRQ_GATE
++	help
++	  Enable the experimental LCD path in the diagnostic IRQ gate.
+ 
+ config MT6261_LCD_TEST_SOLID
+ 	bool "MT6261 early LCD black-fill diagnostic"
+-	depends on ARCH_MT6261
++	depends on MT6261_EARLY_LCD
+ 	default n
+ 	help
+ 	  Initialize the LCD at the existing IRQ gate and fill it with black.
+--- a/arch/arm/mach-mt6261/Makefile
++++ b/arch/arm/mach-mt6261/Makefile
+@@ -1 +1,5 @@
+-obj-y := board.o lcd_console.o
++obj-y := board.o
++obj-$(CONFIG_MT6261_EARLY_LCD) += lcd_console.o
++ifeq ($(CONFIG_MT6261_IRQ_GATE),)
++obj-y += core.o
++endif
+--- a/arch/arm/include/asm/mt6261-boot.h
++++ b/arch/arm/include/asm/mt6261-boot.h
+@@ -25,4 +25,7 @@
+ #define MT6261_STAGE_START	4
+ #define MT6261_STAGE_IRQ_GATE	5
+ 
++#define MT6261_STAGE_IRQ_READY	6
++#define MT6261_STAGE_TICK	7
++
+ #endif
+--- a/arch/arm/mach-mt6261/board.c
++++ b/arch/arm/mach-mt6261/board.c
+@@ -6,7 +6,14 @@
+ 
+ #define MACH_TYPE_MT6261 MT6261_MACH_ID
+ 
++#ifdef CONFIG_MT6261_EARLY_LCD
+ extern void __init mt6261_lcd_console_init(void);
++#endif
++
++struct pt_regs;
++void mt6261_handle_irq(struct pt_regs *regs);
++void __init mt6261_init_cirq(void);
++void __init mt6261_init_time(void);
+ 
+ static void __init mt6261_reserve(void)
+ {
+@@ -14,10 +21,15 @@
+ 	memblock_reserve(0, MT6261_IMAGE_BASE);
+ }
+ 
++#ifdef CONFIG_MT6261_IRQ_GATE
+ static void __init mt6261_irq_gate(void)
+ {
+ 	/* Polled printk boot console; IRQs remain masked and the gate remains. */
++#ifdef CONFIG_MT6261_EARLY_LCD
+ 	mt6261_lcd_console_init();
++#else
++	*(volatile unsigned short *)0xa0700c80 = 3;
++#endif
+ 	/*
+ 	 * Preserve the last milestone and stop before generic code can enable
+ 	 * IRQs. No CIRQ/GPT driver or unverified access is needed to get here.
+@@ -28,8 +40,17 @@
+ 		cpu_relax();
+ }
+ 
++#endif
++
+ MACHINE_START(MT6261, "MediaTek MT6261 (Lava A3, RAM bring-up)")
+ 	.atag_offset	= MT6261_ATAGS,
+ 	.reserve	= mt6261_reserve,
++#ifdef CONFIG_MT6261_IRQ_GATE
+ 	.init_irq	= mt6261_irq_gate,
++#else
++	.nr_irqs	= 64,
++	.init_irq	= mt6261_init_cirq,
++	.handle_irq	= mt6261_handle_irq,
++	.init_time	= mt6261_init_time,
++#endif
+ MACHINE_END
+--- /dev/null
++++ b/arch/arm/mach-mt6261/core.c
+@@ -0,0 +1,164 @@
++// SPDX-License-Identifier: GPL-2.0-only
++#include <linux/clocksource.h>
++#include <linux/init.h>
++#include <linux/interrupt.h>
++#include <linux/irq.h>
++#include <linux/kernel.h>
++#include <asm/exception.h>
++#include <asm/mach/irq.h>
++#include <asm/mach/time.h>
++#include <asm/mt6261-boot.h>
++
++/* re-mt6261 firmware/hal/mt6261.h and firmware/hal/irq.c */
++#define REG32(addr) (*(volatile u32 *)(addr))
++#define CIRQ 0xa0060000
++#define MASK_SET(bank) REG32(CIRQ + 0x20 + (bank) * 4)
++#define MASK_CLR0 REG32(CIRQ + 0x40)
++#define SENS_SET0 REG32(CIRQ + 0x80)
++#define FSEL0 REG32(CIRQ + 0x180)
++#define STA2 REG32(CIRQ + 0x1a0)
++#define EOI2 REG32(CIRQ + 0x1a8)
++#define NOIRQ BIT(8)
++#define SOURCE_MASK 0x3f
++#define GPT_IRQ 0x17
++#define GPT 0xa00c0000
++#define GPT1_CON REG32(GPT)
++#define GPT1_DAT REG32(GPT + 4)
++#define GPT_STA REG32(GPT + 0x10)
++#define GPT1_PS REG32(GPT + 0x14)
++#define GPT4_CON REG32(GPT + 0x28)
++#define GPT4_DAT REG32(GPT + 0x2c)
++#define GPT_CLK_ENABLE REG32(0xa0010328)
++#define GPT1_TO BIT(0)
++#define GPT1_REPEAT_ENABLE (BIT(14) | BIT(15))
++/* Legacy GPT1 match 80 gives approximately 5 ms. Verify on the target. */
++#define GPT1_NOMINAL_RATE 16000
++#define GPT4_NOMINAL_RATE 26041000
++
++static void mark(unsigned int stage, u16 led)
++{
++	*(volatile u32 *)(MT6261_TRACE + MT6261_TRACE_STAGE_OFF) = stage;
++	*(volatile u16 *)0xa0700c80 = led;
++}
++
++static void gpt_mask(struct irq_data *data)
++{
++	MASK_SET(0) = BIT(GPT_IRQ);
++}
++
++static void gpt_unmask(struct irq_data *data)
++{
++	MASK_CLR0 = BIT(GPT_IRQ);
++}
++
++static void gpt_eoi(struct irq_data *data)
++{
++	EOI2 = GPT_IRQ;
++}
++
++static struct irq_chip mt6261_cirq_chip = {
++	.name = "MT6261-CIRQ",
++	.irq_mask = gpt_mask,
++	.irq_unmask = gpt_unmask,
++	.irq_eoi = gpt_eoi,
++};
++
++void __exception_irq_entry mt6261_handle_irq(struct pt_regs *regs)
++{
++	unsigned int limit;
++	for (limit = 0; limit < 64; limit++) {
++		u32 raw = STA2;
++		u32 source = raw & SOURCE_MASK;
++
++		if (raw & NOIRQ)
++			break;
++		if (source == GPT_IRQ) {
++			handle_IRQ(GPT_IRQ, regs);
++		} else {
++			MASK_SET(source >> 5) = BIT(source & 31);
++			EOI2 = source;
++		}
++	}
++}
++
++void __init mt6261_init_cirq(void)
++{
++	unsigned int limit;
++
++	MASK_SET(0) = ~0U;
++	MASK_SET(1) = ~0U;
++	for (limit = 0; limit < 64; limit++) {
++		u32 raw = STA2;
++
++		if (raw & NOIRQ)
++			break;
++		EOI2 = raw & SOURCE_MASK;
++	}
++
++	if (!irq_to_desc(GPT_IRQ) && irq_alloc_desc_at(GPT_IRQ, 0) < 0)
++		panic("MT6261: cannot allocate GPT IRQ");
++	FSEL0 &= ~BIT(GPT_IRQ);
++	SENS_SET0 = BIT(GPT_IRQ);
++	irq_set_chip_and_handler(GPT_IRQ, &mt6261_cirq_chip, handle_fasteoi_irq);
++	set_irq_flags(GPT_IRQ, IRQF_VALID);
++	mark(MT6261_STAGE_IRQ_READY, 3);
++}
++
++static cycle_t gpt4_read(struct clocksource *cs)
++{
++	return GPT4_DAT;
++}
++
++static struct clocksource mt6261_clocksource = {
++	.name = "mt6261-gpt4",
++	.rating = 200,
++	.read = gpt4_read,
++	.mask = CLOCKSOURCE_MASK(32),
++	.flags = CLOCK_SOURCE_IS_CONTINUOUS,
++};
++
++static irqreturn_t gpt_interrupt(int irq, void *unused)
++{
++	static unsigned int observed_ticks;
++
++	if (!(GPT_STA & GPT1_TO))
++		return IRQ_NONE;
++
++	timer_tick();
++	if (observed_ticks > HZ)
++		return IRQ_HANDLED;
++	switch (observed_ticks) {
++	case HZ / 4:
++		mark(MT6261_STAGE_TICK, 0);
++		break;
++	case HZ / 2:
++		mark(MT6261_STAGE_TICK, 3);
++		break;
++	case HZ:
++		mark(MT6261_STAGE_TICK, 0);
++		break;
++	}
++	observed_ticks++;
++	return IRQ_HANDLED;
++}
++
++static struct irqaction gpt_action = {
++	.name = "mt6261-gpt1",
++	.flags = IRQF_TIMER,
++	.handler = gpt_interrupt,
++};
++
++void __init mt6261_init_time(void)
++{
++	GPT_CLK_ENABLE = BIT(2);
++	GPT1_CON = 0;
++	GPT1_PS &= ~15U;
++	GPT4_CON = 1;
++	if (clocksource_register_hz(&mt6261_clocksource, GPT4_NOMINAL_RATE))
++		panic("MT6261: GPT4 clocksource registration failed");
++	GPT1_DAT = GPT1_NOMINAL_RATE / HZ;
++	(void)GPT_STA;
++	if (setup_irq(GPT_IRQ, &gpt_action))
++		panic("MT6261: GPT1 IRQ setup failed");
++	GPT1_CON = GPT1_REPEAT_ENABLE;
++}
+--- a/lib/Makefile
++++ b/lib/Makefile
+@@ -168,7 +168,7 @@
+ 
+ obj-$(CONFIG_FONT_SUPPORT) += fonts/
+ # Small bitmap font used by the MT6261 early printk console without fbcon.
+-obj-y += fonts/font_6x10.o
++obj-$(CONFIG_MT6261_EARLY_LCD) += fonts/font_6x10.o
+ 
+ hostprogs-y	:= gen_crc32table
+ clean-files	:= crc32table.h

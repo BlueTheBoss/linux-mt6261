@@ -90,10 +90,19 @@ def main():
             re.search(r"\.stubs\s+PROGBITS\s+00001000", report),
             "unexpected vectors or stubs VMA")
     for name in ("start_kernel", "__mmap_switched", "__arm7ejs_proc_info",
-                 "__mach_desc_MT6261", "mt6261_irq_gate",
+                 "__mach_desc_MT6261",
                  "mt6261_kernel_entry_led_checkpoint",
                  "mt6261_start_kernel_led_checkpoint"):
         require(name in sym, f"missing kernel symbol: {name}")
+    if "CONFIG_MT6261_IRQ_GATE=y" in config:
+        require("mt6261_irq_gate" in sym, "missing diagnostic IRQ gate")
+    elif "mt6261_init_cirq" in sym:
+        for name in ("mt6261_handle_irq", "mt6261_init_time", "gpt_interrupt"):
+            require(name in sym, f"missing core bring-up symbol: {name}")
+        require(not {"mt6261_lcd_console_init", "font_6x10"} & sym.keys(),
+                "LCD code or font linked into core image")
+    else:
+        require("mt6261_irq_gate" in sym, "missing platform IRQ implementation")
     require(not any(name.startswith(("at91", "__mach_desc_AT91")) for name in sym),
             "AT91 symbol present")
     require(stage_sym["_start"] == STAGE_BASE and stage_sym["__stage_status"] == STAGE_STATUS

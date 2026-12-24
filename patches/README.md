@@ -28,3 +28,7 @@ It uses a 6x10 kernel bitmap font for the later native boot console and
 registers through Linux printk with buffered-message replay. It leaves the
 intentional IRQ gate in place and does not enable fbcon, VT, DMA, or a full
 framebuffer. See [LCD early console](../docs/LCD_EARLY_CONSOLE.md).
+
+Patch 0009 makes the LCD and IRQ stop optional. The core configuration
+uses Linux IRQ dispatch, GPT1 periodic ticks and a GPT4 clocksource.
+See [core bring-up](../docs/CORE_BRINGUP.md).
