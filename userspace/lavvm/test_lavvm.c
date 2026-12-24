@@ -13,10 +13,13 @@
 int main(void)
 {
 	char path[] = "/tmp/lavvm-test-XXXXXX";
+	char ro_path[] = "/tmp/lavvm-ro-test-XXXXXX";
 	unsigned char initial[1024], got[200], expected[200], patch[100];
 	struct lavvm_stats stats;
 	struct lavvm *vm;
+	struct lavvm *ro_vm;
 	int fd = mkstemp(path);
+	int ro_fd;
 	size_t i;
 	assert(fd >= 0);
 	assert(unlink(path) == 0);
@@ -56,6 +59,21 @@ int main(void)
 	assert(lavvm_read(vm, 0, NULL, 1) == -1 && errno == EINVAL);
 	lavvm_destroy(vm);
 	assert(close(fd) == 0);
+	fd = mkstemp(ro_path);
+	assert(fd >= 0);
+	assert(write(fd, initial, 64) == 64);
+	assert(close(fd) == 0);
+	ro_fd = open(ro_path, O_RDONLY);
+	assert(ro_fd >= 0);
+	ro_vm = lavvm_create(ro_fd, 64, 64, 1);
+	assert(ro_vm);
+	assert(lavvm_write(ro_vm, 0, "retry", 5) == 0);
+	errno = 0;
+	assert(lavvm_sync(ro_vm) == -1 && errno == EBADF);
+	assert(lavvm_get_stats(ro_vm, &stats) == 0 && stats.dirty_blocks == 1);
+	lavvm_destroy(ro_vm);
+	assert(close(ro_fd) == 0);
+	assert(unlink(ro_path) == 0);
 	puts("LavVM host tests passed: bounded cache, partial blocks, eviction, sync, bounds");
 	return 0;
 }

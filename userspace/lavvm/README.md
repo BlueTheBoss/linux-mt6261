@@ -30,5 +30,6 @@ Run the host checks from the repository root:
 make -C userspace/lavvm check
 ```
 
-The test uses a temporary ordinary file and covers bounded residency, partial
-block reads and writes, dirty eviction, explicit sync and bounds checking.
+The test uses temporary ordinary files and covers bounded residency, partial
+block reads and writes, clean-first eviction, explicit sync, bounds checking
+and retention of dirty data after a read-only-backing writeback failure.
