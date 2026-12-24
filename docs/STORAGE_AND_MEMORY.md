@@ -20,6 +20,8 @@ write amplification and power loss behavior before choosing. Use only
 filesystem features understood by Linux 3.18.140 when preparing images.
 An optional FAT exchange volume can serve host interoperability. Retain
 Linux permissions and symlink semantics on the system filesystem.
+The source-based controller findings and unresolved Linux requirements are
+recorded in [the MSDC0 audit](MSDC_AUDIT.md).
 
 Once basic kernel bring-up works, prioritize a Linux MSDC0 driver. Begin
 with bounded PIO reads and compare sectors against a known image. Then
@@ -73,26 +75,17 @@ that exceeds the planned reserve. Disk capacity and app quotas do not
 provide memory isolation. Use the [reference memory report](MEMORY_FEASIBILITY.md)
 as a measurement method, with MT6261 values filled in after bring-up.
 
-## LavVM design to investigate
+## LavVM prototype
 
-LavVM would be an opt-in userspace library for datasets that exceed the RAM
-budget. A logical allocation is a handle and length. Callers read or write
-ranges by offset through explicit APIs such as `read(handle, offset, buf,
-len)`, `write(handle, offset, buf, len)` and `sync(handle)`. Ordinary
-pointers refer to caller-owned RAM buffers. Choose a backing file and a
-storage quota per dataset, check range arithmetic, and support operation
-within a configured RAM cap even for datasets larger than physical RAM.
-
-Use a fixed block pool and bounded metadata. Read missing blocks on demand
-through the API, evict clean blocks first and write back dirty blocks before
-reusing them. Compare a simple clock or LRU eviction policy using measured
-workloads. Limit dirty bytes and concurrent I/O. If the cache fills and
-writeback stalls or fails, throttle the caller or return an error while
-preserving dirty data for retry. Distinguish successful writes to a RAM
-buffer from a durable `sync`. Define separate policies for disposable
-buffers and durable datasets. For the latter, evaluate generation records
-and explicit sync boundaries. Account for duplicate caching by the
-filesystem and library, plus temporary buffers during block transfers.
+`userspace/lavvm/` now contains a host-buildable reference implementation.
+Its API uses explicit offsets, a fixed block cache, LRU eviction, dirty-block
+writeback and explicit `lavvm_sync()`. The caller owns and sizes a regular
+backing file. The prototype is single-threaded, has no crash transaction or
+checksum format, and is not integrated into device init or the SD filesystem.
+Host tests cover bounds, partial blocks, eviction and sync. This is a host
+implementation milestone, not hardware or NOMMU validation. Future work must
+measure workload latency and account for duplicate filesystem caching and
+temporary buffers before device integration.
 
 ## Application hibernation
 

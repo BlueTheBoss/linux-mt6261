@@ -61,7 +61,7 @@ and commands will be added after implementation and host audit.
 | USB-005 | 5.4 | Repeated sequence/checksum transport and reconnect validation | USB-004 source boundary diagnosis | `TODO` | No |
 | USER-001 | 5.5 | Minimal BusyBox/bFLT shell and initial console | NOMMU toolchain audit | `TODO` | No |
 | XFER-001 | 5.6 | Binary transfer with sequence, length and checksum validation | Reliable or error-detecting USB serial | `TODO` | No |
-| SD-001 | 6 | Read-only SD/SDHC discovery and block reads | MSDC audit and driver build | `TODO` | No |
+| SD-001 | 6 | Read-only SD/SDHC discovery and block reads | MSDC audit complete; Linux driver and disposable-card fixture pending | `TODO` | No |
 | LCD-001 | 7 | Isolated panel ID and colour-pattern validation | LCD evidence review | `TODO` | No |
 | INPUT-001 | 7 | Key press/release and debounce validation | Keypad driver build | `TODO` | No |
 | MEM-001 | 8 | Runtime memory profile after shell/storage services | Userspace and diagnostics | `TODO` | No |

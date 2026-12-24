@@ -1,0 +1,45 @@
+# MT6261 MSDC0 source audit
+
+Status: source audit complete; Linux driver and physical validation remain
+pending. Legacy evidence is tied to `references/re-mt6261` commit
+`630d5e3652751ba615e855f7d25c2177e86890c7` and Lava A3 variant A.
+
+## Evidence ledger
+
+| Area | Finding | Evidence and limit |
+|---|---|---|
+| Register map | MSDC0 base `0xA0130000`; registers at offsets 0x00–0x44 and 0x80 are declared 32-bit. | Legacy `firmware/hal/sd.c:11–30`; inherited reverse-engineered comments. Linux accessors must preserve those widths. |
+| Clock and power | Legacy enables MSDC clock gate bit 3, sets `CLK_CONDD` bit 0 and VMC LDO bit 0. | `sd.c:501–504`. This sequence is code evidence; no standalone Linux cold-start validation exists. |
+| Pins | GPIO31 MCCK, GPIO32 MCCM0, GPIO33–36 MCDA0–3. | `sd.c:505–512`. Pin configuration includes a 5 ms delay. Start in one-bit mode; exact four-bit operation needs validation. |
+| Reset and PIO setup | Enables controller, pulses reset, clears FIFO; sets IOCON `0x01280000`, PAD_CTL `0x00022222`, block length 512, and clears DMA/interrupt enable fields. | `sd.c:514–527`; inherited register values, not a Linux initialization recipe proven on cold hardware. |
+| Card power-up | Requests a slow clock, pulses a 74-clock sequence, then issues CMD0, CMD8, CMD55/ACMD41, CMD2, CMD3 and CMD7; CMD16 is skipped for SDHC. | `sd.c:529–575`. Legacy README reports PIO mount/sector reads, but does not provide a trace for every card/board variant. |
+| Command layout | Command field uses opcode bits 5:0 and response encoding beginning at bit 7; single-block data and write bits are set separately. | `sd.c:67–114`. Linux MMC command flags require an explicit mapping. |
+| PIO read | CMD17 uses sector addressing for SDHC and byte addressing for SDSC; code moves 128 32-bit FIFO words per 512-byte block and handles unaligned destinations. | `sd.c:166–180` onward. Legacy README and `docs/HW_PROBES.md:P6` report reads; no Linux driver validation yet. |
+| Timeouts | GPT4 bounds command/data waits; command pre-wait allows 250 ms and response wait 100 ms. | `sd.c:46–52,67–114`; timing uses the legacy GPT4 rate estimate. Reconcile with the Linux timer driver. |
+| Completion/error state | Legacy polls controller and data status and includes reset/FIFO cleanup after DMA failures. It records `SDC_STA` bit 15 as permanently set at idle and treats bit 0 as busy. | `sd.c:130–164`; `docs/HW_PROBES.md:P11`. Do not copy the historical `&0x8001` busy check. |
+| Interrupt | CIRQ source number 0x1a is named MSDC. | `firmware/hal/mt6261.h:379`. Legacy PIO polls; Linux CIRQ currently services GPT and USB only. No MSDC IRQ delivery evidence is claimed. |
+| Card detect | `MSDC_PS` is declared, but reviewed SD code does not establish a card-detect bit or removal behavior. | `sd.c:16`; no safe `get_cd` mapping can be inferred. |
+| DMA | Legacy reports aligned DMA reads through channel 2, and channel 1 timed out in a probe. | `sd.c:117–120`, README and probe notes. DMA is out of scope for first Linux support; cache coherency is unresolved. |
+| Linux reuse | Linux 3.18.140 contains no MT6261/MSDC host driver in `drivers/mmc/host`. | Prepared upstream source inventory. MMC core and block layers can be reused with a board-specific PIO host. |
+
+## Linux integration plan
+
+Implement an optional MT6261 MMC host driver that registers with the Linux
+3.18 MMC core. Keep the known-working USB serial configuration separate from
+an SD test configuration. Start with one-bit, 512-byte PIO reads and bounded
+polling. Let MMC core perform card identification and block requests; do not
+reuse the BareOS FAT parser or write path. Initially reject writes at the
+host capability level and test only disposable read-only media.
+
+Before hardware validation, establish correct command/response flag
+conversion, R2 register ordering, status clear semantics, timeout sources,
+FIFO completion/error handling, clock divider meaning, card presence and
+reset/retry behavior. Do not advertise multi-block support unless implemented.
+No Linux SD driver is implemented or hardware-tested by this audit. Prepare a
+disposable image-card fixture before requesting use of the owner's card; never
+format or repartition that card during bring-up.
+
+The legacy command wait allows for delayed card programming, and its
+`SDC_STA` bit-15 value is not a busy indication. An older IOCON brute-force
+search was removed because it could stall firmware for seconds. Linux probe
+and recovery paths must stay bounded.

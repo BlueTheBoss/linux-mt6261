@@ -1,0 +1,31 @@
+# LavVM reference library
+
+LavVM is an opt-in, single-threaded userspace library for explicit file-backed
+buffers on NOMMU systems. It uses caller-supplied offsets and ordinary RAM
+buffers; it does not emulate pointers, paging or Linux swap.
+
+The caller opens and sizes a regular backing file. `lavvm_create()` accepts a
+logical size and a fixed block cache. The library allocates exactly
+`block_size * cache_blocks` bytes for cached data plus bounded metadata. Reads
+load blocks on demand. Writes dirty cached blocks. A least-recently-used slot
+is written back before eviction. `lavvm_sync()` writes dirty blocks and calls
+`fsync()`. On failure, the dirty flag remains set for a retry. `destroy()` does
+not write implicitly, so callers must check `sync()` before treating changes
+as durable.
+
+The descriptor is borrowed and must remain open. The current implementation is
+single-threaded, uses regular files, has a fixed logical size, and has no
+crash-consistent transaction or checksum format. A failed multi-block write
+may have changed earlier blocks in cache; callers should treat the operation
+as partially applied. File-system cache memory is additional to the LavVM
+cache. This prototype is host-validated only and is not yet integrated into
+the device userspace or SD-backed root.
+
+Run the host checks from the repository root:
+
+```sh
+make -C userspace/lavvm check
+```
+
+The test uses a temporary ordinary file and covers bounded residency, partial
+block reads and writes, dirty eviction, explicit sync and bounds checking.

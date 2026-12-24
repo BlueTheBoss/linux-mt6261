@@ -4,13 +4,14 @@ Updated: 2026-12-24
 
 ## Current state
 
-- **Current phase:** 5.4, USB serial reliability; following task: Phase 5.5
-  NOMMU BusyBox userspace.
-- **Current task:** distinguish duplicate USB IN payloads from userspace and
-  UDC behavior with a single known 112-byte `txprobe` write.
-- **State:** `HOST_VALIDATED`; device test is `HARDWARE_PENDING`.
-- **Latest related commits:** `9c4c066` host payload tracing,
-  `de8941f` first trace evidence, `b0d2aa9` second trace evidence.
+- **Current phase:** 6, SD/MMC infrastructure after host-only LavVM work.
+- **Current task:** source audit for a bounded PIO MMC host, with read-only
+  operation as the first target.
+- **State:** audit `HOST_VALIDATED`; no Linux MSDC driver or device test yet.
+- **Serial reliability side task:** `txprobe` is built but remains
+  `HARDWARE_PENDING`; implementation continues independently.
+- **Latest related commits:** `34abe1e` deterministic serial write probe,
+  `9bfd07c` ledger and hardware queue.
 - **Preserved hardware baseline:** Linux 3.18.140 ARMv5TEJ/NOMMU, verified
   RAM boot, first userspace, USB EP0 enumeration, EP1 bulk transport, and
   generic gadget serial remain separate from the pending diagnostic image.
@@ -25,14 +26,14 @@ Updated: 2026-12-24
 | 5.4-a | Host USB IN/OUT payload tracing | `HOST_VALIDATED` | `tools/mt6261/usb_serial_terminal.c` `--trace` logs completed transfers; host GCC build passes `-Wall -Wextra -Werror`. Commit `9c4c066`. |
 | 5.4-b | Locate duplicate payload | `IN_PROGRESS` | Separate duplicate IN completions observed. Static `help` is clean; `/proc/version` chunks duplicate. Added `txprobe` diagnostic that performs one 112-byte write with distinguishable 64-byte A and 48-byte B sections. |
 | 5.4-c | Test `txprobe` on device and identify layer | `HARDWARE_PENDING` | Boot `mt6261_usb_serial_defconfig` image and capture `--trace`; see pending test `USB-004`. |
-| 5.5-a | Audit NOMMU userspace toolchain and bFLT path | `TODO` | Find a supported ARM NOMMU libc/BusyBox route; preserve current assembly init as recovery. |
+| 5.5-a | Audit NOMMU userspace toolchain and bFLT path | `BLOCKED` | Only bare-metal `arm-none-eabi-*` tools are installed; no Linux target compiler, elf2flt or NOMMU libc is available. DNS prevents fetching Buildroot/source archives in this host environment. Preserve the current assembly init; revisit when a source mirror or compatible toolchain is available. |
 | 5.5-b | Build minimal BusyBox bFLT shell and resolve initial console | `TODO` | Depends on toolchain audit. Do not replace diagnostic init until host and hardware evidence exists. |
 | 5.6-a | Binary-safe host/device file transfer | `TODO` | Design bounded framing with sequence, length and checksum; transport duplicate issue must be detected even if not fixed. |
-| 6-a | MSDC/MMC SD driver and read-only card validation | `TODO` | Audit only documented legacy register and timing evidence first. No format or repartition. |
+| 6-a | MSDC/MMC SD driver and read-only card validation | `IN_PROGRESS` | Source audit in `docs/MSDC_AUDIT.md` is host validated. Next implement an optional one-bit PIO MMC host, then prepare an image-card test. No card writes or formatting. |
 | 6-b | SD rootfs and controlled write configuration | `TODO` | Depends on read-only card and block integrity evidence. |
 | 7-a | LCD/framebuffer, keypad and supporting drivers | `TODO` | Isolated configs; prior LCD work preserved; no combined experimental boot image. |
 | 8-a | Memory profiling/reduced config | `TODO` | Current measured baseline is recorded below. |
-| 8-b | LavVM file-backed buffer library | `TODO` | Host implementation and file-backed tests can proceed independently of SD hardware. |
+| 8-b | LavVM file-backed buffer library | `HOST_VALIDATED` | `userspace/lavvm/` implements explicit offset reads/writes, fixed LRU block cache, dirty writeback and explicit sync. `make -C userspace/lavvm check` passes; ASan/UBSan pass with leak detection disabled because LeakSanitizer is unsupported in this environment. No device integration or hardware claim. |
 | 8-c | Cache/XIP/boot-time investigations | `TODO` | Require documented evidence; cache-disabled configuration remains the baseline. |
 | 9-a | Flash layout, persistent image and recovery tooling | `TODO` | Host read-only/dry-run work only; no persistent write without separate explicit authorization. |
 | 9-b | Cold persistent boot and rollback | `HARDWARE_PENDING` | Requires verified image, recovery path and later explicit owner authorization for any write. |
@@ -68,10 +69,10 @@ Updated: 2026-12-24
   unresolved.
 - No shell history; arrow keys are passed as literal escape bytes.
 
-## Next task after the pending serial test
+## Current actionable work
 
-Audit available compiler/binutils, libc and elf2flt options for the minimal
-NOMMU BusyBox shell. Record exact versions and build feasibility. Keep the
-diagnostic bFLT init selectable as a known-good recovery image. Continue with
-host-only work while hardware is unavailable, then audit MSDC evidence and
-prepare read-only SD tests.
+Continue with the optional Linux MSDC PIO host driver and a separate read-only
+configuration. Keep USB-004 pending. BusyBox is blocked by the missing NOMMU
+toolchain dependency; do not claim a shell build. After the MMC work, continue
+with a checksummed binary-transfer protocol and the Phase 09 read-only
+flash-layout audit while leaving all writes disabled.

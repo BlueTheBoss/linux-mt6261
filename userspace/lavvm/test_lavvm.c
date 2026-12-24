@@ -1,0 +1,55 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+#define _POSIX_C_SOURCE 200809L
+#include "lavvm.h"
+
+#include <assert.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+
+int main(void)
+{
+	char path[] = "/tmp/lavvm-test-XXXXXX";
+	unsigned char initial[1024], got[200], expected[200], patch[100];
+	struct lavvm_stats stats;
+	struct lavvm *vm;
+	int fd = mkstemp(path);
+	size_t i;
+	assert(fd >= 0);
+	assert(unlink(path) == 0);
+	for (i = 0; i < sizeof(initial); i++)
+		initial[i] = (unsigned char)(i * 37u + 11u);
+	assert(write(fd, initial, sizeof(initial)) == (ssize_t)sizeof(initial));
+	vm = lavvm_create(fd, sizeof(initial), 64, 2);
+	assert(vm);
+
+	assert(lavvm_read(vm, 13, got, sizeof(got)) == 0);
+	assert(memcmp(got, initial + 13, sizeof(got)) == 0);
+	for (i = 0; i < sizeof(patch); i++)
+		patch[i] = (unsigned char)(0xE0u ^ i);
+	memcpy(expected, initial, sizeof(expected));
+	memcpy(expected + 55, patch, sizeof(patch));
+	assert(lavvm_write(vm, 55, patch, sizeof(patch)) == 0);
+	assert(lavvm_get_stats(vm, &stats) == 0);
+	assert(stats.cache_blocks == 2 && stats.resident_blocks == 2);
+	assert(stats.dirty_blocks > 0 && stats.evictions > 0);
+	assert(lavvm_read(vm, 55, got, sizeof(patch)) == 0);
+	assert(memcmp(got, patch, sizeof(patch)) == 0);
+	assert(lavvm_sync(vm) == 0);
+	assert(lseek(fd, 0, SEEK_SET) == 0);
+	assert(read(fd, got, sizeof(got)) == (ssize_t)sizeof(got));
+	assert(memcmp(got, expected, sizeof(got)) == 0);
+	assert(lseek(fd, 55, SEEK_SET) == 55);
+	assert(read(fd, got, sizeof(patch)) == (ssize_t)sizeof(patch));
+	assert(memcmp(got, patch, sizeof(patch)) == 0);
+	errno = 0;
+	assert(lavvm_read(vm, 1020, got, 8) == -1 && errno == EINVAL);
+	assert(lavvm_read(vm, 0, NULL, 1) == -1 && errno == EINVAL);
+	lavvm_destroy(vm);
+	assert(close(fd) == 0);
+	puts("LavVM host tests passed: bounded cache, partial blocks, eviction, sync, bounds");
+	return 0;
+}
