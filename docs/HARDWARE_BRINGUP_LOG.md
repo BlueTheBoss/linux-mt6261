@@ -1191,10 +1191,15 @@ memory: 56K`. `/proc/interrupts` reported GPT1 at 59,282 and USB at 269, with
 also pressed Up, which arrived as literal `^[[A` and was reported as an
 unknown command; shell history is not implemented.
 
-The pasted `uname` and `meminfo` output contains apparent duplicated text,
-and the `interrupts` transcript repeats the USB row. No raw byte capture is
-available yet, so these transcripts suggest a possible duplicate-data issue
-but do not distinguish host display/copy effects from actual USB bytes.
-Capture the terminal's stdout before attributing the duplication to the UDC.
-Long-duration interactive stability, reconnect recovery, and BusyBox remain
-unverified. No persistent flash operation occurred.
+The saved raw bridge stdout at
+`build/out/mt6261-usb-serial/hardware/linux-ram-20261224-142120/serial-transcript.txt`
+confirms that the first `uname` response contained one extra 64-byte prefix
+of the `/proc/version` payload before the complete version string. The second
+`uname` response was clean. The captured `interrupts` responses were clean and
+showed counters advancing: GPT1 80,678 to 81,640 and USB 316 to 389, with
+`Err: 0`. This establishes duplicated host-received bytes for one response,
+but does not yet locate the fault between `g_serial`, UDC queue/completion
+handling, and host transfer handling. The earlier repeated USB line in a
+pasted transcript was not reproduced in the raw capture. Long-duration
+interactive stability, reconnect recovery, and BusyBox remain unverified. No
+persistent flash operation occurred.
