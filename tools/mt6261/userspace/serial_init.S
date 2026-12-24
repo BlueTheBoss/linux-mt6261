@@ -58,6 +58,8 @@ command_loop:
 	beq	show_interrupts
 	cmp	r1, #'d'
 	beq	show_dmesg
+	cmp	r1, #'t'
+	beq	show_tx_probe
 	cmp	r1, #'u'
 	beq	check_u_command
 	b	unknown_command
@@ -76,6 +78,16 @@ show_help:
 	mov	r0, r8
 	adrl	r1, help_text
 	mov	r2, #help_end - help_text
+	mov	r7, #4
+	svc	#0
+	b	show_prompt
+
+@ Emit one known 112-byte write (64 A bytes, then 48 B bytes) to test
+@ whether the device/UDC duplicates bulk-IN payloads across packet boundaries.
+show_tx_probe:
+	mov	r0, r8
+	adrl	r1, tx_probe_text
+	mov	r2, #tx_probe_end - tx_probe_text
 	mov	r7, #4
 	svc	#0
 	b	show_prompt
@@ -190,8 +202,12 @@ greeting: .ascii "LavOS Linux serial ready. Type help.\r\n"
 greeting_end:
 prompt: .ascii "lavos> "
 prompt_end:
-help_text: .ascii "Commands: help uname meminfo interrupts uptime dmesg\r\n"
+help_text: .ascii "Commands: help uname meminfo interrupts uptime dmesg txprobe\r\n"
 help_end:
+tx_probe_text:
+	.ascii "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+	.ascii "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB"
+tx_probe_end:
 unknown_text: .ascii "Unknown command; type help.\r\n"
 unknown_end:
 unavailable_text: .ascii "Requested Linux interface unavailable.\r\n"
