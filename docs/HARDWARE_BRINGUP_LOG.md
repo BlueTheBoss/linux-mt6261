@@ -1184,11 +1184,17 @@ between reads and should be measured again after more services are enabled.
 `/proc/uptime` advanced from `406.99` to `413.92` seconds across successive
 requests, verifying timekeeping progress over that interval.
 
-The pasted terminal transcript contains duplicated text in the `/proc/version`
-response and a repeated `AnonPages` line in `/proc/meminfo`. The user also
-pressed Up, which arrived as the literal escape sequence `^[[A` and was
-reported as an unknown command; shell history is not implemented. The data
-duplication means transport integrity under sustained/concurrent TTY traffic
-still needs investigation. `/proc/interrupts`, `dmesg`, long-duration
-interactive stability, reconnect recovery, and BusyBox remain unverified. No
-persistent flash operation occurred.
+The user subsequently retrieved real kernel output through `dmesg`, including
+`g_serial ready`, the initial-console warning, and `Freeing unused kernel
+memory: 56K`. `/proc/interrupts` reported GPT1 at 59,282 and USB at 269, with
+`Err: 0`; this is a live snapshot, not a sustained interrupt test. The user
+also pressed Up, which arrived as literal `^[[A` and was reported as an
+unknown command; shell history is not implemented.
+
+The pasted `uname` and `meminfo` output contains apparent duplicated text,
+and the `interrupts` transcript repeats the USB row. No raw byte capture is
+available yet, so these transcripts suggest a possible duplicate-data issue
+but do not distinguish host display/copy effects from actual USB bytes.
+Capture the terminal's stdout before attributing the duplication to the UDC.
+Long-duration interactive stability, reconnect recovery, and BusyBox remain
+unverified. No persistent flash operation occurred.
