@@ -1,0 +1,87 @@
+# Phase 08 memory profile
+
+## Scope
+
+The measured physical PSRAM is approximately 4 MiB. The currently verified
+USB serial kernel remains the release candidate for RAM development. This
+document compares that configuration with a separate SLOB and smaller-log
+candidate; it does not change the stable configuration or claim a runtime
+memory improvement without a physical measurement.
+
+## Hardware baseline
+
+In the verified interactive serial session, Linux reported:
+
+| `/proc/meminfo` field | Observed |
+|---|---:|
+| MemTotal | 3,016 KiB |
+| MemFree | 1,876 KiB |
+| MemAvailable | 1,724 KiB |
+| Slab | 1,020 KiB |
+| SReclaimable | 228 KiB |
+| SUnreclaim | 792 KiB |
+| KernelStack | 104 KiB |
+
+These are a single hardware sample with USB gadget serial and the diagnostic
+bFLT init running. They are not a settled benchmark and cannot be directly
+compared with the SLOB candidate until that candidate is booted and the same
+files are queried.
+
+## Matched host build comparison
+
+Both images were built from the current tracked source and include the same
+2,512-byte bFLT `/init` (SHA-256
+`ff134aa2337234c5a12cf1729410f98893e61bb9450fa766c7f392ee30c10f1f`). Both
+passed the project ARM instruction/CP15 and image-layout audit. The
+candidate differs by selecting `CONFIG_SLOB=y` instead of `CONFIG_SLAB=y`
+and changing `CONFIG_LOG_BUF_SHIFT` from 14 to 13. No other resolved kernel
+configuration difference was observed apart from allocator-dependent
+symbols/config and the initramfs path.
+
+| Metric | Serial control | SLOB candidate | Difference |
+|---|---:|---:|---:|
+| Raw Image | 977,504 B | 969,184 B | -8,320 B (-0.85%) |
+| ELF text | 901,788 B | 890,184 B | -11,604 B |
+| ELF data | 72,836 B | 72,556 B | -280 B |
+| ELF BSS | 48,336 B | 40,048 B | -8,288 B (-17.1% of control BSS) |
+| Linked RAM span | 1,025,840 B | 1,009,232 B | -16,608 B |
+
+The allocator and log-buffer changes compile and pass static audits. Static
+Image and BSS reductions do not predict the runtime `MemFree`, fragmentation,
+allocation latency, or USB stability. SLOB must be measured on hardware
+before adoption. The 8 KiB log-buffer reduction also reduces retained printk
+history and should be evaluated against diagnostic usefulness.
+
+## Build artifacts
+
+- Control config: `configs/mt6261_usb_serial_defconfig`.
+- Control output: `build/out/mt6261-usb-control/`.
+- Control Image SHA-256:
+  `1a09908418eebb70e5d0324edf1662a6a052d9b4a06633798c125543f6bb77af`.
+- Candidate config: `configs/mt6261_usb_serial_small_defconfig`.
+- Candidate output: `build/out/mt6261-usb-small/`.
+- Candidate Image SHA-256:
+  `498ff93ee294aeb181ff0be52cecddba8e9642e39e51b0eb3e60f91f19d13f64`.
+- Both stage binaries are 556 bytes with SHA-256
+  `2efb47bbc62f2abb96b8b22c9c7908c0f77d4d947cd2cfafd5911c1394abe9f3`.
+
+Build inputs use Linux 3.18.140, `arm-none-eabi-gcc` 16.2.0, and the
+repository's pinned patches. Build logs contain pre-existing old-kernel and
+new-host-compiler warnings, including the RWX `vmlinux` segment warning.
+
+## Next measurement
+
+`MEM-002` in `docs/PENDING_HARDWARE_TESTS.md` boots the candidate by RAM and
+queries `meminfo`, `interrupts`, `uptime`, and repeated USB serial commands.
+Keep the control image available. If the candidate fails, return to the
+control configuration; do not infer a hardware regression from host build
+results alone.
+
+## Open work
+
+- Compare runtime free/available memory, Slab fields, KernelStack, boot time,
+  USB reliability, and `/proc/slabinfo` where enabled.
+- Profile USB request/TTY allocations under repeated and sustained traffic.
+- Identify why the verified baseline's reported Slab is 1,020 KiB before
+  making additional allocator or cache-sizing changes.
+- Keep external AHB cache disabled; see `docs/CACHE_FEASIBILITY.md`.
