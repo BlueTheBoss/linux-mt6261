@@ -2,8 +2,12 @@
 """Host tests for the bounded binary transfer frame codec."""
 
 import unittest
+import struct
+import zlib
 
-from lavos_xfer_protocol import ACK, DATA, Frame, SequenceGuard, decode, encode
+from lavos_xfer_protocol import (ACK, DATA, MAX_FRAME_SIZE, Frame,
+                                 FrameStreamDecoder, SequenceGuard, decode,
+                                 encode)
 
 
 class TransferProtocolTests(unittest.TestCase):
@@ -29,6 +33,14 @@ class TransferProtocolTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "nonzero"):
             encode(Frame(DATA, 0, 0, b"x"))
 
+    def test_decoder_rejects_zero_session(self):
+        wire = bytearray(encode(Frame(DATA, 1, 0, b"x")))
+        struct.pack_into(">I", wire, 8, 0)
+        struct.pack_into(">I", wire, len(wire) - 4,
+                         zlib.crc32(wire[:-4]) & 0xffffffff)
+        with self.assertRaisesRegex(ValueError, "session must be nonzero"):
+            decode(bytes(wire))
+
     def test_exact_duplicate_does_not_advance_twice(self):
         guard = SequenceGuard(9)
         data = Frame(DATA, 9, 0, b"\x00payload\xff")
@@ -44,6 +56,55 @@ class TransferProtocolTests(unittest.TestCase):
             guard.accept(Frame(DATA, 11, 0, b"other"))
         with self.assertRaisesRegex(ValueError, "unexpected"):
             guard.accept(Frame(DATA, 11, 2, b"gap"))
+
+    def test_sequence_space_exhaustion_does_not_wrap(self):
+        guard = SequenceGuard(12, 0xffffffff)
+        last = Frame(DATA, 12, 0xffffffff, b"last")
+        self.assertTrue(guard.accept(last))
+        self.assertFalse(guard.accept(last))
+        with self.assertRaisesRegex(ValueError, "unexpected"):
+            guard.accept(Frame(DATA, 12, 0, b"wrapped"))
+
+    def test_stream_decoder_handles_fragmentation_and_concatenation(self):
+        expected = [Frame(DATA, 13, 0, b"first\x00"),
+                    Frame(DATA, 13, 1, bytes(range(128)))]
+        stream = b"".join(encode(frame) for frame in expected)
+        decoder = FrameStreamDecoder()
+        actual = []
+        for byte in stream:
+            actual.extend(decoder.feed(bytes((byte,))))
+        self.assertEqual(actual, expected)
+        self.assertEqual(decoder.buffered_bytes, 0)
+
+    def test_stream_decoder_discards_noise_and_recovers_after_corruption(self):
+        good = encode(Frame(DATA, 14, 0, b"valid"))
+        corrupt = bytearray(encode(Frame(DATA, 14, 0, b"broken")))
+        corrupt[-1] ^= 0x80
+        decoder = FrameStreamDecoder()
+        self.assertEqual(decoder.feed(b"noise" + bytes(corrupt) + good),
+                         [Frame(DATA, 14, 0, b"valid")])
+        self.assertGreater(decoder.discarded_bytes, 0)
+        self.assertEqual(decoder.buffered_bytes, 0)
+
+    def test_stream_decoder_rejects_oversized_candidate_and_keeps_bounded(self):
+        oversized_header = bytearray(18)
+        oversized_header[:4] = b"LXF1"
+        struct.pack_into(">H", oversized_header, 16, 0xffff)
+        good = encode(Frame(DATA, 15, 0, b"after invalid header"))
+        decoder = FrameStreamDecoder()
+        self.assertEqual(decoder.feed(bytes(oversized_header) + good),
+                         [Frame(DATA, 15, 0, b"after invalid header")])
+        self.assertLessEqual(decoder.buffered_bytes, MAX_FRAME_SIZE)
+
+    def test_stream_decoder_retains_at_most_one_incomplete_maximum_frame(self):
+        expected = Frame(DATA, 16, 0, bytes(range(256)) * 4)
+        wire = encode(expected)
+        self.assertEqual(len(wire), MAX_FRAME_SIZE)
+        decoder = FrameStreamDecoder()
+        self.assertEqual(decoder.feed(wire[:-1]), [])
+        self.assertEqual(decoder.buffered_bytes, MAX_FRAME_SIZE - 1)
+        self.assertEqual(decoder.feed(wire[-1:]), [expected])
+        self.assertEqual(decoder.buffered_bytes, 0)
 
 
 if __name__ == "__main__":

@@ -27,6 +27,14 @@ accumulate exactly the declared length and must reject incomplete frames,
 oversized lengths, bad signatures, nonzero reserved bytes and CRC mismatch.
 The host codec is `tools/mt6261/lavos_xfer_protocol.py`; its tests cover binary
 round-trip, truncation, corruption, bounds and duplicate sequence handling.
+Session identifiers must be nonzero. Sequence numbers are unsigned 32-bit
+values and do not wrap within a session; after sequence `0xffffffff`, the
+sender must begin a new session rather than send sequence zero. The codec
+rejects sequence gaps and conflicting retransmissions.
+`FrameStreamDecoder` accepts arbitrary input chunking, emits concatenated
+frames, discards noise and corrupt candidates, and retains at most one
+maximum-sized incomplete frame. CRC and semantic validation still apply after
+resynchronization.
 
 ## Sequence and file transaction
 
@@ -58,3 +66,10 @@ Run the stdlib-only host tests from the repository root:
 ```sh
 python3 tools/mt6261/test_lavos_xfer_protocol.py -v
 ```
+
+The current eleven host tests pass. They include fragmented and concatenated
+stream input, noise/corruption recovery, oversized length rejection, a
+maximum-sized incomplete frame, a zero-session frame with a recomputed valid
+CRC and sequence-space exhaustion.
+This remains codec validation: there is no device receiver and no hardware
+transfer result.

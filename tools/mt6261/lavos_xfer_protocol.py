@@ -10,6 +10,7 @@ VERSION = 1
 MAX_PAYLOAD = 1024
 HEADER = struct.Struct(">4sBBBBIIH")
 TRAILER = struct.Struct(">I")
+MAX_FRAME_SIZE = HEADER.size + MAX_PAYLOAD + TRAILER.size
 
 DATA = 1
 ACK = 2
@@ -53,6 +54,8 @@ def decode(data: bytes) -> Frame:
         raise ValueError("bad frame signature or version")
     if kind not in FRAME_TYPES or reserved != 0 or flags != 0:
         raise ValueError("bad frame type or reserved field")
+    if session == 0:
+        raise ValueError("session must be nonzero")
     if length > MAX_PAYLOAD:
         raise ValueError("declared payload exceeds bound")
     expected_len = HEADER.size + length + TRAILER.size
@@ -81,6 +84,8 @@ class SequenceGuard:
         """Return True for new data, False for exact duplicate of last frame."""
         if frame.kind != DATA or frame.session != self.session:
             raise ValueError("unexpected frame type or session")
+        if not 0 <= frame.sequence <= 0xFFFFFFFF:
+            raise ValueError("sequence out of range")
         if frame.sequence == self.expected:
             self.last_payload = frame.payload
             self.expected += 1
@@ -88,3 +93,70 @@ class SequenceGuard:
         if frame.sequence == self.expected - 1 and self.last_payload == frame.payload:
             return False
         raise ValueError("unexpected or conflicting sequence")
+
+
+class FrameStreamDecoder:
+    """Incrementally decode framed bytes from an unstructured byte stream.
+
+    The retained input is bounded to one maximum-size frame. Invalid bytes and
+    invalid candidate frames are skipped one byte at a time, allowing a later
+    magic signature to recover framing without trusting USB packet boundaries.
+    """
+
+    def __init__(self):
+        self._buffer = bytearray()
+        self.discarded_bytes = 0
+
+    @property
+    def buffered_bytes(self):
+        return len(self._buffer)
+
+    def _drain(self, frames):
+        while self._buffer:
+            start = self._buffer.find(MAGIC)
+            if start < 0:
+                # Keep only a suffix that could begin a split magic signature.
+                keep = 0
+                for size in range(1, min(len(MAGIC) - 1, len(self._buffer)) + 1):
+                    if self._buffer[-size:] == MAGIC[:size]:
+                        keep = size
+                drop = len(self._buffer) - keep
+                if drop:
+                    del self._buffer[:drop]
+                    self.discarded_bytes += drop
+                return
+            if start:
+                del self._buffer[:start]
+                self.discarded_bytes += start
+            if len(self._buffer) < HEADER.size:
+                return
+            fields = HEADER.unpack_from(self._buffer)
+            length = fields[-1]
+            if length > MAX_PAYLOAD:
+                del self._buffer[0]
+                self.discarded_bytes += 1
+                continue
+            frame_size = HEADER.size + length + TRAILER.size
+            if len(self._buffer) < frame_size:
+                return
+            try:
+                frame = decode(bytes(self._buffer[:frame_size]))
+            except ValueError:
+                del self._buffer[0]
+                self.discarded_bytes += 1
+                continue
+            del self._buffer[:frame_size]
+            frames.append(frame)
+
+    def feed(self, data: bytes):
+        """Return all complete frames found in *data*, retaining partial input."""
+        frames = []
+        view = memoryview(data)
+        # Small chunks bound temporary decoder storage even if a caller passes
+        # a large read buffer containing many frames or arbitrary noise.
+        for offset in range(0, len(view), MAX_FRAME_SIZE):
+            self._buffer.extend(view[offset:offset + MAX_FRAME_SIZE])
+            self._drain(frames)
+            if len(self._buffer) > MAX_FRAME_SIZE:
+                raise AssertionError("stream decoder buffer bound exceeded")
+        return frames

@@ -126,9 +126,10 @@ image or that it can boot Linux. Its synthetic host tests run with:
 python3 tools/mt6261/test_gfh_audit.py -v
 ```
 
-The host-only binary transfer codec and sequence guard are in
-`lavos_xfer_protocol.py`. Its frame bound, CRC, session and sequence behavior
-are tested without USB hardware:
+The host-only binary transfer codec, bounded stream decoder and sequence guard
+are in `lavos_xfer_protocol.py`. Tests cover arbitrary chunk boundaries,
+concatenated frames, corruption recovery, frame bounds, CRC, sessions and
+sequence behavior without USB hardware:
 
 ```sh
 python3 tools/mt6261/test_lavos_xfer_protocol.py -v
