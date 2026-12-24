@@ -1153,3 +1153,14 @@ and serves live `/proc/version`, `/proc/meminfo`, `/proc/interrupts`,
 loop. These are host-side results only. On-device enumeration as `0525:a4a6`,
 dynamic tty creation, concurrent input/output, command responses, and actual
 memory headroom remain unverified. No persistent flash operation occurred.
+
+The first serial-image run, session
+`build/out/mt6261-usb-serial/hardware/linux-ram-20261224-142120/`, completed
+RAM staging and readback, then the host monitor detected Linux gadget
+`0525:a4a6`. The user's host log identifies Product `Gadget Serial v2.4` and
+Manufacturer `Linux 3.18.140 with mt6261-udc`. This is Linux-controlled
+enumeration, but not yet TTY or userspace-terminal evidence. The host is
+running Arch kernel `7.3.9-arch1-1`, for which `modprobe usbserial` reported
+that the module was absent. No `ttyUSB` availability is therefore claimed.
+A separate libusb terminal was built to test the same EP1 transport without a
+host serial kernel module; it has not yet been run on hardware.

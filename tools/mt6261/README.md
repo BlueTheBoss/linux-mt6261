@@ -75,3 +75,15 @@ The terminal exits on Ctrl-C. The device's bFLT `/init` mounts devtmpfs and
 procfs and provides `help`, `uname`, `meminfo`, `interrupts`, `uptime`, and
 `dmesg` commands. This serial image is experimental until the physical TTY,
 userspace greeting, repeated commands and reconnect behavior pass.
+
+If the host kernel has no `usbserial` module, use the libusb bridge instead.
+Compile it with the host's existing libusb development package:
+
+```fish
+cc -std=c11 -O2 -Wall -Wextra -Werror (pkg-config --cflags libusb-1.0) tools/mt6261/usb_serial_terminal.c (pkg-config --libs libusb-1.0) -pthread -o build/out/mt6261-usb-serial/host-tools/usb_serial_terminal
+```
+
+Then run `sudo ./build/out/mt6261-usb-serial/host-tools/usb_serial_terminal`.
+It configures `0525:a4a6`, claims the generic bulk interface, reads device
+output in a worker thread and sends interactive host input to bulk OUT. It
+uses no host TTY node or kernel module.

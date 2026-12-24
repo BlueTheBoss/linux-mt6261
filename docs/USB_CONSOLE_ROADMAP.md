@@ -66,9 +66,12 @@ MT6261-specific patch defaults `g_serial` to generic mode; other architectures
 retain upstream's CDC ACM default. Expected device identity is `0525:a4a6`.
 On a Linux host, bind the generic serial adapter with
 `modprobe usbserial vendor=0x0525 product=0xa4a6`, which creates a `ttyUSB*`
-device. This generic serial interface is test infrastructure, not the future
-LavOS product identity. CDC ACM can be reconsidered after EP2 is implemented
-and verified.
+device. The current host lacks that module, so
+`tools/mt6261/usb_serial_terminal.c` provides a small libusb terminal fallback
+that claims interface 0 and moves bytes over the same bulk endpoints without
+a host kernel module. This generic serial interface is test infrastructure,
+not the future LavOS product identity. CDC ACM can be reconsidered after EP2
+is implemented and verified.
 
 The dedicated `mt6261_usb_serial_defconfig` enables TTY, `USB_G_SERIAL`,
 devtmpfs, procfs and the existing MT6261 UDC, with Gadget Zero disabled. Its
