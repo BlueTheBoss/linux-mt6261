@@ -35,8 +35,8 @@ Updated: 2026-12-24
 | 8-a | Memory profiling/reduced config | `TODO` | Current measured baseline is recorded below. |
 | 8-b | LavVM file-backed buffer library | `HOST_VALIDATED` | `userspace/lavvm/` implements explicit offset reads/writes, fixed LRU block cache, dirty writeback and explicit sync. `make -C userspace/lavvm check` passes; ASan/UBSan pass with leak detection disabled because LeakSanitizer is unsupported in this environment. No device integration or hardware claim. |
 | 8-c | Cache/XIP/boot-time investigations | `TODO` | Require documented evidence; cache-disabled configuration remains the baseline. |
-| 9-a | Flash layout, persistent image and recovery tooling | `TODO` | Host read-only/dry-run work only; no persistent write without separate explicit authorization. |
-| 9-b | Cold persistent boot and rollback | `HARDWARE_PENDING` | Requires verified image, recovery path and later explicit owner authorization for any write. |
+| 9-a | Flash layout, persistent image and recovery tooling | `HOST_VALIDATED` | Source-based readiness assessment is in `docs/PERSISTENT_BOOT_READINESS.md`. Current raw Image lacks GFH/cold RAM setup. No installer or write backend exists. |
+| 9-b | Cold persistent boot and rollback | `BLOCKED` | No Linux boot stage, handset-specific verified backup, proven recovery test or separate persistent-write authorization. |
 
 ## Current build record
 
@@ -74,5 +74,6 @@ Updated: 2026-12-24
 Continue with the optional Linux MSDC PIO host driver and a separate read-only
 configuration. Keep USB-004 pending. BusyBox is blocked by the missing NOMMU
 toolchain dependency; do not claim a shell build. After the MMC work, continue
-with a checksummed binary-transfer protocol and the Phase 09 read-only
-flash-layout audit while leaving all writes disabled.
+with a checksummed binary-transfer protocol. The Phase 09 source readiness
+assessment is recorded in `docs/PERSISTENT_BOOT_READINESS.md`; no boot stage,
+installer or write operation is ready.
