@@ -119,11 +119,14 @@ From pinned legacy `firmware/hal/usb_serial.c` and `mt6261.h`:
    The ordinary minimal defconfig remains unchanged.
 1. Patch 0013 now adds an opt-in MT6261-specific PIO UDC using byte-wide USB
    register accesses, the fixed EP0/EP1 register layout and CIRQ source 25.
-   It uses Linux's gadget UDC API and currently exposes EP0 plus EP1 bulk
-   endpoint objects. The configured first gadget is Linux Gadget Zero
+   It uses Linux's gadget UDC API and exposes EP0 plus EP1 bulk endpoint
+   objects. Patch 0014 adds bounded PIO request handling for both directions
+   and changes the indexed EP1 MODE bit around FIFO access. The configured
+   first gadget is Linux Gadget Zero
    (`0525:a4a0`, test-only identity); it is distinct from BootROM
-   (`0e8d:0003`) and is not the LavOS production identity. Bulk request PIO,
-   EP2 notifications and CDC ACM are not implemented yet.
+   (`0e8d:0003`) and is not the LavOS production identity. EP1 transport is
+   still hardware-unverified; EP2 notifications and CDC ACM are not
+   implemented.
 2. The UDC lifecycle includes the legacy-documented USB gate, UPLL/PHY,
    bounded GPT4 settling wait, controller reset, interrupt enables and
    pull-up. It explicitly drops the pull-up before reset so the host gets a
@@ -135,10 +138,9 @@ From pinned legacy `firmware/hal/usb_serial.c` and `mt6261.h`:
    trace values at `0x3008` record UDC entry, PHY ready, controller ready,
    pull-up, bus reset, SETUP, response and configuration stages. The trace is
    in PSRAM and is not yet exposed to the host after handoff.
-4. The current build config binds Gadget Zero for initial standard EP0
-   enumeration. It does not establish a CDC ACM TTY or interactive shell.
-   Next tests are fresh Linux enumeration, EP0 setup/address/configuration,
-   then EP1 traffic and only later CDC ACM.
+4. Linux enumeration and EP0 descriptor/configuration exchange passed on
+   hardware. The next validation is payload-checked Gadget Zero source/sink;
+   it does not establish a CDC ACM TTY or interactive shell.
 5. Test separately: fresh Linux enumeration; EP0 setup/address/configuration;
    host-to-device EP1 OUT; device-to-host EP1 IN; EP2 ACM notification; repeated
    bus reset/re-enumeration; then TTY character transfer. Host enumeration
@@ -167,3 +169,6 @@ hardware. The host removed BootROM `0e8d:0003`, added `0525:a4a0`, read the
 Linux manufacturer and product strings, and reported active configuration 3.
 This verifies initial EP0 descriptor/configuration handling. Bulk endpoint
 traffic and CDC ACM remain unverified; Gadget Zero is a bring-up identity.
+Patch 0014 and the libusb test utility are prepared for EP1 validation with
+multi-packet, short-terminated payloads. This image passed the host build and
+ARM audit, but the EP1 build has not yet run on hardware.

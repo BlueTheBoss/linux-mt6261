@@ -15,6 +15,23 @@ sysfs device. The session keeps `usb-udev.log`, `usb-before.txt`,
 `usb-after.txt`, and `boot-timeline.txt`; missing `udevadm` or
 restricted `dmesg` access is recorded without requiring root.
 
-The attached `mt6261_udc.c` test path is not a serial console yet. EP1 bulk
-requests, CDC ACM notification endpoint support and a tty shell are future
-steps after EP0 has been verified on hardware.
+For Phase 5.2, boot the EP1 image with `--wait-for-gadget`; this exits as soon
+as sysfs sees `0525:a4a0` instead of waiting the full maximum timeout. Then
+run the compiled `usb_bulk_echo` against Gadget Zero source/sink configuration 3.
+The test must be run only after booting the EP1 image, not the EP0-only image.
+
+`usb_bulk_echo.c` uses host libusb-1.0 to select Gadget Zero source/sink
+configuration 3, discover its bulk endpoints, send zero-filled, short-terminated
+OUT payloads at several sizes three times, then read the gadget's 4096-byte
+zero source. Gadget Zero's default source/sink pattern checks that OUT bytes
+are zero; a bad OUT payload should stall that endpoint. Build it with:
+
+```sh
+cc -std=c11 -O2 -Wall -Wextra $(pkg-config --cflags libusb-1.0) \
+  tools/mt6261/usb_bulk_echo.c $(pkg-config --libs libusb-1.0) \
+  -o build/out/mt6261-usb-ep1/host-tools/usb_bulk_echo
+```
+
+`mt6261_udc.c` now has PIO request handling for the shared EP1 IN/OUT bank.
+This host test and the new kernel image must still pass on hardware. EP2
+notifications, CDC ACM and a tty shell remain future steps.

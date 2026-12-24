@@ -1,0 +1,195 @@
+diff --git a/drivers/usb/gadget/udc/mt6261_udc.c b/drivers/usb/gadget/udc/mt6261_udc.c
+index c27f36e..c4effaf 100644
+--- a/drivers/usb/gadget/udc/mt6261_udc.c
++++ b/drivers/usb/gadget/udc/mt6261_udc.c
+@@ -38,7 +38,7 @@
+ struct mt_udc;
+ struct mt_ep { struct usb_ep ep; struct mt_udc *u; struct list_head q;
+ 	unsigned int n; bool in, enabled; };
+-struct mt_req { struct usb_request r; unsigned int sent; };
++struct mt_req { struct usb_request r; unsigned int sent; bool in_flight, zlp, need_zlp, zlp_sent; };
+ struct mt_udc { struct usb_gadget g; struct mt_ep ep0, in1, out1;
+ 	struct usb_gadget_driver *driver; spinlock_t lock; u8 pending;
+ 	bool addr_pending, config_pending; };
+@@ -46,6 +46,33 @@ static struct mt_ep *E(struct usb_ep *e) { return container_of(e, struct mt_ep,
+ static struct mt_udc *U(struct usb_gadget *g) { return container_of(g, struct mt_udc, g); }
+ static struct mt_req *Q(struct usb_request *r) { return container_of(r, struct mt_req, r); }
+ 
++static void ep1_mode(struct mt_udc *u, bool in)
++{
++	W(0x0e, 1);
++	if (in) W(0x12, R(0x12) | BIT(5));
++	else W(0x12, R(0x12) & ~BIT(5));
++}
++
++static void ep1_flush_in(struct mt_udc *u)
++{
++	unsigned int i;
++	ep1_mode(u, true);
++	W(0x11, BIT(6));
++	for (i = 0; i < 2 && (R(0x11) & BIT(0)); i++)
++		W(0x11, BIT(7) | BIT(3));
++	W(0x11, R(0x11) & ~BIT(7));
++	ep1_mode(u, false);
++}
++
++static void ep1_flush_out(struct mt_udc *u)
++{
++	unsigned int i;
++	ep1_mode(u, false);
++	for (i = 0; i < 2 && (R(0x14) & BIT(0)); i++)
++		W(0x14, BIT(4));
++	W(0x14, BIT(7));
++}
++
+ static void finish(struct mt_ep *e, struct mt_req *q, int status)
+ {
+ 	list_del_init(&q->r.list); q->r.status = status;
+@@ -55,18 +82,22 @@ static void finish(struct mt_ep *e, struct mt_req *q, int status)
+ static int enable(struct usb_ep *x, const struct usb_endpoint_descriptor *d)
+ {
+ 	struct mt_ep *e=E(x); unsigned long f;
+-	if (!d || e->n != 1 || usb_endpoint_xfer_isoc(d) || usb_endpoint_maxp(d)>64)
++	if (!d || e->n != 1 || !usb_endpoint_xfer_bulk(d) ||
++	    usb_endpoint_maxp(d) == 0 || usb_endpoint_maxp(d) > 64 ||
++	    usb_endpoint_dir_in(d) != e->in)
+ 		return -EINVAL;
+ 	spin_lock_irqsave(&e->u->lock,f); W(0x0e,1);
+-	if (e->in) { W(0x10,64); W(0x12,BIT(5)); W(0x11,BIT(6)); }
+-	else { W(0x13,64); W(0x12,0); W(0x14,BIT(7)); }
+-	x->desc=d; x->maxpacket=64; e->enabled=true;
++	if (e->in) { W(0x10,usb_endpoint_maxp(d)); ep1_flush_in(e->u); }
++	else { W(0x13,usb_endpoint_maxp(d)); ep1_flush_out(e->u); }
++	x->desc=d; x->maxpacket=usb_endpoint_maxp(d); e->enabled=true;
+ 	spin_unlock_irqrestore(&e->u->lock,f); return 0;
+ }
+ static int disable(struct usb_ep *x)
+ {
+ 	struct mt_ep *e=E(x); struct mt_req *q,*n; unsigned long f;
+ 	spin_lock_irqsave(&e->u->lock,f);
++	if (e == &e->u->in1) ep1_flush_in(e->u);
++	if (e == &e->u->out1) ep1_flush_out(e->u);
+ 	list_for_each_entry_safe(q,n,&e->q,r.list) finish(e,q,-ESHUTDOWN);
+ 	e->enabled=false; x->desc=NULL; spin_unlock_irqrestore(&e->u->lock,f); return 0;
+ }
+@@ -82,6 +113,79 @@ static void ep0_send(struct mt_udc *u)
+ 	for(i=0;i<n;i++) W(0x20,((u8 *)q->r.buf)[q->r.actual+i]);
+ 	q->sent=n; W(0x11,INREADY|((n<64 || q->r.actual+n==q->r.length)?DATAEND:0));
+ }
++
++static void ep1_kick_in(struct mt_udc *u)
++{
++	struct mt_ep *e = &u->in1;
++	struct mt_req *q;
++	unsigned int n, i;
++	ep1_mode(u, true);
++	if (R(0x11) & BIT(0)) { ep1_mode(u, false); return; }
++	if (list_empty(&e->q)) { ep1_mode(u, false); return; }
++	q = list_first_entry(&e->q, struct mt_req, r.list);
++	if (q->r.actual == q->r.length &&
++	    (!q->need_zlp || q->zlp_sent)) { ep1_mode(u, false); return; }
++	n = min_t(unsigned int, q->r.length - q->r.actual, e->ep.maxpacket);
++	q->zlp = !n;
++	for (i = 0; i < n; i++) W(0x24, ((u8 *)q->r.buf)[q->r.actual + i]);
++	q->sent = n;
++	q->in_flight = true;
++	W(0x11, BIT(0));
++	ep1_mode(u, false);
++}
++
++static void ep1_in_done(struct mt_udc *u)
++{
++	struct mt_ep *e = &u->in1;
++	struct mt_req *q;
++	ep1_mode(u, true);
++	if (!list_empty(&e->q)) {
++		q = list_first_entry(&e->q, struct mt_req, r.list);
++		if (q->in_flight && !(R(0x11) & BIT(0))) {
++			if (q->zlp) q->zlp_sent = true;
++			else q->r.actual += q->sent;
++			q->in_flight = false;
++			if (q->r.actual == q->r.length &&
++			    (!q->need_zlp || q->zlp_sent))
++				finish(e, q, 0);
++		}
++	}
++	ep1_mode(u, false);
++	ep1_kick_in(u);
++}
++
++static void ep1_out_ready(struct mt_udc *u)
++{
++	struct mt_ep *e = &u->out1;
++	struct mt_req *q = NULL;
++	unsigned int count, i, room, copy;
++	int status = 0;
++	ep1_mode(u, false);
++	if (!(R(0x14) & BIT(0))) return;
++	count = R(0x16) | ((R(0x17) & 3) << 8);
++	if (!list_empty(&e->q)) q = list_first_entry(&e->q, struct mt_req, r.list);
++	if (count > e->ep.maxpacket) {
++		ep1_flush_out(u);
++		if (q) finish(e, q, -EOVERFLOW);
++		return;
++	}
++	room = q ? q->r.length - q->r.actual : 0;
++	copy = min(count, room);
++	for (i = 0; i < count; i++) {
++		u8 byte = R(0x24);
++		if (q && i < copy) ((u8 *)q->r.buf)[q->r.actual + i] = byte;
++	}
++	if (q) {
++		q->r.actual += copy;
++		if (copy != count) status = -EOVERFLOW;
++		else if (count < e->ep.maxpacket && q->r.short_not_ok &&
++			 q->r.actual < q->r.length) status = -EREMOTEIO;
++		else if (q->r.actual == q->r.length || count < e->ep.maxpacket)
++			status = 1;
++	}
++	W(0x14, 0);
++	if (q && status) finish(e, q, status == 1 ? 0 : status);
++}
+ static int queue_req(struct usb_ep *x,struct usb_request *r,gfp_t g)
+ {
+ 	struct mt_ep *e=E(x); unsigned long f;
+@@ -89,16 +193,26 @@ static int queue_req(struct usb_ep *x,struct usb_request *r,gfp_t g)
+ 	spin_lock_irqsave(&e->u->lock,f);
+ 	if(e!=&e->u->ep0 && !e->enabled) { spin_unlock_irqrestore(&e->u->lock,f); return -ESHUTDOWN; }
+ 	r->status=-EINPROGRESS; r->actual=0; list_add_tail(&r->list,&e->q);
++	if (e == &e->u->in1) {
++		struct mt_req *q = Q(r);
++		q->in_flight = q->zlp_sent = false;
++		q->need_zlp = !r->length ||
++			(r->zero && !(r->length % e->ep.maxpacket));
++	}
+ 	if(e==&e->u->ep0) ep0_send(e->u);
++	else if (e == &e->u->in1) ep1_kick_in(e->u);
+ 	spin_unlock_irqrestore(&e->u->lock,f); return 0;
+ }
+ static int dequeue_req(struct usb_ep *x,struct usb_request *r)
+-{ struct mt_ep *e=E(x); unsigned long f; spin_lock_irqsave(&e->u->lock,f);
++{ struct mt_ep *e=E(x); struct mt_req *q; bool head; unsigned long f; spin_lock_irqsave(&e->u->lock,f);
+   if(list_empty(&r->list)){spin_unlock_irqrestore(&e->u->lock,f);return -EINVAL;}
+-  finish(e,Q(r),-ECONNRESET);spin_unlock_irqrestore(&e->u->lock,f);return 0; }
++  q=list_first_entry(&e->q,struct mt_req,r.list);head=&q->r==r;
++  if(head&&e==&e->u->in1) ep1_flush_in(e->u);
++  if(head&&e==&e->u->out1) ep1_flush_out(e->u);
++  finish(e,Q(r),-ECONNRESET);if(head&&e==&e->u->in1)ep1_kick_in(e->u);spin_unlock_irqrestore(&e->u->lock,f);return 0; }
+ static int halt(struct usb_ep *x,int v)
+ { struct mt_ep *e=E(x); unsigned long f; if(!e->n)return -EINVAL;
+-  spin_lock_irqsave(&e->u->lock,f);W(0x0e,1);W(e->in?0x11:0x14,v?(e->in?BIT(4):BIT(5)):(e->in?BIT(6):BIT(7)));
++  spin_lock_irqsave(&e->u->lock,f);ep1_mode(e->u,e->in);W(e->in?0x11:0x14,v?(e->in?BIT(4):BIT(5)):(e->in?BIT(6):BIT(7)));ep1_mode(e->u,false);
+   spin_unlock_irqrestore(&e->u->lock,f);return 0; }
+ static const struct usb_ep_ops ep_ops={.enable=enable,.disable=disable,
+ 	.alloc_request=alloc_req,.free_request=free_req,.queue=queue_req,
+@@ -166,7 +280,9 @@ static irqreturn_t mt_irq(int irq,void *data)
+ 	 else if (u->addr_pending) { W(0,u->pending);u->addr_pending=false;TRACE_STAGE=TRACE_RESPONSE; }
+ 	 else if (u->config_pending) { u->config_pending=false;TRACE_STAGE=TRACE_CONFIGURED; }
+ 	 else TRACE_STAGE=TRACE_RESPONSE; }
+-	(void)rx;spin_unlock_irqrestore(&u->lock,f);return IRQ_HANDLED;
++	if (tx & BIT(1)) ep1_in_done(u);
++	if (rx & BIT(1)) ep1_out_ready(u);
++	spin_unlock_irqrestore(&u->lock,f);return IRQ_HANDLED;
+ }
+ static int mt_probe(struct platform_device *p)
+ {

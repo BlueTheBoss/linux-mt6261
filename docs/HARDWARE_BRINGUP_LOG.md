@@ -1086,3 +1086,28 @@ and gadget bind. USB endpoint data transfers, interrupt notifications, CDC
 ACM, a Linux TTY and an interactive shell remain unverified. Host dmesg was
 inaccessible (`Operation not permitted`); unprivileged udev events and sysfs
 identity/configuration are retained. No persistent flash operation occurred.
+
+### Phase 5.2 — EP1 PIO build prepared
+
+Pinned legacy `firmware/hal/usb_serial.c` documents the EP1 direction switch:
+`usb_set_mode()` changes indexed EP1 MODE via INCSR2 bit 5 (lines 169–180);
+`usb_init_ep1()` programs separate IN and OUT max-packet registers at 64 bytes
+and returns to OUT mode (210–242); receive reads COUNT1/COUNT2 and EP1 FIFO,
+then acknowledges OUTCSR1 (485–523); transmit switches to IN around FIFO and
+INPKTRDY writes and returns to OUT (632–662). Thus both endpoint addresses can
+be advertised at endpoint number 1, while driver access to the shared indexed
+register view is serialized. This is the legacy behavior, not yet Linux
+hardware evidence.
+
+Patch 0014 adds Linux gadget request queues for EP1 bulk IN and OUT with
+bounded 64-byte PIO packets, multi-packet request accounting, short OUT
+completion, optional IN ZLP handling, oversized RX rejection, and MODE
+switching around accesses. EP2 notification and interrupt endpoints remain
+unsupported. The separate EP0 configuration built and passed the ARM audit
+as `build/out/mt6261-usb-ep1/`: Image 927,776 bytes, text 846,600, data
+71,460, BSS 47,852; SHA-256
+`8b279f11bd79c5a0b35284481303d6c455ab4cb5925ec1b75719a62387e38b41`.
+The host libusb source/sink tool compiled against libusb 1.0.30. It tests
+zero-filled, short-terminated OUT sizes 1–4095 (checked by Gadget Zero's
+default zero pattern) and reads 4096-byte zero-filled IN requests. No Phase
+5.2 EP1 transfer has yet been run on the phone.

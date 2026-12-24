@@ -45,6 +45,11 @@ standard EP0 enumeration testing (`0525:a4a0`). It is not CDC ACM and does not
 yet provide functional bulk requests. Register setup and the USB path remain
 unverified on the device.
 
+Patch 0014 implements bounded PIO queues for the shared-index EP1 bulk IN/OUT
+pair. It switches the indexed EP1 MODE bit around FIFO/register access and
+rejects packets larger than the configured 64-byte maximum. It remains
+hardware-unverified until the libusb Gadget Zero source/sink probe passes.
+
 Patch 0011 adds CPU-loop pulse-coded checkpoints to the post-timer startup
 path and moves the `/init` LED indication to after its first Linux syscall
 returns. The pulses are independent of GPT tick timing; they are approximate
