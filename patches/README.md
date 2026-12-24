@@ -39,6 +39,12 @@ USB PHY/controller attach probe that enables the documented pull-up but does
 not service EP0 or USB IRQs. It uses GPT4 for a bounded settling interval.
 This is a host-observed attach probe, not a UDC or enumeration implementation.
 
+Patch 0013 adds the optional MT6261 PIO UDC and a separate
+`mt6261_usb_ep0_defconfig`. Its initial gadget is Linux Gadget Zero for
+standard EP0 enumeration testing (`0525:a4a0`). It is not CDC ACM and does not
+yet provide functional bulk requests. Register setup and the USB path remain
+unverified on the device.
+
 Patch 0011 adds CPU-loop pulse-coded checkpoints to the post-timer startup
 path and moves the `/init` LED indication to after its first Linux syscall
 returns. The pulses are independent of GPT tick timing; they are approximate
