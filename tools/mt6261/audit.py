@@ -94,6 +94,8 @@ def main():
                  "mt6261_kernel_entry_led_checkpoint",
                  "mt6261_start_kernel_led_checkpoint"):
         require(name in sym, f"missing kernel symbol: {name}")
+    require("mt6261_boot_checkpoint" in sym,
+            "missing multi-stage MT6261 startup diagnostic")
     if "CONFIG_MT6261_IRQ_GATE=y" in config:
         require("mt6261_irq_gate" in sym, "missing diagnostic IRQ gate")
     elif "mt6261_init_cirq" in sym:

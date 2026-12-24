@@ -138,3 +138,77 @@ compare plain cpio against compressed cpio before enabling a decompressor;
 there is no separate block-device RAM disk requirement. Runtime heap,
 peak boot use, usable free memory and userspace size are pending physical
 execution and memory telemetry.
+
+## Phase 4.2 execution boundary audit and grouped diagnostics
+
+The last user report before this instrumentation was the same two keypad
+blinks followed by off as the earlier CIRQ/GPT image. That observation does
+not identify a later checkpoint: GPT tick markers, `start_kernel()` and
+`kernel_init()` all previously reused plain on/off writes. It does not prove
+scheduler progress.
+
+The pinned 3.18.140 source path after `start_kernel()` is now documented in
+execution order:
+
+1. `start_kernel()` completes early IRQ setup, registers the clocksource,
+   enables IRQs, initializes memory/time/kernel services, and calls
+   `rest_init()` (`init/main.c`).
+2. `rest_init()` calls `kernel_thread(kernel_init, ...)`, creates kthreadd,
+   completes `kthreadd_done`, then calls `schedule_preempt_disabled()`.
+3. The scheduled PID 1 kernel thread enters `kernel_init()`, where
+   `kernel_init_freeable()` first waits for `kthreadd_done`, then initializes
+   traps, memory, scheduler, IRQ/timekeeping, remaining caches and rootfs,
+   and finally returns to its caller.
+4. `kernel_init()` synchronizes async work, frees init sections, sets the
+   system running, then invokes `run_init_process(ramdisk_execute_command)`.
+   A successful `do_execve()` replaces PID 1's kernel context with userspace;
+   an error returns to the kernel fallback path and ultimately panic if no
+   alternative init exists.
+
+The ARM exception source uses the legacy ARMv4/5 SVC/IRQ save and `svc_exit`
+path in `entry-armv.S`; this config has `CONFIG_CPU_ARM7EJS=y`, NOMMU, no SMP,
+no preemption, and no CPU CP15 selection. Static source and build audits found
+no new instruction-set/config mismatch in the newly reachable generic path.
+That is a host audit only: successful IRQ exception return, scheduler switch,
+rootfs setup and ARM7 task context switch remain unverified on the handset.
+The GPT frequencies remain nominal, and a visually repeated tick pattern
+cannot establish exact rate, scheduler progress, or absence of later faults.
+No current evidence singles out bFLT as the first blocker.
+
+Patch `0011` adds one grouped diagnostic image. Approximate CPU-loop pulse
+codes do not use GPT timing; the exact stage ID is also written to the
+reserved low-memory trace word. Pulse counts are:
+
+| Pulses | Stage | Meaning |
+|---:|---:|---|
+| 1 | 10 | `start_kernel()` completed the pre-`rest_init()` path |
+| 2 | 11 | PID 1 kernel thread entered `kernel_init()` |
+| 3 | 12 | `kernel_init_freeable()` returned, including kthreadd wait and remaining setup |
+| 4 | 13 | Immediately before `/init` exec |
+| 5 | 14 | `/init` exec returned an error |
+| brief single flash after the 4-pulse group | userspace | bFLT entry executed its first user-mode instruction sequence |
+| steady on after the brief entry flash | userspace syscall | the bFLT program returned from a complete Linux write to `/dev/kmsg` |
+
+The CPU-loop lengths are only intended to make pulse groups visible; they are
+not calibrated time measurements. GPT markers still precede these later
+checkpoints. A final five-pulse group means the attempted `/init` exec failed.
+A five-pulse group means `/init` exec returned an error. A four-pulse group
+followed by the short userspace-entry flash but no steady light means the
+bFLT entry ran, but its complete `/dev/kmsg` write did not return; a missing
+flash leaves the pre-exec/exec boundary unresolved. User-mode MMIO remains
+unvalidated. A steady indication means the complete write syscall returned
+and the process executed its following store; it still does not prove a usable
+shell. The next physical test should use the new pinned Image once and
+report the complete later pulse sequence after the familiar early timer
+transitions. No test has yet been run with this diagnostic image.
+
+Current host artifact after patch `0011`:
+
+- Image: 841,184 bytes, SHA-256
+  `6a4014f8c76d5f6d4d35ec5e2f49632266a3179cdc902a976262f7d9b0a49094`.
+- Staging package: 841,200 bytes, SHA-256
+  `551aabd0fbb7dd429ecf4c4657968478d322b91e40aa7d9626999309e4786bac`.
+- `vmlinux` text/data/BSS: 762,072 / 66,740 / 44,036 bytes.
+- `make mt6261-image JOBS=12` and `make mt6261-audit JOBS=12` passed. This
+  verifies host compilation, ARMv5TE/NOMMU static checks and package integrity,
+  not execution on hardware.

@@ -8,3 +8,4 @@
 0008-arm-add-mt6261-early-lcd-console.patch
 0009-arm-add-mt6261-core-irq-and-timer.patch
 0010-init-add-MT6261-userspace-checkpoints.patch
+0011-init-add-multi-stage-MT6261-boot-diagnostics.patch

@@ -32,3 +32,12 @@ framebuffer. See [LCD early console](../docs/LCD_EARLY_CONSOLE.md).
 Patch 0009 makes the LCD and IRQ stop optional. The core configuration
 uses Linux IRQ dispatch, GPT1 periodic ticks and a GPT4 clocksource.
 See [core bring-up](../docs/CORE_BRINGUP.md).
+
+Patch 0011 adds CPU-loop pulse-coded checkpoints to the post-timer startup
+path and moves the `/init` LED indication to after its first Linux syscall
+returns. The pulses are independent of GPT tick timing; they are approximate
+visual identifiers, while the reserved trace word stores each exact stage.
+This diagnostic image is intended to distinguish start_kernel continuation,
+`rest_init`, `kernel_init`, return from `kernel_init_freeable`, pre-exec, and a
+failed init exec from a userspace syscall return. The pulse delays are not
+clock measurements.

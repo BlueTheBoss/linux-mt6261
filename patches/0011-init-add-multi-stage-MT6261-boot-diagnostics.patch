@@ -1,0 +1,76 @@
+--- a/init/main.c
++++ b/init/main.c
+@@ -91,6 +91,30 @@
+ #include <asm/mt6261-boot.h>
+ #endif
+ 
++#ifdef CONFIG_ARCH_MT6261
++/*
++ * CPU-loop pulse codes are independent of GPT timing. The reserved trace word
++ * records the exact stage; pulses make progress visible without host readback.
++ */
++static void mt6261_boot_checkpoint(unsigned int stage, unsigned int pulses)
++{
++	volatile unsigned int *trace =
++		(volatile unsigned int *)(MT6261_TRACE + MT6261_TRACE_STAGE_OFF);
++	volatile unsigned int delay;
++	unsigned int pulse;
++
++	*trace = stage;
++	for (pulse = 0; pulse < pulses; pulse++) {
++		*(volatile unsigned short *)0xa0700c80 = 3;
++		for (delay = 0; delay < 0x00400000; delay++)
++			asm volatile("nop");
++		*(volatile unsigned short *)0xa0700c80 = 0;
++		for (delay = 0; delay < 0x00400000; delay++)
++			asm volatile("nop");
++	}
++}
++#endif
++
+ #ifdef CONFIG_X86_LOCAL_APIC
+ #include <asm/smp.h>
+ #endif
+@@ -699,6 +723,9 @@
+ 
+ 	ftrace_init();
+ 
++#ifdef CONFIG_ARCH_MT6261
++	mt6261_boot_checkpoint(10, 1);
++#endif
+ 	/* Do the rest non-__init'ed, we're now alive */
+ 	rest_init();
+ }
+@@ -954,11 +981,13 @@
+ {
+ 	int ret;
+ #ifdef CONFIG_ARCH_MT6261
+-	*(volatile unsigned int *)(MT6261_TRACE + MT6261_TRACE_STAGE_OFF) = 8;
+-	*(volatile unsigned short *)0xa0700c80 = 3;
++	mt6261_boot_checkpoint(11, 2);
+ #endif
+ 
+ 	kernel_init_freeable();
++#ifdef CONFIG_ARCH_MT6261
++	mt6261_boot_checkpoint(12, 3);
++#endif
+ 	/* need to finish all async __init code before freeing the memory */
+ 	async_synchronize_full();
+ 	free_initmem();
+@@ -970,12 +999,14 @@
+ 
+ 	if (ramdisk_execute_command) {
+ #ifdef CONFIG_ARCH_MT6261
+-		*(volatile unsigned int *)(MT6261_TRACE + MT6261_TRACE_STAGE_OFF) = 9;
+-		*(volatile unsigned short *)0xa0700c80 = 0;
++		mt6261_boot_checkpoint(13, 4);
+ #endif
+ 		ret = run_init_process(ramdisk_execute_command);
+ 		if (!ret)
+ 			return 0;
++#ifdef CONFIG_ARCH_MT6261
++		mt6261_boot_checkpoint(14, 5);
++#endif
+ 		pr_err("Failed to execute %s (error %d)\n",
+ 		       ramdisk_execute_command, ret);
+ 	}
