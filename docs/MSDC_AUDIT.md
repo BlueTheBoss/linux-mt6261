@@ -64,3 +64,14 @@ The diagnostic reads only the card's identification response, but it does
 change documented controller, pinmux and VMC power state for the diagnostic
 boot. Physical operation and actual response values remain pending in
 `docs/PENDING_HARDWARE_TESTS.md` as SD-001.
+
+The first corrected candidate still differed from legacy `sd_init()` in its
+reset and clock settling intervals: it held MSDC reset for 100 µs rather than
+the source's 1 ms and did not wait 2 ms after the divider update. The latest
+isolated candidate matches those two source-documented intervals and keeps
+the `SDC_CFG` bit-16 divider-apply toggle. Its Image is 977,504 bytes,
+SHA-256 `fc96d1958857f7e4684d3eb9803c5e1ff46c572b586fd609947e1edd79aa97ed`;
+the package is 977,520 bytes, SHA-256
+`a001be3b087cf1e03fa1536e5287e2d8189d3f72ea091b973863f659a6ebe33f`.
+`tools/mt6261/audit.py` passed. No hardware retry has been made, so these
+changes are not evidence that CMD0 will succeed.

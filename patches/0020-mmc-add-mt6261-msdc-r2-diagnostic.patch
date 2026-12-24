@@ -118,7 +118,7 @@
 +
 +	value = readl((void __iomem *)MSDC_CFG);
 +	writel(value | 1U | (1U << 1), (void __iomem *)MSDC_CFG);
-+	udelay(100);
++	udelay(1000);
 +	value = readl((void __iomem *)MSDC_CFG);
 +	writel(value & ~(1U << 1), (void __iomem *)MSDC_CFG);
 +
@@ -141,6 +141,7 @@
 +	       (void __iomem *)MSDC_CFG);
 +	writel(readl((void __iomem *)SDC_CFG) | (1U << 16),
 +	       (void __iomem *)SDC_CFG);
++	udelay(2000);
 +
 +	/* Legacy 74-clock startup pulse; remain at the slow initialization rate. */
 +	writel(readl((void __iomem *)MSDC_CFG) | 0x80U,

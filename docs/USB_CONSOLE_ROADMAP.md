@@ -196,10 +196,14 @@ From pinned legacy `firmware/hal/usb_serial.c` and `mt6261.h`:
    gadget enumerated as `0525:a4a6`; the device TTY and a userspace diagnostic
    command loop worked. Actual procfs and `dmesg` data were observed, and
    `/proc/uptime` and IRQ counts progressed.
-6. Characterize duplicate IN completions with the deterministic `txprobe`,
-   then test key events and reconnect behavior. A serial integrity issue
-   remains. The gadget TTY has not been registered as a Linux printk console;
-   logs are retrieved from the kernel buffer by userspace.
+6. The queue-depth-16 serial image duplicated part of the known 112-byte
+   `txprobe` response. The isolated queue-depth-1 image returned seven exact
+   A/B probe responses over two host-bridge sessions, and returned one
+   multi-record `meminfo` response. This workaround is not a root-cause fix:
+   arbitrary payloads, prolonged traffic, and physical cable reconnect remain
+   untested. The default depth-16 configuration is unchanged. The gadget TTY
+   is not a printk console; logs are retrieved from the kernel buffer by
+   userspace.
 
 A polling-only private printk transport remains deferred. The generic gadget
 TTY and buffered kernel-log retrieval work, but a registered printk console is
@@ -222,10 +226,11 @@ not supported by this gadget.
   requests correctly.
 - EP1 bulk traffic is bidirectional and bounded under reconnects. Basic
   payload-checked transfers passed; reset/reconnect stress remains open.
-- Generic `g_serial` TTY transfers bidirectionally under concurrent input and
-  output without duplicated/lost payload, and reconnects recover. Initial
-  greeting, command input, and live procfs output now work; one transcript
-  showed duplicated response text and needs follow-up.
+- Generic `g_serial` TTY transfers bidirectionally. At the default queue depth
+  16, a traced response duplicated bytes in separate IN completions. At queue
+  depth 1, seven known-pattern probes and one multi-record response passed,
+  including one host-bridge close/reopen. Arbitrary payload, prolonged
+  traffic, and cable reconnect validation remain open.
 - Actual procfs and kernel-log output is returned by repeated userspace
   commands. `/proc/version`, `/proc/meminfo`, `/proc/interrupts`, advancing
   `/proc/uptime`, and `dmesg` have been observed. USB data duplication remains
@@ -238,4 +243,6 @@ pinned and unchanged. Patch 0013 enumerated as Linux Gadget Zero; patch 0014
 passed bidirectional EP1 PIO payload checks; later serial-gadget work exposed
 a userspace TTY and actual Linux diagnostics. Reset/reconnect stress, EP2
 notification support, CDC ACM, BusyBox and sustained uncorrupted serial output
-remain unverified.
+remain unverified. The host currently sees no MT6261 USB device; see
+`PENDING_HARDWARE_TESTS.md` LIVE-001 for a no-reboot runtime snapshot when the
+gadget is again enumerated.

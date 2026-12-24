@@ -1,5 +1,24 @@
 # Physical hardware bring-up log
 
+## 2026-12-24 — unattended host USB state check
+
+At 2026-12-24 13:48:51 UTC, read-only host checks found no enumerated MT6261
+device. `lsusb` showed neither the Linux gadget `0525:a4a6` nor BootROM
+`0e8d:0003`; the corresponding USB sysfs entries were absent. A process
+check found no `usb_serial_terminal` or `lavos_serial_terminal` process.
+`journalctl -k -b --since '30 minutes ago'` returned the latest relevant line:
+`Dec 24 19:15:36 arch kernel: usb 1-7: USB disconnect, device number 38`.
+
+No USB interface was opened, and no command, reset, image transfer, flash
+operation or SD operation was performed. This confirms only that the host
+could not see an MT6261 device at that time. It does not establish whether the
+phone remained powered, which image it last ran, or why USB disconnected.
+The raw host observation is retained in ignored
+`build/out/mt6261/hardware/host-usb-state-20261224T134851Z.txt`. A live Linux
+identity/runtime snapshot is queued as LIVE-001 in
+`PENDING_HARDWARE_TESTS.md`; it requires an already enumerated gadget and no
+reboot.
+
 ## Phase 5 USB attach probe — host build only
 
 Commit `ee2562b` selects a native MT6261 PIO UDC over Linux's gadget API.
@@ -1367,6 +1386,26 @@ staging package SHA-256 is
 `877402e9a79887977b33951e612a637f375cbb911c8142fa459457c381c13edb`.
 This variant still performs identification commands only and does not issue
 sector access.
+
+### 2026-12-24 — SD-001 source-timing correction, host-only
+
+Before another card test, the diagnostic setup was compared with the pinned
+legacy `sd_init()` at `firmware/hal/sd.c:514–533`. The prior candidate held
+the controller reset bit for 100 µs instead of the legacy 1 ms and omitted
+the legacy 2 ms settling delay after applying the slow divider. Patch 0020
+now uses the source-documented intervals and retains the SDC_CFG bit-16
+divider update sequence. This is a source audit finding, not a confirmed
+hardware cause for the prior CMD0 timeout.
+
+The rebuilt isolated candidate is
+`build/out/mt6261-usb-msdc-r2-clock-v2/arch/arm/boot/Image`, 977,504 bytes,
+SHA-256 `fc96d1958857f7e4684d3eb9803c5e1ff46c572b586fd609947e1edd79aa97ed`.
+Its staging package is 977,520 bytes, SHA-256
+`a001be3b087cf1e03fa1536e5287e2d8189d3f72ea091b973863f659a6ebe33f`.
+ELF text/data/BSS are 901,788/73,028/48,336 bytes; the 556-byte stage and
+ARM/layout audit pass. The older `clock` artifact is preserved. The new
+image has not been run on hardware, and the host currently sees no MT6261
+device (see the unattended host USB state check above).
 
 ### 2026-12-24 — LED-001 host validation
 

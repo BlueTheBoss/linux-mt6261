@@ -6,25 +6,31 @@ Updated: 2026-12-24
 
 - **Current phase:** 6, isolated MSDC response diagnostic; Phase 7 driver
   validation is next once this diagnostic is queued.
-- **Current task:** clock-corrected read-only MSDC CMD2/R2 diagnostic. Its
-  first image timed out at CMD0; the new variant applies the legacy SDC_CFG
-  bit-16 clock-update toggle and is host-audited, awaiting hardware.
-  Continue independent host-validation tasks while that result is pending.
+- **Current task:** resume read-only live-device diagnostics without resetting
+  the phone. At 2026-12-24 13:48:51 UTC, the host no longer enumerated either
+  the LavOS gadget or BootROM; the most recent visible kernel-journal event
+  was a USB disconnect at 19:15:36 local time. The live image and runtime
+  configuration therefore cannot currently be identified. Continue host work
+  and do not infer that the device powered off.
 - **Phase 6 dependency:** SD/MMC remains `BLOCKED`; legacy source declares
   RESP0–RESP3 but does not read long R2 responses, so the exact MT6261
   CID/CSD word order is unverified. Do not guess it.
 - **Serial reliability side task:** USB-004 reproduced the duplicate stream;
-  USB-005 showed that one outstanding g_serial request removes the observed
-  duplicate in repeated same-session probes. The default queue-depth-16
-  configuration is unchanged pending reconnect and broader integrity tests.
-- **Latest relevant commits:** `667d164` read-only RTC support,
+  USB-005 and USB-006 showed that one outstanding g_serial request removed
+  the observed duplicate in seven `txprobe` responses across two bridge
+  sessions, and a multi-record `meminfo` response arrived once. Arbitrary
+  payload, prolonged traffic, and physical cable reconnect are still
+  unverified. The default queue-depth-16 configuration remains unchanged.
+- **Latest relevant commits:** `d28c4b0` Phase 6/7 validation ledger,
+  `5ccc69e` bounded USB stream decoder, `5cbcd05` serial queue diagnostic,
+  `aef9694` MSDC diagnostic, `ed224b7` keypad LED class; earlier milestones
+  include `667d164` read-only RTC support,
   `fa819c2` persistent readiness reconciliation,
   `bcbedf5` cache feasibility audit, `789a6f5` isolated keypad implementation,
   `ee566a4` MMC response-ordering blocker,
   `2c7420b` bounded transfer frame codec, `ca7794c` LavVM writeback failure
-  coverage, `8da628e` read-only GFH auditor. Current uncommitted Phase 07
-  work tracks kernel patch `0016-input-add-mt6261-polled-keypad.patch` and
-  adds an evdev diagnostic command to the isolated serial init.
+  coverage, `8da628e` read-only GFH auditor. The working tree is clean at
+  `d28c4b0`; the pinned legacy submodule is unchanged.
 - **Preserved hardware baseline:** Linux 3.18.140 ARMv5TEJ/NOMMU, verified
   RAM boot, first userspace, USB EP0 enumeration, EP1 bulk transport, and
   generic gadget serial remain separate from the pending diagnostic image.
@@ -39,13 +45,13 @@ Updated: 2026-12-24
 | 5.4-a | Host USB IN/OUT payload tracing | `HOST_VALIDATED` | `tools/mt6261/usb_serial_terminal.c` `--trace` logs completed transfers; stdout now handles short writes and `EINTR`. Host GCC build passes `-Wall -Wextra -Werror`; this does not account for duplicate IN completions. |
 | 5.4-b | Locate duplicate payload | `HARDWARE_VERIFIED` | A/B hardware runs differ with the g_serial request depth: depth 16 produced 64 A bytes three times then 48 B; depth 1 produced 64 A once then 48 B once. Queue interaction is implicated, but exact UDC/g_serial race remains unproven. |
 | 5.4-c | Test `txprobe` on device and identify layer | `HARDWARE_VERIFIED` | Hardware trace `build/out/mt6261-usb-serial/hardware/usb-004-transfer-trace-2.txt` records the duplicated A segment in separate completed EP1 IN transfers. Integrity failure confirmed; no fix or source attribution claimed. |
-| 5.4-d | Single-request-at-a-time queue isolation | `HARDWARE_VERIFIED` | q1 candidate passed the payload check as exactly 64 A + 48 B, unlike the depth-16 run. Candidate Image 977,504 bytes, SHA-256 `e6e19279aa1cbca808beba99ef1707c93b41b66e74ede555f64e8d9e77ba7f69`. Four probes and one multi-record meminfo response passed in one session. Reconnect/long-run remain pending; q1 is not yet promoted to stable default. |
-| 5.4-e | Repeated/multi-output q1 integrity | `HARDWARE_VERIFIED` | Full trace contains four exact 64-A/48-B txprobe pairs; meminfo fields arrive once across multiple USB IN completions. No reconnect or extended soak evidence. |
-| 5.4-f | q1 host bridge reconnect | `HARDWARE_VERIFIED` | Without reboot, bridge reopened; three more exact 64-A/48-B pairs arrived and uptime advanced 1241.28 to 1243.76 seconds. Physical cable reconnect and long-run integrity remain pending. |
-| 5.5-a | Audit NOMMU userspace toolchain and bFLT path | `BLOCKED` | Only bare-metal `arm-none-eabi-*` tools are installed; no Linux target compiler, elf2flt or NOMMU libc is available. DNS prevents fetching Buildroot/source archives in this host environment. Preserve the current assembly init; revisit when a source mirror or compatible toolchain is available. |
+| 5.4-d | Single-request-at-a-time queue isolation | `HARDWARE_VERIFIED` | q1 candidate passed the payload check as exactly 64 A + 48 B, unlike the depth-16 run. Candidate Image 977,504 bytes, SHA-256 `e6e19279aa1cbca808beba99ef1707c93b41b66e74ede555f64e8d9e77ba7f69`. Four probes and one multi-record meminfo response passed in one session. |
+| 5.4-e | Repeated/multi-output q1 integrity | `HARDWARE_VERIFIED` | Four exact 64-A/48-B txprobe pairs and a multi-record meminfo response arrived without observed duplicate data in the saved q1 trace. This remains a bounded known-payload test, not arbitrary or sustained integrity. |
+| 5.4-f | q1 host bridge reconnect | `HARDWARE_VERIFIED` | Without reboot, bridge reopened; three more exact 64-A/48-B pairs arrived and uptime advanced 1241.28 to 1243.76 seconds. Physical cable reconnect and prolonged traffic remain unverified. |
+| 5.5-a | Audit NOMMU userspace toolchain and bFLT path | `BLOCKED` | Rechecked locally: `arm-none-eabi-gcc` 16.2 and Clang 23 are present, but no ARM Linux/uClinux compiler, `elf2flt`, or NOMMU libc is installed. The cached BusyBox package is x86_64 `mkinitcpio-busybox`, not target userspace; no matching BusyBox/uClibc/elf2flt/Buildroot archives were found in checked local cache/source locations. Prior source-fetch attempt was blocked by DNS; no network restriction was bypassed. Preserve the assembly init and revisit when a permitted source mirror or compatible toolchain is available. |
 | 5.5-b | Build minimal BusyBox bFLT shell and resolve initial console | `BLOCKED` | A real shell needs the unavailable NOMMU userspace toolchain. The console warning is explained in `docs/USB_CONSOLE_ROADMAP.md`: initramfs lacks an early console node and generic gadget TTY is not a printk console. The userspace command loop still works. |
 | 5.6-a | Binary-safe host/device file transfer | `HOST_VALIDATED` | `docs/USB_TRANSFER_PROTOCOL.md` specifies bounded CRC32 frames and idempotent sequence handling. `FrameStreamDecoder` handles fragmented/concatenated input and bounded resynchronization after corruption; all 11 codec tests pass. Device receiver/file writer remains `TODO`, dependent on raw tty and userspace/toolchain work. |
-| 6-a | MSDC R2 response-order diagnostic and read-only card validation | `HARDWARE_PENDING` | First image reported `CMD0 failed (-110), status=00000000`. A source-backed clock-update toggle from legacy `sd.c:61–65` was added. Current 977,504-byte image SHA-256 `7c203d660dc1dd3cf68dd5f8848a674cb122c0e08ba324ff4aa48cfe4af1080a`; `tools/mt6261/audit.py` passed. It sends CMD0/CMD8/ACMD41/CMD2 only and logs raw RESP0–RESP3; no sector access. Awaiting second SD-001 hardware result. |
+| 6-a | MSDC R2 response-order diagnostic and read-only card validation | `HARDWARE_PENDING` | First image reported `CMD0 failed (-110), status=00000000`. Source review found a 100 µs reset pulse and missing 2 ms post-divider settling delay versus legacy `sd_init()`; a new isolated image now matches those documented timings and retains the SDC_CFG bit-16 toggle. Current Image is 977,504 bytes, SHA-256 `fc96d1958857f7e4684d3eb9803c5e1ff46c572b586fd609947e1edd79aa97ed`; package SHA-256 `a001be3b087cf1e03fa1536e5287e2d8189d3f72ea091b973863f659a6ebe33f`. ARM/layout audit passed. It sends identification commands only; hardware remains pending. |
 | 6-b | SD rootfs and controlled write configuration | `TODO` | Depends on read-only card and block integrity evidence. |
 | 7-a | LCD/framebuffer and supporting drivers | `TODO` | LCD investigation remains intentionally separate and unresolved. Stable serial config still disables LCD. |
 | 7-b | Polled MT6261 keypad and Linux evdev | `HOST_VALIDATED` | Tracked patch 0016, isolated serial+keypad config, ARM audit, and `keys` evdev reader are implemented. Image is 1,002,912 bytes; physical key events remain `HARDWARE_PENDING` in `INPUT-001`. |
@@ -74,7 +80,8 @@ Updated: 2026-12-24
 - Host `make build` and `tools/mt6261/audit.py` passed. Build emitted old
   Linux 3.18/GCC 16 warnings, including RWX `vmlinux` LOAD segment; no new
   warning was assessed as a hardware result.
-- The new `txprobe` image has not been booted on hardware.
+- The baseline serial image and the isolated q1 candidate are distinct
+  artifacts. Host enumeration cannot identify which one was last running.
 - Isolated keypad config `configs/mt6261_usb_serial_kpd_defconfig` builds a
   1,002,912-byte raw Image (SHA-256
   `407f6bc4b3f38590e27025e19604b4c8302e0e0bf6b05e2187dd79d928a8eb8f`),
@@ -115,14 +122,22 @@ Updated: 2026-12-24
   payloads in separate completed bulk IN transfers; source layer remains
   unresolved.
 - No shell history; arrow keys are passed as literal escape bytes.
+- Live-session check at 2026-12-24 13:48:51 UTC: `lsusb` and USB sysfs had no
+  MT6261 ID (`0525:a4a6` or `0e8d:0003`), and no host serial-bridge process
+  was running. `journalctl -k` reported `usb 1-7: USB disconnect, device
+  number 38` at 19:15:36 local time. The read-only check did not open or
+  change a device interface; current phone power and last Linux image remain
+  unknown. Raw host capture: ignored
+  `build/out/mt6261/hardware/host-usb-state-20261224T134851Z.txt`.
 
 ## Current actionable work
 
-Run the clock-corrected SD-001 image when hardware is available; the first
-image stopped at CMD0 and was not retried unchanged. The protocol codec suite
-passes 11 tests and the GFH auditor suite passes 7. Keep INPUT-001, RTC-001,
-MEM-002 and LED-001 queued for hardware; no result is inferred from their
-host builds.
+When the device is available again, first collect read-only runtime
+diagnostics from the already-running image before selecting any new image.
+Then run the clock-corrected SD-001 image; the first image stopped at CMD0
+and was not retried unchanged. The protocol codec suite passes 11 tests and
+the GFH auditor suite passes 7. Keep INPUT-001, RTC-001, MEM-002 and LED-001
+queued for hardware; no result is inferred from their host builds.
 Do not implement speculative R2 response parsing or sector writes. BusyBox
 and the device transfer receiver remain blocked by missing NOMMU toolchain/raw
 TTY support. External cache enablement remains blocked; see

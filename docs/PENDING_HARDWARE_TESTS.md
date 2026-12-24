@@ -4,6 +4,43 @@ All commands below use fish syntax. Run them from the repository root,
 `/home/armevox/linux-mt6261`. Keep the battery installed. Tests marked RAM-only
 do not modify persistent storage.
 
+## LIVE-001 — Read-only identity and runtime snapshot of existing Linux
+
+- **Phase:** 5.3/5.4/8, live development interface and memory baseline.
+- **State:** `HARDWARE_PENDING` (at the 2026-12-24 host check, no MT6261 USB
+  device was enumerated; no host terminal process was running).
+- **Purpose:** inspect the Linux image already running on the phone without
+  rebooting it, entering BootROM, or selecting a new image.
+- **Dependencies:** Linux gadget `0525:a4a6` is visible to the host. No card
+  access, register access, or persistent operation is required.
+- **Working directory:** `/home/armevox/linux-mt6261`.
+- **Boot requirement:** none. Do not reset or re-enter BootROM for this test.
+- **Host commands (fish-compatible):**
+
+  ```fish
+  lsusb -d 0525:a4a6
+  sudo ./build/out/mt6261-usb-serial/host-tools/usb_serial_terminal --trace 2> build/out/mt6261/hardware/live-001-usb-trace.txt | tee build/out/mt6261/hardware/live-001-terminal.txt
+  ```
+
+- **Input:** once the existing prompt appears, enter `help`, `uname`,
+  `uptime`, `meminfo`, `interrupts`, and `dmesg`, one at a time. Run `rtc`
+  only if `help` lists it. Do not enter `ledon`, `ledoff`, `keys`, or any
+  undocumented command during unattended diagnostics.
+- **Expected observations:** the existing `0525:a4a6` Linux gadget responds
+  without a new enumeration or reset. Save the greeting, `help` output,
+  kernel version, uptime, memory fields, IRQ counters and diagnostic lines.
+  `dmesg` may identify opt-in drivers such as `MT6261-MSDC-R2`; it must not
+  be assumed that the image hash or full config can be derived from `uname`.
+- **Timeout:** 30 seconds for an already-running gadget to be visible; 60
+  seconds for the bounded command set.
+- **Failure conditions:** no `0525:a4a6`, any USB disconnect, or command
+  response failure. Do not attempt recovery or a RAM boot while the owner is
+  away.
+- **Current host evidence:** the latest check found neither `0525:a4a6` nor
+  BootROM `0e8d:0003`; the host journal recorded a disconnect. See the raw
+  host-only record in `build/out/mt6261/hardware/` and the matching entry in
+  `docs/HARDWARE_BRINGUP_LOG.md`.
+
 ## USB-004 — Distinguishable 112-byte serial transmit probe
 
 - **Phase:** 5.4, serial transport reliability.
@@ -363,7 +400,8 @@ reconnect, arbitrary payloads, and soak testing remain unverified.
 
 - **Phase:** 6, MSDC bring-up.
 - **State:** `HARDWARE_PENDING` (first hardware attempt stopped at CMD0;
-  clock-update variant is built and audited).
+  two source-backed timing corrections are host-built and audited; no retry
+  has been run).
 - **Purpose:** capture the four raw MSDC response registers after card
   identification and CMD2, without guessing their CID word ordering.
 - **Dependencies:** battery-installed RAM boot; a microSD card inserted. This
@@ -372,11 +410,11 @@ reconnect, arbitrary payloads, and soak testing remain unverified.
 - **Configuration:** `configs/mt6261_usb_serial_msdc_r2_clock_defconfig`;
   retains the q1 USB serial diagnostic queue setting and performs the legacy
   `SDC_CFG` bit-16 clock-update toggle around the slow divider write.
-- **Artifact:** `build/out/mt6261-usb-msdc-r2-clock/arch/arm/boot/Image`.
+- **Artifact:** `build/out/mt6261-usb-msdc-r2-clock-v2/arch/arm/boot/Image`.
 - **Image SHA-256:**
-  `7c203d660dc1dd3cf68dd5f8848a674cb122c0e08ba324ff4aa48cfe4af1080a`.
+  `fc96d1958857f7e4684d3eb9803c5e1ff46c572b586fd609947e1edd79aa97ed`.
 - **Image size:** 977,504 bytes. Staging package is 977,520 bytes with
-  SHA-256 `877402e9a79887977b33951e612a637f375cbb911c8142fa459457c381c13edb`.
+  SHA-256 `a001be3b087cf1e03fa1536e5287e2d8189d3f72ea091b973863f659a6ebe33f`.
 - **RAM/persistent:** RAM-only; no persistent writes. BootROM entry is
   required to boot the new diagnostic image. Keep the card inserted and do
   not format or otherwise alter it.
@@ -384,13 +422,13 @@ reconnect, arbitrary payloads, and soak testing remain unverified.
 - **Boot command (fish-compatible):**
 
   ```fish
-  python3 tools/mt6261/lavos_boot.py --build-dir build/out/mt6261-usb-msdc-r2-clock --observe-seconds 180 --wait-for-gadget boot
+  python3 tools/mt6261/lavos_boot.py --build-dir build/out/mt6261-usb-msdc-r2-clock-v2 --observe-seconds 180 --wait-for-gadget boot
   ```
 
 - **Host terminal command after Linux gadget appears:**
 
   ```fish
-  sudo ./build/out/mt6261-usb-serial/host-tools/usb_serial_terminal | tee build/out/mt6261-usb-msdc-r2-clock/msdc-r2-terminal.txt
+  sudo ./build/out/mt6261-usb-serial/host-tools/usb_serial_terminal | tee build/out/mt6261-usb-msdc-r2-clock-v2/msdc-r2-terminal.txt
   ```
 
 - **Input:** at `lavos>`, run `dmesg` once. The diagnostic runs automatically
@@ -415,19 +453,25 @@ reconnect, arbitrary payloads, and soak testing remain unverified.
 
 On the first diagnostic image, the kernel reached the MSDC initcall but CMD0
 timed out after 100 ms; the printed CMDSTA value was zero. CMD2 was not
-issued. The revised candidate adds the `SDC_CFG` bit-16 off/on toggle around
-the divider update used by legacy `msdc_set_clock()` (`firmware/hal/sd.c:61–65`).
-This is a source-supported correction, not proof of the failure cause.
+issued. The first corrected candidate added the `SDC_CFG` bit-16 off/on
+toggle around the divider update used by legacy `msdc_set_clock()`
+(`firmware/hal/sd.c:61–65`), but held reset for only 100 µs and omitted the
+post-divider delay. The queued v2 image matches legacy `sd_init()`'s 1 ms
+reset hold and 2 ms delay before its 74-clock startup pulse
+(`sd.c:514–533`). These source-supported corrections do not prove the cause
+of the initial CMD0 timeout.
 
 ## Additional queued hardware and host tasks
 
-The detailed hardware procedures above take precedence for SD-001, INPUT-001,
-RTC-001, MEM-002 and LED-001. Other implementation tasks remain queued.
+The detailed hardware procedures above take precedence for LIVE-001, SD-001,
+INPUT-001, RTC-001, MEM-002 and LED-001. Other implementation tasks remain
+queued.
 
 | Test ID | Phase | Purpose | Dependencies | State | Persistent writes |
 |---|---|---|---|---|---|
+| LIVE-001 | 5.3/5.4/8 | Read-only snapshot from existing Linux session | Gadget re-enumerates; no reboot | `HARDWARE_PENDING` | No |
 | USB-006 | 5.4 | Host bridge reconnect and repeated q1 response validation | USB-005 single-request diagnostic comparison | `HARDWARE_VERIFIED` | No |
-| SD-001 | 6 | Clock-corrected raw CMD2 response capture | SD-001 first CMD0 timeout; clock-toggle variant prepared | `HARDWARE_PENDING` | No |
+| SD-001 | 6 | Raw CMD2 response after documented reset/clock timing | First CMD0 timeout; v2 timing candidate host-audited | `HARDWARE_PENDING` | No |
 | MEM-002 | 8 | SLOB/control runtime memory comparison | Existing isolated artifact pair | `HARDWARE_PENDING` | No |
 | INPUT-001 | 7 | Keypad press/release and debounce validation | Existing isolated keypad artifact | `HARDWARE_PENDING` | No |
 | RTC-001 | 7 | RTC read/progression validation | Existing read-only RTC artifact | `HARDWARE_PENDING` | No |
