@@ -5,10 +5,11 @@ Updated: 2026-12-24
 ## Current state
 
 - **Current phase:** 6, SD/MMC infrastructure after host-only LavVM work.
-- **Current task:** turn the documented MSDC0 sequence into an optional Linux
-  MMC host with bounded one-bit PIO reads and write protection.
-- **State:** implementation `IN_PROGRESS`; no Linux MSDC driver or device test
-  exists yet. Do not enable it in the known-working USB config.
+- **Current task:** locate exact MT6261 R2/CID/CSD response word ordering
+  needed before implementing Linux MMC card identification.
+- **State:** `BLOCKED`; legacy source declares RESP0–RESP3 but does not read
+  the long response words. No Linux MSDC driver or device test exists. Do not
+  guess the order or enable SD in the known-working USB config.
 - **Serial reliability side task:** `txprobe` is built but remains
   `HARDWARE_PENDING`; implementation continues independently.
 - **Latest relevant commits:** `8a10fb4` LavVM/MSDC source audit,
@@ -31,7 +32,7 @@ Updated: 2026-12-24
 | 5.5-a | Audit NOMMU userspace toolchain and bFLT path | `BLOCKED` | Only bare-metal `arm-none-eabi-*` tools are installed; no Linux target compiler, elf2flt or NOMMU libc is available. DNS prevents fetching Buildroot/source archives in this host environment. Preserve the current assembly init; revisit when a source mirror or compatible toolchain is available. |
 | 5.5-b | Build minimal BusyBox bFLT shell and resolve initial console | `TODO` | Depends on toolchain audit. Do not replace diagnostic init until host and hardware evidence exists. |
 | 5.6-a | Binary-safe host/device file transfer | `HOST_VALIDATED` | `docs/USB_TRANSFER_PROTOCOL.md` specifies bounded CRC32 frames and idempotent sequence handling. Stdlib codec/tests are in `tools/mt6261/lavos_xfer_protocol.py`; device receiver/file writer remains `TODO`, dependent on raw tty and userspace/toolchain work. |
-| 6-a | MSDC/MMC SD driver and read-only card validation | `IN_PROGRESS` | Source audit in `docs/MSDC_AUDIT.md` is host validated. Next implement an optional one-bit PIO MMC host, then prepare an image-card test. No card writes or formatting. |
+| 6-a | MSDC/MMC SD driver and read-only card validation | `BLOCKED` | Source audit in `docs/MSDC_AUDIT.md` verified register addresses, command sequence and polling bits, but the legacy source never establishes R2 response word ordering. Search of the pinned legacy tree found no other references. Driver implementation is deferred until an exact MT6261 source or hardware-readback method is available. No card writes or formatting. |
 | 6-b | SD rootfs and controlled write configuration | `TODO` | Depends on read-only card and block integrity evidence. |
 | 7-a | LCD/framebuffer, keypad and supporting drivers | `IN_PROGRESS` | Keypad/indicator source dependency audit in `docs/PHASE07_INPUT_AUDIT.md`. No new Linux driver or physical test; isolate key pinmux before implementation. LCD remains disabled in stable config. |
 | 8-a | Memory profiling/reduced config | `TODO` | Current measured baseline is recorded below. |
@@ -76,9 +77,9 @@ Updated: 2026-12-24
 
 ## Current actionable work
 
-Continue with the optional Linux MSDC PIO host driver and a separate read-only
-configuration. Keep USB-004 pending. BusyBox is blocked by the missing NOMMU
-toolchain dependency; do not claim a shell build. After the MMC work, implement
-the device-side framed receiver and host transfer command. The Phase 09 source readiness
-assessment is recorded in `docs/PERSISTENT_BOOT_READINESS.md`; no boot stage,
+Keep USB-004 pending. MMC is blocked by unverified R2 word ordering; do not
+implement speculative response parsing. BusyBox and the device transfer
+receiver are blocked by the missing NOMMU toolchain / raw TTY support. Continue
+with source-auditable, isolated Phase 07 work and host-only Phase 08 profiling.
+Phase 09 readiness is in `docs/PERSISTENT_BOOT_READINESS.md`; no boot stage,
 installer or write operation is ready.
