@@ -21,7 +21,7 @@ RAM_END = 0x003fb000
 
 
 def direct_image_probe(image_path, instruction_count=100000,
-                       instructions_per_tick=10000):
+                       instructions_per_tick=10000, usb_host_reset=False):
     image_path = Path(image_path)
     image = image_path.read_bytes()
     if not image:
@@ -29,7 +29,8 @@ def direct_image_probe(image_path, instruction_count=100000,
     if IMAGE_BASE + len(image) > 0x00200000:
         raise ValueError("Image overlaps the established package staging base")
 
-    cpu = ArmCpu(instructions_per_tick=instructions_per_tick)
+    cpu = ArmCpu(instructions_per_tick=instructions_per_tick,
+                 usb_host_reset=usb_host_reset)
     cpu.write(IMAGE_BASE, image)
     # Same CORE/MEM/NONE ATAG sequence as the existing volatile loader.
     tags = (5, 0x54410001, 1, 4096, 0,
@@ -86,6 +87,7 @@ def direct_image_probe(image_path, instruction_count=100000,
                                 "value": item["value"]}
                                for item in cpu.trace_write_events],
         "virtual_instructions_per_gpt_tick": instructions_per_tick,
+        "virtual_usb_host_reset": usb_host_reset,
         "virtual_tick_period": "10 ms per configured event; accelerated, not physical timing",
         "elapsed_seconds_host_only": round(elapsed, 6),
         "pc_after_run": "0x%08x" % cpu.reg(UC_ARM_REG_PC),
@@ -101,6 +103,7 @@ def direct_image_probe(image_path, instruction_count=100000,
             for event in cpu.exception_events],
         "gpt_virtual_ticks": timer.timer_events if timer else 0,
         "mmio_event_summary": event_summary,
+        "usb_events": cpu.usb.events if cpu.usb else [],
         "error": error,
         "hardware_verified": False,
     }

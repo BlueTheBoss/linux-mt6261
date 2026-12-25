@@ -20,7 +20,8 @@ Updated: 2026-12-25
   the symptom. Arbitrary payload, prolonged traffic, and physical cable
   reconnect remain unverified. The default queue-depth-16 config remains
   unchanged pending USB-007.
-- **Latest relevant commits:** `cc25abb` added automated USB-007 regression
+- **Latest relevant commits:** `0c07991` added ARM SVC vector entry and
+  documented first guest bFLT syscalls; `cc25abb` added automated USB-007 regression
   capture; `697757a` recorded the remote handshake boundary; `dc65034`
   corrected q1 integrity results,
   `f587169` trace auditor, `ffc2618` refreshed ledger,
@@ -46,7 +47,7 @@ Updated: 2026-12-25
   hook rejects conventional CP15 MRC/MCR operations. The machine map loads
   from `docs/hardware/mt6261-spec.json` and enforces 4 MiB PSRAM, 44 KiB
   SYSRAM, and read-only erased 4 MiB NOR.
-- **LavEmu validation:** the focused suite passes 21 tests covering ARM/Thumb
+- **LavEmu validation:** the focused suite passes 22 tests covering ARM/Thumb
   execution, CP15 rejection, mapped keypad LED writes, fail-closed unknown PMU
   reads, CIRQ mask/status/EOI, GPT setup and virtual tick, IRQ entry/return,
   strict memory bounds, and read-only NOR. A 100k-instruction direct Image
@@ -84,6 +85,16 @@ Updated: 2026-12-25
   `USB_CTRL_CON` bits 0/5 and PHY bits CON4[15]/CON0[11], each under an
   explicitly synthetic reset profile. The emulator Image ELF text/data/BSS are
   901,652/73,028/48,336 bytes; linked RAM span is 1,025,840 bytes.
+- **Virtual USB reset:** a separate 18M guest run with the explicit
+  `--usb-host-reset` profile delivered one scripted bus reset after Linux
+  enabled its pull-up. Guest trace stage 68 was written by the Linux UDC IRQ
+  handler; total counts were 1,762 injected IRQ entries and 1,764 virtual
+  ticks, no emulator fault. The model handles only this one reset event;
+  setup packets, EP0 data/status stages, enumeration, and EP1 remain absent.
+- **Pending local work:** the bus-reset profile is implemented and exercised
+  against the guest but is not yet committed. Next test is to derive and
+  implement scripted EP0 SETUP and status-stage behavior using the pinned
+  controller access widths and actual Linux gadget responses.
 - **2026-12-25 remote attempt:** `lavos_boot.py status` saw `0e8d:0003`. The
   pinned helper's `handshake` plus `read16 0x80000000 8` command exited during
   handshake with `unexpected response`; no identification file was produced.

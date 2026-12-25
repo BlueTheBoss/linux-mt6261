@@ -36,18 +36,22 @@ class ArmCpu:
                  UC_ARM_REG_R12, UC_ARM_REG_SP, UC_ARM_REG_LR, UC_ARM_REG_PC)
 
     def __init__(self, memory=None, mmio=None, instructions_per_tick=10000,
-                 sample_every=250000):
+                 sample_every=250000, usb_host_reset=False):
         self.memory = memory or AddressSpace.mt6261()
         gate = GptClockGate()
         cirq = Cirq()
+        usb = UsbDeviceControl(host_reset=usb_host_reset)
+        usb.attach_cirq(cirq)
         self.mmio = mmio or MmioBus([
             cirq, gate, Gpt(gate, cirq, instructions_per_tick), PmuKeypadLed(),
-            UpllCon0(), UsbDeviceControl(), UsbPhyInit()
+            UpllCon0(), usb, UsbPhyInit()
         ])
         self.cirq = next((device for device in self.mmio.devices
                           if isinstance(device, Cirq)), None)
         self.gpt = next((device for device in self.mmio.devices
                          if isinstance(device, Gpt)), None)
+        self.usb = next((device for device in self.mmio.devices
+                         if isinstance(device, UsbDeviceControl)), None)
         self.irq_deliveries = 0
         self.instruction_count = 0
         self.sample_every = sample_every
@@ -148,6 +152,8 @@ class ArmCpu:
                                     "pc": address})
         if self.gpt:
             self.gpt.advance_instruction()
+        if self.usb:
+            self.usb.advance_instruction(self.instruction_count)
         if self._maybe_take_irq(address):
             return
         cpsr = uc.reg_read(UC_ARM_REG_CPSR)

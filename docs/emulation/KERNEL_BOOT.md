@@ -131,3 +131,27 @@ dispatch. It is not physical hardware evidence, full userspace validation,
 native USB communication, or ARM7EJ-S silicon validation. Next, the emulator
 needs explicit syscall-return / console observations and a bounded virtual
 host path for the existing gadget serial configuration.
+
+## Scripted virtual USB bus reset
+
+`UsbDeviceControl` has an opt-in `host_reset` profile. Once the guest enables
+the documented pull-up and reset interrupt, the profile schedules one virtual
+bus reset and raises CIRQ source 25. The controller model exposes the reset
+status as a read-and-clear event, following the source's existing status-read
+pattern. This profile has no setup packets or host endpoint transactions.
+
+Command:
+
+```sh
+PYTHONPATH=emulator python3 -m lavemu direct-image \
+  build/out/mt6261-emulator/arch/arm/boot/Image \
+  --instructions 18000000 --usb-host-reset
+```
+
+The 18M run completed its budget in 191.42 host seconds with no emulator
+fault. The controller event log recorded one virtual reset at guest instruction
+17,237,456. Linux's UDC interrupt handler wrote trace stage 68 (`BUS_RESET`).
+The run counted 1,762 injected IRQ entries and 1,764 virtual GPT events. These
+are deterministic model results, not USB waveform/timing or physical
+measurements. Device descriptor enumeration and all USB data transfers remain
+future work.

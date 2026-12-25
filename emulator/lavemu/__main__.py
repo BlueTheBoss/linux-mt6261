@@ -14,6 +14,8 @@ def main():
     probe.add_argument("image")
     probe.add_argument("--instructions", type=int, default=100000)
     probe.add_argument("--instructions-per-tick", type=int, default=10000)
+    probe.add_argument("--usb-host-reset", action="store_true",
+                       help="script one virtual USB bus reset after pull-up")
     args = parser.parse_args()
     if args.command == "map":
         for name, base, size, writable, executable in AddressSpace.mt6261().describe():
@@ -35,7 +37,8 @@ def main():
         if args.instructions <= 0 or args.instructions_per_tick <= 0:
             parser.error("instruction counts must be positive")
         result = direct_image_probe(args.image, args.instructions,
-                                    args.instructions_per_tick)
+                                    args.instructions_per_tick,
+                                    usb_host_reset=args.usb_host_reset)
         print(json.dumps(result, indent=2))
         raise SystemExit(0 if result["start_kernel_checkpoint_reached"] else 1)
 

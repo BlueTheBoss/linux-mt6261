@@ -62,7 +62,7 @@ class UpllCon0:
 
 
 class UsbDeviceControl:
-    """USB_CTRL_CON plus the tracked no-host UDC startup register subset."""
+    """USB startup subset plus an optional scripted host-reset event."""
 
     base = 0xA0900000
     size = 0x1000
@@ -70,17 +70,42 @@ class UsbDeviceControl:
     DPPULLUP = 1 << 0
     NULLPKT_FIX = 1 << 5
 
-    def __init__(self):
+    def __init__(self, host_reset=False):
         # A deterministic virtual reset case only; cold silicon state unknown.
         self.value = 0
         self.registers = {}
         self.events = []
+        self.host_reset = host_reset
+        self.cirq = None
+        self.instruction = 0
+        self.reset_due = None
+        self.bus_status = 0
+        self.bus_irq_enable = 0
+
+    def attach_cirq(self, cirq):
+        self.cirq = cirq
+
+    def advance_instruction(self, instruction):
+        self.instruction = instruction
+        if (self.host_reset and self.reset_due is not None and
+                instruction >= self.reset_due):
+            self.reset_due = None
+            if self.bus_irq_enable & 0x04:
+                self.bus_status |= 0x04
+                if self.cirq:
+                    self.cirq.raise_irq(25)
+                self.events.append({"action": "virtual host bus reset",
+                                    "instruction": instruction})
 
     def read(self, address, size):
         if address == self.register and size == 4:
             return self.value
         offset = address - self.base
-        if size == 1 and offset in (0x02, 0x04, 0x06):
+        if size == 1 and offset == 0x06:
+            value = self.bus_status
+            self.bus_status = 0
+            return value
+        if size == 1 and offset in (0x02, 0x04):
             # No emulated host is attached: no USB status/endpoint IRQ pending.
             return 0
         if size == 1 and offset in self.registers:
@@ -94,7 +119,11 @@ class UsbDeviceControl:
             if value & ~allowed:
                 raise MmioFault("unmodelled USB control write 0x%08x width=%d value=0x%x" %
                                 (address, size, value))
+            previous = self.value
             self.value = value
+            if (self.host_reset and value & self.DPPULLUP and
+                    not (previous & self.DPPULLUP)):
+                self.reset_due = self.instruction + 64
             self.events.append({"register": address, "width": size,
                                 "value": value,
                                 "pullup": bool(value & self.DPPULLUP)})
@@ -107,6 +136,8 @@ class UsbDeviceControl:
             raise MmioFault("unmodelled USB control write 0x%08x width=%d value=0x%x" %
                             (address, size, value))
         self.registers[offset] = value
+        if offset == 0x0b:
+            self.bus_irq_enable = value
         self.events.append({"register": address, "width": size,
                             "value": value, "action": "startup write"})
 

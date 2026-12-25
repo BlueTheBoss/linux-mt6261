@@ -9,8 +9,9 @@ open and write operations; its final TTY write has not completed because a
 virtual USB host/endpoint transport is not yet present. The accelerated
 deterministic timer profile injects guest IRQ entries and is not calibrated to
 physical time. USB EP0/EP1 host transactions, MSDC, LCD, keypad matrix and boot
-device models remain incomplete. Only a documented USB startup register
-subset is modeled. The ARM926 backend is not an ARM7EJ-S fidelity claim. One
+device models remain incomplete. An opt-in host profile injects one bus reset
+through the Linux USB IRQ handler; it does not provide enumeration or data
+transport. The ARM926 backend is not an ARM7EJ-S fidelity claim. One
 narrow PMU keypad LED register is modelled for existing checkpoint writes.
 
 ## Dependencies
@@ -58,7 +59,7 @@ guest SVC entries (three mount requests, opening `/dev/ttyGS0`, and writing the
 greeting) through Linux's vector; execution later reached the kernel idle
 loop with no emulator fault. The test demonstrates actual bFLT and syscall
 path execution inside this current emulator configuration. The final TTY
-write remains blocked or incomplete without a virtual host. Timer cadence is
+write remains blocked or incomplete without a virtual endpoint/host transport. Timer cadence is
 synthetic, the backend is ARM926, and this is not hardware evidence. LavEmu models the
 documented keypad LED register at `0xA0700C80` only for observed 16-bit values
 0 (off) and 3 (on); its reset value and other PMU registers remain unknown and

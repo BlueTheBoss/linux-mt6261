@@ -6,7 +6,7 @@ from unicorn.arm_const import UC_ARM_REG_R2, UC_ARM_REG_R3, UC_ARM_REG_R7
 from unicorn.arm_const import UC_ARM_REG_LR
 
 from lavemu.cpu import ArmCpu, CpuFault
-from lavemu.bus import Cirq, Gpt, GptClockGate, MmioFault
+from lavemu.bus import Cirq, Gpt, GptClockGate, MmioFault, UsbDeviceControl
 from lavemu.memory import MemoryFault
 
 
@@ -122,6 +122,19 @@ class CpuTests(unittest.TestCase):
             usb.write(usb.base + 0x10, 1, 32)
         with self.assertRaisesRegex(Exception, "unmodelled USB control"):
             usb.read(usb.base + 0x24, 1)
+
+    def test_scripted_usb_host_reset_raises_cirq_once(self):
+        cirq = Cirq()
+        usb = UsbDeviceControl(host_reset=True)
+        usb.attach_cirq(cirq)
+        cirq.write(cirq.base + 0x40, 4, 1 << 25)
+        usb.write(usb.base + 0x0b, 1, 0x04)
+        usb.write(usb.register, 4, usb.DPPULLUP)
+        usb.advance_instruction(64)
+        self.assertEqual(cirq.active_source(), 25)
+        self.assertEqual(usb.read(usb.base + 0x06, 1), 0x04)
+        self.assertEqual(usb.read(usb.base + 0x06, 1), 0)
+        self.assertEqual(usb.events[-1]["action"], "virtual host bus reset")
 
     def test_usb_phy_models_only_legacy_init_bits(self):
         cpu = ArmCpu()
