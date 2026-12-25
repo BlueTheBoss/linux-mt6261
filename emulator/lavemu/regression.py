@@ -39,6 +39,24 @@ def guest_result_passes(profile, result):
         actual = [(event.get("word"), event.get("bit"), event.get("pressed"))
                   for event in events]
         return actual == expected
+    if profile == "led":
+        events = result.get("virtual_keypad_led_events", [])
+        writes = [(event.get("register"), event.get("value"))
+                  for event in events if event.get("operation") == "write"]
+        return (result.get("virtual_keypad_led_reset_value") == 0 and
+                writes[-2:] == [(0xA0700C80, 3), (0xA0700C80, 0)])
+    if profile == "rtc":
+        events = result.get("virtual_rtc_events", [])
+        expected_cycle = [0xA0710000 + offset for offset in
+                          (0x14, 0x18, 0x1c, 0x20, 0x24, 0x28, 0x2c, 0x14)]
+        actual = [event.get("address") for event in events]
+        expected_values = [56, 34, 12, 29, 4, 2, 24, 56]
+        values = [event.get("value") for event in events]
+        return (len(actual) >= 2 * len(expected_cycle) and
+                len(actual) % len(expected_cycle) == 0 and
+                actual == expected_cycle * (len(actual) // len(expected_cycle)) and
+                values == expected_values * (len(values) // len(expected_values)) and
+                all(event.get("width") == 2 for event in events))
     raise ValueError("unknown guest profile %r" % profile)
 
 
@@ -73,6 +91,10 @@ def _guest_summary(profile, result):
         "serial_commands_verified": result.get("virtual_usb_serial_commands_verified"),
         "serial_integrity_errors": result.get("virtual_usb_serial_integrity_errors", []),
         "keypad_transitions": result.get("virtual_keypad_transitions", []),
+        "keypad_led_events": result.get("virtual_keypad_led_events", []),
+        "keypad_led_virtual_reset_value": result.get(
+            "virtual_keypad_led_reset_value"),
+        "rtc_events": result.get("virtual_rtc_events", []),
         "msdc_profile": result.get("virtual_msdc_profile"),
         "msdc_commands": result.get("virtual_msdc_commands", []),
         "guest_error": result.get("error"),
@@ -126,7 +148,9 @@ def run_regression(image=None, profile="basic", instructions=1_000_000,
         else:
             kwargs = {"basic": {}, "enumerate": {"usb_host_enumerate": True},
                       "serial": {"usb_host_serial": True},
-                      "keypad": {"usb_host_keypad": True}}[profile]
+                      "keypad": {"usb_host_keypad": True},
+                      "led": {"usb_host_led": True},
+                      "rtc": {"usb_host_rtc": True}}[profile]
             guest = direct_image_probe(image, instruction_count=instructions, **kwargs)
             records.append({"name": "actual-guest-image", **_guest_summary(profile, guest)})
 

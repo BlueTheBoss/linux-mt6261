@@ -454,17 +454,20 @@ remain unverified.
 ## LED-001 — Linux keypad LED class on/off
 
 - **Phase:** 7, indicators.
-- **State:** `HARDWARE_PENDING` (host build and ARM audit passed).
+- **State:** `HARDWARE_PENDING` (host build, ARM audit and synthetic-model
+  actual-guest LED-class path passed; physical result is still pending).
 - **Purpose:** verify that the Linux LED class driver maps `ledon` and
   `ledoff` writes to the documented keypad LED register.
 - **Dependencies:** battery-installed RAM boot and Linux gadget serial.
 - **Configuration:** `configs/mt6261_usb_serial_led_defconfig`.
 - **Artifact:** `build/out/mt6261-usb-led/arch/arm/boot/Image`.
 - **Image SHA-256:**
-  `3faa0ab52561f59ae8937cd7aaa5d9283d14a9c2686283483773a28bb292cbe9`.
-- **Image size:** 985,856 bytes; ELF text/data/BSS 903,708/73,220/48,340
-  bytes. Staging package SHA-256
-  `5f198a231d8e543794d7ad4c8089c55419457b514fd6fb98ac8731fdf0e55e49`.
+  `c1e2c1758d7119defe5239d7f43aa504c4b8e17fccb377cd0ae6bad0037b3afe`.
+- **Image size:** 985,856 bytes; ELF text/data/BSS 903,708/73,228/48,340
+  bytes. Staging package is 985,872 bytes, SHA-256
+  `ec091e3338fb03c3d97ba9fbb096bb42e2ba93c34ac53f0fdb9754e47ac247b0`.
+- **SYSRAM stage:** 556 bytes, SHA-256
+  `2efb47bbc62f2abb96b8b22c9c7908c0f77d4d947cd2cfafd5911c1394abe9f3`.
 - **RAM/persistent:** RAM-only. BootROM entry required for the new image.
   No flash or SD writes.
 - **Working directory:** `/home/armevox/linux-mt6261`.
@@ -491,6 +494,18 @@ remain unverified.
 - **Recovery:** Ctrl-C exits only the host bridge; RAM boot can be repeated.
   No persistent operation occurs.
 - **Evidence:** preserve the transcript and report the two visible LED states.
+- **Emulator evidence:** the actual LED-config Linux image is run with a
+  separately identified synthetic PMU reset value; the guest receives
+  `ledon`/`ledoff`, and the regression checks the final PMU writes are 3 then
+  0. This does not count as physical validation. The initramfs now creates
+  `/sys`, which is required for the guest to mount SYSFS and reach the LED
+  class control file.
+  The emulator guest image uses `configs/mt6261_emulator_led_defconfig`, is
+  1,003,072 bytes, and has SHA-256
+  `9625d05e4a219523d856e02a0fbd7fab838b80c7bd117dc81b1c594236522767`.
+  The actual guest completed enumeration and all three scripted commands at
+  18,097,596 instructions with no transcript-integrity errors; result JSON
+  SHA-256 `7527a2a87649925a58ce1dfd4b289054ce39b38deec4465e24b84bf4998d286a`.
 
 ## RTC-001 — Read-only MT6261 calendar access
 
@@ -537,6 +552,22 @@ remain unverified.
   the existing battery-installed RAM workflow. No persistent writes occur.
 - **Evidence:** retain the terminal transcript and timestamps. This test
   does not verify time retention across reset or power loss.
+- **Emulator:** isolated `configs/mt6261_emulator_rtc_defconfig` image
+  (1,011,328 bytes, SHA-256
+  `2554dca7f612ba8bf0c2b24bc33a3f6daa73b435655f14e71e5db5166d95ce81`)
+  exercises two read-only `/proc/driver/rtc` reads using a fixed synthetic
+  2024-02-29 12:34:56 fixture. This guest run passed at 18,155,288
+  instructions with two command responses, 24 ordered 16-bit reads and no
+  serial integrity errors. Result SHA-256
+  `912b776407e0742772f76d36544a2eaf45fa60da5ade91ca9f94b9d0b565cf33`.
+  This validates software integration only and does not reduce the physical
+  test's pending status.
+- **Emulator:** isolated `configs/mt6261_emulator_rtc_defconfig` image
+  (1,011,328 bytes, SHA-256
+  `2554dca7f612ba8bf0c2b24bc33a3f6daa73b435655f14e71e5db5166d95ce81`)
+  exercises two read-only `/proc/driver/rtc` reads using a fixed synthetic
+  2024-02-29 12:34:56 fixture. It validates the guest software path only and
+  does not reduce the physical test's pending status.
 
 ## MEM-002 — SLOB and reduced printk-buffer runtime comparison
 

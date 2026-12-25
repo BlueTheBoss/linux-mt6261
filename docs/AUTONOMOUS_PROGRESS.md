@@ -8,40 +8,25 @@ Updated: 2026-12-25
   E08/E09 host-side foundation work, alongside queued LavOS Phase 05–09 work.
   Physical USB-007 remains blocked at BootROM protocol handshake; emulator
   development is proceeding without the phone.
-- **Current task:** continue Phase 05 file-transfer groundwork while preserving
-  emulator and hardware boundaries. The new `userspace/lavxfer/` fixed-memory
-  C parser accepts the documented LXF1 DATA stream, rejects invalid sessions,
-  gaps and CRC failures, suppresses exact duplicate delivery, and recovers
-  framing after corruption. Seven C tests and ASan/UBSan pass, including a fixed
-  wire vector from the Python host codec. A freestanding ARMv4T probe also
-  executes the accept/duplicate path under the ARM926-backed emulator. This
-  does not establish ARM7 silicon behavior or Linux userspace integration; the
-  parser still has no target toolchain, raw TTY integration or file transaction. Static XIP
-  snapshots execute actual ARM code at `0x10000000`. A separate disposable SFI
-  PIO fixture retains explicit BROM and legacy-DA status candidates; it is not
-  integrated with Linux or selected as physical behavior. The BROM/DA status
-  discrepancy and 160-byte GPRAM candidate remain unresolved. Stock-table
-  review finds EXT selects EF7016 index 3; current silicon has not been
-  re-read. Separately, Phase 11 now has a host-side deterministic `.lapp`
-  package format and bounded verifier/extractor; it is not a target installer.
-  A review found extraction's final `os.replace()` could overwrite an empty
-  destination created after the initial absence check. It now uses Linux
-  `renameat2(RENAME_NOREPLACE)` and fails closed when unavailable; a race
-  regression test preserves the concurrently-created destination. Source
-  metadata and package manifests now reject duplicate JSON object keys; seven
-  package tests cover the publication and parser edge cases.
-  E06's bounded diagnostic emulator model is now exercised by an integrated
-  regression profile. E05's scripted USB transcript oracle rejects duplicate
-  response bytes; the actual guest keypad/serial profile passes under that
-  oracle. E02 now has a focused check of the backend's privileged-mode
-  register banking, while ARM7EJ-S conformance remains open. E10 has a
-  headless regression command with the current 75 host tests
-  plus optional guest and stage gates. Queued/concurrent transport and physical
-  EP1 behavior remain unresolved. E02/E07 now has one
-  passing actual-guest test of the polled keypad through `/dev/input/event0`
-  and the scripted USB TTY. That run checks ordered press/release and SYN
-  records for all twenty mapped matrix entries. Physical key mapping and
-  silicon behavior remain pending.
+- **Current task:** audit the disabled early Linux LCD backend for a bounded
+  emulator model path. The Phase 7 RTC guest slice is complete against a fixed
+  synthetic fixture: the actual Linux image returned two `/proc/driver/rtc`
+  reads over the scripted USB TTY and the oracle checked 24 ordered 16-bit
+  reads. Its 1,011,328-byte Image passed ARM/layout audit; 82 emulator tests
+  and whole-project basic acceptance pass. RTC and LED physical tests remain
+  pending. The keypad LED profile also passed actual guest execution with
+  three commands and final modeled register writes 3→0. The next unblocked
+  task is to audit the disabled Linux early LCD backend's exact MMIO
+  dependencies against legacy evidence before considering a narrow synthetic
+  display model. Existing unblocked Phase 5 work includes the fixed-memory LXF1
+  parser and host codec, but no target toolchain, raw TTY file transaction or
+  executable loader. Static XIP snapshots execute actual ARM instructions in
+  a read-only test window; the SFI fixture still keeps explicit BROM versus
+  legacy-DA status candidates unresolved. Phase 11 `.lapp` host packaging is
+  tested but has no target installer or app runtime. E10 now has 82 unit tests
+  plus optional guest and stage gates. USB queued/concurrent transport and
+  physical EP1 behavior remain unresolved. The complete scripted twenty-key
+  guest test remains emulator-validated only.
 - **Phase 6 dependency:** SD/MMC remains `BLOCKED`; legacy source declares
   RESP0–RESP3 but does not read long R2 responses, so the exact MT6261
   CID/CSD word order is unverified. Do not guess it.
@@ -101,7 +86,7 @@ Updated: 2026-12-25
   hook rejects conventional CP15 MRC/MCR operations. The machine map loads
   from `docs/hardware/mt6261-spec.json` and enforces 4 MiB PSRAM, 44 KiB
   SYSRAM, and read-only erased 4 MiB NOR.
-- **LavEmu validation:** the focused suite currently passes 72 tests covering ARM/Thumb
+- **LavEmu validation:** the focused suite currently passes 82 tests covering ARM/Thumb
   execution, CP15 rejection, mapped keypad LED writes, fail-closed unknown PMU
   reads, CIRQ mask/status/EOI, GPT setup and virtual tick, IRQ entry/return,
   strict memory bounds, and read-only NOR. A 100k-instruction direct Image
@@ -216,14 +201,14 @@ Updated: 2026-12-25
 | 6-b | SD rootfs and controlled write configuration | `TODO` | Depends on read-only card and block integrity evidence. |
 | 7-a | LCD/framebuffer and supporting drivers | `TODO` | LCD investigation remains intentionally separate and unresolved. Stable serial config still disables LCD. |
 | 7-b | Polled MT6261 keypad and Linux evdev | `HOST_VALIDATED` | Tracked patch 0016, isolated serial+keypad config, ARM audit, and `keys` evdev reader are implemented. Image is 1,002,912 bytes; physical key events remain `HARDWARE_PENDING` in `INPUT-001`. |
-| 7-c | Read-only MT6261 RTC class driver | `HOST_VALIDATED` | Patch 0017 and isolated serial+RTC config build and pass ARM audit; no RTC writes and HCTOSYS/SYSTOHC disabled. Physical register validity and progression remain `HARDWARE_PENDING` in `RTC-001`. |
-| 7-d | Keypad LED class driver | `HOST_VALIDATED` | Patch 0018 and isolated `mt6261_usb_serial_led_defconfig` build and pass ARM audit. One-request g_serial is enabled. Image is 985,856 bytes, SHA-256 `3faa0ab52561f59ae8937cd7aaa5d9283d14a9c2686283483773a28bb292cbe9`; SYSFS and LED class are enabled. Physical on/off remains `HARDWARE_PENDING` in `LED-001`. |
+| 7-c | Read-only MT6261 RTC class driver | `EMULATOR_VALIDATED` (fixed fixture) | Patch 0017 and isolated serial+RTC config pass ARM audit. Actual Linux guest procfs returned the fixture date twice through gadget serial; the strict oracle verified three complete ordered snapshots (24 16-bit reads) at 18,155,288 instructions, with no serial errors. Result `build/out/mt6261-emulator-rtc/rtc-regression.json`, SHA-256 `912b776407e0742772f76d36544a2eaf45fa60da5ade91ca9f94b9d0b565cf33`. Fixture represents 2024-02-29 12:34:56; physical register validity and progression remain `HARDWARE_PENDING` in `RTC-001`. |
+| 7-d | Keypad LED class driver | `EMULATOR_VALIDATED` (guest class path) | Patch 0018 and isolated `mt6261_usb_serial_led_defconfig` build and pass ARM audit. The actual bFLT `/init` now has its `/sys` mountpoint; the LED regression passed three serial commands at 18,097,596 guest instructions (196.77 host seconds), with no serial-integrity errors and final PMU writes 3→0. Result `build/out/mt6261-emulator-led/keypad-led-regression.json`, SHA-256 `7527a2a87649925a58ce1dfd4b289054ce39b38deec4465e24b84bf4998d286a`. Emulator config Image is 1,003,072 bytes, SHA-256 `9625d05e4a219523d856e02a0fbd7fab838b80c7bd117dc81b1c594236522767`; physical candidate Image is 985,856 bytes, SHA-256 `c1e2c1758d7119defe5239d7f43aa504c4b8e17fccb377cd0ae6bad0037b3afe`. The model uses a synthetic reset value of 0; physical on/off remains `HARDWARE_PENDING` in `LED-001`. |
 | 8-a | Memory profiling/reduced config | `HOST_VALIDATED` | `docs/MEMORY_PROFILE.md` records a matched serial-control/SLOB candidate build. Candidate Image is 8,320 B smaller and BSS 8,288 B smaller; actual runtime memory, allocator behavior and serial reliability remain `HARDWARE_PENDING` in `MEM-002`. |
 | 8-b | LavVM file-backed buffer library | `HOST_VALIDATED` | `userspace/lavvm/` implements explicit offset reads/writes, fixed clean-first LRU cache, dirty writeback and explicit sync. A regression reproduced and fixed a partial short-read cache-fill bug that returned overwritten bytes under the old block identity. `make -C userspace/lavvm check` and ASan/UBSan (`detect_leaks=0`) pass. No device integration or hardware claim. |
 | 8-e / 9-c | Disposable virtual NOR image helper and XIP snapshot | `HOST_VALIDATED` | `emulator/lavemu/nor.py` overlays changes over a read-only regular base image. Persistent sidecars are CRC checked, base/geometry bound, and single-writer locked. LavEmu can snapshot a base/overlay into the read-only guest XIP window; a test executes an actual ARM instruction from `0x10000000`. Eight NOR-helper tests and two XIP-map tests pass. Guest SFI writes, boot image loading and cold boot remain unimplemented. |
 | 9-e | SFI MAC source-candidate PIO fixture | `HOST_VALIDATED` (isolated fixture plus ARM-to-MMIO probe) | `SfiMacPioFixture` accepts only an explicit `brom` or `legacy-da` completion-bit profile and a disposable `VirtualNorImage`; four tests cover JEDEC/status/read/program/erase, fail-closed malformed accesses, and a short ARM PIO readback. The profile is not attached to the Linux guest and selects no physical behavior. BROM-versus-DA status bits and GPRAM capacity remain unresolved pending hardware evidence. |
 | 11-a | Deterministic application package format | `HOST_VALIDATED` (host tooling only) | `tools/lavos_app_package.py` builds, verifies and extracts bounded `.lapp` ZIPs with per-file SHA-256, executable entry metadata, safe relative paths, duplicate rejection, duplicate JSON key rejection, and atomic no-replace extraction publication. Seven host tests pass, including publication-race and ambiguous-manifest cases. No target installer, bFLT/ARM ABI validation, SDK, app execution or dependency backend exists. |
-| 10-b | Whole-project host acceptance runner | `EMULATOR_VALIDATED` (basic and keypad guest profiles) | `tools/lavos_acceptance.py` combines the current 75-test LavEmu suite (including a freestanding ARMv4T LXF1 parser probe), seven C transfer-parser tests under ASan/UBSan, seven application-package tests, GFH/layout/virtual installer, Python transfer codec, serial harness and LavVM checks into JSON. The basic guest reached start_kernel at 100,000 instructions. The separately run keypad guest passed the complete scripted 20-key press/release transcript at 33,082,236 instructions; result `build/out/mt6261-emulator-keypad/keypad-matrix-regression.json`, SHA-256 `9f1cc318139929352095a8af5cc3dc71129b3e1c91ff5090742ff854ac1b6557`. Both are emulator evidence; `hardware_verified: false`. |
+| 10-b | Whole-project host acceptance runner | `EMULATOR_VALIDATED` (basic, keypad, LED and RTC guest slices) | `tools/lavos_acceptance.py` combines 82 LavEmu tests, C transfer tests under ASan/UBSan, app-package tests, GFH/layout/virtual installer, transfer codec, serial harness and LavVM checks. Basic guest acceptance using the RTC image passed; result `build/out/lavos-acceptance-rtc-basic.json`, SHA-256 `90d3bbab5440066fcf11f7b0a3ffb2887032d4f30cf02c69fc4254afd0ed19c9`. Keypad guest passed all 20 scripted press/release pairs; LED guest passed three commands with writes 3→0; RTC guest returned two responses and passed ordered fixture-read checks. No result claims physical hardware. |
 | 9-d | Manifest-driven virtual NOR install | `HOST_VALIDATED` | `tools/mt6261/virtual_nor_install.py` defaults to plan-only. Explicit virtual apply requires a layout-audited placement, regular fixture files, an empty overlay, and erased destination bytes; it writes only the COW sidecar and reads back the payload. Four temporary-file tests cover plan-only, apply/readback, rejection, and symlink base handling. No guest boot, physical device or flash write is involved. |
 | 8-c | External AHB cache feasibility | `BLOCKED` | Read-only audit in `docs/CACHE_FEASIBILITY.md` found no Linux-safe maintenance path or verified controller completion/coherency contract. Keep cache disabled; do not test raw controller writes. |
 | 8-d | NOR kernel/application execute-in-place | `BLOCKED` | `docs/XIP_FEASIBILITY.md` records Linux NOMMU and bFLT mapping requirements. XIP kernel probe at `0x1000A000` fails the current MT6261 raw-Image linker assertions; application XIP needs a validated direct-mapping file backend. No NOR reads/writes or hardware claim. |
@@ -332,12 +317,12 @@ There is no verified Linux cold-boot stage, installer, or flash-write backend.
 | E02-a | ARM/Thumb execution substrate | `HOST_VALIDATED` (limited) | Unicorn ARM926 backend runs short actual ARM/Thumb instruction sequences. CP15 MRC/MCR is rejected by Capstone code hook. CPU mode banking, exceptions, aborts and target fidelity remain unvalidated. |
 | E02-b | Target memory/access enforcement | `HOST_VALIDATED` (limited) | 4 MiB PSRAM, 44 KiB SYSRAM and read-only 4 MiB erased NOR map from JSON. Bounds/overlap tests pass; all MMIO except the narrow LED model fails closed. |
 | E02-c | PMU keypad LED, boot setup, CIRQ and GPT init MMIO subset | `HOST_VALIDATED` (partial) | PMU values 0/3 only; loader-seeded CACHE_CON/EMI_REMAP reads, CIRQ mask/status/EOI and GPT init pass focused tests. The virtual GPT profile generates modeled CIRQ source 23 and injects guest IRQ entries. Timing and reset state remain synthetic assumptions. |
-| E02-d / E07-input | Virtual keypad matrix and Linux input driver path | `EMULATOR_VALIDATED` (scripted subset) | Synthetic active-low 5×16-bit matrix, scheduled transitions, and exact GPIO/KPD subset have host unit tests. With isolated `mt6261_emulator_keypad_defconfig`, actual guest execution enumerated EP0, ran bFLT serial `/init`, accepted `help`, three `txprobe` commands and `keys`, emitted ordered press/release events for all twenty mapped keys plus SYN records through `/dev/input/event0`, and returned to the prompt at 33,082,236 guest instructions. The 75-test suite passed. Physical key mapping, debounce and silicon remain `HARDWARE_PENDING`. |
+| E02-d / E07-input | Virtual keypad matrix and Linux input driver path | `EMULATOR_VALIDATED` (scripted subset) | Synthetic active-low 5×16-bit matrix, scheduled transitions, and exact GPIO/KPD subset have host unit tests. With isolated `mt6261_emulator_keypad_defconfig`, actual guest execution enumerated EP0, ran bFLT serial `/init`, accepted `help`, three `txprobe` commands and `keys`, emitted ordered press/release events for all twenty mapped keys plus SYN records through `/dev/input/event0`, and returned to the prompt at 33,082,236 guest instructions. The earlier result counted 75 tests; the current shared suite has 82. Physical key mapping, debounce and silicon remain `HARDWARE_PENDING`. |
 | E03-a | Direct raw Image entry | `EMULATOR_VALIDATED` (partial) | At 100k instructions guest trace checkpoint 4; at 1M, checkpoint 6 after CIRQ init and GPT setup. See `docs/emulation/KERNEL_BOOT.md`. This bypasses SYSRAM stage and BootROM. |
 | E03-b | SYSRAM stage execution | `EMULATOR_VALIDATED` (RAM handoff slice) | Actual stage status 9, pre-entry copied Image byte equality, and Linux checkpoint 7 verified. Artifact-dependent stage selftest also validates bad-remap, active-cache, bad-header and bad-source-CRC rejection statuses. |
 | E03-c | Virtual BootROM/NOR cold boot | `TODO` | Static XIP snapshots can now be mapped and execute actual ARM instructions, but no virtual NOR controller, GFH image loader or cold-boot path exists. |
 | E04 | Guest IRQ/timer/kernel init | `EMULATOR_VALIDATED` (initial guest userspace path) | The 18M guest run reached stage 12, attempted `/init`, entered bFLT, and executed three mount calls plus open/write calls through the real guest SVC vector. Guest later reached `arch_cpu_idle`; virtual timer cadence remains accelerated and ARM926-based. |
 | E05 | USB host and gadget transport | `EMULATOR_VALIDATED` (scripted subset) | Final keypad image passes five EP0 requests and five sequential guest TTY commands (help, 3×txprobe, keys); the complete 20-key matrix event sequence (40 EV_KEY transitions and 40 SYN records) was captured and verified before prompt return. The strict transcript oracle rejects an injected duplicate response. This is not concurrent-transfer/stress/reconnect validation; the physical serial duplication defect and USB silicon behavior remain unresolved. |
 | E06 | SD card, image, and MSDC command-register fixture | `EMULATOR_VALIDATED` (diagnostic slice) | Fourteen focused SD tests and the prior 67-test full suite passed. The isolated emulator Image is 977,504 bytes, SHA-256 `5ad4f25db90e66862d5c66cd3b26babcb4a06085cf8394c3f9cc53bd25d89ce0`, and passes the ARM/layout audit. The real Linux diagnostic guest issued CMD0/CMD8/two CMD55-ACMD41 pairs/CMD2, then the unknown-order profile stopped at R2 response read (17,278,387 guest instructions). An explicitly synthetic R2 order completed the diagnostic and reached the init-process attempt at 18M instructions. The integrated `lavemu regression --profile msdc` run passed in 366.75 host seconds. No hardware order is claimed; no guest block/FIFO path or physical result. The shared suite later reached 71 tests after SFI fixture coverage, 72 after CPU-mode banking, 73 with the ARM transfer-parser probe, and now 75 with strict keypad matrix transcript and regression-contract checks. |
-| E07–E09 / E11 | Peripherals, virtual persistent boot, and stock analysis | `TODO` | Dependency ordered in `docs/MASTER_ROADMAP.md`; no complete LCD, MSDC, NOR, or stock-firmware execution models exist. |
-| E10 | Headless regression orchestration | `EMULATOR_VALIDATED` (initial slice) | The 75-test LavEmu suite passes. The actual keypad guest profile passed at 33,082,236 instructions with all 20 ordered press/release pairs and USB transcript validation (367.75 host seconds). The basic 100k guest-entry acceptance and C LXF1/sanitizer/package/layout/installer/transfer/serial/LavVM checks retain their separately recorded results. Machine results keep `hardware_verified: false`. Full peripheral/fault regression coverage remains TODO. |
+| E07–E09 / E11 | Peripherals, virtual persistent boot, and stock analysis | `IN_PROGRESS` | The actual Linux guest has scripted keypad matrix and LED-class slices; SD is a bounded diagnostic fixture and NOR is a host-side COW fixture. No complete LCD, MSDC, NOR boot, or stock-firmware execution models exist. |
+| E10 | Headless regression orchestration | `EMULATOR_VALIDATED` (initial slice) | The current 82-test LavEmu suite passes. Actual keypad guest passed all 20 ordered press/release pairs at 33,082,236 instructions; LED guest passed three commands at 18,097,596 instructions and enforced writes 3→0 under a synthetic reset profile. RTC guest passed two scripted reads at 18,155,288 instructions against a fixed synthetic calendar. Whole-project basic acceptance and host components passed. Every machine result keeps `hardware_verified: false`; full peripheral/fault coverage remains TODO. |

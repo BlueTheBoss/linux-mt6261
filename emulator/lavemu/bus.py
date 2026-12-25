@@ -128,8 +128,13 @@ class PmuKeypadLed:
     register = 0xA0700C80
     VMC_CON0 = 0xA07001C0
 
-    def __init__(self):
-        self.value = None  # cold reset value is not established
+    def __init__(self, virtual_reset_value=None):
+        if virtual_reset_value not in (None, 0, 3):
+            raise ValueError("unsupported virtual keypad LED reset profile")
+        # None preserves fail-closed behavior. Tests may explicitly select a
+        # synthetic reset value so a guest LED-class probe can read it.
+        self.value = virtual_reset_value
+        self.virtual_reset_value = virtual_reset_value
         self.vmc_value = 0  # deterministic virtual profile; hardware reset unknown
         self.events = []
 
@@ -140,6 +145,8 @@ class PmuKeypadLed:
             raise MmioFault("unknown PMU read 0x%08x width=%d" % (address, size))
         if self.value is None:
             raise MmioFault("PMU_KPLED_CON0 reset/read value is unknown")
+        self.events.append({"register": address, "width": size,
+                            "operation": "read", "value": self.value})
         return self.value
 
     def write(self, address, size, value):
@@ -154,7 +161,44 @@ class PmuKeypadLed:
             raise MmioFault("unverified PMU_KPLED_CON0 value 0x%x" % value)
         self.value = value
         self.events.append({"register": address, "width": size, "value": value,
+                            "operation": "write",
                             "indicator": "off" if value == 0 else "on"})
+
+
+class VirtualRtcRegisters:
+    """Fixed synthetic calendar used to exercise the Linux RTC read path.
+
+    Values are test fixtures, not MT6261 reset values or silicon behavior.
+    Only the seven source-derived 16-bit current-time offsets are readable.
+    """
+
+    base = 0xA0710000
+    size = 0x10000
+
+    def __init__(self):
+        self.values = {
+            self.base + 0x14: 56,  # second
+            self.base + 0x18: 34,  # minute
+            self.base + 0x1c: 12,  # hour
+            self.base + 0x20: 29,  # day of month
+            self.base + 0x24: 4,   # Thursday in Linux's Sunday-zero convention
+            self.base + 0x28: 2,   # month, one-based in the legacy field
+            self.base + 0x2c: 24,  # years since 2000 in the legacy field
+        }
+        self.events = []
+
+    def read(self, address, size):
+        if size != 2 or address not in self.values:
+            raise MmioFault("unmodelled virtual RTC read 0x%08x width=%d" %
+                            (address, size))
+        value = self.values[address]
+        self.events.append({"operation": "read", "address": address,
+                            "width": size, "value": value})
+        return value
+
+    def write(self, address, size, value):
+        raise MmioFault("read-only virtual RTC write 0x%08x width=%d" %
+                        (address, size))
 
 
 class UpllCon0:
@@ -274,6 +318,13 @@ class ScriptedUsbDevice(UsbDeviceControl):
     SERIAL_COMMANDS = (b"help\n", b"txprobe\n", b"txprobe\n", b"txprobe\n")
     SERIAL_RESPONSES = (EXPECTED_HELP, b"A" * 64 + b"B" * 48,
                         b"A" * 64 + b"B" * 48, b"A" * 64 + b"B" * 48)
+    LED_COMMANDS = (b"help\n", b"ledon\n", b"ledoff\n")
+    LED_RESPONSES = (EXPECTED_HELP, b"Keypad LED on requested.",
+                     b"Keypad LED off requested.")
+    RTC_COMMANDS = (b"help\n", b"rtc\n", b"rtc\n")
+    RTC_RESPONSE = (b"rtc_time\t: 12:34:56\r\n"
+                    b"rtc_date\t: 2024-02-29\r\n"
+                    b"24hr\t\t: yes\r\n")
     KEY_SCAN_PREFIX = b"Key event bytes (16-byte Linux input_event)"
     # Independent virtual stimulus/oracle table based on the pinned legacy
     # keypad bit map and Linux input-event-codes.h values.
@@ -294,13 +345,22 @@ class ScriptedUsbDevice(UsbDeviceControl):
     )
 
     def __init__(self, host_enumerate=False, host_serial=False,
-                 host_keypad=False):
+                 host_keypad=False, host_led=False, host_rtc=False):
         super().__init__(host_reset=True)
-        self.host_serial = host_serial
+        self.host_serial = host_serial or host_led or host_rtc
         self.host_keypad = host_keypad
-        self.host_enumerate = host_enumerate or host_serial
-        self.serial_commands = list(self.SERIAL_COMMANDS)
-        self.serial_responses = list(self.SERIAL_RESPONSES)
+        self.host_led = host_led
+        self.host_rtc = host_rtc
+        self.host_enumerate = host_enumerate or self.host_serial
+        if host_led:
+            commands, responses = self.LED_COMMANDS, self.LED_RESPONSES
+        elif host_rtc:
+            commands = self.RTC_COMMANDS
+            responses = (self.EXPECTED_HELP, self.RTC_RESPONSE, self.RTC_RESPONSE)
+        else:
+            commands, responses = self.SERIAL_COMMANDS, self.SERIAL_RESPONSES
+        self.serial_commands = list(commands)
+        self.serial_responses = list(responses)
         if host_keypad:
             self.serial_commands.append(b"keys\n")
             self.serial_responses.append(None)
@@ -690,7 +750,8 @@ class ScriptedUsbDevice(UsbDeviceControl):
             # The diagnostic command loop appends one CRLF to the help text,
             # while txprobe writes its fixed payload without a newline. Allow
             # only that known terminator; all other bytes are integrity errors.
-            terminator = b"\r\n" if command == b"help\n" else b""
+            terminator = (b"\r\n" if command in
+                          (b"help\n", b"ledon\n", b"ledoff\n") else b"")
             expected_prompt = position + len(expected) + len(terminator)
             if (normalized[position + len(expected):prompt] != terminator or
                     prompt != expected_prompt):

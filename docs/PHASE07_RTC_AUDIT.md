@@ -53,6 +53,30 @@ options disabled. The current host artifact is recorded in
 `docs/AUTONOMOUS_PROGRESS.md`; successful compilation does not establish
 physical RTC behavior.
 
+## LavEmu guest-path validation
+
+An isolated `configs/mt6261_emulator_rtc_defconfig` enables the same read-only
+driver and the serial bFLT init. LavEmu's `VirtualRtcRegisters` is an
+explicitly synthetic fixed fixture for 2024-02-29 12:34:56; it permits only
+16-bit reads at the seven source-derived offsets and rejects writes and all
+other accesses. The scripted host asks the real guest for `rtc` twice. Its
+regression contract requires both complete ordered read sequences and the
+matching procfs text. This tests driver, procfs, bFLT userspace and serial
+integration against fixture inputs; it cannot establish actual RTC behavior.
+
+The image is 1,011,328 bytes, SHA-256
+`2554dca7f612ba8bf0c2b24bc33a3f6daa73b435655f14e71e5db5166d95ce81`; the
+staged package is 1,011,344 bytes, SHA-256
+`636fd3003636d7f782ba9fefb331bccb5e3812200b4a16c6518cfa5dd3a65b0e`. ARM
+and memory-layout audit passed. The actual guest regression passed in 200.27
+host seconds at 18,155,288 guest instructions: USB enumeration completed, the
+guest returned all three scripted commands (help and two RTC reads), and the
+host transcript had no integrity errors. LavEmu recorded 24 reads, comprising
+three complete ordered calendar snapshots. Raw result
+`build/out/mt6261-emulator-rtc/rtc-regression.json`, SHA-256
+`912b776407e0742772f76d36544a2eaf45fa60da5ade91ca9f94b9d0b565cf33`.
+This is `EMULATOR_VALIDATED`; RTC-001 remains `HARDWARE_PENDING`.
+
 ## Pending physical validation
 
 Run `RTC-001` from `docs/PENDING_HARDWARE_TESTS.md` when the device is

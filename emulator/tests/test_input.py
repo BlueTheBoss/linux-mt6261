@@ -1,9 +1,22 @@
 import unittest
 
-from lavemu.bus import KeypadGpio, KeypadMatrix, MmioFault
+from lavemu.bus import KeypadGpio, KeypadMatrix, MmioFault, PmuKeypadLed
 
 
 class KeypadModelTests(unittest.TestCase):
+    def test_led_model_requires_explicit_virtual_reset_for_initial_read(self):
+        address = PmuKeypadLed.register
+        led = PmuKeypadLed(virtual_reset_value=0)
+        self.assertEqual(led.read(address, 2), 0)
+        led.write(address, 2, 3)
+        led.write(address, 2, 0)
+        self.assertEqual([event["value"] for event in led.events
+                          if event.get("operation") == "write"], [3, 0])
+        with self.assertRaises(ValueError):
+            PmuKeypadLed(virtual_reset_value=1)
+        with self.assertRaises(MmioFault):
+            PmuKeypadLed().read(address, 2)
+
     def test_matrix_is_active_low_and_timed_script_is_deterministic(self):
         keypad = KeypadMatrix()
         address = keypad.base + 4 + 4 * 4  # word 4

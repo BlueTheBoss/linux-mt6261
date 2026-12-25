@@ -40,7 +40,7 @@ CONFIG_BINFMT_FLAT=y
 # CONFIG_ENABLE_MUST_CHECK is not set
 # CONFIG_BLOCK is not set
 CONFIG_TTY=y
-# CONFIG_SYSFS is not set
+CONFIG_SYSFS=y
 # CONFIG_INOTIFY_USER is not set
 # CONFIG_KALLSYMS is not set
 # CONFIG_BUG is not set

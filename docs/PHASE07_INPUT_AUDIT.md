@@ -67,3 +67,12 @@ Linux LED-class driver contract. The LCD backlight uses three ISINK channels,
 and its enabling sequence is coupled to panel power/init (`HARDWARE_NOTES.md`
 and `firmware/hal/mt6261.h:118–126`). Do not turn on these rails as part of a
 keypad probe.
+
+Patch 0018 adds the isolated Linux LED-class driver. Its optional serial image
+enables SYSFS, and its bFLT initramfs now creates `/sys` before mounting it;
+without that directory, the mount failed and the guest reported the LED
+interface unavailable. LavEmu's scripted `ledon`/`ledoff` run exercises the
+actual guest driver and checks the final PMU write sequence (3 then 0) using an
+explicit synthetic reset value. This validates the guest control path only.
+Whether those writes physically control the Lava A3 keypad LED remains
+`HARDWARE_PENDING` in LED-001.

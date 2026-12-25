@@ -15,7 +15,7 @@ from unicorn.arm_const import UC_ARM_REG_R12, UC_ARM_REG_SP, UC_ARM_REG_LR
 from capstone import Cs, CS_ARCH_ARM, CS_MODE_ARM, CS_MODE_THUMB, CS_MODE_LITTLE_ENDIAN
 
 from .bus import BootMemorySetup, Cirq, Gpt, GptClockGate, KeypadGpio, KeypadMatrix
-from .bus import MmioBus, PmuKeypadLed, UpllCon0
+from .bus import MmioBus, PmuKeypadLed, UpllCon0, VirtualRtcRegisters
 from .bus import ScriptedUsbDevice, UsbDeviceControl, UsbPhyInit
 from .memory import AddressSpace
 
@@ -39,7 +39,9 @@ class ArmCpu:
     def __init__(self, memory=None, mmio=None, instructions_per_tick=10000,
                  sample_every=250000, usb_host_reset=False,
                  usb_host_enumerate=False, usb_host_serial=False,
-                 usb_host_keypad=False, stop_on_usb_complete=False,
+                 usb_host_keypad=False, usb_host_led=False,
+                 usb_host_rtc=False,
+                 stop_on_usb_complete=False,
                  msdc_controller=None):
         self.memory = memory or AddressSpace.mt6261()
         gate = GptClockGate()
@@ -47,8 +49,10 @@ class ArmCpu:
         keypad = KeypadMatrix()
         usb = (ScriptedUsbDevice(host_enumerate=usb_host_enumerate,
                                  host_serial=usb_host_serial or usb_host_keypad,
-                                 host_keypad=usb_host_keypad)
-               if usb_host_reset or usb_host_enumerate or usb_host_serial or usb_host_keypad
+                                 host_keypad=usb_host_keypad,
+                                 host_led=usb_host_led,
+                                 host_rtc=usb_host_rtc)
+               if usb_host_reset or usb_host_enumerate or usb_host_serial or usb_host_keypad or usb_host_led or usb_host_rtc
                else UsbDeviceControl())
         usb.attach_cirq(cirq)
         if isinstance(usb, ScriptedUsbDevice):
@@ -56,9 +60,12 @@ class ArmCpu:
         cirq.usb = usb
         devices = [
             BootMemorySetup(), KeypadGpio(), keypad, cirq, gate,
-            Gpt(gate, cirq, instructions_per_tick), PmuKeypadLed(),
+            Gpt(gate, cirq, instructions_per_tick),
+            PmuKeypadLed(virtual_reset_value=0 if usb_host_led else None),
             UpllCon0(), usb, UsbPhyInit()
         ]
+        if usb_host_rtc:
+            devices.append(VirtualRtcRegisters())
         if msdc_controller is not None:
             devices.append(msdc_controller)
         self.mmio = mmio or MmioBus(devices)

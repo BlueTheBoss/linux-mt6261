@@ -21,7 +21,11 @@ def main():
     probe.add_argument("--usb-host-serial", action="store_true",
                        help="enumerate and exchange one command through guest EP1/gadget TTY")
     probe.add_argument("--usb-host-keypad", action="store_true",
-                       help="run serial commands, then test scripted KEY_UP press/release through guest input")
+                       help="run serial commands, then test the scripted keypad matrix through guest input")
+    probe.add_argument("--usb-host-led", action="store_true",
+                       help="run serial commands that request keypad LED on/off")
+    probe.add_argument("--usb-host-rtc", action="store_true",
+                       help="read the fixed synthetic RTC fixture through the guest")
     probe.add_argument("--msdc-profile", choices=("none", "unknown-r2",
                        "synthetic-wire-r2"), default="none",
                        help="enable the explicit synthetic SD command fixture")
@@ -40,7 +44,7 @@ def main():
                        help="run valid and four expected stage rejection profiles")
     regression = sub.add_parser("regression", help="run headless unit and guest checks")
     regression.add_argument("--image", help="raw target Linux Image for real guest execution")
-    regression.add_argument("--profile", choices=("basic", "enumerate", "serial", "keypad", "msdc"),
+    regression.add_argument("--profile", choices=("basic", "enumerate", "serial", "keypad", "led", "rtc", "msdc"),
                             default="basic")
     regression.add_argument("--instructions", type=int, default=1_000_000)
     regression.add_argument("--stage-build-dir", help="also run SYSRAM stage acceptance profiles")
@@ -78,6 +82,8 @@ def main():
                                     usb_host_enumerate=args.usb_host_enumerate,
                                     usb_host_serial=args.usb_host_serial,
                                     usb_host_keypad=args.usb_host_keypad,
+                                    usb_host_led=args.usb_host_led,
+                                    usb_host_rtc=args.usb_host_rtc,
                                     msdc_profile=args.msdc_profile,
                                     nor_image_path=args.nor_image,
                                     nor_overlay_path=args.nor_overlay,
@@ -86,9 +92,11 @@ def main():
         print(json.dumps(result, indent=2))
         passed = (result["start_kernel_checkpoint_reached"] and
                   result["error"] is None)
-        if args.usb_host_enumerate or args.usb_host_serial or args.usb_host_keypad:
+        if (args.usb_host_enumerate or args.usb_host_serial or
+                args.usb_host_keypad or args.usb_host_led or args.usb_host_rtc):
             passed = passed and result["virtual_usb_enumeration_complete"]
-        if args.usb_host_serial or args.usb_host_keypad:
+        if (args.usb_host_serial or args.usb_host_keypad or args.usb_host_led or
+                args.usb_host_rtc):
             passed = (passed and result["virtual_usb_serial_complete"] and
                       not result["virtual_usb_serial_integrity_errors"])
         raise SystemExit(0 if passed else 1)

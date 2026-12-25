@@ -64,6 +64,8 @@ def run_acceptance(image=None, profile="basic", instructions=1_000_000,
     commands = [
         ("application-packages", [python, "-m", "unittest",
                                   "tools.test_lavos_app_package", "-q"]),
+        ("serial-initramfs", [python, "-m", "unittest",
+                               "tools.test_lavos_serial_initramfs", "-q"]),
         ("gfh-audit", [python, "tools/mt6261/test_gfh_audit.py", "-q"]),
         ("flash-layout", [python, "tools/mt6261/test_flash_layout_audit.py", "-q"]),
         ("virtual-nor-install", [python, "tools/mt6261/test_virtual_nor_install.py", "-q"]),
@@ -95,7 +97,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--image", type=Path,
                         help="optional raw Image to execute as an actual guest")
-    parser.add_argument("--profile", choices=("basic", "enumerate", "serial", "keypad", "msdc"),
+    parser.add_argument("--profile", choices=("basic", "enumerate", "serial", "keypad", "led", "rtc", "msdc"),
                         default="basic")
     parser.add_argument("--instructions", type=int, default=1_000_000)
     parser.add_argument("--stage-build-dir", type=Path)

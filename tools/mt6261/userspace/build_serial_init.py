@@ -41,6 +41,7 @@ def main():
         f"file /init {init} 0755 0 0\n"
         "dir /dev 0755 0 0\n"
         "dir /proc 0555 0 0\n"
+        "dir /sys 0555 0 0\n"
     )
     print(f"{init.stat().st_size} bytes: {init}")
 

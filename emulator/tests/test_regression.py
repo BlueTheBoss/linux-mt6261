@@ -60,6 +60,59 @@ class RegressionContractTests(unittest.TestCase):
             "keypad", dict(base, virtual_keypad_transitions=list(reversed(
                 base["virtual_keypad_transitions"])))))
 
+    def test_led_profile_requires_virtual_reset_and_on_off_mmio_writes(self):
+        base = {"start_kernel_checkpoint_reached": True,
+                "virtual_usb_enumeration_complete": True,
+                "virtual_usb_serial_complete": True,
+                "virtual_usb_serial_integrity_errors": [],
+                "virtual_keypad_led_reset_value": 0,
+                "virtual_keypad_led_events": [
+                    {"register": 0xa0700c80, "value": 3,
+                     "operation": "write"},
+                    {"register": 0xa0700c80, "value": 0,
+                     "operation": "write"},
+                    {"register": 0xa0700c80, "value": 3,
+                     "operation": "write"},
+                    {"register": 0xa0700c80, "value": 0,
+                     "operation": "write"},
+                    {"register": 0xa0700c80, "value": 3,
+                     "operation": "write"},
+                    {"register": 0xa0700c80, "value": 0,
+                     "operation": "write"},
+                    {"register": 0xa0700c80, "value": 3,
+                     "operation": "write"},
+                    {"register": 0xa0700c80, "value": 0,
+                     "operation": "write"}]}
+        self.assertTrue(guest_result_passes("led", base))
+        self.assertFalse(guest_result_passes(
+            "led", dict(base, virtual_keypad_led_events=base[
+                "virtual_keypad_led_events"][:1])))
+        self.assertFalse(guest_result_passes(
+            "led", dict(base, virtual_keypad_led_reset_value=None)))
+
+    def test_rtc_profile_requires_two_ordered_read_only_calendar_samples(self):
+        fields = ((0x14, 56), (0x18, 34), (0x1c, 12), (0x20, 29),
+                  (0x24, 4), (0x28, 2), (0x2c, 24), (0x14, 56))
+        base = {"start_kernel_checkpoint_reached": True,
+                "virtual_usb_enumeration_complete": True,
+                "virtual_usb_serial_complete": True,
+                "virtual_usb_serial_integrity_errors": [],
+                "virtual_rtc_events": [
+                    {"address": 0xa0710000 + offset, "width": 2, "value": value}
+                    for _ in range(3) for offset, value in fields]}
+        self.assertTrue(guest_result_passes("rtc", base))
+        self.assertFalse(guest_result_passes(
+            "rtc", dict(base, virtual_rtc_events=base[
+                "virtual_rtc_events"][:-1])))
+        reordered = list(base["virtual_rtc_events"])
+        reordered[1], reordered[2] = reordered[2], reordered[1]
+        self.assertFalse(guest_result_passes(
+            "rtc", dict(base, virtual_rtc_events=reordered)))
+        malformed = list(base["virtual_rtc_events"])
+        malformed[0] = dict(malformed[0], width=4)
+        self.assertFalse(guest_result_passes(
+            "rtc", dict(base, virtual_rtc_events=malformed)))
+
     def test_msdc_unknown_r2_profile_requires_exact_guest_boundary(self):
         base = {"start_kernel_checkpoint_reached": True,
                 "trace_checkpoint_name": "USB pull-up enabled",

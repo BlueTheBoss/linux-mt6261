@@ -105,6 +105,14 @@ class ScriptedUsbDeviceTests(unittest.TestCase):
 
         self.assertTrue(usb.serial_test_complete)
 
+    def test_rtc_host_profile_uses_the_fixture_calendar_response(self):
+        usb = ScriptedUsbDevice(host_rtc=True)
+        self.assertTrue(usb.host_serial)
+        self.assertTrue(usb.host_enumerate)
+        self.assertEqual(usb.serial_commands, list(usb.RTC_COMMANDS))
+        self.assertEqual(usb.serial_responses[1:],
+                         [usb.RTC_RESPONSE, usb.RTC_RESPONSE])
+
     def test_keypad_serial_acceptance_checks_all_matrix_events(self):
         usb = ScriptedUsbDevice(host_serial=True, host_keypad=True)
         usb.host_ep1_out_payloads = list(usb.serial_commands)
@@ -147,6 +155,21 @@ class ScriptedUsbDeviceTests(unittest.TestCase):
         self.assertFalse(usb.serial_test_complete)
         self.assertEqual(usb.serial_integrity_errors[0]["reason"],
                          "key matrix event sequence mismatch")
+
+    def test_led_serial_acceptance_checks_both_control_responses(self):
+        usb = ScriptedUsbDevice(host_led=True)
+        usb.host_ep1_out_payloads = list(usb.serial_commands)
+        output = (b"LavOS Linux serial ready. Type help.\r\r\nlavos> " +
+                  b"help\r\n" + usb.EXPECTED_HELP + b"\r\r\nlavos> " +
+                  b"ledon\r\nKeypad LED on requested.\r\nlavos> " +
+                  b"ledoff\r\nKeypad LED off requested.\r\nlavos> ")
+        usb.host_ep1_in_packets = [output]
+
+        usb._check_serial_output()
+
+        self.assertTrue(usb.serial_test_complete)
+        self.assertEqual(usb.serial_verified_commands, 3)
+        self.assertEqual(usb.serial_integrity_errors, [])
 
     def test_serial_rejects_duplicate_bytes_before_prompt(self):
         usb = ScriptedUsbDevice(host_serial=True)

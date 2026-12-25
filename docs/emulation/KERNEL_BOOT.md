@@ -338,3 +338,56 @@ Build/audit evidence for this isolated image:
 This is a scripted emulator result, not physical keypad validation. Input
 electrical behavior, physical key mapping, debounce under real contact bounce,
 and actual ARM7EJ-S/MT6261 execution remain unverified.
+
+## Keypad LED class guest path
+
+`configs/mt6261_emulator_led_defconfig` enables the actual MT6261 keypad LED
+class driver, SYSFS, and the repository's bFLT serial init. The parallel
+`configs/mt6261_usb_serial_led_defconfig` is the physical-test candidate. The
+initramfs manifest creates `/sys`; an earlier guest run showed that mounting
+SYSFS fails when the mountpoint is absent, and the command loop then reports
+the LED interface unavailable. The initramfs builder has a host regression for
+the `/dev`, `/proc`, and `/sys` mount directories.
+
+The scripted LED host sends `help`, `ledon`, and `ledoff` through the actual
+Linux gadget serial path in the emulator-specific image. LavEmu selects
+virtual PMU reset value 0 explicitly for this profile (not a claim about
+silicon reset state), and the LED oracle
+requires the guest driver's final writes to `PMU_KPLED_CON0` to be 3 then 0.
+The emulator image is 1,003,072 bytes, SHA-256
+`9625d05e4a219523d856e02a0fbd7fab838b80c7bd117dc81b1c594236522767`.
+The separately built physical-test image is 985,856 bytes, SHA-256
+`c1e2c1758d7119defe5239d7f43aa504c4b8e17fccb377cd0ae6bad0037b3afe`; its
+staging package is 985,872 bytes, SHA-256
+`ec091e3338fb03c3d97ba9fbb096bb42e2ba93c34ac53f0fdb9754e47ac247b0`.
+This is target guest execution against a synthetic MMIO model, not a physical
+LED result. LED-001 remains queued for hardware.
+
+The regression completed all three serial commands at 18,097,596 guest
+instructions in 196.77 host seconds, with enumeration complete, three
+responses checked, no transcript errors, and final LED writes 3 then 0. Raw
+result JSON is kept under ignored build output as
+`build/out/mt6261-emulator-led/keypad-led-regression.json`, SHA-256
+`7527a2a87649925a58ce1dfd4b289054ce39b38deec4465e24b84bf4998d286a`.
+
+## Read-only RTC guest path
+
+`configs/mt6261_emulator_rtc_defconfig` enables the source-derived, read-only
+RTC class driver and proc interface in the actual guest. The fixed fixture
+answers only 16-bit reads at the seven source-derived offsets and fails closed
+for writes or unknown offsets. Its values correspond to the synthetic
+calendar 2024-02-29 12:34:56. The scripted host issues two `rtc` commands and
+requires the exact `/proc/driver/rtc` output plus repeated ordered field reads.
+
+The guest enumerated, returned the help response and both RTC responses, and
+completed with no USB transcript errors at 18,155,288 guest instructions
+(200.27 host seconds). LavEmu captured 24 reads: three complete eight-read
+calendar samples. Image size is 1,011,328 bytes, SHA-256
+`2554dca7f612ba8bf0c2b24bc33a3f6daa73b435655f14e71e5db5166d95ce81`;
+staged package size is 1,011,344 bytes, SHA-256
+`636fd3003636d7f782ba9fefb331bccb5e3812200b4a16c6518cfa5dd3a65b0e`.
+Result JSON is
+`build/out/mt6261-emulator-rtc/rtc-regression.json`, SHA-256
+`912b776407e0742772f76d36544a2eaf45fa60da5ade91ca9f94b9d0b565cf33`.
+This is emulator software-path evidence only; silicon register correctness,
+calendar progression and RTC power state remain physical hardware questions.

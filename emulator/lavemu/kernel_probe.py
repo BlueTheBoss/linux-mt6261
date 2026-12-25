@@ -10,7 +10,7 @@ from unicorn.arm_const import UC_ARM_REG_CPSR, UC_ARM_REG_R0, UC_ARM_REG_R1
 from unicorn.arm_const import UC_ARM_REG_R2, UC_ARM_REG_PC
 
 from .cpu import ArmCpu, CpuFault
-from .bus import MsdcController
+from .bus import MsdcController, PmuKeypadLed
 from .memory import AddressSpace
 
 IMAGE_BASE = 0x00008000
@@ -25,7 +25,9 @@ RAM_END = 0x003fb000
 def direct_image_probe(image_path, instruction_count=100000,
                        instructions_per_tick=10000, usb_host_reset=False,
                        usb_host_enumerate=False, usb_host_serial=False,
-                       usb_host_keypad=False, msdc_profile="none",
+                       usb_host_keypad=False, usb_host_led=False,
+                       usb_host_rtc=False,
+                       msdc_profile="none",
                        nor_image_path=None, nor_overlay_path=None,
                        nor_erase_size=None, nor_page_size=None):
     image_path = Path(image_path)
@@ -49,7 +51,9 @@ def direct_image_probe(image_path, instruction_count=100000,
                  usb_host_enumerate=usb_host_enumerate,
                  usb_host_serial=usb_host_serial,
                  usb_host_keypad=usb_host_keypad,
-                 stop_on_usb_complete=usb_host_keypad,
+                 usb_host_led=usb_host_led,
+                 usb_host_rtc=usb_host_rtc,
+                 stop_on_usb_complete=usb_host_keypad or usb_host_led or usb_host_rtc,
                  msdc_controller=msdc)
     cpu.write(IMAGE_BASE, image)
     # Same CORE/MEM/NONE ATAG sequence as the existing volatile loader.
@@ -118,6 +122,17 @@ def direct_image_probe(image_path, instruction_count=100000,
         "virtual_usb_host_enumerate": usb_host_enumerate,
         "virtual_usb_host_serial": usb_host_serial,
         "virtual_usb_host_keypad": usb_host_keypad,
+        "virtual_usb_host_led": usb_host_led,
+        "virtual_usb_host_rtc": usb_host_rtc,
+        "virtual_rtc_events": next(
+            (device.events for device in cpu.mmio.devices
+             if device.__class__.__name__ == "VirtualRtcRegisters"), []),
+        "virtual_keypad_led_reset_value": next(
+            (device.virtual_reset_value for device in cpu.mmio.devices
+             if isinstance(device, PmuKeypadLed)), None),
+        "virtual_keypad_led_events": next(
+            (device.events for device in cpu.mmio.devices
+             if isinstance(device, PmuKeypadLed)), []),
         "virtual_msdc_profile": msdc_profile,
         "virtual_msdc_commands": ([event for event in msdc.events
                                     if event.get("action") == "command"]
