@@ -45,6 +45,7 @@ class VirtualNorImage:
         self.overlay_path = overlay_path
         self.overlay_fd = None
         self._overlay_header = None
+        self.recovered_truncated_tail = False
         if overlay_path is not None:
             try:
                 self._open_overlay()
@@ -126,11 +127,10 @@ class VirtualNorImage:
             raise NorError("NOR overlay identity or geometry does not match base")
         record_size = _OVERLAY_RECORD.size + self.erase_size
         records_size = info.st_size - _OVERLAY_HEADER.size
-        if records_size % record_size:
-            self.close()
-            raise NorError("NOR overlay has a truncated block record")
+        complete_records = records_size // record_size
+        trailing_bytes = records_size % record_size
         offset = _OVERLAY_HEADER.size
-        while offset < info.st_size:
+        for _ in range(complete_records):
             raw = os.pread(self.overlay_fd, record_size, offset)
             if len(raw) != record_size:
                 self.close()
@@ -143,6 +143,18 @@ class VirtualNorImage:
                 raise NorError("NOR overlay block record is invalid")
             self._overlay[index] = block
             offset += record_size
+        if trailing_bytes:
+            # Records are append-only and become visible only after a full
+            # record has been fsynced. A short EOF tail is therefore an
+            # interrupted append; preserve earlier CRC-checked records and
+            # truncate only the incomplete final bytes.
+            try:
+                os.ftruncate(self.overlay_fd, offset)
+                os.fsync(self.overlay_fd)
+            except OSError as exc:
+                self.close()
+                raise NorError("cannot remove interrupted NOR overlay tail: %s" % exc) from exc
+            self.recovered_truncated_tail = True
 
     def _persist_block(self, index, block):
         if self.overlay_fd is None:

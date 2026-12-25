@@ -105,6 +105,33 @@ class VirtualNorImageTests(unittest.TestCase):
             with self.assertRaisesRegex(NorError, "record is invalid"):
                 VirtualNorImage(path, 8192, 4096, 256, overlay)
 
+    def test_persistent_overlay_recovers_only_an_incomplete_final_record(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = self.make_image(directory)
+            overlay = Path(directory) / "nor.overlay"
+            with VirtualNorImage(path, 8192, 4096, 256, overlay) as nor:
+                nor.program(19, b"\xf0\x0f")
+            valid_size = overlay.stat().st_size
+            with overlay.open("ab") as stream:
+                stream.write(b"\x00\x01torn")
+            with VirtualNorImage(path, 8192, 4096, 256, overlay) as nor:
+                self.assertTrue(nor.recovered_truncated_tail)
+                self.assertEqual(nor.overlay_blocks, 1)
+                self.assertEqual(nor.read(19, 2), b"\xf0\x0f")
+            self.assertEqual(overlay.stat().st_size, valid_size)
+
+    def test_complete_corrupt_overlay_record_is_still_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = self.make_image(directory)
+            overlay = Path(directory) / "nor.overlay"
+            with VirtualNorImage(path, 8192, 4096, 256, overlay) as nor:
+                nor.program(19, b"\xf0\x0f")
+            with overlay.open("r+b") as stream:
+                stream.seek(-1, 2)
+                stream.write(b"\x00")
+            with self.assertRaisesRegex(NorError, "record is invalid"):
+                VirtualNorImage(path, 8192, 4096, 256, overlay)
+
 
 if __name__ == "__main__":
     unittest.main()
