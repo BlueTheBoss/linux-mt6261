@@ -33,6 +33,114 @@ class PmuKeypadLed:
                             "indicator": "off" if value == 0 else "on"})
 
 
+class UpllCon0:
+    """Single UPLL_CON0 halfword, with an explicit virtual reset value."""
+
+    base = 0xA0170000
+    size = 0x1000
+    register = base + 0x140
+
+    def __init__(self):
+        # Zero is only the deterministic emulator reset profile, not silicon
+        # reset evidence. The modeled Linux path reads then sets bit zero.
+        self.value = 0
+        self.events = []
+
+    def read(self, address, size):
+        if address != self.register or size != 2:
+            raise MmioFault("unmodelled PLL read 0x%08x width=%d" %
+                            (address, size))
+        return self.value
+
+    def write(self, address, size, value):
+        if address != self.register or size != 2 or value not in (0, 1):
+            raise MmioFault("unmodelled PLL write 0x%08x width=%d value=0x%x" %
+                            (address, size, value))
+        self.value = value
+        self.events.append({"register": address, "width": size,
+                            "value": value, "action": "UPLL_CON0"})
+
+
+class UsbDeviceControl:
+    """USB_CTRL_CON plus the tracked no-host UDC startup register subset."""
+
+    base = 0xA0900000
+    size = 0x1000
+    register = base + 0x240
+    DPPULLUP = 1 << 0
+    NULLPKT_FIX = 1 << 5
+
+    def __init__(self):
+        # A deterministic virtual reset case only; cold silicon state unknown.
+        self.value = 0
+        self.registers = {}
+        self.events = []
+
+    def read(self, address, size):
+        if address == self.register and size == 4:
+            return self.value
+        offset = address - self.base
+        if size == 1 and offset in (0x02, 0x04, 0x06):
+            # No emulated host is attached: no USB status/endpoint IRQ pending.
+            return 0
+        if size == 1 and offset in self.registers:
+            return self.registers[offset]
+        raise MmioFault("unmodelled USB control read 0x%08x width=%d" %
+                        (address, size))
+
+    def write(self, address, size, value):
+        allowed = self.DPPULLUP | self.NULLPKT_FIX
+        if address == self.register and size == 4:
+            if value & ~allowed:
+                raise MmioFault("unmodelled USB control write 0x%08x width=%d value=0x%x" %
+                                (address, size, value))
+            self.value = value
+            self.events.append({"register": address, "width": size,
+                                "value": value,
+                                "pullup": bool(value & self.DPPULLUP)})
+            return
+        offset = address - self.base
+        startup_values = {0x0f: (0x80, 0), 0x00: (0,), 0x01: (0x10,),
+                          0x0e: (0,), 0x11: (0x80,), 0x10: (64,),
+                          0x07: (3,), 0x09: (2,), 0x0b: (4,)}
+        if size != 1 or offset not in startup_values or value not in startup_values[offset]:
+            raise MmioFault("unmodelled USB control write 0x%08x width=%d value=0x%x" %
+                            (address, size, value))
+        self.registers[offset] = value
+        self.events.append({"register": address, "width": size,
+                            "value": value, "action": "startup write"})
+
+
+class UsbPhyInit:
+    """Two USB PHY control words used by the documented cold-init sequence."""
+
+    base = 0xA0910000
+    size = 0x1000
+    CON0 = base + 0x8c0
+    CON4 = base + 0x8c4
+    VALUES = {CON0: 1 << 11, CON4: 1 << 15}
+
+    def __init__(self):
+        # Values are a deterministic virtual reset profile, not silicon data.
+        self.values = {self.CON0: 0, self.CON4: 0}
+        self.events = []
+
+    def read(self, address, size):
+        if address not in self.VALUES or size != 4:
+            raise MmioFault("unmodelled USB PHY read 0x%08x width=%d" %
+                            (address, size))
+        return self.values[address]
+
+    def write(self, address, size, value):
+        allowed = self.VALUES.get(address)
+        if allowed is None or size != 4 or value & ~allowed:
+            raise MmioFault("unmodelled USB PHY write 0x%08x width=%d value=0x%x" %
+                            (address, size, value))
+        self.values[address] = value
+        self.events.append({"register": address, "width": size,
+                            "value": value})
+
+
 class Cirq:
     """Evidence-scoped model of the CIRQ registers used by Linux init/IRQ."""
 
@@ -55,11 +163,10 @@ class Cirq:
             raise MmioFault("CIRQ access width %d is not modelled" % size)
         offset = address - self.base
         if offset == 0x1a0:
-            active = [source for source in self.pending
-                      if not (self.masked & (1 << source))]
-            if not active:
+            source = self.active_source()
+            if source is None:
                 return self.NOIRQ
-            return active[0] & self.SOURCE_MASK
+            return source & self.SOURCE_MASK
         if offset == 0x180:
             return self.fsel0
         raise MmioFault("unknown CIRQ read 0x%08x" % address)
@@ -96,17 +203,26 @@ class Cirq:
         if source not in self.pending:
             self.pending.append(source)
 
+    def active_source(self):
+        for source in self.pending:
+            if not (self.masked & (1 << source)):
+                return source
+        return None
+
 
 class GptClockGate:
-    """The documented GPT clock-enable write, not a full clock controller."""
+    """Evidence-scoped GPT and USB clock-gate writes, not a clock tree."""
 
     base = 0xA0010000
     size = 0x1000
     enable_register = 0xA0010328
+    usb_clear_register = 0xA0010324
     GPT_BIT = 1 << 2
+    USB_BIT = 1 << 2
 
     def __init__(self):
         self.gpt_enabled = False  # explicit deterministic virtual reset case
+        self.usb_enabled = False  # virtual reset assumption; silicon unknown
         self.events = []
 
     def read(self, address, size):
@@ -118,6 +234,12 @@ class GptClockGate:
         raise MmioFault("unknown clock-gate read 0x%08x width=%d" % (address, size))
 
     def write(self, address, size, value):
+        if address == self.usb_clear_register and size == 4 and value == self.USB_BIT:
+            self.usb_enabled = True
+            self.events.append({"register": address, "width": size,
+                                "value": value,
+                                "action": "enable USB clock (legacy CLR write)"})
+            return
         if address != self.enable_register or size != 4 or value != self.GPT_BIT:
             raise MmioFault("unverified clock-gate write 0x%08x width=%d value=0x%x" %
                             (address, size, value))
@@ -129,15 +251,18 @@ class GptClockGate:
 class Gpt:
     """GPT register subset used by the Linux time init sequence.
 
-    This first revision has no autonomous time progression or IRQ delivery.
-    GPT1 prescaler/reset fields begin at a documented-as-assumed virtual zero.
+    Time progression is an explicit accelerated virtual profile, not a
+    physical frequency model. GPT1 prescaler/reset begins at assumed zero.
     """
 
     base = 0xA00C0000
     size = 0x1000
 
-    def __init__(self, clock_gate):
+    def __init__(self, clock_gate, cirq, instructions_per_tick=10000):
         self.clock_gate = clock_gate
+        self.cirq = cirq
+        self.instructions_per_tick = instructions_per_tick
+        self.instruction_remainder = 0
         self.gpt1_con = 0
         self.gpt1_dat = 0
         self.gpt1_status = 0
@@ -145,6 +270,7 @@ class Gpt:
         self.gpt4_con = 0
         self.gpt4_dat = 0
         self.events = []
+        self.timer_events = 0
 
     def read(self, address, size):
         if size != 4 or not self.clock_gate.gpt_enabled:
@@ -156,7 +282,12 @@ class Gpt:
                      0x28: self.gpt4_con, 0x2c: self.gpt4_dat}
         if offset not in registers:
             raise MmioFault("unknown GPT read 0x%08x" % address)
-        return registers[offset]
+        value = registers[offset]
+        if offset == 0x10:
+            # The project timer audit records status reads consuming pending
+            # bits for this GPT path; no other write-to-clear behavior used.
+            self.gpt1_status = 0
+        return value
 
     def write(self, address, size, value):
         if size != 4 or not self.clock_gate.gpt_enabled:
@@ -183,6 +314,19 @@ class Gpt:
             raise MmioFault("unknown GPT write 0x%08x" % address)
         self.events.append({"register": address, "width": size, "value": value,
                             "action": "write"})
+
+    def advance_instruction(self):
+        if not self.clock_gate.gpt_enabled or not self.gpt4_con & 1:
+            return
+        self.instruction_remainder += 1
+        if self.instruction_remainder < self.instructions_per_tick:
+            return
+        self.instruction_remainder = 0
+        self.gpt4_dat = (self.gpt4_dat + 260410) & 0xffffffff
+        if (self.gpt1_con & 0xc000) == 0xc000 and self.gpt1_dat:
+            self.gpt1_status |= 1
+            self.timer_events += 1
+            self.cirq.raise_irq(0x17)
 
 
 class MmioBus:

@@ -13,6 +13,7 @@ def main():
     probe = sub.add_parser("direct-image", help="run bounded real guest Image instructions")
     probe.add_argument("image")
     probe.add_argument("--instructions", type=int, default=100000)
+    probe.add_argument("--instructions-per-tick", type=int, default=10000)
     args = parser.parse_args()
     if args.command == "map":
         for name, base, size, writable, executable in AddressSpace.mt6261().describe():
@@ -31,7 +32,10 @@ def main():
     elif args.command == "direct-image":
         from .kernel_probe import direct_image_probe
         import json
-        result = direct_image_probe(args.image, args.instructions)
+        if args.instructions <= 0 or args.instructions_per_tick <= 0:
+            parser.error("instruction counts must be positive")
+        result = direct_image_probe(args.image, args.instructions,
+                                    args.instructions_per_tick)
         print(json.dumps(result, indent=2))
         raise SystemExit(0 if result["start_kernel_checkpoint_reached"] else 1)
 

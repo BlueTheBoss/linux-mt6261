@@ -20,7 +20,8 @@ SOFTWARE_CPU_ID = 0x4c415637
 RAM_END = 0x003fb000
 
 
-def direct_image_probe(image_path, instruction_count=100000):
+def direct_image_probe(image_path, instruction_count=100000,
+                       instructions_per_tick=10000):
     image_path = Path(image_path)
     image = image_path.read_bytes()
     if not image:
@@ -28,7 +29,7 @@ def direct_image_probe(image_path, instruction_count=100000):
     if IMAGE_BASE + len(image) > 0x00200000:
         raise ValueError("Image overlaps the established package staging base")
 
-    cpu = ArmCpu()
+    cpu = ArmCpu(instructions_per_tick=instructions_per_tick)
     cpu.write(IMAGE_BASE, image)
     # Same CORE/MEM/NONE ATAG sequence as the existing volatile loader.
     tags = (5, 0x54410001, 1, 4096, 0,
@@ -48,7 +49,27 @@ def direct_image_probe(image_path, instruction_count=100000):
         error = str(exc)
     elapsed = time.monotonic() - started
     trace = struct.unpack("<7I", cpu.read(TRACE_BASE, 28))
-    reached = trace[0] == TRACE_MAGIC and trace[1] == 1 and trace[2] in (4, 6, 7)
+    reached = (trace[0] == TRACE_MAGIC and trace[1] == 1 and
+               any(event["value"] == 4 for event in cpu.trace_write_events))
+    stage_names = {
+        1: "raw Image entry", 2: "bad boot ABI", 3: "stack initialized",
+        4: "start_kernel C entry", 5: "intentional IRQ gate",
+        6: "CIRQ initialized", 7: "GPT tick",
+        10: "rest_init", 11: "kernel_init", 12: "kernel_init_freeable complete",
+        13: "init execution attempt", 14: "init execution failed",
+        64: "UDC init entered", 65: "USB PHY ready",
+        66: "USB controller configured", 67: "USB pull-up enabled",
+        68: "USB bus reset", 69: "USB SETUP received",
+        70: "USB control response", 71: "USB configured",
+    }
+    timer = cpu.gpt
+    event_summary = []
+    for device in cpu.mmio.devices:
+        events = getattr(device, "events", [])
+        if events:
+            event_summary.append({"device": device.__class__.__name__,
+                                  "count": len(events), "first": events[:6],
+                                  "truncated": max(0, len(events) - 6)})
     return {
         "mode": "direct-image; skips SYSRAM stage and BootROM protocol",
         "backend": "Unicorn 2.1.4 ARM926 candidate with LavEmu CP15 guard",
@@ -56,16 +77,30 @@ def direct_image_probe(image_path, instruction_count=100000):
         "image_bytes": len(image),
         "image_sha256": hashlib.sha256(image).hexdigest(),
         "instruction_budget": instruction_count,
+        "instruction_count": cpu.instruction_count,
+        "pc_samples": [{"instruction": item["instruction"],
+                        "pc": "0x%08x" % item["pc"]}
+                       for item in cpu.pc_samples],
+        "trace_stage_writes": [{"instruction": item["instruction"],
+                                "pc": "0x%08x" % item["pc"],
+                                "value": item["value"]}
+                               for item in cpu.trace_write_events],
+        "virtual_instructions_per_gpt_tick": instructions_per_tick,
+        "virtual_tick_period": "10 ms per configured event; accelerated, not physical timing",
         "elapsed_seconds_host_only": round(elapsed, 6),
         "pc_after_run": "0x%08x" % cpu.reg(UC_ARM_REG_PC),
         "trace_words": ["0x%08x" % word for word in trace],
         "trace_checkpoint": trace[2] if trace[0] == TRACE_MAGIC else None,
-        "trace_checkpoint_name": {4: "start_kernel C entry",
-                                  6: "CIRQ initialized",
-                                  7: "GPT tick"}.get(trace[2], "unknown"),
+        "trace_checkpoint_name": stage_names.get(trace[2], "unknown"),
         "start_kernel_checkpoint_reached": reached,
-        "mmio_events": [event for device in cpu.mmio.devices
-                        for event in getattr(device, "events", [])],
+        "irq_exception_deliveries": cpu.irq_deliveries,
+        "guest_cpu_exceptions": [
+            {**event, "pc": "0x%08x" % event["pc"],
+             "instruction_pc": "0x%08x" % event["instruction_pc"],
+             "cpsr": "0x%08x" % event["cpsr"]}
+            for event in cpu.exception_events],
+        "gpt_virtual_ticks": timer.timer_events if timer else 0,
+        "mmio_event_summary": event_summary,
         "error": error,
         "hardware_verified": False,
     }
@@ -76,9 +111,11 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("image", type=Path)
     parser.add_argument("--instructions", type=int, default=100000)
+    parser.add_argument("--instructions-per-tick", type=int, default=10000)
     args = parser.parse_args(argv)
-    if args.instructions <= 0:
-        parser.error("--instructions must be positive")
-    result = direct_image_probe(args.image, args.instructions)
+    if args.instructions <= 0 or args.instructions_per_tick <= 0:
+        parser.error("instruction counts must be positive")
+    result = direct_image_probe(args.image, args.instructions,
+                                args.instructions_per_tick)
     print(json.dumps(result, indent=2))
     return 0 if result["start_kernel_checkpoint_reached"] else 1

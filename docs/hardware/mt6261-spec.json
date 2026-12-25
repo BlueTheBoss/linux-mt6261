@@ -141,6 +141,47 @@
       "semantics": "write bit 2 to CLR enables GPT clock; other gate state is unknown"
     },
     {
+      "name": "USB_CLK_GATE_CLEAR",
+      "address": "0xA0010324",
+      "width_bits": 32,
+      "evidence": "LEGACY_IMPLEMENTATION",
+      "source": "references/re-mt6261/firmware/hal/mt6261.h; references/re-mt6261/firmware/hal/usb_serial.c:1194; patches/0013-usb-gadget-add-mt6261-ep0-udc.patch",
+      "semantics": "Legacy USB code writes bit 2 to the CTL1 CLR register to enable USB clock; reset state and other bits are not modeled"
+    },
+    {
+      "name": "UPLL_CON0",
+      "address": "0xA0170140",
+      "width_bits": 16,
+      "evidence": "FIRMWARE_CONFIRMED",
+      "source": "references/re-mt6261/firmware/hal/mt6261.h:261; references/re-mt6261/firmware/hal/usb_serial.c:1214",
+      "semantics": "Legacy firmware declares a 16-bit register and sets bit 0; neighboring halfword semantics and reset value are unknown",
+      "conflict": "Tracked Linux UDC patch 0013 currently performs 32-bit readl/writel at this address; target acceptance of the wider access is not established by available register evidence"
+    },
+    {
+      "name": "USB_CTRL_CON",
+      "address": "0xA0900240",
+      "width_bits": 32,
+      "evidence": "FIRMWARE_CONFIRMED",
+      "source": "references/re-mt6261/firmware/hal/mt6261.h:209,237-238; references/re-mt6261/firmware/hal/usb_serial.c:267,1234",
+      "semantics": "Legacy uses bit 0 for D+ pull-up and bit 5 for NULLPKT_FIX; other bits and reset state are not modeled"
+    },
+    {
+      "name": "USB_PHY_CON0",
+      "address": "0xA09108C0",
+      "width_bits": 32,
+      "evidence": "FIRMWARE_CONFIRMED",
+      "source": "references/re-mt6261/firmware/hal/mt6261.h:198; references/re-mt6261/firmware/hal/usb_serial.c:1216",
+      "semantics": "Legacy cold USB init sets bit 11; reset value and other fields unknown"
+    },
+    {
+      "name": "USB_PHY_CON4",
+      "address": "0xA09108C4",
+      "width_bits": 32,
+      "evidence": "FIRMWARE_CONFIRMED",
+      "source": "references/re-mt6261/firmware/hal/mt6261.h:199; references/re-mt6261/firmware/hal/usb_serial.c:1215",
+      "semantics": "Legacy cold USB init clears bit 15; reset value and other fields unknown"
+    },
+    {
       "name": "GPT1_CON",
       "address": "0xA00C0000",
       "width_bits": 32,
@@ -214,6 +255,6 @@
   ],
   "peripheral_models": {
     "implemented": [],
-    "unknown_or_not_modelled": ["clock tree", "CIRQ", "GPT", "USB", "MSDC", "LCD/SIF", "KPD", "RTC", "GPIO", "WDT", "NOR command semantics", "external AHB cache"]
+    "unknown_or_not_modelled": ["clock tree", "full CIRQ priority/trigger behavior", "physical GPT timing", "USB endpoint/FIFO/data transport", "MSDC", "LCD/SIF", "KPD", "RTC", "GPIO", "WDT", "NOR command semantics", "external AHB cache"]
   }
 }

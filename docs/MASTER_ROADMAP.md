@@ -32,8 +32,8 @@ success never upgrades a physical-hardware result.
 | E01 hardware specification | `IN_PROGRESS` | Seed spec and source index exist; peripheral reports and stock disassembly still need systematic reconciliation. |
 | E02 CPU and memory substrate | `HOST_VALIDATED` (limited slice) | Unicorn executes focused ARM and Thumb instructions; strict RAM/SYSRAM/NOR ranges, read-only erased NOR, and CP15 rejection pass host tests. ARM7EJ-S exception fidelity is still open. |
 | E03 boot/loading | `EMULATOR_VALIDATED` (direct-entry slice) | Actual target raw Image executes under direct-entry setup and writes its `start_kernel()` trace checkpoint; SYSRAM stage execution and virtual BootROM/NOR boot remain unimplemented. |
-| E04 IRQ/timer/kernel | `TODO` | Actual guest reaches existing milestones, timer/IRQ scheduling runs, and the first bFLT process produces guest output. |
-| E05 USB/interactive shell | `TODO` | Modeled controller plus host bridge passes packet and queue tests; no claim about physical USB from emulation. |
+| E04 IRQ/timer/kernel | `EMULATOR_VALIDATED` (initial kernel/userspace execution) | Direct guest execution reaches `kernel_init_freeable()`, attempts `/init`, enters bFLT, and routes mount/open/write SVCs through the Linux vector. The last TTY write is pending without a virtual host; timing is accelerated and ARM926-backed. |
+| E05 USB/interactive shell | `IN_PROGRESS` | Guest UDC startup is exercised. The bFLT terminal reaches a `ttyGS0` write; host-side USB reset, EP0 transactions, EP1 transfers and a returned greeting remain unmodeled. |
 | E06 SD/storage | `TODO` | Guest MMC driver passes independent SD protocol fixtures, read/write tests on disposable images, and injected failures. |
 | E07 display/input/peripherals | `TODO` | Guest output reaches a 128×160 RGB565 surface and physical-key events reach the guest; peripheral coverage is enumerated. |
 | E08 fidelity/performance | `TODO` | Guest-visible RAM is capped, memory measurements exist, and inaccurate timing is labeled. |
@@ -74,8 +74,10 @@ fidelity gate. `docs/hardware/mt6261-spec.json` is the initial machine-readable
 memory/register seed; the memory map loader consumes the same source. E02 has
 a small headless package in `emulator/lavemu/` and host tests under
 `emulator/tests/`. Run `PYTHONPATH=emulator python3 -m lavemu selftest`.
-This does not boot Linux or validate CIRQ/GPT. The current raw Image and
-diagnostic artifacts remain preserved under their existing build directories.
+It currently executes the raw Linux Image directly through early kernel and
+the limited CIRQ/GPT model; this still is not an end-to-end system boot or
+userspace validation. The current raw Image and diagnostic artifacts remain
+preserved under their existing build directories.
 
 ## Campaign records
 

@@ -582,6 +582,7 @@ queued.
 | LIVE-001 | 5.3/5.4/8 | Read-only snapshot from existing Linux session | Linux gadget `0525:a4a6` and working bridge | `BLOCKED` | No |
 | USB-006 | 5.4 | Host bridge reconnect and repeated q1 response validation | USB-005 single-request diagnostic comparison | `HARDWARE_VERIFIED` | No |
 | USB-007 | 5.4 | Verify EP1 in-flight guard at default g_serial queue depth | Patch 0021 candidate, host build/audit passed | `HARDWARE_PENDING` | No |
+| USB-008 | E05 / 5.1 | Compare legacy-width 16-bit UPLL access in an isolated RAM image | Patch 0023, emulator build/audit passed; physical width acceptance unknown | `HARDWARE_PENDING` | No |
 | SD-001 | 6 | Raw CMD2 response after documented reset/clock timing | First CMD0 timeout; v2 timing candidate host-audited | `HARDWARE_PENDING` | No |
 | MEM-002 | 8 | SLOB/control runtime memory comparison | Existing isolated artifact pair | `HARDWARE_PENDING` | No |
 | INPUT-001 | 7 | Keypad press/release and debounce validation | Existing isolated keypad artifact | `HARDWARE_PENDING` | No |
@@ -593,3 +594,39 @@ queued.
 | LCD-001 | 7 | Isolated panel ID and colour-pattern validation | LCD evidence review | `TODO` | No |
 | MEM-001 | 8 | Runtime memory profile after shell/storage services | Userspace and diagnostics | `TODO` | No |
 | BOOT-001 | 9 | Persistent cold boot and recovery | Readiness report and separate explicit owner approval | `BLOCKED` | Yes, only if separately authorized |
+
+## USB-008 — Legacy-width UPLL access candidate
+
+- **Purpose:** test the isolated UDC build that accesses `UPLL_CON0` as a
+  16-bit register, matching the pinned legacy header and firmware use. The
+  previous kernel image used 32-bit access and enumerated historically; this
+  is an A/B candidate, not a claimed correction.
+- **Dependencies:** battery-installed device in BootROM, working RAM loader,
+  and a free host USB interface.
+- **Configuration:** `configs/mt6261_emulator_defconfig`; includes
+  `CONFIG_MT6261_UDC_UPLL_16BIT=y` and disables long visual pulse loops.
+- **Artifact:** `build/out/mt6261-emulator/arch/arm/boot/Image`, 977,504 bytes,
+  SHA-256 `e92c054861165cb28cbfcffe6977868a9736f4a473ba9a44a90d37e709886bc6`.
+  `handoff/staged-image.bin` is 977,520 bytes, SHA-256
+  `b1e7f498c5c1272e0e9f28f43eab36b41782fe5141dbc60a291f8892031b7bfb`;
+  `handoff/stage.bin` is 556 bytes, SHA-256
+  `2efb47bbc62f2abb96b8b22c9c7908c0f77d4d947cd2cfafd5911c1394abe9f3`.
+- **Working directory:** `/home/armevox/linux-mt6261` (fish-compatible).
+- **Commands:**
+
+  ```fish
+  python3 tools/mt6261/lavos_boot.py --build-dir build/out/mt6261-emulator --observe-seconds 180 --wait-for-gadget boot
+  lsusb -d 0525:a4a6
+  ```
+
+- **Expected observation:** Linux gadget `0525:a4a6` appears within 180
+  seconds, distinct from BootROM `0e8d:0003`; record whether it enumerates and
+  any host descriptor errors. Enumeration alone does not validate gadget data
+  transfers or prove the exact register width.
+- **Timeout:** 180 seconds after handoff.
+- **Failure conditions:** no Linux gadget, host descriptor/control errors,
+  device reset, or a failure before the UDC-enter trace.
+- **Recovery:** no persistent changes are made. Stop the host command after
+  timeout; only use the already documented RAM recovery workflow after the
+  device is physically available. Do not force a remote reset.
+- **Persistent storage:** none; RAM-only.

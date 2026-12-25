@@ -2,16 +2,20 @@
 
 from unicorn import Uc, UcError, UC_ARCH_ARM, UC_MODE_ARM, UC_MODE_THUMB
 from unicorn import UC_PROT_READ, UC_PROT_WRITE, UC_PROT_EXEC
-from unicorn import UC_HOOK_CODE, UC_HOOK_MEM_INVALID
+from unicorn import UC_HOOK_CODE, UC_HOOK_INTR, UC_HOOK_MEM_INVALID, UC_HOOK_MEM_WRITE
 from unicorn.arm_const import UC_CPU_ARM_926, UC_ARM_REG_CPSR, UC_ARM_REG_PC
+from unicorn.arm_const import UC_ARM_REG_SPSR
 from unicorn.arm_const import UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2
 from unicorn.arm_const import UC_ARM_REG_R3, UC_ARM_REG_R4, UC_ARM_REG_R5
+from unicorn.arm_const import UC_ARM_REG_R6, UC_ARM_REG_R7, UC_ARM_REG_R8, UC_ARM_REG_R9
+from unicorn.arm_const import UC_ARM_REG_R10, UC_ARM_REG_R11, UC_ARM_REG_R12
 from unicorn.arm_const import UC_ARM_REG_R6, UC_ARM_REG_R7, UC_ARM_REG_R8
 from unicorn.arm_const import UC_ARM_REG_R9, UC_ARM_REG_R10, UC_ARM_REG_R11
 from unicorn.arm_const import UC_ARM_REG_R12, UC_ARM_REG_SP, UC_ARM_REG_LR
 from capstone import Cs, CS_ARCH_ARM, CS_MODE_ARM, CS_MODE_THUMB, CS_MODE_LITTLE_ENDIAN
 
-from .bus import Cirq, Gpt, GptClockGate, MmioBus, PmuKeypadLed
+from .bus import Cirq, Gpt, GptClockGate, MmioBus, PmuKeypadLed, UpllCon0
+from .bus import UsbDeviceControl, UsbPhyInit
 from .memory import AddressSpace
 
 
@@ -31,10 +35,25 @@ class ArmCpu:
                  UC_ARM_REG_R8, UC_ARM_REG_R9, UC_ARM_REG_R10, UC_ARM_REG_R11,
                  UC_ARM_REG_R12, UC_ARM_REG_SP, UC_ARM_REG_LR, UC_ARM_REG_PC)
 
-    def __init__(self, memory=None, mmio=None):
+    def __init__(self, memory=None, mmio=None, instructions_per_tick=10000,
+                 sample_every=250000):
         self.memory = memory or AddressSpace.mt6261()
         gate = GptClockGate()
-        self.mmio = mmio or MmioBus([Cirq(), gate, Gpt(gate), PmuKeypadLed()])
+        cirq = Cirq()
+        self.mmio = mmio or MmioBus([
+            cirq, gate, Gpt(gate, cirq, instructions_per_tick), PmuKeypadLed(),
+            UpllCon0(), UsbDeviceControl(), UsbPhyInit()
+        ])
+        self.cirq = next((device for device in self.mmio.devices
+                          if isinstance(device, Cirq)), None)
+        self.gpt = next((device for device in self.mmio.devices
+                         if isinstance(device, Gpt)), None)
+        self.irq_deliveries = 0
+        self.instruction_count = 0
+        self.sample_every = sample_every
+        self.pc_samples = []
+        self.trace_write_events = []
+        self.exception_events = []
         self.uc = Uc(UC_ARCH_ARM, UC_MODE_ARM)
         self.uc.ctl_set_cpu_model(UC_CPU_ARM_926)
         for region in self.memory.regions:
@@ -53,7 +72,16 @@ class ArmCpu:
         self.disasm_thumb = Cs(CS_ARCH_ARM, CS_MODE_THUMB | CS_MODE_LITTLE_ENDIAN)
         self.uc.hook_add(UC_HOOK_MEM_INVALID, self._invalid_access)
         self.uc.hook_add(UC_HOOK_CODE, self._check_instruction)
+        self.uc.hook_add(UC_HOOK_INTR, self._interrupt)
+        self.uc.hook_add(UC_HOOK_MEM_WRITE, self._trace_write,
+                         begin=0x3008, end=0x300b)
         self.mmio.map_unicorn(self.uc, self._mmio_fault)
+
+    def _trace_write(self, uc, _access, address, size, value, _user):
+        self.trace_write_events.append({"instruction": self.instruction_count,
+                                        "pc": uc.reg_read(UC_ARM_REG_PC),
+                                        "address": address, "size": size,
+                                        "value": value & 0xffffffff})
 
     def _mmio_fault(self, detail):
         self.fault = detail + " pc=0x%08x" % self.reg(UC_ARM_REG_PC)
@@ -65,7 +93,63 @@ class ArmCpu:
             access, address, size, pc)
         return False
 
+    def _interrupt(self, uc, interrupt_number, _user):
+        address = uc.reg_read(UC_ARM_REG_PC)
+        cpsr = uc.reg_read(UC_ARM_REG_CPSR)
+        thumb = bool(cpsr & (1 << 5))
+        size = 2 if thumb else 4
+        instruction_address = (address - size) & 0xffffffff
+        try:
+            raw = bytes(uc.mem_read(instruction_address, size))
+        except UcError:
+            raw = b""
+        disassembler = self.disasm_thumb if thumb else self.disasm_arm
+        insn = next(disassembler.disasm(raw, instruction_address, count=1), None)
+        event = {
+            "number": interrupt_number,
+            "pc": address,
+            "instruction_pc": instruction_address,
+            "cpsr": cpsr,
+            "thumb": thumb,
+            "raw": raw.hex(),
+            "instruction": ((insn.mnemonic + " " + insn.op_str).strip()
+                            if insn else "unknown"),
+            "registers": {
+                "r%d" % index: uc.reg_read(register)
+                for index, register in enumerate((UC_ARM_REG_R0, UC_ARM_REG_R1,
+                    UC_ARM_REG_R2, UC_ARM_REG_R3, UC_ARM_REG_R4, UC_ARM_REG_R5,
+                    UC_ARM_REG_R6, UC_ARM_REG_R7, UC_ARM_REG_R8, UC_ARM_REG_R9,
+                    UC_ARM_REG_R10, UC_ARM_REG_R11, UC_ARM_REG_R12))
+            },
+            "sp": uc.reg_read(UC_ARM_REG_SP),
+            "lr": uc.reg_read(UC_ARM_REG_LR),
+        }
+        self.exception_events.append(event)
+        if interrupt_number == 2:  # ARM SVC/SWI
+            # Enter the target's low-vector SVC handler. Keep the exception
+            # frame in Unicorn's banked SVC registers so Linux executes its
+            # own syscall dispatch and return path.
+            uc.reg_write(UC_ARM_REG_CPSR, (cpsr & ~0x3f) | 0x13 | 0x80)
+            uc.reg_write(UC_ARM_REG_SPSR, cpsr)
+            uc.reg_write(UC_ARM_REG_LR, address)
+            uc.reg_write(UC_ARM_REG_PC, 0x08)
+            event["routed_to_vector"] = 0x08
+            return
+        self.fault = ("unsupported guest CPU exception intno=%d pc=0x%08x "
+                      "insn_pc=0x%08x cpsr=0x%08x instruction=%s raw=%s" %
+                      (interrupt_number, address, instruction_address, cpsr,
+                       event["instruction"], event["raw"] or "unavailable"))
+        uc.emu_stop()
+
     def _check_instruction(self, uc, address, size, _user):
+        self.instruction_count += 1
+        if self.sample_every and self.instruction_count % self.sample_every == 0:
+            self.pc_samples.append({"instruction": self.instruction_count,
+                                    "pc": address})
+        if self.gpt:
+            self.gpt.advance_instruction()
+        if self._maybe_take_irq(address):
+            return
         cpsr = uc.reg_read(UC_ARM_REG_CPSR)
         thumb = bool(cpsr & (1 << 5))
         raw = bytes(uc.mem_read(address, size))
@@ -85,6 +169,23 @@ class ArmCpu:
                 self.fault = "target-unsupported CP15 instruction at 0x%08x: %s" % (
                     address, description)
                 uc.emu_stop()
+
+    def _maybe_take_irq(self, address):
+        if not self.cirq:
+            return False
+        cpsr = self.reg(UC_ARM_REG_CPSR)
+        if cpsr & (1 << 7):  # CPSR.I masks IRQ
+            return False
+        if self.cirq.active_source() is None:
+            return False
+        # Kernel guest instructions execute ARM state. This hook runs before
+        # the current instruction; LR_irq is set so `subs pc,lr,#4` retries it.
+        self.set_reg(UC_ARM_REG_CPSR, (cpsr & ~0x3f) | 0x12 | 0x80)
+        self.set_reg(UC_ARM_REG_SPSR, cpsr)
+        self.set_reg(UC_ARM_REG_LR, address + 4)
+        self.set_reg(UC_ARM_REG_PC, 0x18)
+        self.irq_deliveries += 1
+        return True
 
     def write(self, address, data):
         self.memory.write(address, data)

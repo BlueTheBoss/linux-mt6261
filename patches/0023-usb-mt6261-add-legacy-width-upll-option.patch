@@ -1,0 +1,32 @@
+diff --git a/drivers/usb/gadget/udc/Kconfig b/drivers/usb/gadget/udc/Kconfig
+--- a/drivers/usb/gadget/udc/Kconfig
++++ b/drivers/usb/gadget/udc/Kconfig
+@@ -34,4 +34,13 @@
+ 
++config MT6261_UDC_UPLL_16BIT
++	bool "Use legacy 16-bit UPLL_CON0 access"
++	depends on USB_MT6261
++	default n
++	help
++	  Access UPLL_CON0 using the 16-bit width declared by the pinned
++	  MT6261 legacy firmware header. The original UDC uses 32-bit access.
++	  Keep this opt-in until the physical register access is validated.
++
+ #
+ # Integrated controllers
+ #
+diff --git a/drivers/usb/gadget/udc/mt6261_udc.c b/drivers/usb/gadget/udc/mt6261_udc.c
+--- a/drivers/usb/gadget/udc/mt6261_udc.c
++++ b/drivers/usb/gadget/udc/mt6261_udc.c
+@@ -231,7 +231,11 @@
+ 	struct mt_udc *u=U(g); unsigned long f; u32 start,guard;
+ 	TRACE_STAGE=TRACE_UDC_ENTER;
+ 	writel(BIT(2),(void __iomem *)0xa0010324);
++#ifdef CONFIG_MT6261_UDC_UPLL_16BIT
++	writew(readw((void __iomem *)0xa0170140)|BIT(0),(void __iomem *)0xa0170140);
++#else
+ 	writel(readl((void __iomem *)0xa0170140)|BIT(0),(void __iomem *)0xa0170140);
++#endif
+ 	/* Force a real detach before reset so the host cannot retain BootROM. */
+ 	if (pullup(g,0)) return -EIO;
+ 	writel(readl((void __iomem *)0xa09108c4)&~BIT(15),(void __iomem *)0xa09108c4);

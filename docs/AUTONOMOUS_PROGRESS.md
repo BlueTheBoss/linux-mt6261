@@ -4,12 +4,12 @@ Updated: 2026-12-25
 
 ## Current state
 
-- **Current phase:** emulator-first campaign, LavEmu E01/E02. Physical USB-007
-  remains blocked at BootROM protocol handshake; independent emulator work is
-  proceeding without the phone.
-- **Current task:** establish a real ARM execution substrate and strict,
-  evidence-backed memory map. The initial CPU/memory slice is host-validated
-  only; it is not yet a bootable system emulator.
+- **Current phase:** emulator-first campaign, LavEmu E01–E05 foundations.
+  Physical USB-007 remains blocked at BootROM protocol handshake; emulator
+  development is proceeding without the phone.
+- **Current task:** build guest-observable console/USB host behavior after
+  establishing real bFLT syscall entry and return. Native USB transactions,
+  physical behavior, full boot acceptance and ARM7EJ-S fidelity remain open.
 - **Phase 6 dependency:** SD/MMC remains `BLOCKED`; legacy source declares
   RESP0–RESP3 but does not read long R2 responses, so the exact MT6261
   CID/CSD word order is unverified. Do not guess it.
@@ -46,17 +46,44 @@ Updated: 2026-12-25
   hook rejects conventional CP15 MRC/MCR operations. The machine map loads
   from `docs/hardware/mt6261-spec.json` and enforces 4 MiB PSRAM, 44 KiB
   SYSRAM, and read-only erased 4 MiB NOR.
-- **LavEmu validation:** `PYTHONPATH=emulator python3 -m lavemu selftest`
-  passes 12 tests covering ARM/Thumb execution, CP15 rejection, mapped keypad
-  LED writes, fail-closed unknown PMU reads, CIRQ mask/status/EOI behavior,
-  GPT register setup, NOR write rejection, map bounds and overlap. A bounded
-  100,000-instruction run of the real 977,504-byte serial Image produced trace
-  checkpoint 4 at `0x3000` (`start_kernel()`), with expected project IDs/ATAG
-  pointer. A 1,000,000-instruction run advanced to checkpoint 6
-  (`mt6261_init_cirq()` complete) and configured GPT1/GPT4. The Image SHA is
-  `d2634e70d839f90691a480fa0d69893303060d0c4500a4c39a21ba39d5e7803a`.
-  This is `EMULATOR_VALIDATED` direct-entry evidence, not hardware evidence;
-  no IRQ/timer/scheduler/userspace or full system boot is established.
+- **LavEmu validation:** the focused suite passes 21 tests covering ARM/Thumb
+  execution, CP15 rejection, mapped keypad LED writes, fail-closed unknown PMU
+  reads, CIRQ mask/status/EOI, GPT setup and virtual tick, IRQ entry/return,
+  strict memory bounds, and read-only NOR. A 100k-instruction direct Image
+  run reaches trace checkpoint 4 (`start_kernel()`); a 1M run reaches
+  checkpoint 6 (CIRQ initialization). An isolated `mt6261_emulator_defconfig`
+  disables the physical LED delay loops while retaining trace markers. Its
+  5M-instruction run observed 464 accelerated virtual GPT ticks and 461
+  injected guest IRQ entries, with no emulator fault. A 10M run captured trace
+  writes for stages 10 (`rest_init`) and 11 (`kernel_init`). The latest
+  18M-budget run wrote stages 12 (`kernel_init_freeable()` completed) and 13
+  (`run_init_process()` attempt), entered the bFLT `/init`, and routed five
+  actual guest SVC instructions through the Linux vector: three mount calls,
+  open of `/dev/ttyGS0`, and a write attempt. The guest then reached the
+  kernel idle loop without an emulator fault. Progress past each successive
+  SVC establishes that earlier calls returned; the final TTY write has no
+  observed completion because the virtual USB host/endpoint model is absent.
+  The run took 184.24 host seconds, not a target performance estimate. Current base serial Image
+  SHA is `d2634e70d839f90691a480fa0d69893303060d0c4500a4c39a21ba39d5e7803a`.
+  The emulator-only Image is 977,504 bytes, SHA-256
+  `e92c054861165cb28cbfcffe6977868a9736f4a473ba9a44a90d37e709886bc6`.
+  A 20M run reached UDC-enter stage 64 at instruction 17,234,537, then stopped
+  on guest write `0xA0010324` (USB CTL1 CLR, bit 2) at PC `0x000b4d48`. The
+  legacy firmware and tracked Linux UDC both document this gate write. LavEmu
+  now accepts only that exact write; the reset state is still synthetic. A
+  rerun then stopped at an unmapped 32-bit read from `0xA0170140`. The legacy
+  header declares `UPLL_CON0` there as 16-bit, while Linux patch 0013 uses
+  `readl`/`writel`. Patch 0023 adds an opt-in 16-bit access candidate, enabled
+  only by `mt6261_emulator_defconfig`; default hardware configs retain the
+  original access. With the 16-bit candidate, the guest passed UPLL setup and
+  then read the legacy-documented `USB_CTRL_CON` at `0xA0900240`, followed by
+  the `USB_PHY_CON4` read at `0xA09108C4`. A 17.3M run captured UDC stages 64,
+  65, 66, and 67 (`UDC_ENTER`, `PHY_READY`, `CTRL_READY`, `PULLUP`) without a
+  model fault. This is guest-local startup only, with no external USB host;
+  EP0/enumeration remains unmodeled. LavEmu models only documented
+  `USB_CTRL_CON` bits 0/5 and PHY bits CON4[15]/CON0[11], each under an
+  explicitly synthetic reset profile. The emulator Image ELF text/data/BSS are
+  901,652/73,028/48,336 bytes; linked RAM span is 1,025,840 bytes.
 - **2026-12-25 remote attempt:** `lavos_boot.py status` saw `0e8d:0003`. The
   pinned helper's `handshake` plus `read16 0x80000000 8` command exited during
   handshake with `unexpected response`; no identification file was produced.
@@ -194,7 +221,9 @@ There is no verified Linux cold-boot stage, installer, or flash-write backend.
 | E01-b | Sourced hardware specification seed | `IN_PROGRESS` | Added source-indexed SoC, memory, register, boot and flash docs plus JSON. Reconcile entries against subsystem reports and targeted disassembly; this is not a complete register contract. |
 | E02-a | ARM/Thumb execution substrate | `HOST_VALIDATED` (limited) | Unicorn ARM926 backend runs short actual ARM/Thumb instruction sequences. CP15 MRC/MCR is rejected by Capstone code hook. CPU mode banking, exceptions, aborts and target fidelity remain unvalidated. |
 | E02-b | Target memory/access enforcement | `HOST_VALIDATED` (limited) | 4 MiB PSRAM, 44 KiB SYSRAM and read-only 4 MiB erased NOR map from JSON. Bounds/overlap tests pass; all MMIO except the narrow LED model fails closed. |
-| E02-c | PMU keypad LED, CIRQ and GPT init MMIO subset | `HOST_VALIDATED` (partial) | PMU values 0/3 only; CIRQ mask/status/EOI and GPT register init subset pass focused tests. GPT counters are static; no interrupts are generated. Virtual reset assumptions are documented in model comments. |
+| E02-c | PMU keypad LED, CIRQ and GPT init MMIO subset | `HOST_VALIDATED` (partial) | PMU values 0/3 only; CIRQ mask/status/EOI and GPT init pass focused tests. An instruction-count-driven virtual GPT profile now generates modeled CIRQ source 23 and injects guest IRQ entries. Timing and reset state remain synthetic assumptions, not hardware claims. |
 | E03-a | Direct raw Image entry | `EMULATOR_VALIDATED` (partial) | At 100k instructions guest trace checkpoint 4; at 1M, checkpoint 6 after CIRQ init and GPT setup. See `docs/emulation/KERNEL_BOOT.md`. This bypasses SYSRAM stage and BootROM. |
 | E03-b | SYSRAM stage execution and virtual NOR boot | `TODO` | Loader code and direct-entry setup are not equivalent; stage CRC/copy/handoff and NOR startup remain untested/unimplemented. |
-| E04–E11 | IRQ/timers through emulator regression and stock analysis | `TODO` | Dependency ordered in `docs/MASTER_ROADMAP.md`; no guest boot or peripheral model result claimed. |
+| E04 | Guest IRQ/timer/kernel init | `EMULATOR_VALIDATED` (initial guest userspace path) | The 18M guest run reached stage 12, attempted `/init`, entered bFLT, and executed three mount calls plus open/write calls through the real guest SVC vector. Guest later reached `arch_cpu_idle`; virtual timer cadence remains accelerated and ARM926-based. |
+| E05 | USB host and gadget transport | `IN_PROGRESS` | Guest reaches UDC stage 67 and the bFLT init attempts greeting output to `ttyGS0`. No emulated host, bus reset, EP0 transactions, or endpoint FIFO behavior yet, so greeting completion is not observed. |
+| E06–E11 | Storage/peripherals/persistent boot/regression/stock analysis | `TODO` | Dependency ordered in `docs/MASTER_ROADMAP.md`; no complete peripheral or system models exist. |

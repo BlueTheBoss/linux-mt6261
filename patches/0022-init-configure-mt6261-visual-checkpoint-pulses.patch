@@ -1,0 +1,46 @@
+diff --git a/arch/arm/Kconfig b/arch/arm/Kconfig
+--- a/arch/arm/Kconfig
++++ b/arch/arm/Kconfig
+@@ -805,6 +805,15 @@
+ 	help
+ 	  Park with interrupts masked at the platform IRQ callback.
+ 
++config MT6261_DIAG_PULSES
++	bool "MT6261 long keypad LED boot checkpoint pulses"
++	depends on ARCH_MT6261
++	default y
++	help
++	  Keep long CPU-loop LED pulse patterns used during physical bring-up.
++	  Disable for emulator runs or fast host-side diagnostics. Trace checkpoint
++	  writes remain enabled when this option is disabled.
++
+ config MT6261_EARLY_LCD
+ 	bool "Experimental MT6261 early LCD"
+ 	depends on MT6261_IRQ_GATE
+diff --git a/init/main.c b/init/main.c
+--- a/init/main.c
++++ b/init/main.c
+@@ -97,1 +97,1 @@
+-static void mt6261_boot_checkpoint(unsigned int stage, unsigned int pulses)
++static noinline void mt6261_boot_checkpoint(unsigned int stage, unsigned int pulses)
+@@ -100,10 +100,11 @@
+ {
+ 	volatile unsigned int *trace =
+ 		(volatile unsigned int *)(MT6261_TRACE + MT6261_TRACE_STAGE_OFF);
++	*trace = stage;
++#ifdef CONFIG_MT6261_DIAG_PULSES
+ 	volatile unsigned int delay;
+ 	unsigned int pulse;
+ 
+-	*trace = stage;
+ 	for (pulse = 0; pulse < pulses; pulse++) {
+ 		*(volatile unsigned short *)0xa0700c80 = 3;
+ 		for (delay = 0; delay < 0x00400000; delay++)
+@@ -112,6 +113,7 @@
+ 		for (delay = 0; delay < 0x00400000; delay++)
+ 			asm volatile("nop");
+ 	}
++#endif
+ }
+ #endif
+ 
