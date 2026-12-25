@@ -37,7 +37,9 @@ Updated: 2026-12-25
   the symptom. Arbitrary payload, prolonged traffic, and physical cable
   reconnect remain unverified. The default queue-depth-16 config remains
   unchanged pending USB-007.
-- **Latest relevant commits:** `42ff15e` records the SFI ARM-to-MMIO probe;
+- **Latest relevant commits:** `cf9d827` adds the consolidated host acceptance
+  runner; `bf5fd6b` adds the bounded `.lapp` host format; `42ff15e` records
+  the SFI ARM-to-MMIO probe;
   `fe321a6` adds that probe; `4daab7a` adds explicit source-candidate SFI
   fixture tests. `9f4d367` refreshed the emulator ledger. `dacef76` made XIP
   overlay snapshot loading

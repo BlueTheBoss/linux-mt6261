@@ -6,6 +6,7 @@ It does not build the kernel; select and build a configuration separately.
 """
 
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -22,10 +23,18 @@ def _run(name, command, env):
         result = subprocess.run(command, cwd=ROOT, env=env, text=True,
                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                 check=False)
-        return {"name": name, "state": "HOST_VALIDATED" if result.returncode == 0 else "FAILED",
-                "passed": result.returncode == 0, "exit_code": result.returncode,
-                "elapsed_seconds_host_only": round(time.monotonic() - started, 6),
-                "command": command, "output": result.stdout.strip()}
+        record = {"name": name,
+                  "state": "HOST_VALIDATED" if result.returncode == 0 else "FAILED",
+                  "passed": result.returncode == 0, "exit_code": result.returncode,
+                  "elapsed_seconds_host_only": round(time.monotonic() - started, 6),
+                  "command": command, "output": result.stdout.strip()}
+        if name == "lavemu-unit-and-guest":
+            try:
+                record["details"] = json.loads(result.stdout)
+                del record["output"]
+            except json.JSONDecodeError:
+                pass
+        return record
     except OSError as exc:
         return {"name": name, "state": "BLOCKED", "passed": False,
                 "elapsed_seconds_host_only": round(time.monotonic() - started, 6),
@@ -63,10 +72,18 @@ def run_acceptance(image=None, profile="basic", instructions=1_000_000,
         ("lavvm", ["make", "-C", "userspace/lavvm", "check"]),
     ]
     records.extend(_run(name, command, env) for name, command in commands)
+    image_sha256 = None
+    if image is not None:
+        digest = hashlib.sha256()
+        with Path(image).open("rb") as stream:
+            for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                digest.update(chunk)
+        image_sha256 = digest.hexdigest()
     return {"schema": "lavos-host-acceptance-v1",
             "elapsed_seconds_host_only": round(
                 sum(record.get("elapsed_seconds_host_only", 0) for record in records), 6),
             "guest_image": str(Path(image).resolve()) if image is not None else None,
+            "guest_image_sha256": image_sha256,
             "profile": profile,
             "hardware_verified": False,
             "passed": all(record["passed"] for record in records),
