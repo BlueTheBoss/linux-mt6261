@@ -73,6 +73,17 @@ class VirtualNorInstallTests(unittest.TestCase):
             installer.run(self.manifest, self.base, self.overlay,
                            4096, 256, True, "test-image")
 
+    def test_existing_valid_overlay_is_preserved_when_install_is_refused(self):
+        with VirtualNorImage(self.base, 8192, 4096, 256, self.overlay) as nor:
+            nor.program(0, b"\x7f")
+        before = self.overlay.read_bytes()
+        with self.assertRaisesRegex(ValueError, "requires an empty overlay"):
+            installer.run(self.manifest, self.base, self.overlay,
+                          4096, 256, True, "test-image")
+        self.assertEqual(self.overlay.read_bytes(), before)
+        with VirtualNorImage(self.base, 8192, 4096, 256, self.overlay) as nor:
+            self.assertEqual(nor.read(0, 1), b"\x7f")
+
     def test_symlink_base_is_rejected_without_reading_target(self):
         link = self.root / "base-link"
         link.symlink_to(self.base)
