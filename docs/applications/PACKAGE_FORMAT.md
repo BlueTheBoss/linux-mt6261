@@ -18,7 +18,11 @@ The format caps manifests at 64 KiB, the payload at 32 MiB, and members at
 duplicate members, symlinks and other non-regular entries, undeclared files,
 size mismatches, and checksum failures. Extraction requires a destination
 that does not already exist and writes into a temporary sibling directory
-before publishing it. Packaging refuses to overwrite an existing output.
+before publishing it. The final directory rename uses Linux
+`renameat2(RENAME_NOREPLACE)` so a destination created during extraction is
+not replaced. If the host libc does not expose that operation, extraction
+fails closed and removes its temporary tree. Packaging refuses to overwrite
+an existing output.
 
 Package SHA-256 and per-file SHA-256 values provide integrity checks, not
 publisher authentication or signatures. A manifest license field does not
@@ -47,8 +51,9 @@ python3 -m unittest tools.test_lavos_app_package -v
 
 Tests use temporary directories and cover deterministic output, verified
 extraction, binary payload preservation, duplicate-member and traversal
-rejection, source symlink rejection, checksum failure, and no-overwrite
-behavior. These are host-side format tests only.
+rejection, source symlink rejection, checksum failure, existing destinations,
+and a destination appearing at publication time. These are host-side format
+tests only.
 
 ## Example `app.json`
 

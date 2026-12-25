@@ -7,6 +7,7 @@ from pathlib import Path
 import stat
 import tempfile
 import unittest
+from unittest import mock
 import warnings
 import zipfile
 
@@ -69,6 +70,23 @@ class LavosAppPackageTests(unittest.TestCase):
         with self.assertRaisesRegex(app_package.PackageError, "destination already"):
             app_package.extract(self.root / "valid.lapp", destination)
         self.assertEqual((destination / "keep").read_text(), "keep")
+
+    def test_destination_created_during_extract_is_not_replaced(self):
+        app_package.pack(self.source, self.package)
+        destination = self.root / "raced-destination"
+        publish = app_package._publish_directory_no_replace
+
+        def create_destination_then_publish(source, target):
+            target.mkdir()
+            (target / "keep").write_text("concurrent owner", encoding="utf-8")
+            publish(source, target)
+
+        with mock.patch.object(app_package, "_publish_directory_no_replace",
+                               side_effect=create_destination_then_publish):
+            with self.assertRaisesRegex(app_package.PackageError, "appeared during publish"):
+                app_package.extract(self.package, destination)
+        self.assertEqual((destination / "keep").read_text(encoding="utf-8"),
+                         "concurrent owner")
 
     def test_source_symlink_and_non_executable_entry_are_rejected(self):
         (self.source / "res/link").symlink_to(self.source / "res/data.bin")

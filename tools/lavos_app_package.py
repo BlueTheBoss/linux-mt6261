@@ -6,6 +6,8 @@ device, execute an application, or claim a target executable ABI.
 """
 
 import argparse
+import ctypes
+import errno
 import hashlib
 import json
 import os
@@ -322,6 +324,29 @@ def _validate_manifest(manifest):
         raise PackageError("invalid manifest memory_limit_kib")
 
 
+def _publish_directory_no_replace(source, destination):
+    """Atomically publish a completed directory without replacing a path.
+
+    Linux renameat2(RENAME_NOREPLACE) avoids a check-then-replace race where
+    an empty destination directory could otherwise be overwritten.
+    """
+    libc = ctypes.CDLL(None, use_errno=True)
+    renameat2 = getattr(libc, "renameat2", None)
+    if renameat2 is None:
+        raise PackageError("atomic no-replace directory publish is unavailable")
+    renameat2.argtypes = (ctypes.c_int, ctypes.c_char_p,
+                          ctypes.c_int, ctypes.c_char_p, ctypes.c_uint)
+    renameat2.restype = ctypes.c_int
+    result = renameat2(-100, os.fsencode(source), -100,
+                       os.fsencode(destination), 1)  # AT_FDCWD, RENAME_NOREPLACE
+    if result == 0:
+        return
+    error = ctypes.get_errno()
+    if error == errno.EEXIST:
+        raise PackageError("extraction destination appeared during publish")
+    raise PackageError("cannot publish extracted application: " + os.strerror(error))
+
+
 def extract(package, destination):
     package = Path(package)
     destination = Path(destination)
@@ -360,7 +385,7 @@ def extract(package, destination):
                 if size != item["size"] or digest.hexdigest() != item["sha256"]:
                     raise PackageError("package changed during extraction: " + item["path"])
                 path.chmod(item["mode"])
-        os.replace(temp, destination)
+        _publish_directory_no_replace(temp, destination)
     except Exception:
         shutil.rmtree(temp, ignore_errors=True)
         raise
