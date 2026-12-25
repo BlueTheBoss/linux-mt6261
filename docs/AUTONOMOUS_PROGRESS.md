@@ -33,9 +33,11 @@ Updated: 2026-12-25
   the symptom. Arbitrary payload, prolonged traffic, and physical cable
   reconnect remain unverified. The default queue-depth-16 config remains
   unchanged pending USB-007.
-- **Latest relevant commits:** `fd25978` added NOR overlay lifecycle and
-  single-writer tests plus the read-only guest XIP snapshot; `9f946a3`
-  inventoried emulator dependencies/licenses; `20e8392` added virtual NOR install checks;
+- **Latest relevant commits:** `dacef76` made XIP overlay snapshot loading
+  read-only and fail-closed; `2c9f3e2` added read-only guest XIP snapshots;
+  `fd25978` hardened NOR overlay lifecycle and reconciled stock NOR evidence;
+  `9f946a3` inventoried emulator dependencies/licenses; `20e8392` added
+  virtual NOR install checks;
   `6802a14` clarified the candidate NOR identity
   against Winbond's W25Q32JV datasheet; `e8953fe` added persistent disposable
   NOR sidecars; `633c9e1` added the initial COW image helper; `d180a23` fixed
