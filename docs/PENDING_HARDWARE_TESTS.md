@@ -684,7 +684,7 @@ queued.
 | RTC-001 | 7 | RTC read/progression validation | Existing read-only RTC artifact | `HARDWARE_PENDING` | No |
 | LED-001 | 7 | Keypad LED class on/off | Existing isolated LED artifact | `HARDWARE_PENDING` | No |
 | USER-001 | 5.5 | Minimal BusyBox/bFLT shell and initial console | NOMMU toolchain audit | `TODO` | No |
-| XFER-001 | 5.6 | Binary transfer with sequence, length and checksum validation | Reliable or error-detecting USB serial | `TODO` | No |
+| XFER-001 | 5.6 | Binary transfer with sequence, length and checksum validation | Target NOMMU toolchain, raw TTY/file receiver, whole-file transaction, and reliable or error-detecting USB serial; only portable C framing core is host-tested | `TODO` | No |
 | SD-002 | 6 | Read-only SD block read and MMC-core integration | SD-001 raw response and card-init evidence | `TODO` | No |
 | LCD-001 | 7 | Isolated panel ID and colour-pattern validation | LCD evidence review | `TODO` | No |
 | MEM-001 | 8 | Runtime memory profile after shell/storage services | Userspace and diagnostics | `TODO` | No |
