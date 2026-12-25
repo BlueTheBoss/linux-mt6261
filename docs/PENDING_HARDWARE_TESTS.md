@@ -593,22 +593,24 @@ remain unverified.
 ## SD-001 — Read-only CMD2/R2 raw response capture
 
 - **Phase:** 6, MSDC bring-up.
-- **State:** `HARDWARE_PENDING` (first hardware attempt stopped at CMD0;
-  two source-backed timing corrections are host-built and audited; no retry
-  has been run).
+- **State:** `HARDWARE_PENDING` (first image reached the diagnostic and CMD0
+  timed out; the clock-v2 candidate was not retried. A patch-series line-count
+  defect that omitted its initcall was corrected, and a fast-checkpoint
+  hardware candidate is now built and audited; no retry has been run).
 - **Purpose:** capture the four raw MSDC response registers after card
   identification and CMD2, without guessing their CID word ordering.
 - **Dependencies:** battery-installed RAM boot; a microSD card inserted. This
   diagnostic sends CMD0, CMD8, CMD55/ACMD41 and CMD2 only. It does not issue
   sector reads, writes, erase, format, or partition commands.
-- **Configuration:** `configs/mt6261_usb_serial_msdc_r2_clock_defconfig`;
-  retains the q1 USB serial diagnostic queue setting and performs the legacy
-  `SDC_CFG` bit-16 clock-update toggle around the slow divider write.
-- **Artifact:** `build/out/mt6261-usb-msdc-r2-clock-v2/arch/arm/boot/Image`.
+- **Configuration:** `configs/mt6261_usb_serial_msdc_r2_clock_fast_defconfig`;
+  retains the q1 USB serial diagnostic queue setting, performs the legacy
+  `SDC_CFG` bit-16 clock-update toggle around the slow divider write, and
+  disables long CPU-loop LED checkpoint delays. Trace markers remain enabled.
+- **Artifact:** `build/out/mt6261-usb-msdc-r2-clock-fast/arch/arm/boot/Image`.
 - **Image SHA-256:**
-  `fc96d1958857f7e4684d3eb9803c5e1ff46c572b586fd609947e1edd79aa97ed`.
+  `fbed263747b1cd4bccc2660d8b9c9b4f26fa88db1dfa34dc9e5b3e5716f4ab3d`.
 - **Image size:** 977,504 bytes. Staging package is 977,520 bytes with
-  SHA-256 `a001be3b087cf1e03fa1536e5287e2d8189d3f72ea091b973863f659a6ebe33f`.
+  SHA-256 `e0104da44b3a161aa223c23868e0af78ef6c419be31f4c565adce28a8c1e6176`.
 - **RAM/persistent:** RAM-only; no persistent writes. BootROM entry is
   required to boot the new diagnostic image. Keep the card inserted and do
   not format or otherwise alter it.
@@ -616,13 +618,13 @@ remain unverified.
 - **Boot command (fish-compatible):**
 
   ```fish
-  python3 tools/mt6261/lavos_boot.py --build-dir build/out/mt6261-usb-msdc-r2-clock-v2 --observe-seconds 180 --wait-for-gadget boot
+  python3 tools/mt6261/lavos_boot.py --build-dir build/out/mt6261-usb-msdc-r2-clock-fast --observe-seconds 180 --wait-for-gadget boot
   ```
 
 - **Host terminal command after Linux gadget appears:**
 
   ```fish
-  sudo ./build/out/mt6261-usb-serial/host-tools/usb_serial_terminal | tee build/out/mt6261-usb-msdc-r2-clock-v2/msdc-r2-terminal.txt
+  sudo ./build/out/mt6261-usb-serial/host-tools/usb_serial_terminal | tee build/out/mt6261-usb-msdc-r2-clock-fast/msdc-r2-terminal.txt
   ```
 
 - **Input:** at `lavos>`, run `dmesg` once. The diagnostic runs automatically
@@ -642,6 +644,12 @@ remain unverified.
   persistent write or recovery operation is needed.
 - **Evidence:** save the full terminal transcript and report the exact
   `MT6261-MSDC-R2` lines. No sector data should be accessed.
+
+The older `mt6261-usb-msdc-r2-clock-v2` Image is superseded for this test.
+Static inspection after a reproducible rebuild found the patch hunk count had
+omitted the final `late_initcall()` line, so that artifact did not link the
+diagnostic. The corrected fast candidate has the initcall symbol in `vmlinux`
+and passed `tools/mt6261/audit.py`; it is still untested on physical hardware.
 
 ### SD-001 first attempt
 

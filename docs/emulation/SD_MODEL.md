@@ -1,8 +1,9 @@
 # LavEmu SD protocol fixture
 
-Status: `HOST_VALIDATED` host-only protocol, disposable image helpers, and a
-narrow synthetic MSDC command-register fixture. There is no Linux guest MMC
-integration, controller data-FIFO path, or physical SD evidence.
+Status: `EMULATOR_VALIDATED` for the Linux diagnostic command path through
+CMD2, with a deliberately fail-closed unknown-R2 profile and a separate
+synthetic-order completion test. There is no Linux guest block/MMC integration,
+controller data-FIFO path, or physical SD evidence.
 
 ## Evidence boundary
 
@@ -41,12 +42,13 @@ word order exists to check plumbing, not to assert the hardware order.
   protocol fixture but not connected to a guest controller.
 - Narrow MSDC0 command-register mapping for audited 32-bit accesses and card
   command dispatch through CMD2. It deliberately stops when the guest reads
-  R2 response words without an explicitly selected synthetic ordering.
+  R2 response words without an explicitly selected synthetic ordering. The
+  mapping has been exercised by the actual Linux diagnostic guest.
 - Limited separate board-init register fixtures for the documented clock,
   GPIO, and PMU writes exercised by the diagnostic path. These do not model a
   complete clock tree, electrical pins, controller timing, DMA, or IRQs.
-- No guest data FIFO, block requests, partition scanning, Linux MMC driver
-  execution, or physical controller validation.
+- No guest data FIFO, block requests, partition scanning, general Linux MMC
+  host driver, or physical controller validation.
 
 This remains a partial synthetic model, not proof that Linux command words,
 response encoding, clock, pins, reset values, or controller status semantics
@@ -65,8 +67,30 @@ The SD/storage tests cover valid identification, application-command ordering,
 argument stability, state errors, injected card failures, single-block reads
 and writes, sparse image bounds, read-only behavior, storage faults, strict
 register widths, command dispatch, fail-closed unknown R2 order, and board
-setup subsets. No guest MMC code currently uses the model for a successful
-card boot or data transfer.
+setup subsets.
+
+## Linux diagnostic guest runs
+
+The isolated config `configs/mt6261_emulator_msdc_defconfig` copies the
+emulator config, disables long LED checkpoint loops, and enables only the
+existing read-only CMD2 diagnostic. Its Image is 977,504 bytes with SHA-256
+`5ad4f25db90e66862d5c66cd3b26babcb4a06085cf8394c3f9cc53bd25d89ce0`.
+`tools/mt6261/audit.py` passed: entry `0x8000`, linked RAM end `0x00102730`,
+text/data/BSS 902,696/73,036/48,336 bytes.
+
+With `--msdc-profile unknown-r2` and a 22M instruction budget, the actual
+Linux guest issued CMD0, CMD8, two CMD55/ACMD41 pairs, and CMD2. LavEmu stopped
+at the first R2 response-register read with
+`MSDC0 R2 RESP0..3 ordering is unknown` at 17,278,387 guest instructions. This
+is expected failure behavior and establishes guest-to-model access through
+CMD2; it does not establish physical command semantics.
+
+With `--msdc-profile synthetic-wire-r2` and an 18M budget, the guest executed
+the same seven commands and reached the init-process attempt without an
+emulator fault. The selected CID-word mapping is a test fixture only and says
+nothing about actual MT6261 R2 ordering. Both runs use direct Image entry,
+which skips the SYSRAM loader and BootROM. Their raw results are ignored build
+artifacts under `build/out/` and are not tracked.
 
 ## Sources
 
