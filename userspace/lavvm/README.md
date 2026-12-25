@@ -31,5 +31,8 @@ make -C userspace/lavvm check
 ```
 
 The test uses temporary ordinary files and covers bounded residency, partial
-block reads and writes, clean-first eviction, explicit sync, bounds checking
-and retention of dirty data after a read-only-backing writeback failure.
+block reads and writes, clean-first eviction, explicit sync, bounds checking,
+retention of dirty data after a read-only-backing writeback failure, and cache
+invalidation after a short failed fill into an evicted slot. The latter
+regression prevents partially read replacement bytes from being returned as
+the old cached block.

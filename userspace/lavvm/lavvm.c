@@ -131,7 +131,7 @@ static void touch(struct lavvm *vm, struct lavvm_slot *slot)
 static struct lavvm_slot *get_slot(struct lavvm *vm, uint64_t block)
 {
 	struct lavvm_slot *slot = find_slot(vm, block);
-	int was_empty = 0;
+	int was_valid = 0;
 	size_t i;
 	if (slot) {
 		touch(vm, slot);
@@ -140,7 +140,6 @@ static struct lavvm_slot *get_slot(struct lavvm *vm, uint64_t block)
 	for (i = 0; i < vm->count; i++)
 		if (!vm->slots[i].valid) {
 			slot = &vm->slots[i];
-			was_empty = 1;
 			break;
 		}
 	if (!slot) {
@@ -162,15 +161,25 @@ static struct lavvm_slot *get_slot(struct lavvm *vm, uint64_t block)
 		if (flush_slot(vm, slot))
 			return NULL;
 		vm->stats.evictions++;
+		was_valid = 1;
+	}
+	/* A short read may overwrite part of this slot before failing. Do not
+	 * leave the previous block marked valid with a partially replaced buffer. */
+	if (slot->valid) {
+		was_valid = 1;
+		slot->valid = 0;
 	}
 	if (full_pread(vm->fd, slot->data, block_length(vm, block),
-		       block * (uint64_t)vm->block_size))
+		       block * (uint64_t)vm->block_size)) {
+		if (was_valid)
+			vm->stats.resident_blocks--;
 		return NULL;
+	}
 	slot->block = block;
 	slot->valid = 1;
 	slot->dirty = 0;
 	vm->stats.reads++;
-	if (was_empty)
+	if (!was_valid)
 		vm->stats.resident_blocks++;
 	touch(vm, slot);
 	return slot;

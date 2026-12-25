@@ -13,12 +13,15 @@
 int main(void)
 {
 	char path[] = "/tmp/lavvm-test-XXXXXX";
+	char partial_path[] = "/tmp/lavvm-partial-test-XXXXXX";
 	char ro_path[] = "/tmp/lavvm-ro-test-XXXXXX";
 	unsigned char initial[1024], got[200], expected[200], patch[100];
 	struct lavvm_stats stats;
 	struct lavvm *vm;
 	struct lavvm *ro_vm;
+	struct lavvm *partial_vm;
 	int fd = mkstemp(path);
+	int partial_fd;
 	int ro_fd;
 	size_t i;
 	assert(fd >= 0);
@@ -74,6 +77,25 @@ int main(void)
 	lavvm_destroy(ro_vm);
 	assert(close(ro_fd) == 0);
 	assert(unlink(ro_path) == 0);
-	puts("LavVM host tests passed: bounded cache, partial blocks, eviction, sync, bounds");
+	partial_fd = mkstemp(partial_path);
+	assert(partial_fd >= 0);
+	for (i = 0; i < sizeof(initial); i++)
+		initial[i] = (unsigned char)(0x80u + (i * 13u));
+	assert(write(partial_fd, initial, 128) == 128);
+	partial_vm = lavvm_create(partial_fd, 128, 64, 1);
+	assert(partial_vm);
+	assert(lavvm_read(partial_vm, 0, got, 64) == 0);
+	assert(memcmp(got, initial, 64) == 0);
+	assert(ftruncate(partial_fd, 80) == 0);
+	errno = 0;
+	assert(lavvm_read(partial_vm, 64, got, 64) == -1 && errno == EIO);
+	/* The failed short fill must not leave corrupted old contents cache-valid. */
+	assert(lavvm_read(partial_vm, 0, got, 64) == 0);
+	assert(memcmp(got, initial, 64) == 0);
+	assert(lavvm_get_stats(partial_vm, &stats) == 0 && stats.resident_blocks == 1);
+	lavvm_destroy(partial_vm);
+	assert(close(partial_fd) == 0);
+	assert(unlink(partial_path) == 0);
+	puts("LavVM host tests passed: bounded cache, partial reads, eviction, sync, bounds, short-read recovery");
 	return 0;
 }

@@ -82,8 +82,11 @@ Its API uses explicit offsets, a fixed block cache, clean-first LRU eviction,
 dirty-block writeback and explicit `lavvm_sync()`. The caller owns and sizes a regular
 backing file. The prototype is single-threaded, has no crash transaction or
 checksum format, and is not integrated into device init or the SD filesystem.
-Host tests cover bounds, partial blocks, eviction and sync. This is a host
-implementation milestone, not hardware or NOMMU validation. Future work must
+Host tests cover bounds, partial blocks, eviction and sync, including an
+injected short backing-file read that previously left a partially overwritten
+evicted slot marked valid. Slot invalidation now prevents stale reads after
+that failed fill. This is a host implementation milestone, not hardware or
+NOMMU validation. Future work must
 measure workload latency and account for duplicate filesystem caching and
 temporary buffers before device integration.
 
