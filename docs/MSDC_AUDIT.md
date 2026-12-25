@@ -95,3 +95,30 @@ the package is 977,520 bytes, SHA-256
 `a001be3b087cf1e03fa1536e5287e2d8189d3f72ea091b973863f659a6ebe33f`.
 `tools/mt6261/audit.py` passed. No hardware retry has been made, so these
 changes are not evidence that CMD0 will succeed.
+
+## CMD0 status handling and cross-reference
+
+The public 2015 MT2503A datasheet lists the same MSDC0 base `0xA0130000` and
+states that writing `SDC_CMD` starts a command transaction; its GO_IDLE_STATE
+path clocks the bus before sending CMD0. It also describes `SDC_CMDSTA` as
+read-to-clear. This is `CROSS_REFERENCE` evidence only: MT2503A is not the
+MT6261, and these semantics have not been independently confirmed for this
+Lava A3. Source: [MT2503A SoC Processor Datasheet, §3.16.3, pp. 416–419]
+(https://fccid.io/m/9bb47e464fb822c99a7f8f9ec79954edc9960e7246644098c55856d1694f4b3c.pdf#page=417).
+
+The reference is consistent with the legacy driver writing a zero-valued
+CMD0 word and polling command status; it does not justify adding a separate
+GO bit. The current isolated diagnostic preserves the first `SDC_CMDSTA`
+sample and, on CMD0 failure, records bounded read-only snapshots of controller
+busy state, pin status, clock/configuration, pad configuration, clock
+gate/source, VMC and the two SD pinmux words. This improves fault isolation
+without changing the controller setup or issuing any card data command.
+
+The updated candidate is built from
+`configs/mt6261_usb_serial_msdc_r2_clock_fast_defconfig`. Its Image is
+985,696 bytes (SHA-256
+`1372ccb37188a9d26141fdf424364d8c19944230c9adf28f74347ced1e2c12d5`); the
+staging package is 985,712 bytes (SHA-256
+`4870ab5aa88a7eee92dd628ffb419c584ca291b5aeb9cfaeb140209a49545611`). The
+ARM/layout audit passed and the diagnostic initcall is present in the linked
+image. This candidate has not been run on physical hardware.

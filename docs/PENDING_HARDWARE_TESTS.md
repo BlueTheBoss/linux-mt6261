@@ -683,9 +683,9 @@ remain unverified.
 
 - **Phase:** 6, MSDC bring-up.
 - **State:** `HARDWARE_PENDING` (first image reached the diagnostic and CMD0
-  timed out; the clock-v2 candidate was not retried. A patch-series line-count
-  defect that omitted its initcall was corrected, and a fast-checkpoint
-  hardware candidate is now built and audited; no retry has been run).
+  timed out. The current candidate preserves the first CMDSTA sample and
+  snapshots read-only controller/pad/clock state on failure. It is built and
+  audited; no retry has been run).
 - **Purpose:** capture the four raw MSDC response registers after card
   identification and CMD2, without guessing their CID word ordering.
 - **Dependencies:** battery-installed RAM boot; a microSD card inserted. This
@@ -697,9 +697,9 @@ remain unverified.
   disables long CPU-loop LED checkpoint delays. Trace markers remain enabled.
 - **Artifact:** `build/out/mt6261-usb-msdc-r2-clock-fast/arch/arm/boot/Image`.
 - **Image SHA-256:**
-  `fbed263747b1cd4bccc2660d8b9c9b4f26fa88db1dfa34dc9e5b3e5716f4ab3d`.
-- **Image size:** 977,504 bytes. Staging package is 977,520 bytes with
-  SHA-256 `e0104da44b3a161aa223c23868e0af78ef6c419be31f4c565adce28a8c1e6176`.
+  `1372ccb37188a9d26141fdf424364d8c19944230c9adf28f74347ced1e2c12d5`.
+- **Image size:** 985,696 bytes. Staging package is 985,712 bytes with
+  SHA-256 `4870ab5aa88a7eee92dd628ffb419c584ca291b5aeb9cfaeb140209a49545611`.
 - **RAM/persistent:** RAM-only; no persistent writes. BootROM entry is
   required to boot the new diagnostic image. Keep the card inserted and do
   not format or otherwise alter it.
@@ -734,11 +734,15 @@ remain unverified.
 - **Evidence:** save the full terminal transcript and report the exact
   `MT6261-MSDC-R2` lines. No sector data should be accessed.
 
-The older `mt6261-usb-msdc-r2-clock-v2` Image is superseded for this test.
-Static inspection after a reproducible rebuild found the patch hunk count had
-omitted the final `late_initcall()` line, so that artifact did not link the
-diagnostic. The corrected fast candidate has the initcall symbol in `vmlinux`
-and passed `tools/mt6261/audit.py`; it is still untested on physical hardware.
+The older `mt6261-usb-msdc-r2-clock-v2` and 977,504-byte fast-checkpoint
+Images are superseded for this test. Static inspection after a reproducible
+rebuild found the patch hunk count had omitted the final `late_initcall()`
+line, so that artifact did not link the diagnostic. The current 985,696-byte
+candidate has the initcall symbol in `vmlinux` and passed
+`tools/mt6261/audit.py`; it is still untested on physical hardware. On CMD0
+failure it logs the preserved command-status sample and bounded read-only
+register snapshots; those values must be recorded as observations, not
+interpreted as confirmed register semantics.
 
 ### SD-001 first attempt
 

@@ -28,7 +28,7 @@
  endif
 --- /dev/null
 +++ b/arch/arm/mach-mt6261/msdc_r2_diag.c
-@@ -0,0 +1,179 @@
+@@ -0,0 +1,191 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +#include <linux/delay.h>
 +#include <linux/errno.h>
@@ -160,10 +160,22 @@
 +	pr_info("MT6261-MSDC-R2: read-only CID diagnostic starting\n");
 +	mt6261_msdc_setup();
 +
-+	ret = mt6261_msdc_send(0x0000, 0, NULL); /* CMD0, no response */
++	ret = mt6261_msdc_send(0x0000, 0, &response); /* CMD0, no response */
 +	if (ret) {
-+		pr_info("MT6261-MSDC-R2: CMD0 failed (%d), status=%08x\n",
-+			ret, readl((void __iomem *)SDC_CMDSTA));
++		/* Preserve the poller's first status; SDC_CMDSTA is read-to-clear. */
++		pr_info("MT6261-MSDC-R2: CMD0 failed ret=%d cmdsta=%08x sdcsta=%08x msdcsta=%08x ps=%08x sdcfg=%08x cfg=%08x clkacb=%08x iocon=%08x pad=%08x clkcond=%08x vmc=%04x mode3=%08x mode4=%08x\n",
++			ret, response, readl((void __iomem *)SDC_STA),
++			readl((void __iomem *)(MSDC_BASE + 0x04)),
++			readl((void __iomem *)(MSDC_BASE + 0x0c)),
++			readl((void __iomem *)SDC_CFG),
++			readl((void __iomem *)MSDC_CFG),
++			readl((void __iomem *)MSDC_CLKACB_CFG),
++			readl((void __iomem *)(MSDC_BASE + 0x14)),
++			readl((void __iomem *)(MSDC_BASE + 0x18)),
++			readl((void __iomem *)CLK_CONDD),
++			readw((void __iomem *)PMU_VMC_CON0),
++			readl((void __iomem *)GPIO_MODE24),
++			readl((void __iomem *)GPIO_MODE32));
 +		return 0;
 +	}
 +	ret = mt6261_msdc_send(0x0088, 0x1aa, &response); /* CMD8, R7 */
