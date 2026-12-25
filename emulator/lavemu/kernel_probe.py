@@ -16,10 +16,27 @@ from .memory import AddressSpace
 IMAGE_BASE = 0x00008000
 ATAGS_BASE = 0x00002000
 TRACE_BASE = 0x00003000
+INITCALL_TRACE_BASE = 0x00003100
+INITCALL_TRACE_MAGIC = 0x4c494354
 TRACE_MAGIC = 0x4c415654
 MACHINE_ID = 0x4c415631
 SOFTWARE_CPU_ID = 0x4c415637
 RAM_END = 0x003fb000
+
+
+def decode_initcall_trace(raw):
+    """Decode the optional four-word MT6261 initcall checkpoint."""
+    if len(raw) != 16:
+        raise ValueError("initcall trace must contain exactly four words")
+    magic, sequence, function, result = struct.unpack("<4I", raw)
+    if magic != INITCALL_TRACE_MAGIC:
+        return None
+    return {
+        "sequence": sequence,
+        "function_address": "0x%08x" % function,
+        "completed": result != 0xffffffff,
+        "result": None if result == 0xffffffff else result,
+    }
 
 
 def direct_image_probe(image_path, instruction_count=100000,
@@ -83,6 +100,8 @@ def direct_image_probe(image_path, instruction_count=100000,
         error = str(exc)
     elapsed = time.monotonic() - started
     trace = struct.unpack("<7I", cpu.read(TRACE_BASE, 28))
+    initcall_trace = decode_initcall_trace(
+        cpu.read(INITCALL_TRACE_BASE, 16))
     lcd_device = next((device for device in cpu.mmio.devices
                        if device.__class__.__name__ == "VirtualLcdPanel"), None)
     lcd_capture = None
@@ -204,6 +223,7 @@ def direct_image_probe(image_path, instruction_count=100000,
         "elapsed_seconds_host_only": round(elapsed, 6),
         "pc_after_run": "0x%08x" % cpu.reg(UC_ARM_REG_PC),
         "trace_words": ["0x%08x" % word for word in trace],
+        "initcall_trace": initcall_trace,
         "trace_checkpoint": trace[2] if trace[0] == TRACE_MAGIC else None,
         "trace_checkpoint_name": stage_names.get(trace[2], "unknown"),
         "start_kernel_checkpoint_reached": reached,

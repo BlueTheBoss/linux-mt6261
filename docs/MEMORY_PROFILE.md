@@ -145,3 +145,62 @@ output (SHA-256
 
 The physical `MEM-002` comparison remains `HARDWARE_PENDING`. Emulator results
 do not replace that hardware test.
+
+## Focused SLOB initcall trace and matched no-PTY comparison (2026-12-26)
+
+Patch 0025 adds an opt-in four-word record at reserved trace RAM `0x3100`.
+It stores the most recently entered initcall sequence and function address;
+the result word is `0xffffffff` until the initcall returns. The option is off
+by default and was enabled only in the isolated emulator trace builds. LavEmu
+now includes a decoded `initcall_trace` object in direct-image JSON when that
+record's magic is present.
+
+The instrumented SLOB image retained `CONFIG_LOG_BUF_SHIFT=14` and both PTY
+subsystems. At 24,000,000 guest instructions it had not enumerated USB or
+reached `/init`. The record identified sequence 73, `pty_init`, still active;
+the final sampled PC was in `slob_page_alloc`. There was no guest exception.
+This identifies the enclosing initcall, but does not establish allocator
+corruption or a deadlock.
+
+The diagnostic userspace is a direct USB-TTY command loop and does not use
+pseudo-terminals. Two new isolated configs therefore disabled
+`CONFIG_UNIX98_PTYS` and `CONFIG_LEGACY_PTYS`, keeping all other resolved
+options matched while comparing SLOB and SLAB. Both guests completed the
+actual `/init` and four-command memory profile through scripted USB in LavEmu:
+
+| Metric | SLAB, no PTY | SLOB, no PTY |
+|---|---:|---:|
+| Image | 1,010,976 B | 1,002,656 B |
+| Image SHA-256 | `c35f5ba17c7f9187aa0c56ab19a7042ce444dfed3ff758b45594ff2c9aa54053` | `c326532e15db04391aa511f1adb67332b0802549aae0d9e49f85f952f0cd94ea` |
+| Guest instructions to completion | 3,110,304 | 4,718,138 |
+| MemTotal | 2,988 KiB | 2,992 KiB |
+| MemFree | 2,432 KiB | 2,560 KiB |
+| MemAvailable | 2,176 KiB | 2,292 KiB |
+| Slab / SReclaimable / SUnreclaim | 432 / 24 / 408 KiB | 0 / 0 / 0 KiB |
+| KernelStack | 104 KiB | 104 KiB |
+
+Both reported advancing guest uptime, four accepted serial commands, and no
+USB transcript errors. The SLOB record ended at initcall sequence 90,
+`deferred_probe_initcall`, completed with return 0; SLAB ended at sequence 93,
+the same initcall and result. Host elapsed time (57.60 s SLOB, 38.69 s SLAB)
+is emulator cost, not target performance. `/proc/meminfo`'s `Slab` fields are
+not comparable across allocators as a direct total-allocation counter. These
+synthetic profiles show that SLOB can reach userspace when PTY setup is
+omitted, and that PTY setup is the observed boundary in the previous profile;
+they do not prove PTY setup is intrinsically incompatible with SLOB or explain
+the underlying allocator/model interaction. Neither no-PTY config is a
+physical candidate, and these results do not replace `MEM-002`.
+
+Build configs:
+
+- `configs/mt6261_emulator_rtc_slob_trace_defconfig` — trace-only diagnostic.
+- `configs/mt6261_emulator_rtc_slob_no_pty_defconfig` — SLOB guest profile.
+- `configs/mt6261_emulator_rtc_slab_no_pty_defconfig` — matched SLAB control.
+
+The guest JSON results are ignored build outputs:
+`build/out/mt6261-emulator-rtc-slob-trace/initcall-trace-24m.json` (SHA-256
+`f0b0c972390bbaa2a1caba5214a60b946dd248434526e84a6b45fb9d6571a8c8`),
+`build/out/mt6261-emulator-rtc-slob-no-pty/memory-regression.json` (SHA-256
+`05e0e4d20d15a83adc74da46025a6ca58dd862dcf47d46b947df8ca2c18f1481`), and
+`build/out/mt6261-emulator-rtc-slab-no-pty/memory-regression.json` (SHA-256
+`8be227f56a8a33cc73e57a6463790b2154672a61af7f8ed5a494aab6cfb51a4a`).

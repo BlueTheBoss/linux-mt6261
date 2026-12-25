@@ -633,6 +633,11 @@ remain unverified.
 - **State:** `HARDWARE_PENDING`.
 - **Purpose:** measure runtime memory and serial stability for the isolated
   SLOB/8 KiB log-buffer candidate against the existing SLAB serial control.
+- **Emulator follow-up:** the opt-in initcall trace localized a SLOB guest
+  stall to `pty_init`. Separate no-PTY SLOB and SLAB emulator profiles both
+  reached `/init` and returned procfs data; see `docs/MEMORY_PROFILE.md`.
+  These are not replacements for the physical artifacts and do not change
+  this test's required configurations.
 - **Dependencies:** the verified RAM loader and USB serial userspace. The
   control and candidate images are independently built and statically
   audited.

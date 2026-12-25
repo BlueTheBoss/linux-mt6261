@@ -58,3 +58,9 @@ This diagnostic image is intended to distinguish start_kernel continuation,
 `rest_init`, `kernel_init`, return from `kernel_init_freeable`, pre-exec, and a
 failed init exec from a userspace syscall return. The pulse delays are not
 clock measurements.
+
+Patch 0025 adds an opt-in, emulator-oriented initcall checkpoint at reserved
+trace RAM `0x3100`. It records the last initcall sequence, function address,
+and either an incomplete sentinel or its return value. It is disabled by
+default and only enabled in isolated SLOB diagnostics; it does not change the
+stable hardware configuration or define a userspace ABI.

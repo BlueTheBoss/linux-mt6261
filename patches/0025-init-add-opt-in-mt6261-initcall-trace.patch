@@ -1,0 +1,66 @@
+diff --git a/arch/arm/Kconfig b/arch/arm/Kconfig
+--- a/arch/arm/Kconfig
++++ b/arch/arm/Kconfig
+@@ -573,6 +573,14 @@
+ 	  Build an uncached raw Image for the MT6261 bring-up stage.
+ 	  The platform supports GPT-based timing for core RAM bring-up.
+ 
++config MT6261_INITCALL_TRACE
++	bool "Store the active MT6261 initcall in reserved trace RAM"
++	depends on ARCH_MT6261
++	default n
++	help
++	  For isolated bring-up diagnostics, store sequence, function address and
++	  completion result at physical address 0x3100. This is not a userspace ABI.
++
+ config ARCH_MMP
+ 	bool "Marvell PXA168/910/MMP2"
+ 	depends on MMU
+
+diff --git a/init/main.c b/init/main.c
+--- a/init/main.c
++++ b/init/main.c
+@@ -828,6 +828,23 @@
+ 	return ret;
+ }
+ 
++#ifdef CONFIG_MT6261_INITCALL_TRACE
++#define MT6261_INITCALL_TRACE_BASE 0x00003100
++#define MT6261_INITCALL_TRACE_MAGIC 0x4c494354
++static unsigned int mt6261_initcall_sequence;
++
++static void mt6261_initcall_trace(initcall_t fn, int ret, int complete)
++{
++	volatile unsigned int *trace =
++		(volatile unsigned int *)MT6261_INITCALL_TRACE_BASE;
++
++	trace[0] = MT6261_INITCALL_TRACE_MAGIC;
++	trace[1] = mt6261_initcall_sequence;
++	trace[2] = (unsigned int)fn;
++	trace[3] = complete ? (unsigned int)ret : 0xffffffffU;
++}
++#endif
++
+ int __init_or_module do_one_initcall(initcall_t fn)
+ {
+ 	int count = preempt_count();
+@@ -837,10 +854,18 @@
+ 	if (initcall_blacklisted(fn))
+ 		return -EPERM;
+ 
++#ifdef CONFIG_MT6261_INITCALL_TRACE
++	mt6261_initcall_sequence++;
++	mt6261_initcall_trace(fn, 0, 0);
++#endif
+ 	if (initcall_debug)
+ 		ret = do_one_initcall_debug(fn);
+ 	else
+ 		ret = fn();
++
++#ifdef CONFIG_MT6261_INITCALL_TRACE
++	mt6261_initcall_trace(fn, ret, 1);
++#endif
+ 
+ 	msgbuf[0] = 0;
+ 
+

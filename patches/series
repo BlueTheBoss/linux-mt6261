@@ -22,3 +22,4 @@
 0022-init-configure-mt6261-visual-checkpoint-pulses.patch
 0023-usb-mt6261-add-legacy-width-upll-option.patch
 0024-usb-mt6261-select-ep0-before-control-send.patch
+0025-init-add-opt-in-mt6261-initcall-trace.patch

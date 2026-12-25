@@ -497,3 +497,31 @@ Result JSON is
 `912b776407e0742772f76d36544a2eaf45fa60da5ade91ca9f94b9d0b565cf33`.
 This is emulator software-path evidence only; silicon register correctness,
 calendar progression and RTC power state remain physical hardware questions.
+
+## Optional initcall trace and matched no-PTY memory profiles
+
+The SLOB profile previously stopped before USB. To identify its last kernel
+init boundary, patch 0025 adds an opt-in four-word checkpoint at `0x3100` in
+reserved low RAM. LavEmu decodes it only when the record magic matches. In an
+instrumented SLOB run with the regular PTY configuration, sequence 73
+identified `pty_init` as entered and not returned at 24,000,000 instructions.
+The last periodic PC sample was in `slob_page_alloc`; there was no exception,
+but this does not establish an allocator deadlock.
+
+The serial diagnostic process is a direct gadget-TTY command loop, so two
+separate emulator configs disabled both UNIX98 and legacy PTYs. They differed
+only in SLAB versus SLOB selection. The actual target Image executed in
+LavEmu with synthetic USB/MMIO and completed four commands in each case:
+
+| Profile | Guest instructions | MemFree | MemAvailable | Serial errors |
+|---|---:|---:|---:|---:|
+| SLAB, no PTY | 3,110,304 | 2,432 KiB | 2,176 KiB | 0 |
+| SLOB, no PTY | 4,718,138 | 2,560 KiB | 2,292 KiB | 0 |
+
+The SLOB image was 1,002,656 bytes (`c326532e…cd94ea`); the SLAB image was
+1,010,976 bytes (`c35f5ba1…a54053`). Both reached trace stage 13 and returned
+four commands with increasing guest uptime. The PTY-disabled configs are
+emulator-only diagnostic profiles; this result does not establish physical
+SLOB performance, explain the precise PTY/SLOB interaction, or validate the
+normal interactive shell configuration. Full hashes, memory fields, image
+audit and result JSON hashes are in `docs/MEMORY_PROFILE.md`.
