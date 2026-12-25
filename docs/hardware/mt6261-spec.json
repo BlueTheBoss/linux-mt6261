@@ -1,0 +1,219 @@
+{
+  "schema_version": 1,
+  "target": {
+    "soc": "MediaTek MT6261",
+    "board_variant": "Lava A3 / LAVA61M_2432_11C_HW",
+    "legacy_git_commit": "630d5e3652751ba615e855f7d25c2177e86890c7",
+    "evidence_policy": [
+      "HARDWARE_OBSERVED",
+      "FIRMWARE_CONFIRMED",
+      "DOCUMENTATION_CONFIRMED",
+      "LEGACY_IMPLEMENTATION",
+      "CROSS_REFERENCE",
+      "INFERRED",
+      "UNKNOWN"
+    ]
+  },
+  "cpu": {
+    "core_reported": "ARM7EJ-S",
+    "isa_reported": "ARMv5TEJ",
+    "mmu": false,
+    "conventional_core_cp15": false,
+    "evidence": "LEGACY_IMPLEMENTATION",
+    "sources": [
+      "references/re-mt6261/README.md",
+      "docs/CPU_COMPATIBILITY.md"
+    ],
+    "unknowns": [
+      "Full exception-state compatibility for all Linux paths",
+      "Any non-ARM execution after the audited kernel entry"
+    ]
+  },
+  "memory_regions": [
+    {
+      "name": "psram",
+      "base": "0x00000000",
+      "size": "0x00400000",
+      "kind": "ram",
+      "evidence": "LEGACY_IMPLEMENTATION",
+      "sources": ["references/re-mt6261/README.md", "docs/MEMORY_FEASIBILITY.md"],
+      "notes": "Physical capacity report; bank-zero alias depends on EMI remap."
+    },
+    {
+      "name": "linux_configured_ram",
+      "base": "0x00000000",
+      "size": "0x003FB000",
+      "kind": "configured_ram_span",
+      "evidence": "LEGACY_IMPLEMENTATION",
+      "sources": ["configs/mt6261_minimal_defconfig"],
+      "notes": "Not equal to total reported physical PSRAM."
+    },
+    {
+      "name": "sysram",
+      "base": "0x70000000",
+      "size": "0x0000B000",
+      "kind": "ram",
+      "evidence": "LEGACY_IMPLEMENTATION",
+      "sources": ["references/re-mt6261/firmware/boot/ram.ld", "docs/HARDWARE_EVIDENCE.md"],
+      "notes": "44 KiB linker window; README's 52 KB ceiling conflicts and remains unresolved."
+    },
+    {
+      "name": "nor_xip",
+      "base": "0x10000000",
+      "size": "0x00400000",
+      "kind": "nor",
+      "evidence": "FIRMWARE_CONFIRMED",
+      "sources": ["references/re-mt6261/docs/STOCK_RE.md"],
+      "notes": "Virtual default should be erased; stock dump remains in submodule and is not copied."
+    }
+  ],
+  "registers": [
+    {
+      "name": "EMI_REMAP",
+      "address": "0xA0510000",
+      "width_bits": 16,
+      "evidence": "LEGACY_IMPLEMENTATION",
+      "source": "references/re-mt6261/firmware/hal/mt6261.h",
+      "semantics": "bank-zero remap; exact cold reset value unknown"
+    },
+    {
+      "name": "CACHE_CON",
+      "address": "0xA0530000",
+      "width_bits": 16,
+      "evidence": "LEGACY_IMPLEMENTATION",
+      "source": "references/re-mt6261/firmware/hal/mt6261.h",
+      "semantics": "external AHB cache control; completion/coherency unknown"
+    },
+    {
+      "name": "CACHE_OP",
+      "address": "0xA0530004",
+      "width_bits": 32,
+      "evidence": "LEGACY_IMPLEMENTATION",
+      "source": "references/re-mt6261/firmware/hal/mt6261.h",
+      "semantics": "external AHB cache operation; operation behavior not modeled yet"
+    },
+    {
+      "name": "CIRQ_MASK_SET0",
+      "address": "0xA0060020",
+      "width_bits": 32,
+      "evidence": "LEGACY_IMPLEMENTATION",
+      "source": "references/re-mt6261/firmware/hal/mt6261.h; firmware/hal/irq.c; patches/0009-arm-add-mt6261-core-irq-and-timer.patch",
+      "semantics": "Linux/legacy write mask operations; reset state unknown"
+    },
+    {
+      "name": "CIRQ_MASK_CLR0",
+      "address": "0xA0060040",
+      "width_bits": 32,
+      "evidence": "LEGACY_IMPLEMENTATION",
+      "source": "references/re-mt6261/firmware/hal/mt6261.h; patches/0009-arm-add-mt6261-core-irq-and-timer.patch",
+      "semantics": "Linux/legacy write unmask operation; reset state unknown"
+    },
+    {
+      "name": "CIRQ_FSEL0",
+      "address": "0xA0060180",
+      "width_bits": 32,
+      "evidence": "LEGACY_IMPLEMENTATION",
+      "source": "references/re-mt6261/firmware/hal/mt6261.h; patches/0009-arm-add-mt6261-core-irq-and-timer.patch",
+      "semantics": "Linux reads/clears GPT source bit; full field semantics unverified"
+    },
+    {
+      "name": "CIRQ_STA2",
+      "address": "0xA00601A0",
+      "width_bits": 32,
+      "evidence": "LEGACY_IMPLEMENTATION",
+      "source": "references/re-mt6261/firmware/hal/mt6261.h",
+      "semantics": "status/selected source according to legacy IRQ implementation"
+    },
+    {
+      "name": "CIRQ_EOI2",
+      "address": "0xA00601A8",
+      "width_bits": 32,
+      "evidence": "LEGACY_IMPLEMENTATION",
+      "source": "references/re-mt6261/firmware/hal/mt6261.h",
+      "semantics": "legacy writes source number; exact edge/level semantics incomplete"
+    },
+    {
+      "name": "GPT_CLK_ENABLE",
+      "address": "0xA0010328",
+      "width_bits": 32,
+      "evidence": "LEGACY_IMPLEMENTATION",
+      "source": "references/re-mt6261/firmware/hal/mt6261.h; firmware/main.c; patches/0009-arm-add-mt6261-core-irq-and-timer.patch",
+      "semantics": "write bit 2 to CLR enables GPT clock; other gate state is unknown"
+    },
+    {
+      "name": "GPT1_CON",
+      "address": "0xA00C0000",
+      "width_bits": 32,
+      "evidence": "LEGACY_IMPLEMENTATION",
+      "source": "references/re-mt6261/firmware/hal/mt6261.h",
+      "semantics": "control; mode field and interrupt timing source-reviewed"
+    },
+    {
+      "name": "GPT1_DAT",
+      "address": "0xA00C0004",
+      "width_bits": 32,
+      "evidence": "LEGACY_IMPLEMENTATION",
+      "source": "references/re-mt6261/firmware/hal/mt6261.h",
+      "semantics": "timer data/match; full reset semantics unknown"
+    },
+    {
+      "name": "GPT4_DAT",
+      "address": "0xA00C002C",
+      "width_bits": 32,
+      "evidence": "HARDWARE_OBSERVED",
+      "source": "docs/HARDWARE_BRINGUP_LOG.md",
+      "semantics": "Linux clocksource historically advanced; rate is nominally 26041 ticks/ms in legacy source"
+    },
+    {
+      "name": "USB_INDEX",
+      "address": "0xA090000E",
+      "width_bits": 8,
+      "evidence": "LEGACY_IMPLEMENTATION",
+      "source": "references/re-mt6261/firmware/hal/mt6261.h",
+      "semantics": "indexed endpoint selection; endpoint register access is byte-wide"
+    },
+    {
+      "name": "USB_EP0_FIFO",
+      "address": "0xA0900020",
+      "width_bits": 8,
+      "evidence": "LEGACY_IMPLEMENTATION",
+      "source": "references/re-mt6261/firmware/hal/mt6261.h",
+      "semantics": "FIFO byte access; packet semantics implemented separately"
+    },
+    {
+      "name": "USB_EP1_FIFO",
+      "address": "0xA0900024",
+      "width_bits": 8,
+      "evidence": "HARDWARE_OBSERVED",
+      "source": "docs/HARDWARE_BRINGUP_LOG.md",
+      "semantics": "EP1 bulk traffic historically passed basic payload tests; queue race remains unresolved"
+    },
+    {
+      "name": "KPD_STATUS",
+      "address": "0xA00D0000",
+      "width_bits": 16,
+      "evidence": "LEGACY_IMPLEMENTATION",
+      "source": "references/re-mt6261/firmware/hal/mt6261.h",
+      "semantics": "matrix/status register; electrical map must be evidenced independently"
+    },
+    {
+      "name": "PMU_KPLED_CON0",
+      "address": "0xA0700C80",
+      "width_bits": 16,
+      "evidence": "HARDWARE_OBSERVED",
+      "source": "references/re-mt6261/firmware/hal/mt6261.h; docs/HARDWARE_BRINGUP_LOG.md",
+      "semantics": "writes 0 and 3 were used for off/on diagnostics; reset value and other values are not modeled"
+    }
+  ],
+  "interrupt_sources": [
+    {"name": "KPD", "number": 21, "evidence": "LEGACY_IMPLEMENTATION"},
+    {"name": "GPT", "number": 23, "evidence": "HARDWARE_OBSERVED"},
+    {"name": "USB", "number": 25, "evidence": "HARDWARE_OBSERVED"},
+    {"name": "MSDC", "number": 26, "evidence": "LEGACY_IMPLEMENTATION"},
+    {"name": "LCD", "number": 28, "evidence": "LEGACY_IMPLEMENTATION"}
+  ],
+  "peripheral_models": {
+    "implemented": [],
+    "unknown_or_not_modelled": ["clock tree", "CIRQ", "GPT", "USB", "MSDC", "LCD/SIF", "KPD", "RTC", "GPIO", "WDT", "NOR command semantics", "external AHB cache"]
+  }
+}

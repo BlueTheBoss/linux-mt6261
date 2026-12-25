@@ -1,0 +1,86 @@
+# LavOS and LavEmu master roadmap
+
+Updated: 2026-12-25
+
+This roadmap integrates the existing LavOS phases with emulator-first work.
+It preserves hardware evidence as a separate validation axis: emulator or host
+success never upgrades a physical-hardware result.
+
+## Current repository baseline
+
+- Linux 3.18.140, ARMv5TEJ/NOMMU, tracked patch series and persistent configs.
+- Hardware-verified RAM entry, `start_kernel()`, IRQ/timer progression,
+  scheduler, bFLT init, syscalls, USB EP0/EP1, generic gadget serial, and live
+  Linux diagnostics. These reports remain tied to their historical session
+  logs; the current phone is not protocol-accessible.
+- Existing USB default-depth duplicate candidate is host-audited, not
+  hardware-verified. Its next test is USB-007.
+- Phase 6 MSDC, Phase 7 peripheral candidates, Phase 8 memory work, and Phase
+  9 virtual/persistent boot preparation remain in the existing pending ledger.
+- LavOS design language remains Modern Monochrome Brutalism at the
+  firmware-reported 128×160 display. No GUI is started before the emulator
+  foundation.
+- The legacy reference is pinned at `630d5e3652751ba615e855f7d25c2177e86890c7`.
+  Its firmware dump is private, includes device-unique NVRAM, and must not be
+  copied into LavEmu artifacts or redistributed.
+
+## Work sequence
+
+| Stage | State | Exit evidence |
+|---|---|---|
+| Repository and evidence audit | `HOST_VALIDATED` | HEAD, tags, configs, source pin, firmware artifact locations, tool availability and prior evidence recorded. |
+| E01 hardware specification | `IN_PROGRESS` | Seed spec and source index exist; peripheral reports and stock disassembly still need systematic reconciliation. |
+| E02 CPU and memory substrate | `HOST_VALIDATED` (limited slice) | Unicorn executes focused ARM and Thumb instructions; strict RAM/SYSRAM/NOR ranges, read-only erased NOR, and CP15 rejection pass host tests. ARM7EJ-S exception fidelity is still open. |
+| E03 boot/loading | `EMULATOR_VALIDATED` (direct-entry slice) | Actual target raw Image executes under direct-entry setup and writes its `start_kernel()` trace checkpoint; SYSRAM stage execution and virtual BootROM/NOR boot remain unimplemented. |
+| E04 IRQ/timer/kernel | `TODO` | Actual guest reaches existing milestones, timer/IRQ scheduling runs, and the first bFLT process produces guest output. |
+| E05 USB/interactive shell | `TODO` | Modeled controller plus host bridge passes packet and queue tests; no claim about physical USB from emulation. |
+| E06 SD/storage | `TODO` | Guest MMC driver passes independent SD protocol fixtures, read/write tests on disposable images, and injected failures. |
+| E07 display/input/peripherals | `TODO` | Guest output reaches a 128×160 RGB565 surface and physical-key events reach the guest; peripheral coverage is enumerated. |
+| E08 fidelity/performance | `TODO` | Guest-visible RAM is capped, memory measurements exist, and inaccurate timing is labeled. |
+| E09 NOR/persistent boot | `TODO` | Virtual-only install, cold boot, interrupted update and recovery pass against disposable NOR images. |
+| E10 automated regression | `TODO` | Headless command produces machine-readable pass/fail records from actual guest execution. |
+| E11 stock firmware research | `TODO` | Bounded, non-sensitive stock code paths and MMIO sequences are traced; unsupported boot stages are documented. |
+| LavOS Phases 01–04 revalidation | `TODO` | Preserved kernel milestones boot in LavEmu with actual guest logs and regression coverage. |
+| LavOS Phase 05 | `IN_PROGRESS` | Resolve serial queue candidate, NOMMU shell, and binary-safe device transfer; emulator and hardware status tracked separately. |
+| LavOS Phase 06 | `HARDWARE_PENDING` | Native MMC driver and virtual storage pass; physical CMD0/R2/card tests remain separately queued. |
+| LavOS Phase 07 | `HARDWARE_PENDING` | Evidence-backed native drivers and emulator models; each physical device remains pending until observed. |
+| LavOS Phase 08 | `IN_PROGRESS` | SLOB comparison, constrained memory profile, LavVM tests, cache/XIP limits and budgets. |
+| LavOS Phase 09 | `IN_PROGRESS` | Virtual NOR/install/recovery and audited artifacts; no physical flash writes. |
+| Phase 10 graphical OS | `TODO` | Only after a usable emulated kernel/userspace and display/input model; follow `docs/design/`. |
+| Phase 11 apps and SDK | `TODO` | Real target-compatible binaries, selected open-source backends, licensing inventory and guest tests. |
+| Physical validation campaign | `HARDWARE_PENDING` | Consolidated tests with exact artifacts, commands, timeouts and recovery; owner authorization required for persistent writes. |
+
+## Emulator implementation gates
+
+1. Treat the pinned firmware reports as an evidence index, not as blanket
+   hardware truth. Reconcile source, disassembly and historical hardware logs.
+2. Build the emulator around the real kernel Image and boot contract. Do not
+   fake Linux output or inject userspace command responses.
+3. Keep CPU, bus, interrupt and device models separable. Every unmodeled MMIO
+   access must stop with an address, width, direction, PC and guest state.
+4. Provide strict guest RAM bounds. Host memory is never guest RAM.
+5. Keep direct-kernel boot distinct from the RAM stage and from virtual NOR
+   boot in logs and test results.
+6. Use independent protocol fixtures and negative tests; do not derive every
+   expected result from the Linux driver under test.
+7. Continue physical-test preparation, but do not attempt remote BootROM,
+   physical NOR, physical SD, or charging/power experiments during emulator
+   work.
+
+## First implementation slice
+
+`docs/emulation/ARCHITECTURE.md` records the interim technology decision and
+fidelity gate. `docs/hardware/mt6261-spec.json` is the initial machine-readable
+memory/register seed; the memory map loader consumes the same source. E02 has
+a small headless package in `emulator/lavemu/` and host tests under
+`emulator/tests/`. Run `PYTHONPATH=emulator python3 -m lavemu selftest`.
+This does not boot Linux or validate CIRQ/GPT. The current raw Image and
+diagnostic artifacts remain preserved under their existing build directories.
+
+## Campaign records
+
+- Progress and build hashes: [AUTONOMOUS_PROGRESS.md](AUTONOMOUS_PROGRESS.md)
+- Physical test queue: [PENDING_HARDWARE_TESTS.md](PENDING_HARDWARE_TESTS.md)
+- Physical evidence log: [HARDWARE_BRINGUP_LOG.md](HARDWARE_BRINGUP_LOG.md)
+- Hardware specification index: [hardware/INDEX.md](hardware/INDEX.md)
+- Emulator design: [emulation/ARCHITECTURE.md](emulation/ARCHITECTURE.md)

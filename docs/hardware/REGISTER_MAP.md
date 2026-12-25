@@ -1,0 +1,36 @@
+# MT6261 register map seed
+
+This is a sourced address/width index, not a complete register specification.
+No reset values are supplied unless source or observation establishes one.
+Side effects and write semantics remain `UNKNOWN` unless separately stated.
+Primary definitions are in pinned legacy `firmware/hal/mt6261.h` at
+`630d5e3652751ba615e855f7d25c2177e86890c7`; the Linux-patched source and
+hardware ledger provide additional context.
+
+| Block | Base / register | Width | Source meaning / use | Evidence and uncertainty |
+|---|---|---:|---|---|
+| Config clock gates | `0xA0010300`, `+4`, `+8`; SET `+0x10/+0x14/+0x18`; CLR `+0x20/+0x24/+0x28` | 32-bit | Three clock-gate banks; legacy says writing one to CLR enables a peripheral clock. | `LEGACY_IMPLEMENTATION`; reset values and all bit meanings unknown. |
+| GPIO | `0xA0020000` indexed offsets | 32-bit | DIR, SET/CLR, pull, data in/out and mode macros. | `LEGACY_IMPLEMENTATION`; per-pin electrical mapping is board-specific. |
+| WDT | `0xA0030000` offsets `0,4,8,0x1c` | 32-bit | mode, length, restart, software reset. | `LEGACY_IMPLEMENTATION`; BootROM WDT disable sequence documented in source, not an emulator default. |
+| CIRQ | `0xA0060000` | 32-bit | mask banks `+0/+4`, set `+0x20/+0x24`, clear `+0x40/+0x44`, status `+0x120/+0x124`, `STA2 +0x1a0`, EOI `+0x1a8`. | `LEGACY_IMPLEMENTATION`; Linux IRQ delivery historically `HARDWARE_OBSERVED`; full priorities/trigger semantics not established. |
+| KPD | `0xA00D0000` | 16-bit | status `+0`, MEM1..5 `+4..+0x14`, debounce `+0x18`, enable `+0x24`. | `LEGACY_IMPLEMENTATION`; Linux polled candidate exists, physical key validation pending. |
+| GPT | `0xA00C0000` | 32-bit | GPT1 CON/DAT/STA/PS `+0/+4/+0x10/+0x14`; GPT4 CON/DAT `+0x28/+0x2c`. | `LEGACY_IMPLEMENTATION`; GPT1 IRQ and GPT4 timekeeping were historically `HARDWARE_OBSERVED`; exact active clock is uncertain. |
+| I2C | `0xA0120000` | source-defined | Legacy corrects an old PWM mislabel; source has an I2C controller. | `LEGACY_IMPLEMENTATION`; no Linux model/driver here. |
+| LCD/SIF | `0xA0450000` | mixed 8/16/32-bit | SIF control/timing/chip-select, ROI/layer, command byte `+0xf80`, data `+0xf90`. | `LEGACY_IMPLEMENTATION`; panel pixel initialization is not verified by Linux. |
+| EMI remap | `0xA0510000` | 16-bit | bank remap word. | `LEGACY_IMPLEMENTATION`; RAM boot readback verified value 3 under the established loader, not cold reset value. |
+| AHB cache | `0xA0530000` | control 16-bit; op/en 32-bit | control `+0`, operation `+4`, enable `+0x2c`. | `LEGACY_IMPLEMENTATION`; cache remains disabled in Linux. Completion/coherency semantics incomplete. |
+| AHB MPU | `0xA0540000` | 32-bit | region starts `+0..0x3c`, ends `+0x40..0x7c`, stride 4. | `LEGACY_IMPLEMENTATION`; exact attribute encoding and abort behavior unresolved. |
+| PMU / RTC | `0xA0700000`, `0xA0710000` | mixed | PMU resource/ISINK and RTC registers are defined. | `LEGACY_IMPLEMENTATION`; unsafe control writes excluded from initial emulator and unattended experiments. |
+| USB | `0xA0900000` | byte endpoint/control registers; PHY words at `0xA09108c0/+4` | indexed EP0/EP1, interrupt, FIFO and controller registers. | `LEGACY_IMPLEMENTATION`; EP0/EP1/g_serial historically `HARDWARE_OBSERVED`; serial duplicate remains unresolved. |
+| MSDC | source-specific controller block | mixed | See `docs/MSDC_AUDIT.md` and pinned legacy `sd.c`. | Some Linux candidate code and CMD0 timeout are documented; register/clock/response details need cross-check before modeling. |
+
+## IRQ codes in legacy source
+
+The legacy header assigns GPT `0x17`, KPD `0x15`, USB `0x19`, MSDC `0x1a`,
+LCD `0x1c`, UART1 `0x14`, UART2 `0x16`, and WDT `0x1e`. These are
+`LEGACY_IMPLEMENTATION` identifiers. Keep interrupt source number distinct
+from the Linux virq or emulator event ID.
+
+LavEmu starts with strict unknown-register failures. Read-clear, W1C,
+write-only and FIFO semantics must be added per evidence, not inferred from
+register names.

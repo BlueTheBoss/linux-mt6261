@@ -1,0 +1,40 @@
+"""Initial headless LavEmu utility."""
+
+import argparse
+
+from .memory import AddressSpace
+
+
+def main():
+    parser = argparse.ArgumentParser(prog="lavemu")
+    sub = parser.add_subparsers(dest="command", required=True)
+    sub.add_parser("map", help="show the strict target physical memory map")
+    sub.add_parser("selftest", help="run focused ARM backend and memory checks")
+    probe = sub.add_parser("direct-image", help="run bounded real guest Image instructions")
+    probe.add_argument("image")
+    probe.add_argument("--instructions", type=int, default=100000)
+    args = parser.parse_args()
+    if args.command == "map":
+        for name, base, size, writable, executable in AddressSpace.mt6261().describe():
+            perms = ("r" + ("w" if writable else "-") +
+                     ("x" if executable else "-"))
+            print("%-8s 0x%08x-0x%08x %s" %
+                  (name, base, base + size - 1, perms))
+    elif args.command == "selftest":
+        import pathlib
+        import subprocess
+        import sys
+        tests = pathlib.Path(__file__).resolve().parents[1] / "tests"
+        result = subprocess.run([sys.executable, "-m", "unittest", "discover",
+                                 "-s", str(tests), "-v"], check=False)
+        raise SystemExit(result.returncode)
+    elif args.command == "direct-image":
+        from .kernel_probe import direct_image_probe
+        import json
+        result = direct_image_probe(args.image, args.instructions)
+        print(json.dumps(result, indent=2))
+        raise SystemExit(0 if result["start_kernel_checkpoint_reached"] else 1)
+
+
+if __name__ == "__main__":
+    main()

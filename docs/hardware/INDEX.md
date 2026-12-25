@@ -1,0 +1,61 @@
+# MT6261 hardware knowledge base
+
+This is the source-oriented hardware index for LavOS and LavEmu. Hardware
+claims carry an evidence level and board scope; no address or behavior becomes
+hardware-verified merely because it is present in code.
+
+## Evidence labels
+
+- `HARDWARE_OBSERVED`: captured from a physical run with an identified test
+  and retained output.
+- `FIRMWARE_CONFIRMED`: verified in a bounded disassembly/source path of the
+  pinned stock firmware or BootROM.
+- `DOCUMENTATION_CONFIRMED`: supported by an identified primary technical
+  document.
+- `LEGACY_IMPLEMENTATION`: present in the pinned BareOS source; runtime
+  behavior may still be unverified.
+- `CROSS_REFERENCE`: supported by a related implementation or chipset, not
+  assumed identical to this variant.
+- `INFERRED`: supported indirectly and awaiting direct confirmation.
+- `UNKNOWN`: deliberately unresolved.
+
+## Core documents
+
+- [SoC and CPU](SOC_ARCHITECTURE.md)
+- [Memory map](MEMORY_MAP.md)
+- [Register map](REGISTER_MAP.md)
+- [Boot sequence](BOOT_SEQUENCE.md)
+- [Flash layout](FLASH_LAYOUT.md)
+- [Machine-readable seed specification](mt6261-spec.json)
+- [Existing detailed source/evidence ledger](../HARDWARE_EVIDENCE.md)
+- [Pinned legacy project and licensing/provenance](../LEGACY_INTEGRATION.md)
+- [Current hardware observations](../HARDWARE_BRINGUP_LOG.md)
+
+## Peripheral source map
+
+The detailed legacy reports remain under
+`references/re-mt6261/docs/reports/` at commit
+`630d5e3652751ba615e855f7d25c2177e86890c7`. Relevant summaries already
+maintained by the Linux project:
+
+| Area | Current detailed source | Emulator status |
+|---|---|---|
+| USB | [USB console roadmap](../USB_CONSOLE_ROADMAP.md), [serial duplication audit](../SERIAL_DUPLICATION_AUDIT.md), `firmware/hal/usb.c` | Native Linux EP0/EP1/g_serial were physically tested historically; model not implemented. |
+| MSDC | [MSDC audit](../MSDC_AUDIT.md), `firmware/hal/sd.c`, `docs/reports/SD_RESEARCH.md` | Legacy init source exists; physical Linux CMD0 candidate unresolved; model not implemented. |
+| LCD | [early LCD audit](../LCD_EARLY_CONSOLE.md), `firmware/hal/lcd.c`, `firmware/hal/lcd_panel.c` | Firmware reports 128×160; Linux pixel path failed physically; model not implemented. |
+| Keypad | [input audit](../PHASE07_INPUT_AUDIT.md), `firmware/hal/kpd.c` | Polled Linux candidate host-audited; physical key events pending. |
+| RTC | [RTC audit](../PHASE07_RTC_AUDIT.md), `firmware/hal/rtc.c` | Read-only Linux candidate host-audited; physical read/progression pending. |
+| GPIO / pins | `firmware/hal/mt6261.h`, `firmware/hal/gpio.c`, `firmware/main.c` pin-init calls | Pin function/register behavior must be narrowed per peripheral. |
+| Cache / MPU | [cache feasibility](../CACHE_FEASIBILITY.md), `MPU_RESEARCH.md`, startup source | External cache stays off in LavOS. Region/coherency semantics incomplete. |
+| Watchdog | [known issues](../KNOWN_HARDWARE_ISSUES.md), `firmware/boot/start.S`, WDT definitions in `mt6261.h` | Reset behavior and timing are not modeled yet. |
+| Power / battery | `firmware/hal/pmu.c`, `firmware/hal/rtc.c`, `firmware/main.c` | Only documented read-only state is eligible initially; no emulator write side effects yet. |
+| Audio | `docs/reports/AUDIO_RESEARCH.md`, `firmware/hal/audio_pcm.c` | Legacy PCM/DSP path is unresolved; optional to first emulator gate. |
+
+## Private firmware handling
+
+`references/re-mt6261/dump.bin` is a 4 MiB stock flash dump containing
+device-unique NVRAM according to the legacy README. `brom.bin` is a 64 KiB
+BootROM dump. Both remain inside the pinned legacy submodule. Do not copy,
+commit or distribute them, strings from private records, credentials, IMEI,
+RF calibration, or generated binary slices. Research reports may cite
+addresses and method without reproducing personal data.

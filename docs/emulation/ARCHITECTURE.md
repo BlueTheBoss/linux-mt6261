@@ -1,0 +1,101 @@
+# LavEmu architecture decision
+
+Status: interim decision for E02–E04. Reassess at the E04 gate.
+
+## Decision
+
+Use the installed Unicorn Engine 2.1.4 CPU backend with a LavEmu-owned
+MT6261 system, memory bus, interrupt controller and peripherals. Begin with a
+headless Python driver and `unicorn` Python bindings. Use Capstone 5.0.7 for
+bounded disassembly and instruction-policy checks. Do not vendor either
+dependency. Pin the versions in `requirements-emulator.txt`.
+
+The first CPU model candidate is Unicorn's ARM926 model because it executes
+ARMv5TE-class code. This is not an ARM7EJ-S identity. ARM926 has architectural
+facilities absent from the target, including CP15 controls. LavEmu must trap
+and report target-unsupported coprocessor accesses and must not allow them to
+change guest memory or CPU policy. ARMv5TEJ instructions, ARM/Thumb state,
+banked mode registers, exception entry/return and alignment behavior require
+focused tests before running Linux. If Unicorn cannot represent a required
+ARM7EJ-S behavior without silently accepting unsupported operations, stop
+that slice and reassess QEMU or a small compatibility shim.
+
+## Alternatives reviewed
+
+| Option | Finding | Decision |
+|---|---|---|
+| QEMU system mode | QEMU documents TCG support for ARMv5 A-profile, but has no MT6261 board model. No `qemu-system-arm` binary or local QEMU source is installed in this environment. A custom machine would still need the MT6261 bus, IRQ, timer and device models. | Reassess as a future CPU/system backend when its source or binary is available. Do not claim QEMU was tested locally. |
+| Unicorn | Installed Python package version 2.1.4; exposes ARM CPU emulation and memory/instruction hooks, but it is a CPU framework, not a full system. License reported by upstream as GPL-2.0. | Use for first custom system model, with strict unsupported-feature trapping and version pinning. |
+| Renode | No local installation or source tree found. MT6261 model availability is not established. | Do not make it a dependency; revisit only with evidence of a usable model or integration path. |
+| Ghidra / Rizin / radare2 | No local executable found. Capstone 5.0.7 and ARM binutils are available. | Use Capstone/binutils for targeted analysis. Do not claim Ghidra decompilation. |
+| Custom CPU interpreter | Unnecessary while Unicorn provides ARM translation and instruction execution. | Reject for the main CPU; only use small reference models for specific tests. |
+
+Sources reviewed 2026-12-25:
+
+- QEMU ARM system documentation: <https://www.qemu.org/docs/master/system/target-arm.html>
+- QEMU TCG Arm emulation documentation: <https://github.com/qemu/qemu/blob/master/docs/system/arm/emulation.rst>
+- Unicorn project and license statement: <https://www.unicorn-engine.org/>
+- ARM7EJ-S CPU/instruction references linked from
+  [CPU compatibility](../CPU_COMPATIBILITY.md).
+
+The QEMU pages establish broad Arm-version support, not an exact ARM7EJ-S
+system model. The Unicorn upstream page establishes the project's scope and
+license, not complete CPU fidelity for this target.
+
+## Layering
+
+```text
+LavEmu CLI / headless test runner
+  ├─ deterministic event scheduler and test-result writer
+  ├─ target memory map and sparse MMIO bus
+  ├─ CPU adapter (Unicorn ARM state, strict target feature policy)
+  ├─ MT6261 models: CIRQ, GPT, USB, MSDC, LCD/SIF, KPD, RTC, GPIO, WDT
+  ├─ virtual NOR image and disposable SD images
+  └─ serial, framebuffer and keypad host adapters
+```
+
+Each device model owns its documented registers and side effects. Unknown
+addresses or access widths fail closed and include the current PC, CPSR,
+read/write width and value. Register behavior is not copied blindly from the
+Linux driver: where possible, expected behavior comes from independent legacy
+firmware reports or protocol fixtures.
+
+## Boot modes
+
+1. **Direct Image boot:** load the existing raw ARM `Image` at the audited
+   address, set entry registers/ATAGs to the existing contract, and identify
+   this as direct boot.
+2. **SYSRAM stage boot:** load the audited 556-byte stage and package into
+   their documented volatile locations, execute the stage, and observe its
+   validation/copy/handoff. This validates stage code under the emulator, not
+   BROM protocol compatibility.
+3. **Virtual NOR boot:** only after E08, use a disposable flash image and
+   separately modeled boot stages/GFH. Never map host physical devices.
+
+The stock firmware dump in the pinned submodule contains device-unique
+NVRAM. LavEmu must not copy the dump into build outputs or generated images.
+Static analysis should operate on documented code ranges and exclude the
+FTL/NVRAM region unless a task explicitly requires a private local analysis.
+
+## Timing and determinism
+
+The initial engine will count retired instructions at `emu_start` boundaries
+and advance virtual devices in deterministic quanta. This is not a physical
+clock-rate model. Timer values, interrupt cadence and wall-time performance
+will be labeled as emulated/abstract until calibrated from evidence. Headless
+tests must use explicit event schedules and timeouts, not wall-clock sleeps.
+
+## Fidelity and acceptance gates
+
+- CPU execution must be real target ARM instructions, not an instruction
+  script or canned output.
+- Guest-visible PSRAM is capped at 4 MiB; the active Linux config advertises
+  `0x003fb000` bytes. Preserve the distinction between physical capacity and
+  configured usable range.
+- SYSRAM is separately mapped from the linker-defined `0x70000000` window;
+  the 44 KiB/52 KB documentation discrepancy remains visible.
+- NOR starts erased unless a user-selected virtual image is supplied; default
+  behavior has no stock dump and no host-device access.
+- Peripheral status is classified `EMULATOR_VALIDATED` only after actual
+  guest code exercises the model and positive/negative tests pass.
+- No emulator result is promoted to `HARDWARE_VERIFIED`.
