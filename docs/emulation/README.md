@@ -59,6 +59,31 @@ PYTHONPATH=emulator python3 -m lavemu regression \
   --result build/out/lavemu-regression-basic.json
 ```
 
+## Run the project host acceptance set
+
+`tools/lavos_acceptance.py` runs the LavEmu unit suite, host packaging and
+layout/install tests, transfer and USB harness tests, and LavVM checks. It
+emits a JSON summary and never accesses a handset or physical storage:
+
+```sh
+python3 tools/lavos_acceptance.py \
+  --image build/out/mt6261-emulator-keypad/arch/arm/boot/Image \
+  --profile basic --instructions 100000 \
+  --result build/out/lavos-host-acceptance.json
+```
+
+The optional `--image` runs an actual ARM guest probe. Without an image, the
+suite reports host-only checks. A successful result keeps
+`hardware_verified: false`; host and emulator execution do not establish
+physical behavior. This tool validates the supplied artifact and does not
+build or replace it.
+
+The current basic acceptance run used the keypad Image (1,002,912 bytes,
+SHA-256 `8abac56282cf4aef2a01cc8a75bbe4b57a8f29e5f53d7bd8f810c719c9276ba8`).
+All included checks passed; its 100,000-instruction guest probe reached the
+`start_kernel` C-entry checkpoint. It did not run the full scheduler/userspace
+or validate hardware.
+
 `regression` runs the complete host unit suite, then optional actual-guest and
 SYSRAM-stage checks. Use `--profile enumerate`, `serial`, or `keypad` for the
 corresponding scripted host scenario. `--profile msdc` runs both unknown-R2
