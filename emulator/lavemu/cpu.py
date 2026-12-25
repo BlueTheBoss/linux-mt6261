@@ -14,7 +14,8 @@ from unicorn.arm_const import UC_ARM_REG_R9, UC_ARM_REG_R10, UC_ARM_REG_R11
 from unicorn.arm_const import UC_ARM_REG_R12, UC_ARM_REG_SP, UC_ARM_REG_LR
 from capstone import Cs, CS_ARCH_ARM, CS_MODE_ARM, CS_MODE_THUMB, CS_MODE_LITTLE_ENDIAN
 
-from .bus import BootMemorySetup, Cirq, Gpt, GptClockGate, MmioBus, PmuKeypadLed, UpllCon0
+from .bus import BootMemorySetup, Cirq, Gpt, GptClockGate, KeypadGpio, KeypadMatrix
+from .bus import MmioBus, PmuKeypadLed, UpllCon0
 from .bus import ScriptedUsbDevice, UsbDeviceControl, UsbPhyInit
 from .memory import AddressSpace
 
@@ -37,18 +38,24 @@ class ArmCpu:
 
     def __init__(self, memory=None, mmio=None, instructions_per_tick=10000,
                  sample_every=250000, usb_host_reset=False,
-                 usb_host_enumerate=False, usb_host_serial=False):
+                 usb_host_enumerate=False, usb_host_serial=False,
+                 usb_host_keypad=False, stop_on_usb_complete=False):
         self.memory = memory or AddressSpace.mt6261()
         gate = GptClockGate()
         cirq = Cirq()
+        keypad = KeypadMatrix()
         usb = (ScriptedUsbDevice(host_enumerate=usb_host_enumerate,
-                                 host_serial=usb_host_serial)
-               if usb_host_reset or usb_host_enumerate or usb_host_serial
+                                 host_serial=usb_host_serial or usb_host_keypad,
+                                 host_keypad=usb_host_keypad)
+               if usb_host_reset or usb_host_enumerate or usb_host_serial or usb_host_keypad
                else UsbDeviceControl())
         usb.attach_cirq(cirq)
+        if isinstance(usb, ScriptedUsbDevice):
+            usb.attach_keypad(keypad)
         cirq.usb = usb
         self.mmio = mmio or MmioBus([
-            BootMemorySetup(), cirq, gate, Gpt(gate, cirq, instructions_per_tick), PmuKeypadLed(),
+            BootMemorySetup(), KeypadGpio(), keypad, cirq, gate,
+            Gpt(gate, cirq, instructions_per_tick), PmuKeypadLed(),
             UpllCon0(), usb, UsbPhyInit()
         ])
         self.cirq = next((device for device in self.mmio.devices
@@ -57,9 +64,12 @@ class ArmCpu:
                          if isinstance(device, Gpt)), None)
         self.usb = next((device for device in self.mmio.devices
                          if isinstance(device, UsbDeviceControl)), None)
+        self.keypad = next((device for device in self.mmio.devices
+                            if isinstance(device, KeypadMatrix)), None)
         self.irq_deliveries = 0
         self.instruction_count = 0
         self.sample_every = sample_every
+        self.stop_on_usb_complete = stop_on_usb_complete
         self.pc_samples = []
         self.trace_write_events = []
         self.exception_events = []
@@ -154,11 +164,19 @@ class ArmCpu:
         self.instruction_count += 1
         if self.sample_every and self.instruction_count % self.sample_every == 0:
             self.pc_samples.append({"instruction": self.instruction_count,
-                                    "pc": address})
+                                    "pc": address,
+                                    "r0": uc.reg_read(UC_ARM_REG_R0),
+                                    "lr": uc.reg_read(UC_ARM_REG_LR),
+                                    "cpsr": uc.reg_read(UC_ARM_REG_CPSR)})
         if self.gpt:
             self.gpt.advance_instruction()
         if self.usb:
             self.usb.advance_instruction(self.instruction_count)
+            if (self.stop_on_usb_complete and
+                    getattr(self.usb, "serial_test_complete", False)):
+                uc.emu_stop()
+        if self.keypad:
+            self.keypad.advance_instruction(self.instruction_count)
         if self._maybe_take_irq(address):
             return
         cpsr = uc.reg_read(UC_ARM_REG_CPSR)

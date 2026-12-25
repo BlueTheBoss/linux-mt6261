@@ -1,0 +1,74 @@
+# Stock firmware analysis map
+
+## Source and handling
+
+The broad stock analysis is already maintained in the pinned
+`references/re-mt6261` submodule at commit
+`630d5e3652751ba615e855f7d25c2177e86890c7`. Its primary synthesis is
+[`docs/reports/RESEARCH.md`](../../references/re-mt6261/docs/reports/RESEARCH.md);
+the longer subsystem address/disassembly index is
+[`docs/STOCK_RE.md`](../../references/re-mt6261/docs/STOCK_RE.md). The source
+also contains the raw `dump.bin` and `brom.bin`. The legacy project warns
+that the 4 MiB stock dump contains device-unique NVRAM. This project must not
+copy, commit, or redistribute those images or private records.
+
+The existing analysis is substantial, but its presence does not make every
+statement a hardware fact. The reports label results such as disassembly
+verified, string-supported, hardware-probed, inferred, and unknown. In
+LavOS/LavEmu terms, disassembly can support `FIRMWARE_CONFIRMED`; it does not
+become `HARDWARE_OBSERVED` unless a physical log or probe independently
+confirms the behavior. The long reports include dated snapshots and explicit
+corrections; read the correction sections before reusing older statements.
+
+## Coverage and project crosswalk
+
+| Analysis area | Existing primary material | LavOS/LavEmu crosswalk |
+|---|---|---|
+| Dump identity, flash/GFH, boot stages, XIP and image sections | `docs/reports/RESEARCH.md` §§0–3; `docs/STOCK_RE.md` §§1–3; `firmware/boot/` | [flash layout](FLASH_LAYOUT.md), [boot sequence](BOOT_SEQUENCE.md), Phase 09 tools |
+| Address/literal pools, module tables and firmware function inventory | `docs/reports/RESEARCH.md` §3; `docs/STOCK_RE.md` §§3, 13–14 | [register map](REGISTER_MAP.md), Linux patch provenance, future MMIO xref tool |
+| Pinmux, clocks, reset and peripheral sequencing | `docs/STOCK_RE.md` §§4–5; `firmware/hal/mt6261.h`, `main.c` and individual HAL files | per-peripheral source audits and isolated models; preserve unknown reset values |
+| USB controller, endpoint transport, USB clocks/PHY | `firmware/hal/usb_serial.c`; `docs/STOCK_RE.md` §4.2; `docs/reports/RESEARCH.md` §6 | USB UDC/gadget implementation; current emulator only models a constrained scripted host path |
+| MSDC/SD and DMA | `firmware/hal/sd.c`; `docs/reports/SD_RESEARCH.md`; `docs/STOCK_RE.md` §4.2 | [MSDC audit](../MSDC_AUDIT.md); exact Linux CMD0/R2 behavior still unresolved |
+| LCD, panel selection, keypad, indicators and GPIO | `firmware/hal/lcd.c`, `keypad.c`, `mt6261.h`; `docs/STOCK_RE.md` §§4–5 | [LCD audit](../LCD_EARLY_CONSOLE.md), [input audit](../PHASE07_INPUT_AUDIT.md); physical pixel/key behavior remains pending |
+| RTC, PMU, WDT, GPT and CIRQ | `firmware/hal/rtc.c`, `pmu.c`, `irq.c`; `docs/STOCK_RE.md` §4.3 | [register map](REGISTER_MAP.md), IRQ/timer model; avoid assuming reset state or clock frequency |
+| NOR, FTL, NVRAM, backup and settings | `firmware/hal/nor.c`; `docs/STOCK_RE.md` §7; `docs/reports/RESEARCH.md` §7 | [flash layout](FLASH_LAYOUT.md), host-only auditor; no physical write authority |
+| Audio, Bluetooth, camera/FM and GSM boundaries | `docs/reports/AUDIO_RESEARCH.md`, `GSM_RESEARCH.md`, and `RESEARCH.md` §§8–10 | optional; do not make proprietary radio execution a LavEmu gate |
+
+The legacy notes point to external comparison projects and decompression
+tools. Such references are cross-checks, not proof that another MT6261 board
+has identical pin strapping, panel, register reset state, flash content, or
+power sequence.
+
+## Tools and reproducibility
+
+Available in the current development environment: ARM GNU binutils
+2.47.20260726, Capstone 5.0.7, and Unicorn 2.1.4. Ghidra, Rizin/radare2,
+QEMU system binaries, and Renode are not installed. The legacy analysis used
+objdump, Capstone, Python literal-pool/MMIO scans, strings, entropy and image
+decompression checks; some later artifacts described under `/tmp` are
+ephemeral and are not present in this checkout. Recreate an analysis artifact
+only when a current LavOS question needs it, record source offset and virtual
+address mapping, and avoid extracting private NVRAM.
+
+## Findings that remain open
+
+- SYSRAM report wording alternates between 44 KiB and 52 KB. The legacy RAM
+  linker window `0x70000000..0x7000b000` is 44 KiB; physical capacity beyond
+  that linker contract is not settled by the arithmetic.
+- Full SD long-response ordering and current Linux CMD0 completion remain
+  unverified.
+- LCD panel population/strap and complete initialization-to-pixel transfer
+  path need reconciliation across firmware variants and physical hardware.
+- Exact processor entry/exception state depends on boot path; ARM7EJ-S details
+  cannot be inferred from an ARM926 backend merely because both implement
+  ARMv5TEJ instructions.
+- External cache, watchdog/power reset causes, and all peripheral reset values
+  remain distinct questions. Do not turn source initialization values into
+  reset-value claims.
+
+## Primary external architecture references
+
+- Arm, [ARM7EJ-S Technical Reference Manual DDI 0214](https://support.arm.com/documentation/ddi0214/b/introduction/arm7ej-s-processor-architecture?lang=en).
+- Arm, [ARM926EJ-S Technical Reference Manual DDI 0198E](https://documentation-service.arm.com/static/5e8e3d1088295d1e18d3a9b2).
+- QEMU, [Arm system emulation documentation](https://www.qemu.org/docs/master/system/target-arm.html). Broad CPU/board emulation support does not imply an MT6261 board model.
+

@@ -22,7 +22,8 @@ RAM_END = 0x003fb000
 
 def direct_image_probe(image_path, instruction_count=100000,
                        instructions_per_tick=10000, usb_host_reset=False,
-                       usb_host_enumerate=False, usb_host_serial=False):
+                       usb_host_enumerate=False, usb_host_serial=False,
+                       usb_host_keypad=False):
     image_path = Path(image_path)
     image = image_path.read_bytes()
     if not image:
@@ -33,7 +34,9 @@ def direct_image_probe(image_path, instruction_count=100000,
     cpu = ArmCpu(instructions_per_tick=instructions_per_tick,
                  usb_host_reset=usb_host_reset,
                  usb_host_enumerate=usb_host_enumerate,
-                 usb_host_serial=usb_host_serial)
+                 usb_host_serial=usb_host_serial,
+                 usb_host_keypad=usb_host_keypad,
+                 stop_on_usb_complete=usb_host_keypad)
     cpu.write(IMAGE_BASE, image)
     # Same CORE/MEM/NONE ATAG sequence as the existing volatile loader.
     tags = (5, 0x54410001, 1, 4096, 0,
@@ -83,7 +86,10 @@ def direct_image_probe(image_path, instruction_count=100000,
         "instruction_budget": instruction_count,
         "instruction_count": cpu.instruction_count,
         "pc_samples": [{"instruction": item["instruction"],
-                        "pc": "0x%08x" % item["pc"]}
+                        "pc": "0x%08x" % item["pc"],
+                        "r0": "0x%08x" % item["r0"],
+                        "lr": "0x%08x" % item["lr"],
+                        "cpsr": "0x%08x" % item["cpsr"]}
                        for item in cpu.pc_samples],
         "trace_stage_writes": [{"instruction": item["instruction"],
                                 "pc": "0x%08x" % item["pc"],
@@ -93,6 +99,7 @@ def direct_image_probe(image_path, instruction_count=100000,
         "virtual_usb_host_reset": usb_host_reset,
         "virtual_usb_host_enumerate": usb_host_enumerate,
         "virtual_usb_host_serial": usb_host_serial,
+        "virtual_usb_host_keypad": usb_host_keypad,
         "virtual_usb_enumeration_complete": bool(
             cpu.usb and getattr(cpu.usb, "enum_complete", False)),
         "virtual_usb_host_responses": (cpu.usb.host_responses
@@ -101,6 +108,9 @@ def direct_image_probe(image_path, instruction_count=100000,
             cpu.usb and getattr(cpu.usb, "serial_test_complete", False)),
         "virtual_usb_serial_commands_verified": (
             cpu.usb.serial_verified_commands if cpu.usb else 0),
+        "virtual_keypad_transitions": ([item for item in cpu.keypad.events
+                                         if item.get("action") == "virtual key transition"]
+                                        if cpu.keypad else []),
         "virtual_usb_host_ep1_out": ([item.hex() for item in cpu.usb.host_ep1_out_payloads]
                                       if cpu.usb else []),
         "virtual_usb_host_ep1_in_packets": ([item.hex() for item in cpu.usb.host_ep1_in_packets]
@@ -132,10 +142,12 @@ def main(argv=None):
     parser.add_argument("image", type=Path)
     parser.add_argument("--instructions", type=int, default=100000)
     parser.add_argument("--instructions-per-tick", type=int, default=10000)
+    parser.add_argument("--usb-host-keypad", action="store_true")
     args = parser.parse_args(argv)
     if args.instructions <= 0 or args.instructions_per_tick <= 0:
         parser.error("instruction counts must be positive")
     result = direct_image_probe(args.image, args.instructions,
-                                args.instructions_per_tick)
+                                args.instructions_per_tick,
+                                usb_host_keypad=args.usb_host_keypad)
     print(json.dumps(result, indent=2))
     return 0 if result["start_kernel_checkpoint_reached"] else 1

@@ -40,6 +40,85 @@ class BootMemorySetup:
                             "width": size, "value": value & 0xffff})
 
 
+class KeypadGpio:
+    """Synthetic reset profile for the exact GPIO fields touched by Linux KPD."""
+
+    base = 0xA0020000
+    size = 0x1000
+
+    def __init__(self):
+        self.registers = {}
+        self.events = []
+        self.allowed = {self.base + offset for offset in
+                        (0x0100, 0x0500, 0x0a00, 0x0c10, 0x0c20)}
+
+    def read(self, address, size):
+        if size != 4 or address not in self.allowed:
+            raise MmioFault("unmodelled keypad GPIO read 0x%08x width=%d" %
+                            (address, size))
+        value = self.registers.get(address, 0)
+        self.events.append({"operation": "read", "address": address,
+                            "width": size, "value": value})
+        return value
+
+    def write(self, address, size, value):
+        if size != 4 or address not in self.allowed:
+            raise MmioFault("unmodelled keypad GPIO write 0x%08x width=%d" %
+                            (address, size))
+        self.registers[address] = value & 0xffffffff
+        self.events.append({"operation": "write", "address": address,
+                            "width": size, "value": value & 0xffffffff})
+
+
+class KeypadMatrix:
+    """Five active-low KPD words with host-scripted matrix transitions.
+
+    Released=1 and pressed=0 follow the pinned legacy scanner. Initial all-1
+    state is an explicit virtual test profile, not a silicon reset claim.
+    """
+
+    base = 0xA00D0000
+    size = 0x1000
+
+    def __init__(self):
+        self.words = [0xffff] * 5
+        self.scheduled = []
+        self.events = []
+
+    def read(self, address, size):
+        offset = address - self.base
+        if size != 2 or offset < 4 or offset > 0x14 or offset % 4:
+            raise MmioFault("unmodelled keypad read 0x%08x width=%d" %
+                            (address, size))
+        word = offset // 4 - 1
+        value = self.words[word]
+        self.events.append({"action": "matrix read", "word": word,
+                            "value": value})
+        return value
+
+    def write(self, address, size, value):
+        raise MmioFault("unmodelled keypad write 0x%08x width=%d" %
+                        (address, size))
+
+    def schedule_key(self, word, bit, pressed, instruction):
+        if not 0 <= word < 5 or not 0 <= bit < 16:
+            raise ValueError("key matrix coordinate outside five 16-bit words")
+        self.scheduled.append({"instruction": instruction, "word": word,
+                               "bit": bit, "pressed": bool(pressed)})
+        self.scheduled.sort(key=lambda item: item["instruction"])
+
+    def advance_instruction(self, instruction):
+        while self.scheduled and instruction >= self.scheduled[0]["instruction"]:
+            item = self.scheduled.pop(0)
+            mask = 1 << item["bit"]
+            if item["pressed"]:
+                self.words[item["word"]] &= ~mask
+            else:
+                self.words[item["word"]] |= mask
+            self.events.append({"action": "virtual key transition",
+                                **item, "value": self.words[item["word"]]})
+
+
 class PmuKeypadLed:
     """Narrow model of PMU_KPLED_CON0, not a PMU block model."""
 
@@ -185,6 +264,9 @@ class ScriptedUsbDevice(UsbDeviceControl):
     SERIAL_COMMANDS = (b"help\n", b"txprobe\n", b"txprobe\n", b"txprobe\n")
     SERIAL_RESPONSES = (EXPECTED_HELP, b"A" * 64 + b"B" * 48,
                         b"A" * 64 + b"B" * 48, b"A" * 64 + b"B" * 48)
+    KEY_SCAN_PREFIX = b"Key event bytes (16-byte Linux input_event)"
+    KEY_UP_PRESS = b"01 00 67 00 01 00 00 00"
+    KEY_UP_RELEASE = b"01 00 67 00 00 00 00 00"
 
     SETUPS = (
         bytes((0x80, 0x06, 0, 1, 0, 0, 18, 0)),
@@ -194,10 +276,18 @@ class ScriptedUsbDevice(UsbDeviceControl):
         bytes((0x80, 0x08, 0, 0, 0, 0, 1, 0)),
     )
 
-    def __init__(self, host_enumerate=False, host_serial=False):
+    def __init__(self, host_enumerate=False, host_serial=False,
+                 host_keypad=False):
         super().__init__(host_reset=True)
         self.host_serial = host_serial
+        self.host_keypad = host_keypad
         self.host_enumerate = host_enumerate or host_serial
+        self.serial_commands = list(self.SERIAL_COMMANDS)
+        self.serial_responses = list(self.SERIAL_RESPONSES)
+        if host_keypad:
+            self.serial_commands.append(b"keys\n")
+            self.serial_responses.append(None)
+        self.keypad = None
         self.host_action = None
         self.host_due = None
         self.index = 0
@@ -230,6 +320,9 @@ class ScriptedUsbDevice(UsbDeviceControl):
         self.serial_test_complete = False
         self.serial_verified_commands = 0
         self.serial_scan_offset = 0
+
+    def attach_keypad(self, keypad):
+        self.keypad = keypad
 
     def _schedule(self, action, delay=2048):
         self.host_action = action
@@ -325,7 +418,7 @@ class ScriptedUsbDevice(UsbDeviceControl):
             self._inject_irq()
             self.await_irq_eoi = "status_out"
         elif action == "ep1_out":
-            payload = self.SERIAL_COMMANDS[len(self.host_ep1_out_payloads)]
+            payload = self.serial_commands[len(self.host_ep1_out_payloads)]
             self.host_ep1_out_payloads.append(payload)
             self.ep1_out_fifo.extend(payload)
             self.ep1_count = len(payload)
@@ -336,6 +429,9 @@ class ScriptedUsbDevice(UsbDeviceControl):
                                 "bytes": len(payload),
                                 "payload_hex": payload.hex(),
                                 "instruction": instruction})
+            if payload == b"keys\n" and self.keypad:
+                self.keypad.schedule_key(4, 3, True, instruction + 50_000)
+                self.keypad.schedule_key(4, 3, False, instruction + 200_000)
         elif action == "ep1_ack":
             packet = bytes(self.ep1_in_fifo)
             self.host_ep1_in_packets.append(packet)
@@ -508,7 +604,20 @@ class ScriptedUsbDevice(UsbDeviceControl):
             return
 
         while self.serial_verified_commands < len(self.host_ep1_out_payloads):
-            expected = self.SERIAL_RESPONSES[self.serial_verified_commands]
+            expected = self.serial_responses[self.serial_verified_commands]
+            if expected is None:
+                position = normalized.find(self.KEY_SCAN_PREFIX,
+                                           self.serial_scan_offset)
+                if position < 0:
+                    return
+                press = normalized.find(self.KEY_UP_PRESS, position)
+                release = normalized.find(self.KEY_UP_RELEASE, position)
+                prompt = normalized.find(b"lavos> ", position)
+                if min(press, release, prompt) < 0 or prompt < release:
+                    return
+                self.serial_scan_offset = prompt + len(b"lavos> ")
+                self.serial_verified_commands += 1
+                continue
             position = normalized.find(expected, self.serial_scan_offset)
             if position < 0:
                 return
@@ -519,9 +628,9 @@ class ScriptedUsbDevice(UsbDeviceControl):
             self.serial_verified_commands += 1
 
         self.serial_test_complete = (
-            self.serial_verified_commands == len(self.SERIAL_COMMANDS))
+            self.serial_verified_commands == len(self.serial_commands))
         if (self.serial_verified_commands == len(self.host_ep1_out_payloads) and
-                len(self.host_ep1_out_payloads) < len(self.SERIAL_COMMANDS) and
+                len(self.host_ep1_out_payloads) < len(self.serial_commands) and
                 self.rx_enable & 2):
             self._schedule("ep1_out", 2048)
 

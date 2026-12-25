@@ -10,15 +10,16 @@ headless Python driver and `unicorn` Python bindings. Use Capstone 5.0.7 for
 bounded disassembly and instruction-policy checks. Do not vendor either
 dependency. Pin the versions in `requirements-emulator.txt`.
 
-The first CPU model candidate is Unicorn's ARM926 model because it executes
-ARMv5TE-class code. This is not an ARM7EJ-S identity. ARM926 has architectural
-facilities absent from the target, including CP15 controls. LavEmu must trap
-and report target-unsupported coprocessor accesses and must not allow them to
-change guest memory or CPU policy. ARMv5TEJ instructions, ARM/Thumb state,
-banked mode registers, exception entry/return and alignment behavior require
-focused tests before running Linux. If Unicorn cannot represent a required
-ARM7EJ-S behavior without silently accepting unsupported operations, stop
-that slice and reassess QEMU or a small compatibility shim.
+The installed Unicorn 2.1.4 exposes an ARM926 model but no ARM7EJ-S model.
+ARM7EJ-S and ARM926EJ-S both implement ARMv5TEJ, so ARM926 is useful for
+instruction execution, but it is not an ARM7EJ-S identity. ARM926 also has an
+MMU and CP15 system controls that the target does not. LavEmu traps and reports
+guest CP15 operations rather than allowing them to change guest policy.
+Current actual-kernel runs establish useful compatibility for the executed
+ARM-state path, not complete equivalence: banked state, reset behavior,
+undefined/abort exceptions, Jazelle state, unaligned accesses, cache effects,
+and interrupt corner cases need targeted tests against ARM7EJ-S documentation
+and kernel paths.
 
 ## Alternatives reviewed
 
@@ -37,10 +38,17 @@ Sources reviewed 2026-12-25:
 - Unicorn project and license statement: <https://www.unicorn-engine.org/>
 - ARM7EJ-S CPU/instruction references linked from
   [CPU compatibility](../CPU_COMPATIBILITY.md).
+- Arm, [ARM7EJ-S Technical Reference Manual (DDI 0214)](https://support.arm.com/documentation/ddi0214/b/introduction/arm7ej-s-processor-architecture?lang=en): ARMv5TEJ core architecture and processor-specific behavior.
+- Arm, [ARM926EJ-S Technical Reference Manual (DDI 0198E)](https://documentation-service.arm.com/static/5e8e3d1088295d1e18d3a9b2): ARM/Thumb and v5TEJ instruction support, plus the ARM9 MMU/coprocessor system differences. Chapter 1, §1.1, pp. 1-2 onward.
 
 The QEMU pages establish broad Arm-version support, not an exact ARM7EJ-S
-system model. The Unicorn upstream page establishes the project's scope and
-license, not complete CPU fidelity for this target.
+system model. The local Unicorn Python bindings expose ARM926/946/1026 and
+later CPU constants, but no ARM7EJ-S/ARM7 model. The ARM manuals confirm the
+shared ARMv5TEJ ISA while also documenting ARM926's MMU and CP15 system
+components. The selected backend remains a practical ISA-execution candidate;
+system behavior is isolated behind LavEmu policy and still requires fidelity
+tests. Neither the current actual Image run nor the shared ISA establishes
+electrical timing or physical peripheral behavior.
 
 ## Layering
 

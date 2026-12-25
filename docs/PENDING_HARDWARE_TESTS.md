@@ -398,6 +398,12 @@ remain unverified.
 - **State:** `HARDWARE_PENDING`.
 - **Purpose:** verify Linux KPD matrix reads, source-derived KCOL/KROW pin
   setup, key mapping, press/release reporting and debounce on the Lava A3.
+- **Prior emulator evidence:** the isolated
+  `configs/mt6261_emulator_keypad_defconfig` image ran the real Linux keypad
+  driver against a synthetic active-low matrix. A scripted word-4/bit-3
+  transition produced guest `KEY_UP` press and release records through
+  `/dev/input/event0`, and the serial command returned to its prompt. This
+  does not reduce the physical test requirement.
 - **Dependencies:** verified Linux USB serial baseline; new optional keypad
   patch and isolated `keys` bFLT command. No SD/LCD dependency.
 - **Configuration:** `configs/mt6261_usb_serial_kpd_defconfig`.

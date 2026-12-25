@@ -7,11 +7,10 @@ Updated: 2026-12-25
 - **Current phase:** emulator-first campaign, LavEmu E01–E05 foundations.
   Physical USB-007 remains blocked at BootROM protocol handshake; emulator
   development is proceeding without the phone.
-- **Current task:** establish E03 execution of the existing SYSRAM stage and
-  package in LavEmu, then extend negative-path and peripheral test coverage.
-  The stage and Image handoff pass under Unicorn's ARM926 backend; this is
-  emulator evidence only. ARM7EJ-S fidelity and physical validation remain
-  open.
+- **Current task:** continue E05 USB request-integrity modeling and expand E10
+  negative/regression coverage. E02/E07 now has one passing actual-guest test
+  of the polled keypad through `/dev/input/event0` and the scripted USB TTY.
+  Physical key mapping and silicon behavior remain pending.
 - **Phase 6 dependency:** SD/MMC remains `BLOCKED`; legacy source declares
   RESP0–RESP3 but does not read long R2 responses, so the exact MT6261
   CID/CSD word order is unverified. Do not guess it.
@@ -49,7 +48,7 @@ Updated: 2026-12-25
   hook rejects conventional CP15 MRC/MCR operations. The machine map loads
   from `docs/hardware/mt6261-spec.json` and enforces 4 MiB PSRAM, 44 KiB
   SYSRAM, and read-only erased 4 MiB NOR.
-- **LavEmu validation:** the focused suite passes 30 tests covering ARM/Thumb
+- **LavEmu validation:** the focused suite currently passes 34 tests covering ARM/Thumb
   execution, CP15 rejection, mapped keypad LED writes, fail-closed unknown PMU
   reads, CIRQ mask/status/EOI, GPT setup and virtual tick, IRQ entry/return,
   strict memory bounds, and read-only NOR. A 100k-instruction direct Image
@@ -275,9 +274,10 @@ There is no verified Linux cold-boot stage, installer, or flash-write backend.
 | E02-a | ARM/Thumb execution substrate | `HOST_VALIDATED` (limited) | Unicorn ARM926 backend runs short actual ARM/Thumb instruction sequences. CP15 MRC/MCR is rejected by Capstone code hook. CPU mode banking, exceptions, aborts and target fidelity remain unvalidated. |
 | E02-b | Target memory/access enforcement | `HOST_VALIDATED` (limited) | 4 MiB PSRAM, 44 KiB SYSRAM and read-only 4 MiB erased NOR map from JSON. Bounds/overlap tests pass; all MMIO except the narrow LED model fails closed. |
 | E02-c | PMU keypad LED, boot setup, CIRQ and GPT init MMIO subset | `HOST_VALIDATED` (partial) | PMU values 0/3 only; loader-seeded CACHE_CON/EMI_REMAP reads, CIRQ mask/status/EOI and GPT init pass focused tests. The virtual GPT profile generates modeled CIRQ source 23 and injects guest IRQ entries. Timing and reset state remain synthetic assumptions. |
+| E02-d / E07-input | Virtual keypad matrix and Linux input driver path | `EMULATOR_VALIDATED` (scripted subset) | Synthetic active-low 5×16-bit matrix, scheduled transitions, and exact GPIO/KPD subset have host unit tests. With isolated `mt6261_emulator_keypad_defconfig`, actual guest execution enumerated EP0, ran bFLT serial `/init`, accepted `help`, three `txprobe` commands and `keys`, emitted KEY_UP press/release `input_event` records, and returned to the prompt. 34 tests pass. Physical key mapping, debounce and silicon remain `HARDWARE_PENDING`. |
 | E03-a | Direct raw Image entry | `EMULATOR_VALIDATED` (partial) | At 100k instructions guest trace checkpoint 4; at 1M, checkpoint 6 after CIRQ init and GPT setup. See `docs/emulation/KERNEL_BOOT.md`. This bypasses SYSRAM stage and BootROM. |
 | E03-b | SYSRAM stage execution | `EMULATOR_VALIDATED` (RAM handoff slice) | Actual stage status 9, pre-entry copied Image byte equality, and Linux checkpoint 7 verified. Artifact-dependent stage selftest also validates bad-remap, active-cache, bad-header and bad-source-CRC rejection statuses. |
 | E03-c | Virtual BootROM/NOR cold boot | `TODO` | No virtual NOR controller, image format execution or cold-boot path exists. |
 | E04 | Guest IRQ/timer/kernel init | `EMULATOR_VALIDATED` (initial guest userspace path) | The 18M guest run reached stage 12, attempted `/init`, entered bFLT, and executed three mount calls plus open/write calls through the real guest SVC vector. Guest later reached `arch_cpu_idle`; virtual timer cadence remains accelerated and ARM926-based. |
-| E05 | USB host and gadget transport | `IN_PROGRESS` | Five EP0 requests and four guest TTY commands pass against the actual Linux Image; three 112-byte A/B probe responses validated. One earlier capture omitted bytes; repeated stress and model fidelity remain unresolved. |
+| E05 | USB host and gadget transport | `EMULATOR_VALIDATED` (scripted subset) | Final keypad image passes five EP0 requests and five sequential guest TTY commands (help, 3×txprobe, keys); 33 guest IN packets captured, both modeled key events verified, prompt returned. This is not concurrent-transfer/stress/reconnect validation; the physical serial duplication defect and USB silicon behavior remain unresolved. |
 | E06–E11 | Storage/peripherals/persistent boot/regression/stock analysis | `TODO` | Dependency ordered in `docs/MASTER_ROADMAP.md`; no complete peripheral or system models exist. |

@@ -27,6 +27,7 @@ hardware-verified merely because it is present in code.
 - [Boot sequence](BOOT_SEQUENCE.md)
 - [Flash layout](FLASH_LAYOUT.md)
 - [Machine-readable seed specification](mt6261-spec.json)
+- [Stock firmware analysis crosswalk and open gaps](FIRMWARE_REVERSE_ENGINEERING.md)
 - [Existing detailed source/evidence ledger](../HARDWARE_EVIDENCE.md)
 - [Pinned legacy project and licensing/provenance](../LEGACY_INTEGRATION.md)
 - [Current hardware observations](../HARDWARE_BRINGUP_LOG.md)
@@ -40,10 +41,10 @@ maintained by the Linux project:
 
 | Area | Current detailed source | Emulator status |
 |---|---|---|
-| USB | [USB console roadmap](../USB_CONSOLE_ROADMAP.md), [serial duplication audit](../SERIAL_DUPLICATION_AUDIT.md), `firmware/hal/usb.c` | Native Linux EP0/EP1/g_serial were physically tested historically; model not implemented. |
-| MSDC | [MSDC audit](../MSDC_AUDIT.md), `firmware/hal/sd.c`, `docs/reports/SD_RESEARCH.md` | Legacy init source exists; physical Linux CMD0 candidate unresolved; model not implemented. |
-| LCD | [early LCD audit](../LCD_EARLY_CONSOLE.md), `firmware/hal/lcd.c`, `firmware/hal/lcd_panel.c` | Firmware reports 128×160; Linux pixel path failed physically; model not implemented. |
-| Keypad | [input audit](../PHASE07_INPUT_AUDIT.md), `firmware/hal/kpd.c` | Polled Linux candidate host-audited; physical key events pending. |
+| USB | [USB console roadmap](../USB_CONSOLE_ROADMAP.md), [serial duplication audit](../SERIAL_DUPLICATION_AUDIT.md), `references/re-mt6261/firmware/hal/usb_serial.c` | Linux EP0/EP1/g_serial were physically exercised historically; LavEmu runs scripted EP0/EP1/g_serial paths, not a complete controller model. |
+| MSDC | [MSDC audit](../MSDC_AUDIT.md), `references/re-mt6261/firmware/hal/sd.c`, `references/re-mt6261/docs/reports/SD_RESEARCH.md` | Legacy init source exists; Linux CMD0/R2 remains unresolved; no controller model. |
+| LCD | [early LCD audit](../LCD_EARLY_CONSOLE.md), `references/re-mt6261/firmware/hal/lcd.c`, panel source | Firmware reports 128×160; Linux pixel path failed physically; no LCD model. |
+| Keypad | [input audit](../PHASE07_INPUT_AUDIT.md), `references/re-mt6261/firmware/hal/keypad.c` | Polled Linux candidate is host-audited; physical events pending. LavEmu passed a scripted guest test: active-low matrix KEY_UP press/release appeared through `/dev/input/event0` and USB TTY. This validates only the model and guest path, not physical keys or silicon. |
 | RTC | [RTC audit](../PHASE07_RTC_AUDIT.md), `firmware/hal/rtc.c` | Read-only Linux candidate host-audited; physical read/progression pending. |
 | GPIO / pins | `firmware/hal/mt6261.h`, `firmware/hal/gpio.c`, `firmware/main.c` pin-init calls | Pin function/register behavior must be narrowed per peripheral. |
 | Cache / MPU | [cache feasibility](../CACHE_FEASIBILITY.md), `MPU_RESEARCH.md`, startup source | External cache stays off in LavOS. Region/coherency semantics incomplete. |

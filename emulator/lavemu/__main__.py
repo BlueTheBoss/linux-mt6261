@@ -20,6 +20,8 @@ def main():
                        help="script one virtual host reset and EP0 enumeration")
     probe.add_argument("--usb-host-serial", action="store_true",
                        help="enumerate and exchange one command through guest EP1/gadget TTY")
+    probe.add_argument("--usb-host-keypad", action="store_true",
+                       help="run serial commands, then test scripted KEY_UP press/release through guest input")
     stage = sub.add_parser("stage-boot", help="execute the built SYSRAM stage and package")
     stage.add_argument("build_dir")
     stage.add_argument("--stage-budget", type=int, default=200_000_000)
@@ -53,12 +55,13 @@ def main():
                                     args.instructions_per_tick,
                                     usb_host_reset=args.usb_host_reset,
                                     usb_host_enumerate=args.usb_host_enumerate,
-                                    usb_host_serial=args.usb_host_serial)
+                                    usb_host_serial=args.usb_host_serial,
+                                    usb_host_keypad=args.usb_host_keypad)
         print(json.dumps(result, indent=2))
         passed = result["start_kernel_checkpoint_reached"]
-        if args.usb_host_enumerate or args.usb_host_serial:
+        if args.usb_host_enumerate or args.usb_host_serial or args.usb_host_keypad:
             passed = passed and result["virtual_usb_enumeration_complete"]
-        if args.usb_host_serial:
+        if args.usb_host_serial or args.usb_host_keypad:
             passed = passed and result["virtual_usb_serial_complete"]
         raise SystemExit(0 if passed else 1)
     elif args.command == "stage-boot":

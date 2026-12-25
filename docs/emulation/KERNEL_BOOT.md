@@ -268,3 +268,53 @@ handoff (status 9 and exact pre-entry copy) and guest rejection statuses
 `0x101` bad remap, `0x102` active cache, `0x103` bad header, and `0x104` bad
 source CRC. This does not cover destination corruption or all exception and
 cache/remap side effects.
+
+## Keypad guest-path test
+
+`configs/mt6261_emulator_keypad_defconfig` is an isolated image configuration
+that enables the Linux MT6261 polled keypad and gadget serial, disables the
+long physical LED pulse loops, selects the legacy-header 16-bit UPLL access
+candidate, and packages the repository's real serial bFLT `/init`. It does not
+change the physical bring-up config.
+
+The run used the actual guest Image and a scripted virtual host. The host
+completed five EP0 requests, then sent `help`, three `txprobe` commands, and
+`keys` over EP1 OUT. The guest returned all expected text, including three
+exact 112-byte A/B payloads. The virtual matrix pressed and released word 4,
+bit 3; guest `/dev/input/event0` output contained the Linux `KEY_UP` press and
+release records and returned to the prompt. The run stopped when the scripted
+host verified the complete sequence, at 28,332,261 guest instructions. It
+recorded 2,842 injected IRQ entries and 2,797 accelerated virtual GPT ticks.
+These counts and virtual transitions are emulator evidence only.
+
+Two setup issues were resolved before this pass: the hardware-oriented keypad
+config's default pulse loops consume large instruction budgets, and a
+hand-written emulator config omitted the initramfs (the guest entered
+`panic()` after stage 12). The tracked emulator config now uses the top-level
+`make build` serial initramfs workflow. The panic was identified from sampled
+`LR=0x000bef7c`, inside `panic()`; no kernel or physical hardware behavior was
+changed to bypass it.
+
+Build/audit evidence for this isolated image:
+
+- Image: 1,002,912 bytes, SHA-256
+  `8abac56282cf4aef2a01cc8a75bbe4b57a8f29e5f53d7bd8f810c719c9276ba8`.
+- ELF text/data/BSS: 924,548 / 73,892 / 48,376 bytes; linked RAM span
+  1,051,288 bytes.
+- Stage: 556 bytes, SHA-256
+  `2efb47bbc62f2abb96b8b22c9c7908c0f77d4d947cd2cfafd5911c1394abe9f3`.
+- Staged package: 1,002,928 bytes, SHA-256
+  `a5256dce6f0c7ae17b5ec8eb2614c939f356b51a6d58036e4634fcb53c1504b7`.
+- ARM/layout audit passed. Host unit suite: 34 tests passed, including the
+  synthetic active-low matrix, timed transitions, and restricted GPIO/KPD
+  accesses.
+- Raw successful run JSON: `build/out/mt6261-emulator-keypad/keypad-guest-complete.json`,
+  SHA-256 `8fb375d6b909f61e16856b8c26035487adcd937f289562cb5c1ac1a89a71769e`.
+- The actual SYSRAM stage also passed its five-profile acceptance suite for
+  this package; a 1M traced kernel continuation verified status `9`, exact
+  Image copy and the `start_kernel()` checkpoint. Stage JSON SHA-256:
+  `3b89cf002ac08f85a6462a507005fdafeb4434d75ccdeab104e4b09a765978dc`.
+
+This is a scripted emulator result, not physical keypad validation. Input
+electrical behavior, physical key mapping, debounce under real contact bounce,
+and actual ARM7EJ-S/MT6261 execution remain unverified.
