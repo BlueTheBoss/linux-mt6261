@@ -4,13 +4,17 @@
 import importlib.util
 import json
 from pathlib import Path
+import sys
 import tempfile
 import unittest
+from unittest import mock
 
 SPEC = importlib.util.spec_from_file_location(
     "virtual_nor_install", Path(__file__).with_name("virtual_nor_install.py"))
 installer = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(installer)
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "emulator"))
+from lavemu.nor import NorError, VirtualNorImage  # noqa: E402
 
 
 class VirtualNorInstallTests(unittest.TestCase):
@@ -75,6 +79,28 @@ class VirtualNorInstallTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "regular file"):
             installer.run(self.manifest, link, self.overlay,
                            4096, 256, False, "test-image")
+
+    def test_interrupted_virtual_install_discards_partial_overlay(self):
+        original_program = VirtualNorImage.program
+        calls = 0
+
+        def fail_after_first_page(nor, offset, payload):
+            nonlocal calls
+            calls += 1
+            if calls == 2:
+                raise NorError("injected virtual installer interruption")
+            return original_program(nor, offset, payload)
+
+        with mock.patch.object(VirtualNorImage, "program", fail_after_first_page):
+            with self.assertRaisesRegex(NorError, "interruption"):
+                installer.run(self.manifest, self.base, self.overlay,
+                              4096, 256, True, "test-image")
+        self.assertEqual(calls, 2)
+        self.assertEqual(self.base.read_bytes(), b"\xff" * 8192)
+        with VirtualNorImage(self.base, 8192, 4096, 256, self.overlay) as nor:
+            self.assertEqual(nor.overlay_blocks, 0)
+            self.assertEqual(nor.read(256, self.payload.stat().st_size),
+                             b"\xff" * self.payload.stat().st_size)
 
 
 if __name__ == "__main__":
