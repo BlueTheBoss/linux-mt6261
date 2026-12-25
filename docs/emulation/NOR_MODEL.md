@@ -27,8 +27,12 @@ behavior.
 The sidecar is a disposable host file, not a flash writer. This helper does not
 define device addresses or partitions. `flash_layout_audit.py`
 continues to validate a separately supplied, evidence-backed manifest. The
-emulator's guest NOR address range remains a read-only erased window until a
-separately reviewed controller and boot path exist.
+guest NOR address range defaults to a read-only erased window. For XIP
+experiments, `AddressSpace.mt6261()` can snapshot an exact-size regular-file
+base image and optional explicitly-geometrized COW overlay into the guest's
+read-only XIP region. Guest writes still fault and cannot persist back. This
+is a static XIP snapshot only; there is no SFI controller, BootROM, GFH loader
+or persistent cold-boot emulation.
 
 ## Host validation
 
@@ -59,6 +63,9 @@ acceptance, create a physical install plan, or access a USB target.
 
 ## Next work
 
-The host fixture supports installation checks, but a virtual NOR controller,
-GFH/cold-boot execution, interrupted update and recovery still require separate
-models and tests. Do not infer physical installability from these host tests.
+The XIP snapshot supports bounded execution from a supplied NOR window, but a
+virtual SFI controller, GFH/cold-boot execution, interrupted update and
+recovery still require separate models and tests. Before modeling SFI, resolve
+the documented BROM versus legacy-DA completion-bit discrepancy in
+`docs/HARDWARE_BRINGUP_LOG.md`. Do not infer physical installability from
+these host tests.

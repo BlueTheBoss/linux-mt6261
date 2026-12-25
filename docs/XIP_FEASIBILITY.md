@@ -43,6 +43,11 @@ unchanged.
 
 ## Application XIP implications
 
+LavEmu can now map an exact-size host NOR snapshot into its read-only guest
+XIP window and execute actual ARM code there. This validates the emulator's
+static memory mapping only; it does not provide a Linux file backend or change
+the following target-kernel limitation.
+
 The bFLT loader has a path that asks the file-backed mapping to provide text
 directly and separately allocates mutable data/BSS/stack. That path is not
 automatically XIP: NOMMU falls back to a private RAM copy if the backing

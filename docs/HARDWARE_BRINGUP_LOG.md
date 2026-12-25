@@ -1533,3 +1533,15 @@ read or current physical silicon confirmation. The W25Q32JV datasheet remains
 a compatible cross-reference, not exact-package identification. No device
 commands or writes were performed for this audit. Details and pinned evidence
 paths are in [the NOR and flash layout record](hardware/FLASH_LAYOUT.md).
+
+### 2026-12-25 — SFI MAC completion-bit source discrepancy
+
+The BROM Thumb sequence at `0xFFF0076A` writes `0x0C` to `MAC_CTL`, waits for
+bit 2 to become one (`LSLS #30`, loop while N=0), then waits for bit 1 to
+become zero (`LSLS #31`, loop while N=1). The pinned custom DA
+`mediatek_flash/payload/sfi.h` and legacy `firmware/hal/nor.c` instead wait
+for bit 1 to become one and bit 0 to become zero. They agree with each other
+but disagree with the BROM bit positions. No target test was run to decide
+whether this is a controller mode/version distinction or an incorrect legacy
+interpretation. LavEmu therefore leaves SFI MAC completion semantics
+unmodeled; it will not guess status bits or synthesize successful commands.

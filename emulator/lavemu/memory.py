@@ -5,7 +5,9 @@ an evidence-backed device model owns an address range.
 """
 
 import json
+import os
 from pathlib import Path
+import stat
 from dataclasses import dataclass, field
 
 
@@ -47,21 +49,70 @@ class AddressSpace:
                                  (left.name, right.name))
 
     @classmethod
-    def mt6261(cls):
-        """Build physical regions from the checked-in sourced machine spec."""
+    def mt6261(cls, nor_image=None, nor_overlay=None,
+                nor_erase_size=None, nor_page_size=None):
+        """Build sourced regions, optionally snapshotting a virtual NOR image.
+
+        The NOR XIP window is always read-only to the guest. An overlay is
+        folded into the initial guest-visible snapshot; guest SFI/MMIO writes
+        are not routed back to the host fixture.
+        """
         spec_path = Path(__file__).resolve().parents[2] / "docs/hardware/mt6261-spec.json"
         spec = json.loads(spec_path.read_text(encoding="utf-8"))
         regions = []
+        nor_region = None
         for item in spec["memory_regions"]:
             # The configured usable Linux span is metadata over PSRAM, not a
             # second overlapping bus region.
             if item["kind"] == "configured_ram_span":
                 continue
-            regions.append(Region(
+            region = Region(
                 item["name"], int(item["base"], 0), int(item["size"], 0),
                 item["kind"] != "nor", True,
-                0xff if item["kind"] == "nor" else 0))
-        return cls(regions)
+                0xff if item["kind"] == "nor" else 0)
+            regions.append(region)
+            if item["kind"] == "nor":
+                nor_region = region
+        memory = cls(regions)
+        if nor_overlay is not None and nor_image is None:
+            raise MemoryFault("NOR overlay requires a base image")
+        if nor_image is not None:
+            if nor_overlay is None:
+                nor_region.data = cls._read_exact_image(nor_image, nor_region.size)
+            else:
+                if nor_erase_size is None or nor_page_size is None:
+                    raise MemoryFault("NOR overlay requires explicit erase and page geometry")
+                from .nor import NorError, VirtualNorImage
+                try:
+                    with VirtualNorImage(nor_image, nor_region.size,
+                                         nor_erase_size, nor_page_size,
+                                         nor_overlay) as virtual_nor:
+                        nor_region.data = bytearray(virtual_nor.read(0, nor_region.size))
+                except (NorError, OSError) as exc:
+                    raise MemoryFault("cannot snapshot virtual NOR: %s" % exc) from exc
+        return memory
+
+    @staticmethod
+    def _read_exact_image(path, expected_size):
+        flags = os.O_RDONLY | getattr(os, "O_CLOEXEC", 0) | getattr(os, "O_NOFOLLOW", 0)
+        try:
+            fd = os.open(path, flags)
+        except OSError as exc:
+            raise MemoryFault("cannot open NOR image: %s" % exc) from exc
+        try:
+            info = os.fstat(fd)
+            if not stat.S_ISREG(info.st_mode) or info.st_size != expected_size:
+                raise MemoryFault("NOR image must be a regular file of exactly %d bytes" %
+                                  expected_size)
+            image = bytearray()
+            while len(image) < expected_size:
+                chunk = os.read(fd, min(65536, expected_size - len(image)))
+                if not chunk:
+                    raise MemoryFault("NOR image read ended before declared size")
+                image.extend(chunk)
+            return image
+        finally:
+            os.close(fd)
 
     def locate(self, address, length=1):
         if address < 0 or length < 0 or address + length > 0x100000000:

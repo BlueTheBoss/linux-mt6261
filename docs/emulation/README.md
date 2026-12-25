@@ -74,12 +74,17 @@ bounds, and exercise a bounded timer/IRQ path. The IRQ result describes this
 model under Unicorn; it does not prove ARM7EJ-S silicon exception behavior,
 physical timing, or peripheral fidelity.
 
-The guest NOR map remains a read-only 4 MiB erased (`0xff`) window; guest
-controller semantics are not implemented. A separate host-only copy-on-write
-image helper is documented in [NOR_MODEL.md](NOR_MODEL.md); it cannot write
-its base file and does not provide guest boot. An optional CRC-checked sidecar
-can persist overlay records across host runs; it is a separate regular file
-bound to the base-image hash. RAM regions are 4 MiB PSRAM and
+The guest NOR map defaults to a read-only 4 MiB erased (`0xff`) window; guest
+controller semantics are not implemented. `direct-image --nor-image FILE`
+can instead map an exact-size regular-file snapshot at the XIP window, and
+`--nor-overlay FILE --nor-erase-size 0x1000 --nor-page-size 0x100` snapshots
+an explicitly selected COW sidecar. Guest writes still fault and cannot alter
+the host files. This supports instruction-level XIP experiments, not BootROM,
+GFH, SFI-controller or cold-boot emulation. The host-only copy-on-write helper
+is documented in [NOR_MODEL.md](NOR_MODEL.md); it cannot write its base file
+or provide guest boot. An optional CRC-checked sidecar persists overlay
+records across host runs and is bound to the base-image hash. RAM regions are
+4 MiB PSRAM and
 the 44 KiB SYSRAM linker window. Linux's configured usable RAM span remains
 separately recorded as `0x003fb000`.
 

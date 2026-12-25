@@ -25,6 +25,10 @@ def main():
     probe.add_argument("--msdc-profile", choices=("none", "unknown-r2",
                        "synthetic-wire-r2"), default="none",
                        help="enable the explicit synthetic SD command fixture")
+    probe.add_argument("--nor-image", help="read-only exact-size 4 MiB virtual NOR image")
+    probe.add_argument("--nor-overlay", help="optional host COW sidecar snapshot")
+    probe.add_argument("--nor-erase-size", type=lambda value: int(value, 0))
+    probe.add_argument("--nor-page-size", type=lambda value: int(value, 0))
     stage = sub.add_parser("stage-boot", help="execute the built SYSRAM stage and package")
     stage.add_argument("build_dir")
     stage.add_argument("--stage-budget", type=int, default=200_000_000)
@@ -62,13 +66,23 @@ def main():
         import json
         if args.instructions <= 0 or args.instructions_per_tick <= 0:
             parser.error("instruction counts must be positive")
+        if args.nor_overlay and not args.nor_image:
+            parser.error("--nor-overlay requires --nor-image")
+        if bool(args.nor_erase_size) != bool(args.nor_page_size):
+            parser.error("--nor-erase-size and --nor-page-size must be supplied together")
+        if args.nor_overlay and not args.nor_erase_size:
+            parser.error("--nor-overlay requires explicit --nor-erase-size and --nor-page-size")
         result = direct_image_probe(args.image, args.instructions,
                                     args.instructions_per_tick,
                                     usb_host_reset=args.usb_host_reset,
                                     usb_host_enumerate=args.usb_host_enumerate,
                                     usb_host_serial=args.usb_host_serial,
                                     usb_host_keypad=args.usb_host_keypad,
-                                    msdc_profile=args.msdc_profile)
+                                    msdc_profile=args.msdc_profile,
+                                    nor_image_path=args.nor_image,
+                                    nor_overlay_path=args.nor_overlay,
+                                    nor_erase_size=args.nor_erase_size,
+                                    nor_page_size=args.nor_page_size)
         print(json.dumps(result, indent=2))
         passed = (result["start_kernel_checkpoint_reached"] and
                   result["error"] is None)

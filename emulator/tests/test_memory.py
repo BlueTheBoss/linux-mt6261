@@ -1,7 +1,12 @@
 import json
+import struct
+import tempfile
 import unittest
 from pathlib import Path
 
+from unicorn.arm_const import UC_ARM_REG_R0
+
+from lavemu.cpu import ArmCpu
 from lavemu.memory import AddressSpace, MemoryFault, Region
 
 
@@ -35,6 +40,34 @@ class MemoryTests(unittest.TestCase):
         self.assertEqual(memory.read(0x10000000, 4), b"\xff" * 4)
         with self.assertRaises(MemoryFault):
             memory.write(0x10000000, b"x")
+
+    def test_exact_sized_virtual_nor_xip_executes_actual_arm_code(self):
+        with tempfile.TemporaryDirectory() as directory:
+            image = Path(directory) / "virtual-nor.img"
+            with image.open("wb") as stream:
+                stream.truncate(0x00400000)
+                stream.seek(0)
+                stream.write(struct.pack("<I", 0xE3A00042))  # mov r0, #0x42
+            memory = AddressSpace.mt6261(image)
+            cpu = ArmCpu(memory=memory)
+            cpu.run(0x10000000, count=1)
+            self.assertEqual(cpu.reg(UC_ARM_REG_R0), 0x42)
+            with self.assertRaises(MemoryFault):
+                memory.write(0x10000000, b"\x00")
+
+    def test_virtual_nor_overlay_is_a_read_only_guest_snapshot(self):
+        with tempfile.TemporaryDirectory() as directory:
+            image = Path(directory) / "virtual-nor.img"
+            overlay = Path(directory) / "virtual-nor.overlay"
+            with image.open("wb") as stream:
+                stream.write(b"\xff" * 0x00400000)
+            from lavemu.nor import VirtualNorImage
+            with VirtualNorImage(image, 0x00400000, 0x1000, 0x100, overlay) as nor:
+                nor.program(0x120, b"\x7f\x00")
+            memory = AddressSpace.mt6261(image, overlay, 0x1000, 0x100)
+            self.assertEqual(memory.read(0x10000120, 2), b"\x7f\x00")
+            with self.assertRaises(MemoryFault):
+                memory.write(0x10000120, b"\x00")
 
     def test_overlaps_rejected(self):
         with self.assertRaises(ValueError):

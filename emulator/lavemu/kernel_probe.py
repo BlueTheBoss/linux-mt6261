@@ -11,6 +11,7 @@ from unicorn.arm_const import UC_ARM_REG_R2, UC_ARM_REG_PC
 
 from .cpu import ArmCpu, CpuFault
 from .bus import MsdcController
+from .memory import AddressSpace
 
 IMAGE_BASE = 0x00008000
 ATAGS_BASE = 0x00002000
@@ -24,7 +25,9 @@ RAM_END = 0x003fb000
 def direct_image_probe(image_path, instruction_count=100000,
                        instructions_per_tick=10000, usb_host_reset=False,
                        usb_host_enumerate=False, usb_host_serial=False,
-                       usb_host_keypad=False, msdc_profile="none"):
+                       usb_host_keypad=False, msdc_profile="none",
+                       nor_image_path=None, nor_overlay_path=None,
+                       nor_erase_size=None, nor_page_size=None):
     image_path = Path(image_path)
     image = image_path.read_bytes()
     if not image:
@@ -39,7 +42,9 @@ def direct_image_probe(image_path, instruction_count=100000,
         msdc = MsdcController(r2_register_order=(0, 1, 2, 3))
     elif msdc_profile != "none":
         raise ValueError("unknown MSDC profile %r" % msdc_profile)
-    cpu = ArmCpu(instructions_per_tick=instructions_per_tick,
+    memory = AddressSpace.mt6261(nor_image_path, nor_overlay_path,
+                                 nor_erase_size, nor_page_size)
+    cpu = ArmCpu(memory=memory, instructions_per_tick=instructions_per_tick,
                  usb_host_reset=usb_host_reset,
                  usb_host_enumerate=usb_host_enumerate,
                  usb_host_serial=usb_host_serial,
@@ -92,6 +97,10 @@ def direct_image_probe(image_path, instruction_count=100000,
         "image": str(image_path),
         "image_bytes": len(image),
         "image_sha256": hashlib.sha256(image).hexdigest(),
+        "virtual_nor_image": (str(nor_image_path) if nor_image_path else None),
+        "virtual_nor_overlay": (str(nor_overlay_path) if nor_overlay_path else None),
+        "virtual_nor_sha256": (hashlib.sha256(memory.read(0x10000000, 0x400000)).hexdigest()
+                               if nor_image_path else None),
         "instruction_budget": instruction_count,
         "instruction_count": cpu.instruction_count,
         "pc_samples": [{"instruction": item["instruction"],
