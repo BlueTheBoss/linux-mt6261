@@ -127,3 +127,9 @@ metadata only. Its scan of the pinned stock dump found four candidates; one
 has an invalid entry offset and remains non-bootable/unknown. This aids layout
 review but does not change any readiness gate, authenticate signatures, or
 establish bootloader acceptance.
+
+The checked-in `docs/hardware/fixtures/legacy-reported-nor-map.json` is a
+machine-readable encoding of the old reported table for structural regression
+tests only. It is not a manifest for the current handset. The layout auditor
+reports incomplete evidence and refuses `--require-verified-evidence`; zero
+unmapped bytes describes table coverage only, not verified physical content.

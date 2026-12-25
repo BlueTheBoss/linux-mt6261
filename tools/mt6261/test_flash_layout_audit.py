@@ -99,6 +99,21 @@ class FlashLayoutAuditTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("reported or unknown", result.stderr)
 
+    def test_legacy_reported_fixture_is_never_installation_ready(self):
+        fixture = (Path(__file__).resolve().parents[2] /
+                   "docs/hardware/fixtures/legacy-reported-nor-map.json")
+        result = layout_audit.audit_manifest(fixture)
+        self.assertEqual(result["capacity_bytes"], 4 * 1024 * 1024)
+        self.assertEqual(result["unmapped_bytes"], 0)
+        self.assertFalse(result["layout_evidence_complete"])
+        self.assertFalse(result["installation_ready"])
+        cli = subprocess.run(
+            [sys.executable, str(Path(__file__).with_name("flash_layout_audit.py")),
+             "--require-verified-evidence", str(fixture)],
+            text=True, capture_output=True, check=False)
+        self.assertNotEqual(cli.returncode, 0)
+        self.assertIn("reported or unknown", cli.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()

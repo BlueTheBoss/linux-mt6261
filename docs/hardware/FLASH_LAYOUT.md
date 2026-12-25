@@ -38,6 +38,14 @@ section 2, at commit `630d5e3652751ba615e855f7d25c2177e86890c7`. Those stock
 offsets are forensic findings, not an approved Linux layout and not
 authorization to write physical flash.
 
+[`fixtures/legacy-reported-nor-map.json`](fixtures/legacy-reported-nor-map.json)
+encodes only that historical table for arithmetic regression checks. Its
+device capacity and all named regions are `reported` or `unknown`; zero
+unmapped bytes means only that the legacy table spans the declared 4 MiB
+capacity. It does not mean the current handset has been read or that any
+region is safe. `flash_layout_audit.py --require-verified-evidence` rejects
+the fixture, and the auditor never reports installation readiness.
+
 LavOS's current raw kernel Image has no proved cold-boot GFH package, early
 PSRAM initialization stage, or physical recovery slot. Existing GFH and
 manifest auditors validate supplied bytes and manifests; they do not

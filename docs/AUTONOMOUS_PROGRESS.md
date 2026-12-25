@@ -17,10 +17,12 @@ invalid image/config comparison. The consolidated host acceptance then passed
 101 LavEmu tests plus all existing host component suites in 7.69 host seconds;
 result `build/out/lavos-acceptance-usb-delay.json`, SHA-256
 `e4c99eaab1fd10f437a4a4399222f2c5178ec99d2f9a114fd42f8b9b7242b863`,
-`hardware_verified:false`. The consolidated acceptance after adding GFH scan
-coverage passed 101 LavEmu tests and all component checks in 8.12 host
-seconds; result `build/out/lavos-acceptance-gfh-scan.json`, SHA-256
-`6e01527666edcb8473e0891df4bf3a9fa2a101b19cf7ee9e08c7bd804d375ef1`,
+`hardware_verified:false`. A report-only legacy NOR layout fixture now feeds
+the auditor regression and is rejected by verified-evidence mode. Consolidated
+acceptance passed 101 LavEmu tests and all component suites, including five
+GFH scan cases and nine layout cases, in 7.68 host seconds; result
+`build/out/lavos-acceptance-nor-map.json`, SHA-256
+`c54f9e22d139cbecb39e4c3bf517ba95e90adc63543db129632378cc6ebdb85c`,
 `hardware_verified:false`. Focus next on independent Phase 05/09 host work;
 physical writes remain prohibited.
 
@@ -30,8 +32,8 @@ found four structurally plausible FILE_INFO headers in the private pinned
 4 MiB stock dump; the last header's entry offset precedes its payload. This is
 metadata inventory only, not signature authentication or boot evidence. Five
 synthetic tests pass; no stock image or scan artifact was committed. Existing
-GFH/layout tests still pass (7 and 8 cases). Acceptance includes the scanner
-test; result and SHA are in the continuation note above.
+GFH/layout tests pass (7 and 9 cases). Acceptance includes scanner and
+reported-map fixture tests; result and SHA are in the continuation note above.
 
 Previous continuation note: `501c94f` is pushed. Phase 11 now has a source-backed, explicitly
 unselected shortlist in `docs/applications/BACKEND_RESEARCH.md` (TinyExpr,
@@ -335,6 +337,7 @@ at the R2 read and synthetic R2 reached `/init`. Result
 | 10-b | Whole-project host acceptance runner | `EMULATOR_VALIDATED` (basic, keypad, LED, RTC, SLAB memory and LCD guest slices) | Whole-project basic acceptance passed after the stage-fault, PPM and NOR recovery changes: 97 LavEmu tests, target guest entry, application package, serial initramfs, GFH/layout, virtual installer, transfer, USB harness, and LavVM checks. Result `build/out/lavos-acceptance-nor-recovery.json`, SHA-256 `0688d40422e2a51aad6575ea2d2d95d2b1cdf5e0ffd0c169ca35fe1855e2608a`; 1,002,016-byte LCD guest Image SHA-256 `5b5fae27f485f64945eb4d4edcb219d8d2a0979bddaf8df5c62d8ee95266800c`. `hardware_verified:false`. |
 | 10-c | EP1 configurable-delay regression acceptance | `HOST_VALIDATED` | Added configurable synthetic IRQ delay and two focused parameter tests. Full host acceptance passed 101 LavEmu tests and all component suites in 7.69 seconds; result `build/out/lavos-acceptance-usb-delay.json`, SHA-256 `e4c99eaab1fd10f437a4a4399222f2c5178ec99d2f9a114fd42f8b9b7242b863`, `hardware_verified:false`. Three separate actual-guest serial runs passed at 64, 2,048 and 65,536 guest-instruction delays; details in `docs/emulation/KERNEL_BOOT.md`. |
 | 9-f | Bounded GFH container inventory | `HOST_VALIDATED` | New read-only `gfh_scan.py` inventories structural header metadata in regular files without extracting payloads; strict scan-size/candidate/relation bounds and five synthetic cases pass. Local pinned dump inventory reports four headers, one with invalid entry offset. No firmware payload or private dump is emitted; no bootability or authentication claim. |
+| 9-g | Historical NOR map fixture | `HOST_VALIDATED` | Added a machine-readable legacy-reported 4 MiB map with six `reported`/`unknown` regions and no placements. The layout auditor accepts its arithmetic but reports incomplete evidence and rejects `--require-verified-evidence`; the fixture test passes. It is explicitly not a current-handset layout or installation plan. |
 | 9-d | Manifest-driven virtual NOR install | `HOST_VALIDATED` | `tools/mt6261/virtual_nor_install.py` defaults to plan-only. Explicit virtual apply requires a layout-audited placement, regular fixture files, an empty overlay, and erased destination bytes; it writes only the COW sidecar and reads back the payload. Four temporary-file tests cover plan-only, apply/readback, rejection, and symlink base handling. No guest boot, physical device or flash write is involved. |
 | 8-c | External AHB cache feasibility | `BLOCKED` | Read-only audit in `docs/CACHE_FEASIBILITY.md` found no Linux-safe maintenance path or verified controller completion/coherency contract. Keep cache disabled; do not test raw controller writes. |
 | 8-d | NOR kernel/application execute-in-place | `BLOCKED` | `docs/XIP_FEASIBILITY.md` records Linux NOMMU and bFLT mapping requirements. XIP kernel probe at `0x1000A000` fails the current MT6261 raw-Image linker assertions; application XIP needs a validated direct-mapping file backend. No NOR reads/writes or hardware claim. |

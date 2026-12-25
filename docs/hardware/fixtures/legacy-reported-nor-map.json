@@ -1,0 +1,54 @@
+{
+  "format": "lavos-nor-layout-v1",
+  "device": {
+    "identity": "legacy-reported Lava A3 variant A; not a measurement of the current handset",
+    "capacity_bytes": 4194304,
+    "evidence_state": "reported",
+    "evidence": "references/re-mt6261/docs/HARDWARE_NOTES.md:335-359 and docs/STOCK_RE.md:47-84 at pinned submodule commit 630d5e3652751ba615e855f7d25c2177e86890c7"
+  },
+  "regions": [
+    {
+      "name": "boot-chain",
+      "offset": 0,
+      "length": 40960,
+      "evidence_state": "reported",
+      "evidence": "legacy notes report boot header, BL1 and EXT bootloader GFH images"
+    },
+    {
+      "name": "primary-maui-image-slot",
+      "offset": 40960,
+      "length": 2039808,
+      "evidence_state": "reported",
+      "evidence": "legacy notes report primary unsigned MAUI GFH image/custom slot; free capacity is not established"
+    },
+    {
+      "name": "settings-pool",
+      "offset": 2080768,
+      "length": 16384,
+      "evidence_state": "reported",
+      "evidence": "legacy notes report existing settings pool"
+    },
+    {
+      "name": "psl-protected-range",
+      "offset": 2097152,
+      "length": 741376,
+      "evidence_state": "reported",
+      "evidence": "legacy notes report PSL-protected range; current lock state is unverified"
+    },
+    {
+      "name": "ftl-nvram-calibration",
+      "offset": 2838528,
+      "length": 307200,
+      "evidence_state": "reported",
+      "evidence": "legacy notes report FTL/FAT12/NVRAM/calibration and device-specific records"
+    },
+    {
+      "name": "uncharacterized-tail",
+      "offset": 3145728,
+      "length": 1048576,
+      "evidence_state": "unknown",
+      "evidence": "legacy summaries do not consistently characterize this range"
+    }
+  ],
+  "placements": []
+}
