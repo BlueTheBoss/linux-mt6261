@@ -227,3 +227,38 @@ The run counted 1,762 injected IRQ entries and 1,764 virtual GPT events. These
 are deterministic model results, not USB waveform/timing or physical
 measurements. Later sections record the currently implemented EP0 and bounded
 EP1 serial tests; generalized USB behavior remains future work.
+
+## Actual SYSRAM stage and package
+
+The direct-image probes above bypass the RAM stage. The `stage-boot` probe now
+loads the real `handoff/stage.bin` at `0x70008800` and the real staged package
+at `0x00200000`, then executes the guest stage through its own CRC checks,
+copy, ATAG setup, and branch to `0x00008000`. The loader's reviewed
+`setup_args()` values seed CACHE_CON=`0x010c` and EMI_REMAP=`3`; these are
+pre-jump loader writes, not chip reset values. No BootROM protocol is emulated.
+
+For efficiency, the stage runs without Python instruction callbacks. MMIO
+callbacks, memory boundaries, read-only NOR permissions and a strict
+instruction budget remain active. At the raw Image entry, tracing is restored
+before Linux executes.
+
+Command:
+
+```sh
+PYTHONPATH=emulator python3 -m lavemu stage-boot \
+  build/out/mt6261-emulator --stage-budget 200000000 \
+  --kernel-instructions 2000000
+```
+
+Observed emulator result: stage status `9` (`final Linux handoff`), relocated
+Image bytes match the built Image immediately before kernel execution, and
+the actual Linux guest writes trace checkpoint `7` within a 2,000,000
+instruction traced continuation. The stage took 1.161 host seconds; the
+traced kernel slice took 21.246 host seconds. Image size/hash: 977,504 bytes,
+`63a6aae9906535d7bfe681a224c4f4721535907193cdc13ceaf3e5814bf69d81`;
+package: 977,520 bytes,
+`e825e2251174db2a3c4751c19a6d0719b63ae8b40ad447d9098016a20948f5a5`;
+stage: 556 bytes,
+`2efb47bbc62f2abb96b8b22c9c7908c0f77d4d947cd2cfafd5911c1394abe9f3`.
+This is LavEmu validation under its ARM926 candidate, not ARM7EJ-S fidelity
+or physical-device evidence.

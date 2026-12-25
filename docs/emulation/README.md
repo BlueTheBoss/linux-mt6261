@@ -10,6 +10,11 @@ responses pass the model's independent checks. A scripted host also exchanges
 `help\n` and three `txprobe\n` lines with the actual gadget TTY and validates
 the guest's response bytes. Repeated stress and root-cause analysis of one
 mismatching capture remain open.
+The `stage-boot` probe also executes the built 556-byte SYSRAM stage and
+package, validates the stage's guest-side CRC/copy path, and enters the real
+raw Image. Its pre-kernel stage runs without Python instruction callbacks to
+keep the CRC test practical; strict MMIO and guest-memory checks remain active,
+and instruction/IRQ tracing is restored at the kernel entry boundary.
 The accelerated deterministic timer injects guest IRQs and is not calibrated
 to physical time. USB EP1 data, MSDC, LCD, keypad matrix and boot-device models
 remain incomplete. The ARM926 backend is not an ARM7EJ-S fidelity claim. One
@@ -37,6 +42,8 @@ PYTHONPATH=emulator python3 -m lavemu map
 PYTHONPATH=emulator python3 -m lavemu selftest
 PYTHONPATH=emulator python3 -m lavemu direct-image \
   build/out/mt6261-usb-serial/arch/arm/boot/Image --instructions 100000
+PYTHONPATH=emulator python3 -m lavemu stage-boot build/out/mt6261-emulator \
+  --stage-budget 200000000 --kernel-instructions 2000000
 ```
 
 The CPU tests execute small ARM and Thumb instruction sequences in Unicorn,
@@ -63,3 +70,16 @@ LavEmu models the documented keypad LED register at `0xA0700C80` only for observ
 0 (off) and 3 (on); its reset value and other PMU registers remain unknown and
 fail closed. Full probe evidence and limits are in
 [kernel execution evidence](KERNEL_BOOT.md).
+
+## SYSRAM stage execution
+
+`stage-boot` runs the actual built stage and staged package. The host loader
+contract seeds CACHE_CON and EMI_REMAP from `tools/mt6261/lavos_boot.py`'s
+`setup_args()` writes (`0x010c` and `3`); these are not silicon reset values.
+The stage executes its own package checks, CRC passes, copy, ATAG setup and
+raw kernel branch. Python instruction callbacks are omitted only during this
+bounded stage run because it has IRQ/FIQ masked and does not use modeled timer
+or IRQ services. MMIO callbacks, access widths, memory permissions and the
+instruction budget remain enforced. Normal kernel tracing is restored at
+`0x00008000`. This validates a guest path under the candidate backend, not
+BootROM behavior, ARM7EJ-S fidelity, or physical hardware.

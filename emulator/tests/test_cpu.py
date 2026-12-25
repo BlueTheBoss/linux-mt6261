@@ -6,11 +6,21 @@ from unicorn.arm_const import UC_ARM_REG_R2, UC_ARM_REG_R3, UC_ARM_REG_R7
 from unicorn.arm_const import UC_ARM_REG_LR
 
 from lavemu.cpu import ArmCpu, CpuFault
-from lavemu.bus import Cirq, Gpt, GptClockGate, MmioFault, UsbDeviceControl
+from lavemu.bus import BootMemorySetup, Cirq, Gpt, GptClockGate, MmioFault, UsbDeviceControl
 from lavemu.memory import MemoryFault
 
 
 class CpuTests(unittest.TestCase):
+    def test_boot_memory_setup_matches_loader_widths_and_values(self):
+        setup = BootMemorySetup()
+        self.assertEqual(setup.read(0xA0530000, 2), 0x010c)
+        self.assertEqual(setup.read(0xA0510000, 2), 3)
+        setup.write(0xA0530000, 2, 0x010c)
+        with self.assertRaises(MmioFault):
+            setup.read(0xA0530000, 4)
+        with self.assertRaises(MmioFault):
+            setup.read(0xA0520000, 2)
+
     def test_executes_arm_instructions(self):
         cpu = ArmCpu(sample_every=1)
         # mov r0,#5; add r0,r0,#7; bx lr

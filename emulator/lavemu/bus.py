@@ -5,6 +5,41 @@ class MmioFault(ValueError):
     pass
 
 
+class BootMemorySetup:
+    """Loader-written cache/remap registers consumed by the SYSRAM stage.
+
+    Values are seeded from tools/mt6261/lavos_boot.py:setup_args, not claimed
+    as silicon reset values. The model deliberately supports only the access
+    widths used by that loader and the stage.
+    """
+
+    base = 0xA0510000
+    size = 0x00021000  # Unicorn maps MMIO regions on page boundaries.
+    EMI_REMAP = 0xA0510000
+    CACHE_CON = 0xA0530000
+
+    def __init__(self, cache_con=0x010c, emi_remap=3):
+        self.values = {self.CACHE_CON: cache_con, self.EMI_REMAP: emi_remap}
+        self.events = []
+
+    def read(self, address, size):
+        if size != 2 or address not in self.values:
+            raise MmioFault("unmodelled boot setup read 0x%08x width=%d" %
+                            (address, size))
+        value = self.values[address]
+        self.events.append({"operation": "read", "address": address,
+                            "width": size, "value": value})
+        return value
+
+    def write(self, address, size, value):
+        if size != 2 or address not in self.values:
+            raise MmioFault("unmodelled boot setup write 0x%08x width=%d" %
+                            (address, size))
+        self.values[address] = value & 0xffff
+        self.events.append({"operation": "write", "address": address,
+                            "width": size, "value": value & 0xffff})
+
+
 class PmuKeypadLed:
     """Narrow model of PMU_KPLED_CON0, not a PMU block model."""
 

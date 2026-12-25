@@ -14,7 +14,7 @@ from unicorn.arm_const import UC_ARM_REG_R9, UC_ARM_REG_R10, UC_ARM_REG_R11
 from unicorn.arm_const import UC_ARM_REG_R12, UC_ARM_REG_SP, UC_ARM_REG_LR
 from capstone import Cs, CS_ARCH_ARM, CS_MODE_ARM, CS_MODE_THUMB, CS_MODE_LITTLE_ENDIAN
 
-from .bus import Cirq, Gpt, GptClockGate, MmioBus, PmuKeypadLed, UpllCon0
+from .bus import BootMemorySetup, Cirq, Gpt, GptClockGate, MmioBus, PmuKeypadLed, UpllCon0
 from .bus import ScriptedUsbDevice, UsbDeviceControl, UsbPhyInit
 from .memory import AddressSpace
 
@@ -48,7 +48,7 @@ class ArmCpu:
         usb.attach_cirq(cirq)
         cirq.usb = usb
         self.mmio = mmio or MmioBus([
-            cirq, gate, Gpt(gate, cirq, instructions_per_tick), PmuKeypadLed(),
+            BootMemorySetup(), cirq, gate, Gpt(gate, cirq, instructions_per_tick), PmuKeypadLed(),
             UpllCon0(), usb, UsbPhyInit()
         ])
         self.cirq = next((device for device in self.mmio.devices
@@ -80,7 +80,7 @@ class ArmCpu:
         self.disasm_arm = Cs(CS_ARCH_ARM, CS_MODE_ARM | CS_MODE_LITTLE_ENDIAN)
         self.disasm_thumb = Cs(CS_ARCH_ARM, CS_MODE_THUMB | CS_MODE_LITTLE_ENDIAN)
         self.uc.hook_add(UC_HOOK_MEM_INVALID, self._invalid_access)
-        self.uc.hook_add(UC_HOOK_CODE, self._check_instruction)
+        self.code_hook = self.uc.hook_add(UC_HOOK_CODE, self._check_instruction)
         self.uc.hook_add(UC_HOOK_INTR, self._interrupt)
         self.uc.hook_add(UC_HOOK_MEM_WRITE, self._trace_write,
                          begin=0x3008, end=0x300b)
@@ -227,3 +227,25 @@ class ArmCpu:
             raise CpuFault("instruction budget exhausted or execution stopped at PC 0x%08x" %
                            self.reg(UC_ARM_REG_PC))
         return {reg: self.reg(reg) for reg in self.REGISTERS[:15]}
+
+    def run_untraced_to(self, entry, until, count):
+        """Run guest code without Python instruction hooks to a fixed boundary.
+
+        Memory/ROM permissions and MMIO callbacks remain active. Use only for
+        reviewed code that does not depend on modeled timer/IRQ scheduling;
+        the caller must restore hooks before entering the kernel.
+        """
+        self.fault = None
+        self.uc.hook_del(self.code_hook)
+        try:
+            self.uc.emu_start(entry, until, count=count)
+        except UcError as exc:
+            raise CpuFault(self.fault or "CPU execution fault at PC 0x%08x: %s" %
+                           (self.reg(UC_ARM_REG_PC), exc)) from exc
+        finally:
+            self.code_hook = self.uc.hook_add(UC_HOOK_CODE, self._check_instruction)
+        if self.fault:
+            raise CpuFault(self.fault)
+        if self.reg(UC_ARM_REG_PC) != until:
+            raise CpuFault("untraced instruction budget exhausted at PC 0x%08x" %
+                           self.reg(UC_ARM_REG_PC))

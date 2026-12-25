@@ -7,10 +7,11 @@ Updated: 2026-12-25
 - **Current phase:** emulator-first campaign, LavEmu E01–E05 foundations.
   Physical USB-007 remains blocked at BootROM protocol handshake; emulator
   development is proceeding without the phone.
-- **Current task:** repeat guest serial integrity tests and investigate one
-  mismatching EP1 capture. One bounded `help` command completed through the
-  actual Linux gadget TTY in LavEmu. Physical behavior and ARM7EJ-S fidelity
-  remain open.
+- **Current task:** establish E03 execution of the existing SYSRAM stage and
+  package in LavEmu, then extend negative-path and peripheral test coverage.
+  The stage and Image handoff pass under Unicorn's ARM926 backend; this is
+  emulator evidence only. ARM7EJ-S fidelity and physical validation remain
+  open.
 - **Phase 6 dependency:** SD/MMC remains `BLOCKED`; legacy source declares
   RESP0–RESP3 but does not read long R2 responses, so the exact MT6261
   CID/CSD word order is unverified. Do not guess it.
@@ -48,7 +49,7 @@ Updated: 2026-12-25
   hook rejects conventional CP15 MRC/MCR operations. The machine map loads
   from `docs/hardware/mt6261-spec.json` and enforces 4 MiB PSRAM, 44 KiB
   SYSRAM, and read-only erased 4 MiB NOR.
-- **LavEmu validation:** the focused suite passes 29 tests covering ARM/Thumb
+- **LavEmu validation:** the focused suite passes 30 tests covering ARM/Thumb
   execution, CP15 rejection, mapped keypad LED writes, fail-closed unknown PMU
   reads, CIRQ mask/status/EOI, GPT setup and virtual tick, IRQ entry/return,
   strict memory bounds, and read-only NOR. A 100k-instruction direct Image
@@ -115,6 +116,21 @@ Updated: 2026-12-25
   `build/out/mt6261-emulator/logs/`, SHA-256
   `e79924b590e0bfa3742dae1935344a95edb01f5ed2189d0dcc30c838f54df3e0`.
   Host run duration was 243.65 seconds, not target timing.
+- **SYSRAM stage execution:** `lavemu stage-boot build/out/mt6261-emulator`
+  executed the actual 556-byte stage and 977,520-byte package. Guest stage
+  status reached 9 (`final Linux handoff`); relocated kernel bytes matched the
+  Image immediately before entry; the guest reached Linux trace checkpoint 7
+  in a 2M traced-instruction continuation. Untraced stage runtime was 1.161
+  host seconds; traced kernel runtime was 21.246 host seconds. These are host
+  measurements only. Image SHA-256
+  `63a6aae9906535d7bfe681a224c4f4721535907193cdc13ceaf3e5814bf69d81`,
+  package SHA-256
+  `e825e2251174db2a3c4751c19a6d0719b63ae8b40ad447d9098016a20948f5a5`,
+  stage SHA-256
+  `2efb47bbc62f2abb96b8b22c9c7908c0f77d4d947cd2cfafd5911c1394abe9f3`.
+  CACHE_CON and EMI_REMAP initial state comes from the existing loader's
+  `setup_args` values, not silicon reset state. Raw JSON is ignored under
+  `build/out`.
 - **Pending local work:** repeat non-repeating serial payloads across EP1
   packet/request boundaries and trace the initial missing-token capture. Do
   not infer physical serial reliability from the emulator script.
@@ -255,9 +271,10 @@ There is no verified Linux cold-boot stage, installer, or flash-write backend.
 | E01-b | Sourced hardware specification seed | `IN_PROGRESS` | Added source-indexed SoC, memory, register, boot and flash docs plus JSON. Reconcile entries against subsystem reports and targeted disassembly; this is not a complete register contract. |
 | E02-a | ARM/Thumb execution substrate | `HOST_VALIDATED` (limited) | Unicorn ARM926 backend runs short actual ARM/Thumb instruction sequences. CP15 MRC/MCR is rejected by Capstone code hook. CPU mode banking, exceptions, aborts and target fidelity remain unvalidated. |
 | E02-b | Target memory/access enforcement | `HOST_VALIDATED` (limited) | 4 MiB PSRAM, 44 KiB SYSRAM and read-only 4 MiB erased NOR map from JSON. Bounds/overlap tests pass; all MMIO except the narrow LED model fails closed. |
-| E02-c | PMU keypad LED, CIRQ and GPT init MMIO subset | `HOST_VALIDATED` (partial) | PMU values 0/3 only; CIRQ mask/status/EOI and GPT init pass focused tests. An instruction-count-driven virtual GPT profile now generates modeled CIRQ source 23 and injects guest IRQ entries. Timing and reset state remain synthetic assumptions, not hardware claims. |
+| E02-c | PMU keypad LED, boot setup, CIRQ and GPT init MMIO subset | `HOST_VALIDATED` (partial) | PMU values 0/3 only; loader-seeded CACHE_CON/EMI_REMAP reads, CIRQ mask/status/EOI and GPT init pass focused tests. The virtual GPT profile generates modeled CIRQ source 23 and injects guest IRQ entries. Timing and reset state remain synthetic assumptions. |
 | E03-a | Direct raw Image entry | `EMULATOR_VALIDATED` (partial) | At 100k instructions guest trace checkpoint 4; at 1M, checkpoint 6 after CIRQ init and GPT setup. See `docs/emulation/KERNEL_BOOT.md`. This bypasses SYSRAM stage and BootROM. |
-| E03-b | SYSRAM stage execution and virtual NOR boot | `TODO` | Loader code and direct-entry setup are not equivalent; stage CRC/copy/handoff and NOR startup remain untested/unimplemented. |
+| E03-b | SYSRAM stage execution | `EMULATOR_VALIDATED` (RAM handoff slice) | Actual stage status 9, pre-entry copied Image byte equality, and Linux checkpoint 7 verified in `stage-boot`; only loader-provided cache/remap state is modeled. |
+| E03-c | Virtual BootROM/NOR cold boot | `TODO` | No virtual NOR controller, image format execution or cold-boot path exists. |
 | E04 | Guest IRQ/timer/kernel init | `EMULATOR_VALIDATED` (initial guest userspace path) | The 18M guest run reached stage 12, attempted `/init`, entered bFLT, and executed three mount calls plus open/write calls through the real guest SVC vector. Guest later reached `arch_cpu_idle`; virtual timer cadence remains accelerated and ARM926-based. |
 | E05 | USB host and gadget transport | `IN_PROGRESS` | Five EP0 requests and four guest TTY commands pass against the actual Linux Image; three 112-byte A/B probe responses validated. One earlier capture omitted bytes; repeated stress and model fidelity remain unresolved. |
 | E06–E11 | Storage/peripherals/persistent boot/regression/stock analysis | `TODO` | Dependency ordered in `docs/MASTER_ROADMAP.md`; no complete peripheral or system models exist. |
