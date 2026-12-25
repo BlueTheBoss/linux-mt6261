@@ -4,9 +4,9 @@ Updated: 2026-12-25
 
 ## Current state
 
-- **Current phase:** 5.4 USB-007 validation is queued; Phase 6 and Phase 7
-  host-validated candidates remain isolated; Phase 09 host tooling is in
-  progress.
+- **Current phase:** USB-007's candidate and automated host test are ready,
+  but physical validation is blocked at BootROM protocol handshake. Phase 6
+  and Phase 7 candidates remain isolated; Phase 09 host tooling is in progress.
 - **Current task:** remote USB enumeration reports BootROM VID:PID `0e8d:0003`,
   but the bounded read-only attempt and the subsequent USB-007 boot command
   both returned `unexpected response` before identification/readback or RAM
@@ -22,7 +22,9 @@ Updated: 2026-12-25
   the symptom. Arbitrary payload, prolonged traffic, and physical cable
   reconnect remain unverified. The default queue-depth-16 config remains
   unchanged pending USB-007.
-- **Latest relevant commits:** `dc65034` corrected q1 integrity results,
+- **Latest relevant commits:** `cc25abb` added automated USB-007 regression
+  capture; `697757a` recorded the remote handshake boundary; `dc65034`
+  corrected q1 integrity results,
   `f587169` trace auditor, `ffc2618` refreshed ledger,
   `ffc2618` refreshed ledger, `180cabd` unattended device-state evidence,
   `b94c4db` USB EP1 guard candidate and NOR layout validator,
@@ -145,14 +147,23 @@ Updated: 2026-12-25
 
 ## Current actionable work
 
-When the device is available again, first collect read-only runtime
-diagnostics from the already-running image before selecting any new image.
-Next test the isolated USB-007 EP1 guard at default request depth, then run
-the clock-corrected SD-001 image; its first predecessor stopped at CMD0 and
-was not retried unchanged. The layout validator passes 8 tests, transfer
-codec 11, GFH auditor 7, and LavVM host checks pass. Keep INPUT-001, RTC-001,
-MEM-002 and LED-001 queued for hardware; no result is inferred from their
-host builds.
+The phone enumerated as BootROM `0e8d:0003`, but the read-only handshake and
+the subsequent USB-007 boot command both failed before identification or RAM
+transfer. Do not repeat the same transaction or assume the Linux gadget is
+running. The USB-007 Image/package audit and automated ten-probe host harness
+are ready; run them only after a new protocol-capable BootROM session. The
+next safe work is host-side review of the existing candidates and test
+tooling. Once a Linux session is actually available, collect read-only runtime
+diagnostics before selecting another image. Then USB-007, the clock-corrected
+SD-001 image, INPUT-001, RTC-001, MEM-002 and LED-001 remain queued; none are
+verified by their host builds.
+
+The layout validator passes 8 tests, transfer codec 11, trace auditor 5, and
+the new regression harness orchestration test passes against a synthetic
+bridge. Do not implement speculative R2 response parsing or sector writes.
+BusyBox and the device transfer receiver remain blocked by missing NOMMU
+toolchain/raw TTY support. External cache enablement remains blocked; see
+`docs/CACHE_FEASIBILITY.md`.
 Do not implement speculative R2 response parsing or sector writes. BusyBox
 and the device transfer receiver remain blocked by missing NOMMU toolchain/raw
 TTY support. External cache enablement remains blocked; see
