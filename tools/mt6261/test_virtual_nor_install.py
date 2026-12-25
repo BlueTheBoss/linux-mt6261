@@ -102,6 +102,19 @@ class VirtualNorInstallTests(unittest.TestCase):
             self.assertEqual(nor.read(256, self.payload.stat().st_size),
                              b"\xff" * self.payload.stat().st_size)
 
+    def test_manifest_digest_is_checked_against_the_exact_payload_bytes(self):
+        placement = {"name": "test-image", "path": self.payload.name,
+                     "region": "candidate-slot", "offset": 256}
+        changed = bytearray(self.payload.read_bytes())
+        changed[0] ^= 0xff
+        with mock.patch.object(installer, "_read_placement",
+                               return_value=(placement, bytes(changed))):
+            with self.assertRaisesRegex(ValueError, "changed between audit"):
+                installer.run(self.manifest, self.base, self.overlay,
+                              4096, 256, True, "test-image")
+        self.assertFalse(self.overlay.exists())
+        self.assertEqual(self.base.read_bytes(), b"\xff" * 8192)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -115,8 +115,11 @@ structural consistency of claims is not an installation authorization. No
 handset manifest is checked in because the exact device NOR has not been
 read and independently verified. The separate `virtual_nor_install.py` tool
 applies placements only to disposable regular-file fixtures through a COW
-sidecar, requires an empty overlay and erased destination bytes, and verifies
-readback. It has no USB/device backend and is not a physical write planner.
+sidecar, requires an empty overlay and erased destination bytes, checks the
+manifest digest against the exact payload bytes it will program, and verifies
+readback. Its synthetic test also changes the payload between audit and
+install-read, confirming rejection before an overlay is created. It has no
+USB/device backend and is not a physical write planner.
 The SD A/B design proposal in `docs/UPDATE_AND_RECOVERY.md` is
 also blocked on an independently validated SD block driver and durable update
 semantics.

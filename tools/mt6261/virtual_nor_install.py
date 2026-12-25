@@ -7,6 +7,7 @@ overlay and erased destination bytes; it does not erase or overwrite data.
 """
 
 import argparse
+import hashlib
 import importlib.util
 import json
 from pathlib import Path
@@ -47,14 +48,14 @@ def _read_placement(manifest, name):
 
 def run(manifest, base, overlay, erase_size, page_size, apply_virtual, placement_name):
     audit = _LAYOUT.audit_manifest(manifest)
-    placement, payload = _read_placement(manifest, placement_name)
+    _placement, payload = _read_placement(manifest, placement_name)
     if len(payload) == 0:
         raise ValueError("empty placement is not installable")
     if erase_size <= 0 or page_size <= 0 or erase_size % page_size:
         raise ValueError("erase size must be positive and divisible by page size")
     record = next(item for item in audit["placements"] if item["name"] == placement_name)
-    if record["length"] != len(payload) or record["sha256"] != _sha256(
-            manifest.parent / placement["path"]):
+    if record["length"] != len(payload) or record["sha256"] != hashlib.sha256(
+            payload).hexdigest():
         raise ValueError("placement changed between audit and virtual install")
     base_info = base.lstat()
     if not stat.S_ISREG(base_info.st_mode):
