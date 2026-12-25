@@ -6,6 +6,7 @@ import struct
 import time
 from pathlib import Path
 
+from unicorn import UC_HOOK_MEM_WRITE
 from unicorn.arm_const import UC_ARM_REG_CPSR, UC_ARM_REG_PC
 
 from .cpu import ArmCpu, CpuFault
@@ -17,6 +18,9 @@ IMAGE_BASE = 0x00008000
 TRACE_BASE = 0x00003000
 PACKAGE_MAGIC = 0x4c415649
 TRACE_MAGIC = 0x4c415654
+REJECTION_STATUS = {"bad-remap": 0x101, "bad-cache": 0x102,
+                    "bad-header": 0x103, "bad-source-crc": 0x104,
+                    "bad-destination-crc": 0x105}
 
 
 def stage_boot_probe(build_dir, stage_budget=200_000_000,
@@ -62,8 +66,23 @@ def stage_boot_probe(build_dir, stage_budget=200_000_000,
     elif fault_profile == "bad-source-crc":
         corrupt_at = PACKAGE_BASE + 16 + max(0, image_size // 2)
         cpu.write(corrupt_at, bytes((cpu.read(corrupt_at, 1)[0] ^ 1,)))
-    elif fault_profile != "none":
+    elif fault_profile not in ("none", "bad-destination-crc"):
         raise ValueError("unknown stage fault profile: %s" % fault_profile)
+    fault_injected = [False]
+    if fault_profile == "bad-destination-crc":
+        def corrupt_after_copy(uc, _access, address, size, value, _user):
+            # The status store occurs after the byte copy and before the
+            # destination CRC pass. This narrow MMIO-style write hook avoids
+            # an instruction hook across the long CRC loops.
+            if (address == STATUS_BASE and size == 4 and value == 7 and
+                    not fault_injected[0]):
+                address = IMAGE_BASE + image_size // 2
+                original = bytes(uc.mem_read(address, 1))[0]
+                uc.mem_write(address, bytes((original ^ 1,)))
+                fault_injected[0] = True
+
+        cpu.uc.hook_add(UC_HOOK_MEM_WRITE, corrupt_after_copy,
+                        begin=STATUS_BASE, end=STATUS_BASE + 3)
     cpu.set_reg(UC_ARM_REG_CPSR, 0xd3)  # observed loader contract: SVC, IRQ/FIQ masked
 
     started = time.monotonic()
@@ -90,6 +109,13 @@ def stage_boot_probe(build_dir, stage_budget=200_000_000,
     kernel_elapsed = time.monotonic() - kernel_started
     elapsed = time.monotonic() - started
     status = struct.unpack("<I", cpu.read(STATUS_BASE, 4))[0]
+    if (fault_profile in REJECTION_STATUS and
+            status == REJECTION_STATUS[fault_profile] and
+            error and error.startswith("untraced instruction budget exhausted")):
+        # The stage intentionally returns before IMAGE_BASE on a rejected
+        # package. Unicorn reports that expected early return as an `until`
+        # boundary miss; report the guest rejection as the result instead.
+        error = None
     trace = struct.unpack("<7I", cpu.read(TRACE_BASE, 28))
     status_names = {
         3: "C loader entry", 4: "cache/remap validated",
@@ -111,6 +137,7 @@ def stage_boot_probe(build_dir, stage_budget=200_000_000,
     return {
         "mode": "actual SYSRAM stage + package + bounded Linux execution",
         "fault_profile": fault_profile,
+        "fault_injected": fault_injected[0],
         "hardware_verified": False,
         "backend": "Unicorn ARM926 candidate; not ARM7EJ-S fidelity",
         "build_dir": str(build_dir),
@@ -147,9 +174,8 @@ def stage_boot_probe(build_dir, stage_budget=200_000_000,
 
 
 def stage_boot_selftest(build_dir, stage_budget=200_000_000):
-    """Check the valid loader path and four guest-side rejection boundaries."""
-    expected = {"none": 9, "bad-remap": 0x101, "bad-cache": 0x102,
-                "bad-header": 0x103, "bad-source-crc": 0x104}
+    """Check the valid loader path and five guest-side rejection boundaries."""
+    expected = {"none": 9, **REJECTION_STATUS}
     cases = []
     for profile, status in expected.items():
         result = stage_boot_probe(build_dir, stage_budget,
@@ -157,6 +183,8 @@ def stage_boot_selftest(build_dir, stage_budget=200_000_000):
                                   fault_profile=profile)
         observed = int(result["stage_status"], 16)
         passed = observed == status
+        if profile == "bad-destination-crc":
+            passed = passed and result["fault_injected"]
         if profile == "none":
             passed = (passed and result["raw_kernel_entry_reached"] and
                       result["kernel_copy_matches_Image"])
@@ -178,9 +206,10 @@ def main(argv=None):
     parser.add_argument("--kernel-instructions", type=int, default=2_000_000)
     parser.add_argument("--instructions-per-tick", type=int, default=10000)
     parser.add_argument("--fault-profile", choices=("none", "bad-remap",
-                       "bad-cache", "bad-header", "bad-source-crc"), default="none")
+                       "bad-cache", "bad-header", "bad-source-crc",
+                       "bad-destination-crc"), default="none")
     parser.add_argument("--selftest", action="store_true",
-                        help="run valid and four expected stage rejection profiles")
+                        help="run valid and five expected stage rejection profiles")
     args = parser.parse_args(argv)
     if (args.stage_budget <= 0 or args.kernel_instructions <= 0 or
             args.instructions_per_tick <= 0):
@@ -195,7 +224,8 @@ def main(argv=None):
     print(json.dumps(result, indent=2))
     expected = {"none": "0x00000009", "bad-remap": "0x00000101",
                 "bad-cache": "0x00000102", "bad-header": "0x00000103",
-                "bad-source-crc": "0x00000104"}[args.fault_profile]
+                "bad-source-crc": "0x00000104",
+                "bad-destination-crc": "0x00000105"}[args.fault_profile]
     passed = (result["stage_status"] == expected and
               (args.fault_profile != "none" or
                (result["kernel_copy_matches_Image"] and

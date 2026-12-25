@@ -45,9 +45,10 @@ def main():
     stage.add_argument("--kernel-instructions", type=int, default=2_000_000)
     stage.add_argument("--instructions-per-tick", type=int, default=10000)
     stage.add_argument("--fault-profile", choices=("none", "bad-remap",
-                       "bad-cache", "bad-header", "bad-source-crc"), default="none")
+                       "bad-cache", "bad-header", "bad-source-crc",
+                       "bad-destination-crc"), default="none")
     stage.add_argument("--selftest", action="store_true",
-                       help="run valid and four expected stage rejection profiles")
+                       help="run valid and five expected stage rejection profiles")
     regression = sub.add_parser("regression", help="run headless unit and guest checks")
     regression.add_argument("--image", help="raw target Linux Image for real guest execution")
     regression.add_argument("--profile", choices=("basic", "enumerate", "serial", "keypad", "led", "rtc", "memory", "msdc"),
@@ -133,7 +134,8 @@ def main():
         print(json.dumps(result, indent=2))
         expected = {"none": "0x00000009", "bad-remap": "0x00000101",
                     "bad-cache": "0x00000102", "bad-header": "0x00000103",
-                    "bad-source-crc": "0x00000104"}[args.fault_profile]
+                "bad-source-crc": "0x00000104",
+                "bad-destination-crc": "0x00000105"}[args.fault_profile]
         passed = (result["stage_status"] == expected and
                   (args.fault_profile != "none" or
                    (result["raw_kernel_entry_reached"] and

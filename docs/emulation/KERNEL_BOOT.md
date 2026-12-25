@@ -329,11 +329,22 @@ stage: 556 bytes,
 This is LavEmu validation under its ARM926 candidate, not ARM7EJ-S fidelity
 or physical-device evidence.
 
-The artifact-dependent `--selftest` suite passed five profiles: the valid
+The artifact-dependent `--selftest` suite passed six profiles: the valid
 handoff (status 9 and exact pre-entry copy) and guest rejection statuses
-`0x101` bad remap, `0x102` active cache, `0x103` bad header, and `0x104` bad
-source CRC. This does not cover destination corruption or all exception and
-cache/remap side effects.
+`0x101` bad remap, `0x102` active cache, `0x103` bad header, `0x104` bad
+source CRC, and `0x105` bad destination CRC. The destination-fault profile
+uses a narrow guest memory-write hook: after the real stage reports copy
+completion, it flips one byte in the relocated image before the unchanged
+destination CRC pass. The guest reaches status `0x105` and does not branch to
+the kernel. This is deterministic emulator fault injection, not a hardware
+corruption result, and does not cover all exception or cache/remap side
+effects.
+
+Run the artifact-dependent loader acceptance checks with:
+
+```sh
+PYTHONPATH=emulator python3 -m lavemu stage-boot build/out/mt6261-emulator --selftest
+```
 
 ## Keypad guest-path test
 
