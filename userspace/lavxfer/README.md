@@ -7,9 +7,10 @@ reserved fields, payload bound, session, sequence and IEEE CRC32, and delivers
 each accepted DATA payload through a caller callback. USB packet boundaries
 have no meaning to this parser.
 
-The receiver has no allocator or OS calls. Its fixed state is 2,070 bytes:
-one 1,046-byte maximum wire frame and a 1,024-byte copy of the last accepted
-payload for exact retransmission checks, plus scalar fields and alignment.
+The receiver has no allocator or OS calls. Its two fixed byte arrays total
+2,070 bytes: one 1,046-byte maximum wire frame and a 1,024-byte copy of the
+last accepted payload for exact retransmission checks. Scalar fields and ABI
+alignment add to the actual `sizeof(struct lavxfer_receiver)`.
 It accepts one frame per call; concatenated frames remain buffered and can be
 drained by calling again with an empty input. This makes work and callback
 frequency explicit to a small userspace loop.
@@ -27,7 +28,11 @@ This core is not a file receiver. It does not define file length, whole-file
 digest, temporary-file lifecycle, ACK encoding, timeout, reconnect, path
 validation, or executable verification. Those remain required before a target
 file can be accepted or run. It has not been built with an ARM Linux NOMMU
-toolchain or executed on LavOS.
+toolchain or executed on LavOS. A separate freestanding ARMv4T probe compiles
+this parser and executes its accept/duplicate path as actual guest ARM
+instructions under LavEmu's current ARM926 Unicorn backend. That is a
+component-emulator result; it does not verify ARM7EJ-S exception fidelity,
+Linux process startup, libc behavior, or USB transport.
 
 ## Host checks
 
@@ -39,5 +44,7 @@ make -C userspace/lavxfer check sanitize
 
 Tests cover fragmented input, concatenated frames, corruption recovery,
 session and sequence rejection, maximum payload, exact duplicate suppression,
-sequence-space exhaustion, and a fixed wire vector emitted by the existing
-Python host codec. These are host-side tests, not target or USB validation.
+sequence-space exhaustion, callback retry behavior, and a fixed wire vector
+emitted by the existing Python codec. The emulator test runs one fixed-vector
+DATA-plus-duplicate scenario from ARMv4T code. Neither result is target or USB
+validation.

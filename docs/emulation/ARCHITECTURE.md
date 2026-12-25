@@ -24,6 +24,14 @@ and kernel paths. A focused host test now checks Unicorn's SVC/IRQ/FIQ banked
 SP/LR/SPSR and FIQ R8–R12 behavior. That verifies the selected backend's
 register banking only; it is not an independent ARM7EJ-S conformance test.
 
+The LXF1 userspace receive parser also has a freestanding ARMv4T component
+probe (`emulator/tests/test_lavxfer_arm.py`). It cross-compiles the actual C
+parser with the installed bare-metal compiler, loads the resulting code into
+the target PSRAM map, and executes a fixed DATA frame plus exact retransmission
+under the same ARM926 backend. The probe verifies code generation and this
+parser path in emulation only; it has no Linux ABI, libc, TTY, or USB device
+semantics and is not physical ARM7EJ-S evidence.
+
 ## Alternatives reviewed
 
 | Option | Finding | Decision |

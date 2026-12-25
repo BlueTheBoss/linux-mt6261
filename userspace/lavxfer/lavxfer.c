@@ -1,6 +1,10 @@
 #include "lavxfer.h"
 
-#include <string.h>
+/* Keep this parser freestanding-buildable; libc supplies these in userspace. */
+extern void *memcpy(void *destination, const void *source, size_t length);
+extern void *memmove(void *destination, const void *source, size_t length);
+extern void *memset(void *destination, int value, size_t length);
+extern int memcmp(const void *left, const void *right, size_t length);
 
 #define LAVXFER_DATA 1u
 
