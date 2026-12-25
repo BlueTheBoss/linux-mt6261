@@ -67,6 +67,37 @@ documented LCD-related pins and GPIO47 if detection needs the strap. That
 reduced pin configuration must be checked against the stock table before
 hardware use.
 
+### Linux-versus-legacy GPIO setup audit
+
+Direct comparison of the current Linux `lcd_console.c` with the pinned
+legacy `lcd_setup_gpio()` found an unresolved initialization gap. Linux sets
+the mode nibbles for GPIO 40–53 and the drive-strength field, then adjusts
+GPIO47 for its panel-ID fallback. It does not apply the legacy board GPIO
+table's direction, inversion, output, pull-enable, pull-select, pull-down
+enable, or resistor-enable banks. The legacy table values and register bases
+are recorded in `references/re-mt6261/docs/HARDWARE_NOTES.md` §2, traced back
+to the stock table at firmware address `0x10083c14` and its appliers
+`0x1001024c`, `0x10010280`, `0x100102b0`, `0x100102e0`, `0x10010310`,
+`0x10010340`, and `0x10010368`. The source helper is
+`references/re-mt6261/firmware/hal/lcd.c:lcd_setup_gpio()`.
+
+This omission is a concrete candidate for the previously observed white
+panel because Linux relies on inherited pin electrical state that has not
+been established for the RAM handoff. It is not a proven cause: the exact
+BootROM GPIO state at Linux entry is unknown, and no new hardware test was
+performed. Do not add the full legacy table blindly to the core boot
+configuration; first isolate the LCD config and determine the minimum
+LCD-related registers and their impact on keypad pins. The current driver
+does set `GPIO_MODE`, `GPIO_DRV1`, GPIO47 strap fields, SIF clock/timing,
+panel reset and panel commands; no emulator model should treat successful
+command writes alone as evidence that panel pixels were accepted.
+
+The legacy hardware note also records a stock `LCD_START`/`LCD_INTEN` setup
+for the ROI/DMA path. The early Linux console's fill path is PIO and the
+legacy `lcd_clear_pio()` likewise uses `2A/2B/2C` followed by direct SIF data
+writes. Therefore the DMA setup is not treated as a required PIO correction
+without further evidence.
+
 ## Linux console API audit
 
 Linux 3.18.140 `start_kernel()` prints the kernel banner and command line,
