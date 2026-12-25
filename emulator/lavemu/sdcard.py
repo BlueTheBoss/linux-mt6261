@@ -104,7 +104,10 @@ class VirtualSdCard:
             else:
                 self.acmd41_count += 1
                 ocr = self.voltage_window
-                if (self.acmd41_count >= self.ready_after and
+                # SDHC/SDXC cards require HCS on the first ACMD41 before they
+                # may leave busy. Standard-capacity cards ignore HCS.
+                hcs_ready = not self.high_capacity or bool(argument & (1 << 30))
+                if (self.acmd41_count >= self.ready_after and hcs_ready and
                         self.fault_profile != "acmd41-stays-busy"):
                     self.state = CardState.READY
                     ocr |= 1 << 31

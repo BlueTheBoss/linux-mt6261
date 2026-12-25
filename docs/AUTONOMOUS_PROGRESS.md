@@ -13,11 +13,11 @@ new accounting and overflow cases. This is host-only accounting; target ABI
 allocator overhead and filesystem cache remain outside the reported total.
 Phase E11 gained a bounded Capstone literal-pool scanner with ARM/Thumb fixture
 tests and a cross-check of the selected stock LCD function range. The virtual
-SD card fixture now accepts the Linux-used 512-byte CMD16 after selection and
-fails closed for unsupported block sizes. Full basic acceptance passed with
-98 LavEmu tests and `hardware_verified:false`; result
-`build/out/lavos-acceptance-sd-cmd16.json`, SHA-256
-`18d3b10d5b4d6203603f1aaae69fe57524526ca40231a795c6057acb76afca92`.
+SD card fixture now accepts the Linux-used 512-byte CMD16 after selection,
+fails closed for unsupported block sizes, and keeps SDHC busy if the initial
+ACMD41 omitted HCS. Full basic acceptance passed with 99 LavEmu tests and
+`hardware_verified:false`; result `build/out/lavos-acceptance-sd-hcs.json`,
+SHA-256 `970a4a73e6c0578167dae0f788e4ae7225cd575ad98c3346c1a9531e67d161ca`.
 
 ## Current state
 

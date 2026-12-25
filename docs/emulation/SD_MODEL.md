@@ -33,6 +33,10 @@ word order exists to check plumbing, not to assert the hardware order.
 - Explicit card states: idle, ready, identification, standby, and transfer.
 - CMD0 reset, CMD8 check-pattern echo, CMD55 application prefix, bounded
   ACMD41 readiness, raw 16-byte CMD2 CID, CMD3 RCA, and CMD7 selection.
+- An SDHC/SDXC fixture remains busy when the first ACMD41 omits HCS and can
+  enter READY after CMD0 restarts initialization with HCS set. Standard-
+  capacity fixtures ignore HCS. This follows SD Association *Physical Layer
+  Simplified Specification* v7.10 §4.2.3.1.
 - CMD16 is accepted only after card selection and only for the 512-byte block
   size represented by this fixture. Other block lengths remain outside this
   model. The SD specification defines fixed 512-byte memory blocks for

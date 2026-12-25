@@ -67,6 +67,25 @@ class VirtualSdCardTests(unittest.TestCase):
         self.assertFalse(response.value & (1 << 31))
         self.assertEqual(stuck.state, CardState.IDLE)
 
+    def test_high_capacity_card_requires_hcs_and_restarts_after_cmd0(self):
+        card = VirtualSdCard(high_capacity=True, ready_after=1)
+        card.execute(0)
+        card.execute(8, 0x1aa)
+        card.execute(55)
+        without_hcs = card.execute(41, 0x00300000)
+        self.assertFalse(without_hcs.value & (1 << 31))
+        self.assertFalse(without_hcs.value & (1 << 30))
+        self.assertEqual(card.state, CardState.IDLE)
+
+        # A changed initialization request requires restarting the sequence.
+        card.execute(0)
+        card.execute(8, 0x1aa)
+        card.execute(55)
+        with_hcs = card.execute(41, 0x40300000)
+        self.assertTrue(with_hcs.value & (1 << 31))
+        self.assertTrue(with_hcs.value & (1 << 30))
+        self.assertEqual(card.state, CardState.READY)
+
     def test_selected_card_reads_and_writes_one_sector_in_virtual_image(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "test-sd.img"
