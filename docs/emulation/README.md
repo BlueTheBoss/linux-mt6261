@@ -70,10 +70,12 @@ bounds, and exercise a bounded timer/IRQ path. The IRQ result describes this
 model under Unicorn; it does not prove ARM7EJ-S silicon exception behavior,
 physical timing, or peripheral fidelity.
 
-The NOR model is a read-only 4 MiB erased (`0xff`) window. Guest NOR command
-semantics are not implemented. RAM regions are 4 MiB PSRAM and the 44 KiB
-SYSRAM linker window. Linux's configured usable RAM span remains separately
-recorded as `0x003fb000`.
+The guest NOR map remains a read-only 4 MiB erased (`0xff`) window; guest
+controller semantics are not implemented. A separate host-only copy-on-write
+image helper is documented in [NOR_MODEL.md](NOR_MODEL.md); it cannot write
+its base file and does not provide guest boot. RAM regions are 4 MiB PSRAM and
+the 44 KiB SYSRAM linker window. Linux's configured usable RAM span remains
+separately recorded as `0x003fb000`.
 
 See [architecture](ARCHITECTURE.md), the [hardware index](../hardware/INDEX.md),
 and [master roadmap](../MASTER_ROADMAP.md) for evidence and planned gates.

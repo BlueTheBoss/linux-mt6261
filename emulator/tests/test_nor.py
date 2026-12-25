@@ -1,0 +1,64 @@
+import tempfile
+import unittest
+from pathlib import Path
+
+from lavemu.nor import NorError, VirtualNorImage
+
+
+class VirtualNorImageTests(unittest.TestCase):
+    def make_image(self, directory):
+        path = Path(directory) / "nor.img"
+        path.write_bytes(bytes([0xff]) * 4096 + bytes([0xa5]) * 4096)
+        return path
+
+    def test_copy_on_write_program_erase_and_discard(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = self.make_image(directory)
+            with VirtualNorImage(path, 8192, 4096, 256) as nor:
+                self.assertEqual(nor.read(4092, 8), bytes([0xff]) * 4 + bytes([0xa5]) * 4)
+                nor.program(3, b"\xf0\x0f\x00")
+                self.assertEqual(nor.read(3, 3), b"\xf0\x0f\x00")
+                self.assertEqual(nor.overlay_blocks, 1)
+                nor.erase(4096, 4096)
+                self.assertEqual(nor.read(4096, 4), b"\xff" * 4)
+                self.assertEqual(nor.overlay_blocks, 2)
+                nor.discard()
+                self.assertEqual(nor.overlay_blocks, 0)
+                self.assertEqual(nor.read(3, 3), b"\xff" * 3)
+                self.assertEqual(nor.read(4096, 4), b"\xa5" * 4)
+            self.assertEqual(path.read_bytes()[3:6], b"\xff" * 3)
+            self.assertEqual(path.read_bytes()[4096:4100], b"\xa5" * 4)
+
+    def test_nor_rejects_zero_to_one_programming_and_cross_page_write(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = self.make_image(directory)
+            with VirtualNorImage(path, 8192, 4096, 256) as nor:
+                nor.program(0, b"\x00")
+                with self.assertRaisesRegex(NorError, "zero bits back to one"):
+                    nor.program(0, b"\xff")
+                with self.assertRaisesRegex(NorError, "page boundary"):
+                    nor.program(255, b"\x00\x00")
+
+    def test_geometry_alignment_and_bounds_are_strict(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = self.make_image(directory)
+            with self.assertRaisesRegex(NorError, "geometry"):
+                VirtualNorImage(path, 8192, 3000, 256)
+            with VirtualNorImage(path, 8192, 4096, 256) as nor:
+                with self.assertRaisesRegex(NorError, "align"):
+                    nor.erase(1, 4096)
+                with self.assertRaisesRegex(NorError, "outside"):
+                    nor.read(8192, 1)
+                with self.assertRaisesRegex(NorError, "outside"):
+                    nor.program(8192, b"x")
+
+    def test_base_must_be_exact_sized_regular_file(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "short.img"
+            path.write_bytes(bytes(10))
+            with self.assertRaisesRegex(NorError, "exact declared size"):
+                VirtualNorImage(path, 8192, 4096, 256)
+
+
+if __name__ == "__main__":
+    unittest.main()

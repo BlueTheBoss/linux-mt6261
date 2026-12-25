@@ -46,6 +46,7 @@ maintained by the Linux project:
 | LCD | [early LCD audit](../LCD_EARLY_CONSOLE.md), `references/re-mt6261/firmware/hal/lcd.c`, panel source | Firmware reports 128×160; Linux pixel path failed physically; no LCD model. |
 | Keypad | [input audit](../PHASE07_INPUT_AUDIT.md), `references/re-mt6261/firmware/hal/keypad.c` | Polled Linux candidate is host-audited; physical events pending. LavEmu passed a scripted guest test: active-low matrix KEY_UP press/release appeared through `/dev/input/event0` and USB TTY. This validates only the model and guest path, not physical keys or silicon. |
 | RTC | [RTC audit](../PHASE07_RTC_AUDIT.md), `firmware/hal/rtc.c` | Read-only Linux candidate host-audited; physical read/progression pending. |
+| NOR | [persistent boot readiness](../PERSISTENT_BOOT_READINESS.md), [flash layout auditor](../UPDATE_AND_RECOVERY.md) | Physical layout and contents are not re-read. LavEmu has a host-only copy-on-write regular-file image helper with caller-supplied geometry; no guest NOR controller or boot path. |
 | GPIO / pins | `firmware/hal/mt6261.h`, `firmware/hal/gpio.c`, `firmware/main.c` pin-init calls | Pin function/register behavior must be narrowed per peripheral. |
 | Cache / MPU | [cache feasibility](../CACHE_FEASIBILITY.md), `MPU_RESEARCH.md`, startup source | External cache stays off in LavOS. Region/coherency semantics incomplete. |
 | Watchdog | [known issues](../KNOWN_HARDWARE_ISSUES.md), `firmware/boot/start.S`, WDT definitions in `mt6261.h` | Reset behavior and timing are not modeled yet. |
