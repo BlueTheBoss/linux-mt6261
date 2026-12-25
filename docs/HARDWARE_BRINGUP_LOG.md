@@ -1468,3 +1468,31 @@ ELF text/data/BSS are 903,708/73,220/48,340 bytes. The staged package hash
 is `5f198a231d8e543794d7ad4c8089c55419457b514fd6fb98ac8731fdf0e55e49`.
 This is host validation only: the LED has not yet been exercised through the
 Linux LED class on hardware.
+
+### 2026-12-25 — Remote BootROM enumeration and bounded identification attempt
+
+`python3 tools/mt6261/lavos_boot.py status` reported USB ID `0e8d:0003`.
+This status path checks host USB enumeration only; it does not establish a
+BootROM protocol session. To avoid `mtk_dump connect`'s watchdog-register
+write, the pinned helper was invoked once with only its `handshake` and
+read-only `read16 0x80000000 8` commands, a 5-second device wait, and a
+15-second process timeout. The output was `kernel driver is active, trying to
+detach` followed by `unexpected response`. The helper exited before the
+identification read began, and no output file was created. The physical HW
+code and SW version were not confirmed in this session; the prior reported
+`6261:8000` / `CB01:0001` values remain historical evidence only.
+
+No target memory or register write, RAM staging, jump, reset, flash access,
+or SD operation occurred. Libusb detached the host kernel driver from the
+interface before the protocol response failure; the target's state afterward
+is unknown. No second handshake or recovery action was attempted.
+
+The isolated USB-007 EP1-guard candidate was independently rechecked on the
+host: Image 977,504 bytes, SHA-256
+`c2e4ed60466d53839bb3f4d895b7e0d6cf883c17e5b2d15cb10133aed8bfa8e2`;
+staging package 977,520 bytes, SHA-256
+`4642b84a58624b92a7b7b60de7969747af3c957f57d1d619b125fd2c77bb8ce1`.
+`tools/mt6261/audit.py build/out/mt6261-usb-serial-ep1guard` passed, reporting
+text/data/BSS 901,788/73,028/48,336 bytes, kernel entry `0x8000`, and resident
+end `0x00102730`. USB-007 was not booted because the required BootROM protocol
+session was not established. This is host validation, not device evidence.

@@ -1,16 +1,17 @@
 # Autonomous development progress
 
-Updated: 2026-12-24
+Updated: 2026-12-25
 
 ## Current state
 
-- **Current phase:** 6, isolated MSDC response diagnostic, with independent
-  Phase 09 host tooling work in progress.
-- **Current task:** resume read-only live-device diagnostics without resetting
-  the phone. The latest enumeration check at 2026-12-24 14:12:33 UTC found
-  neither the LavOS gadget nor BootROM, and no terminal bridge process. The
-  live image and runtime configuration cannot currently be identified.
-  Continue host work and do not infer that the device powered off.
+- **Current phase:** 5.4 USB-007 validation is queued; Phase 6 and Phase 7
+  host-validated candidates remain isolated; Phase 09 host tooling is in
+  progress.
+- **Current task:** remote USB enumeration reports BootROM VID:PID `0e8d:0003`,
+  but one bounded read-only protocol attempt returned `unexpected response`
+  before any identification bytes were read. The actual current HW code is
+  therefore unconfirmed. Do not repeat this handshake unchanged or infer
+  execution from enumeration. No RAM boot was attempted.
 - **Phase 6 dependency:** SD/MMC remains `BLOCKED`; legacy source declares
   RESP0–RESP3 but does not read long R2 responses, so the exact MT6261
   CID/CSD word order is unverified. Do not guess it.
@@ -40,6 +41,11 @@ Updated: 2026-12-24
   generic gadget serial remain separate from the pending diagnostic image.
 - **Pinned legacy submodule:** unchanged.
 - **Flash writes:** none.
+- **2026-12-25 remote attempt:** `lavos_boot.py status` saw `0e8d:0003`. The
+  pinned helper's `handshake` plus `read16 0x80000000 8` command exited during
+  handshake with `unexpected response`; no identification file was produced.
+  It did not run `connect` (which writes the watchdog register). See the
+  matching bring-up log and pending BROM-002 record.
 
 ## Implementation and validation ledger
 

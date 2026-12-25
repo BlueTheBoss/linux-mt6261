@@ -4,11 +4,41 @@ All commands below use fish syntax. Run them from the repository root,
 `/home/armevox/linux-mt6261`. Keep the battery installed. Tests marked RAM-only
 do not modify persistent storage.
 
+## BROM-002 — Remote read-only BootROM identification
+
+- **Phase:** prerequisite for USB-007 and other RAM-only tests.
+- **State:** `BLOCKED` after one bounded protocol attempt returned an
+  unexpected response before identification reads. Do not repeat unchanged.
+- **Purpose:** distinguish BootROM USB enumeration from an active BootROM
+  protocol session and read the hardware/software identification words.
+- **Attempt:** on 2026-12-25, `lavos_boot.py status` detected `0e8d:0003`.
+  One invocation of the pinned `mtk_dump_hold` helper ran `handshake` followed
+  by `read16 0x80000000 8`, with a 5-second enumeration wait and 15-second
+  process timeout. The helper printed `kernel driver is active, trying to
+  detach` and then `unexpected response`; it exited before creating the
+  identification output file. Thus no hardware code was read.
+- **Writes/recovery:** no target memory, register, RAM, flash or reset command
+  was issued. The host kernel driver was detached from the USB interface by
+  libusb. Device state after the failed protocol transaction is unknown.
+- **Next action:** wait for a distinct owner-provided BootROM-ready session or
+  new evidence about the protocol response. Do not force a reset or rerun the
+  same handshake.
+
+## USB-007 latest prerequisite result
+
+The EP1-guard Image and staging package were rehashed and the existing ARM,
+layout and package audit passed on 2026-12-25. Image SHA-256 is
+`c2e4ed60466d53839bb3f4d895b7e0d6cf883c17e5b2d15cb10133aed8bfa8e2`; package
+SHA-256 is `4642b84a58624b92a7b7b60de7969747af3c957f57d1d619b125fd2c77bb8ce1`.
+No RAM boot was attempted because BROM-002 did not establish a working
+BootROM protocol session. The test remains `HARDWARE_PENDING`.
+
 ## LIVE-001 — Read-only identity and runtime snapshot of existing Linux
 
 - **Phase:** 5.3/5.4/8, live development interface and memory baseline.
-- **State:** `HARDWARE_PENDING` (the 2026-12-24 13:48 and 14:12 UTC host
-  checks found no MT6261 USB device and no terminal bridge process).
+- **State:** `BLOCKED` for this session (the only current USB identity reported
+  is `0e8d:0003`; the read-only BootROM handshake failed, so there is no
+  verified Linux gadget or Linux terminal to query).
 - **Purpose:** inspect the Linux image already running on the phone without
   rebooting it, entering BootROM, or selecting a new image.
 - **Dependencies:** Linux gadget `0525:a4a6` is visible to the host. No card
@@ -36,10 +66,9 @@ do not modify persistent storage.
 - **Failure conditions:** no `0525:a4a6`, any USB disconnect, or command
   response failure. Do not attempt recovery or a RAM boot while the owner is
   away.
-- **Current host evidence:** the latest check found neither `0525:a4a6` nor
-  BootROM `0e8d:0003`; the host journal recorded a disconnect. See the raw
-  host-only record in `build/out/mt6261/hardware/` and the matching entry in
-  `docs/HARDWARE_BRINGUP_LOG.md`.
+- **Current host evidence:** `lavos_boot.py status` reported `0e8d:0003`,
+  which proves enumeration only. BROM-002 records the failed protocol
+  handshake. No Linux gadget, runtime query, or test-image boot is verified.
 
 ## USB-004 — Distinguishable 112-byte serial transmit probe
 
