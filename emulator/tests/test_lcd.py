@@ -4,6 +4,13 @@ from lavemu.bus import GptClockGate, KeypadGpio, MmioFault, PmuKeypadLed
 from lavemu.bus import VirtualLcdClock, VirtualLcdPanel
 
 
+def start_ramwr(panel):
+    panel.write(panel.base + 0x04, 2, 1)
+    panel.write(panel.base + 0x80, 4, 0)
+    panel.write(panel.base + 0x0c, 2, 0)
+    panel.write(panel.base + 0x0c, 2, 0x8000)
+
+
 class VirtualLcdPanelTests(unittest.TestCase):
     def test_lcd_fixture_is_opt_in_and_accepts_only_scoped_setup(self):
         gate = GptClockGate()
@@ -20,7 +27,14 @@ class VirtualLcdPanelTests(unittest.TestCase):
         with self.assertRaises(MmioFault):
             gpio.write(gpio.base + 0x314, 4, 0)
         gpio = KeypadGpio(lcd_enabled=True)
-        gpio.write(gpio.base + 0x314, 4, 1 << 11)
+        with self.assertRaises(MmioFault):
+            gpio.write(gpio.base + 0x314, 4, 1 << 11)
+        gpio.write(gpio.base + 0x10, 4, 0x0003e000)
+        gpio.write(gpio.base + 0xa10, 4, 0x000fe000)
+        with self.assertRaisesRegex(MmioFault, "LCD GPIO table mismatch"):
+            gpio.write(gpio.base + 0xa10, 4, 0)
+        with self.assertRaisesRegex(MmioFault, "GPIO45 mode 2"):
+            gpio.write(gpio.base + 0xc50, 4, 2 << 20)
 
         pmu = PmuKeypadLed(lcd_enabled=True)
         self.assertEqual(pmu.read(0xa0700c00, 2), 0)
@@ -52,6 +66,7 @@ class VirtualLcdPanelTests(unittest.TestCase):
         for value in (0, 3, 0, 3):
             panel.write(panel.base + 0xf90, 1, value)
         panel.write(panel.base + 0xf80, 1, 0x2c)
+        start_ramwr(panel)
         for value in (0xf8, 0, 0x07, 0xe0):
             panel.write(panel.base + 0xf90, 1, value)
         panel.write(panel.base + 0xf80, 1, 0x29)
@@ -71,6 +86,7 @@ class VirtualLcdPanelTests(unittest.TestCase):
         for value in (0, 0, 0, 0):
             panel.write(panel.base + 0xf90, 1, value)
         panel.write(panel.base + 0xf80, 1, 0x2c)
+        start_ramwr(panel)
         panel.write(panel.base + 0xf90, 1, 0)
         panel.write(panel.base + 0xf90, 1, 0)
         panel.write(panel.base + 0xf90, 1, 0)
@@ -98,9 +114,23 @@ class VirtualLcdPanelTests(unittest.TestCase):
         panel = VirtualLcdPanel()
         panel.write(panel.base + 0x1c, 4, 0x100)
         panel.write(panel.base + 0xf80, 1, 0x2c)
+        start_ramwr(panel)
         panel.write(panel.base + 0xf90, 1, 0xf8)
         with self.assertRaisesRegex(MmioFault, "partial RGB565 pixel"):
             panel.write(panel.base + 0xf80, 1, 0x29)
+
+    def test_pixel_data_requires_stock_ramwr_start_sequence(self):
+        panel = VirtualLcdPanel()
+        panel.write(panel.base + 0x1c, 4, 0x100)
+        panel.write(panel.base + 0xf80, 1, 0x2c)
+        with self.assertRaisesRegex(MmioFault, "stock RAMWR start"):
+            panel.write(panel.base + 0xf90, 1, 0)
+
+        start_ramwr(panel)
+        panel.write(panel.base + 0xf90, 1, 0xf8)
+        panel.write(panel.base + 0xf90, 1, 0)
+        self.assertEqual(panel.ramwr_start_count, 1)
+        self.assertEqual(panel.pixel_count, 1)
 
     def test_out_of_range_address_window_is_rejected_before_pixel_write(self):
         panel = VirtualLcdPanel()

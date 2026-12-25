@@ -43,7 +43,7 @@
  	 * IRQs. No CIRQ/GPT driver or unverified access is needed to get here.
 --- /dev/null
 +++ b/arch/arm/mach-mt6261/lcd_console.c
-@@ -0,0 +1,332 @@
+@@ -0,0 +1,350 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +#include <linux/console.h>
 +#include <linux/init.h>
@@ -131,6 +131,12 @@
 +	*reg = (*reg & ~(15U << shift)) | ((mode & 15) << shift);
 +}
 +
++static void gpio_update(u32 offset, u32 mask, u32 value)
++{
++	volatile u32 *reg = (volatile u32 *)(GPIO + offset);
++	*reg = (*reg & ~mask) | (value & mask);
++}
++
 +static bool panel_id(u16 *id)
 +{
 +	u8 hi, lo;
@@ -213,14 +219,19 @@
 +	GPT4_CON = 1;
 +	if (!lcd_delay_ticks(4)) return false;
 +	CG0_CLR = (1U << 0) | (1U << 7);
-+	for (i = 40; i <= 46; i++) gpio_mode(i, 1);
-+	for (i = 48; i <= 51; i++) gpio_mode(i, 1);
-+	gpio_mode(47, 0);
-+	gpio_mode(52, 2);
-+	gpio_mode(53, 2);
-+	R32(GPIO + 0x314) = 1U << 11;
++	/* Match only LCD pins 45-51 from the stock table; preserve other GPIOs. */
++	gpio_mode(45, 0);
++	gpio_update(0x0010, 0x000fe000U, 0x0003e000U); /* DIR1: 45-49 outputs */
++	gpio_update(0x0210, 0x000fe000U, 0);           /* DINV1 */
++	gpio_update(0x0310, 0x000fe000U, 0);           /* DOUT1 low */
++	gpio_update(0x0110, 0x000fe000U, 0);           /* PULLEN1 */
++	gpio_update(0x0510, 0x000fe000U, 0);           /* PULLSEL1 */
++	gpio_update(0x0a10, 0x000fe000U, 0x000fe000U); /* PUPDEN1 pull-down */
++	gpio_update(0x0b10, 0x000fe000U, 0);           /* RESEN1 */
++	for (i = 46; i <= 51; i++) gpio_mode(i, 1);
 +	R32(GPIO + 0x810) = (R32(GPIO + 0x810) & ~(7U << 8)) | (3U << 8);
-+	/* GPIO45 mux is selected before the documented LCD reset pulse. */
++	/* Stock holds GPIO45 low in GPIO mode until immediately before reset. */
++	gpio_mode(45, 1);
 +	LCD_RSTB = 1;
 +	if (!lcd_delay_ms(2)) return false;
 +	LCD_RSTB = 0;
@@ -286,10 +297,17 @@
 +
 +static bool pixel_window(u16 x, u16 y, u16 w, u16 h)
 +{
-+	return sif_cmd(0x2a) && sif_data(x >> 8) && sif_data(x) &&
++	if (!(sif_cmd(0x2a) && sif_data(x >> 8) && sif_data(x) &&
 +		sif_data((x+w-1) >> 8) && sif_data(x+w-1) &&
 +		sif_cmd(0x2b) && sif_data(y >> 8) && sif_data(y) &&
-+		sif_data((y+h-1) >> 8) && sif_data(y+h-1) && sif_cmd(0x2c);
++		sif_data((y+h-1) >> 8) && sif_data(y+h-1) && sif_cmd(0x2c)))
++		return false;
++	/* Reproduce stock RAMWR start, required before PIO pixel bytes. */
++	R16(LCD + 0x04) |= 1U;
++	R32(LCD + 0x80) &= ~(1U << 15);
++	R16(LCD + 0x0c) = 0;
++	R16(LCD + 0x0c) = 0x8000U;
++	return true;
 +}
 +
 +static bool fill(u16 x, u16 y, u16 w, u16 h, u16 rgb)

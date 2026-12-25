@@ -49,10 +49,12 @@ class KeypadGpio:
     def __init__(self, lcd_enabled=False):
         self.registers = {}
         self.events = []
+        self.lcd_enabled = lcd_enabled
         offsets = (0x0100, 0x0500, 0x0a00, 0x0c10, 0x0c20,
                    0x0c30, 0x0c40)
         if lcd_enabled:
-            offsets += (0x0314, 0x0810, 0x0c50, 0x0c60)
+            offsets += (0x0010, 0x0110, 0x0210, 0x0310, 0x0510,
+                        0x0810, 0x0a10, 0x0b10, 0x0c50, 0x0c60)
         self.allowed = {self.base + offset for offset in offsets}
 
     def read(self, address, size):
@@ -68,7 +70,30 @@ class KeypadGpio:
         if size != 4 or address not in self.allowed:
             raise MmioFault("unmodelled keypad GPIO write 0x%08x width=%d" %
                             (address, size))
-        self.registers[address] = value & 0xffffffff
+        value &= 0xffffffff
+        if self.lcd_enabled:
+            offset = address - self.base
+            lcd_mask = 0x000fe000
+            expected = {
+                0x0010: 0x0003e000,  # GPIO45-49 outputs; 50-51 inputs
+                0x0110: 0,
+                0x0210: 0,
+                0x0310: 0,
+                0x0510: 0,
+                0x0a10: lcd_mask,
+                0x0b10: 0,
+            }
+            if offset in expected and value & lcd_mask != expected[offset]:
+                raise MmioFault("LCD GPIO table mismatch at +0x%x" % offset)
+            if offset in (0x0c50, 0x0c60):
+                first_pin = 45 if offset == 0x0c50 else 48
+                last_pin = 47 if offset == 0x0c50 else 51
+                for pin in range(first_pin, last_pin + 1):
+                    mode = (value >> ((pin & 7) * 4)) & 0xf
+                    if mode not in (0, 1):
+                        raise MmioFault("unmodelled LCD GPIO%d mode %d" %
+                                        (pin, mode))
+        self.registers[address] = value
         self.events.append({"operation": "write", "address": address,
                             "width": size, "value": value & 0xffffffff})
 
@@ -238,6 +263,7 @@ class VirtualLcdPanel:
         self.panel = panel
         self.panel_id = self.IDS[panel]
         self.registers = {0x18: 0, 0x1c: 0, 0x28: 0, 0x2c: 1}
+        self.registers.update({0x04: 0, 0x0c: 0, 0x80: 0})
         self.commands = []
         self.command_count = 0
         self.data_byte_count = 0
@@ -252,6 +278,10 @@ class VirtualLcdPanel:
         self.address_params_open = False
         self.params = bytearray()
         self.ram_write = False
+        self.ramwr_pending = False
+        self.ramwr_start_step = 0
+        self.ramwr_armed = False
+        self.ramwr_start_count = 0
         self.pixel_high = None
         self.pixel_count = 0
         self.pixel_overflow = 0
@@ -268,6 +298,10 @@ class VirtualLcdPanel:
             return 0
         if offset == 0x18 and size == 2:
             return self.registers[0x18]
+        if offset in (0x04, 0x0c) and size == 2:
+            return self.registers[offset]
+        if offset == 0x80 and size == 4:
+            return self.registers[0x80]
         if offset == 0x1c and size == 4:
             return self.registers[0x1c]
         if offset == 0x28 and size == 4:
@@ -297,6 +331,23 @@ class VirtualLcdPanel:
                 raise MmioFault("unmodelled LCD_RSTB value 0x%x" % value)
             if offset == 0x10:
                 self.reset_value = value
+            elif offset == 0x04:
+                self.registers[offset] = value & 0xffff
+            elif offset == 0x0c:
+                self.registers[offset] = value & 0xffff
+                if self.ramwr_pending and value == 0:
+                    if not (self.registers[0x04] & 1):
+                        raise MmioFault("LCD RAMWR start before LCD_INTEN bit 0")
+                    if self.registers[0x80] & (1 << 15):
+                        raise MmioFault("LCD RAMWR start with ROI bit 15 set")
+                    self.ramwr_start_step = 1
+                elif self.ramwr_pending and value == 0x8000 and self.ramwr_start_step == 1:
+                    self.ramwr_armed = True
+                    self.ramwr_pending = False
+                    self.ramwr_start_count += 1
+                    self.ramwr_start_step = 0
+                elif value not in (0, 1):
+                    self.ramwr_start_step = 0
             self._event({"operation": "register-write", "offset": offset,
                          "width": size, "value": value})
             return
@@ -306,7 +357,10 @@ class VirtualLcdPanel:
         if offset in (0x1c, 0x28, 0x2c) and size == 4:
             self.registers[offset] = value & 0xffffffff
             return
-        if offset in (0x50, 0x54, 0x80, 0x240) and size == 4 and value == 0:
+        if offset == 0x80 and size == 4:
+            self.registers[offset] = value & 0xffffffff
+            return
+        if offset in (0x50, 0x54, 0x240) and size == 4 and value == 0:
             return
         if offset == 0xf80 and size == 1:
             if self.registers[0x1c] == 0:
@@ -328,6 +382,9 @@ class VirtualLcdPanel:
                 self.ram_write = True
                 self.pixel_high = None
                 self.pixel_count = 0
+                self.ramwr_pending = True
+                self.ramwr_start_step = 0
+                self.ramwr_armed = False
             elif value != 0x3c:
                 self.ram_write = False
                 self.pixel_high = None
@@ -358,6 +415,8 @@ class VirtualLcdPanel:
                     self.window = (x0, y0, x1, y1)
                     self.param_command = None
             elif self.ram_write:
+                if not self.ramwr_armed:
+                    raise MmioFault("LCD pixel data before stock RAMWR start sequence")
                 if self.pixel_high is None:
                     self.pixel_high = value & 0xff
                 else:

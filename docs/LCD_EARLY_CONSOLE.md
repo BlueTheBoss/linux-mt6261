@@ -69,34 +69,31 @@ hardware use.
 
 ### Linux-versus-legacy GPIO setup audit
 
-Direct comparison of the current Linux `lcd_console.c` with the pinned
-legacy `lcd_setup_gpio()` found an unresolved initialization gap. Linux sets
-the mode nibbles for GPIO 40–53 and the drive-strength field, then adjusts
-GPIO47 for its panel-ID fallback. It does not apply the legacy board GPIO
-table's direction, inversion, output, pull-enable, pull-select, pull-down
-enable, or resistor-enable banks. The legacy table values and register bases
-are recorded in `references/re-mt6261/docs/HARDWARE_NOTES.md` §2, traced back
-to the stock table at firmware address `0x10083c14` and its appliers
-`0x1001024c`, `0x10010280`, `0x100102b0`, `0x100102e0`, `0x10010310`,
-`0x10010340`, and `0x10010368`. The source helper is
+Direct comparison of Linux `lcd_console.c` with pinned legacy
+`lcd_setup_gpio()` found an initialization gap. The isolated candidate now
+configures GPIO45–51 with masked read/modify/write operations sourced from the
+stock table. It holds GPIO45 low in GPIO mode, configures only the LCD signal
+pin fields and their documented pull state, then selects GPIO45's LCD reset
+function before pulsing `LCD_RSTB`. It no longer overwrites modes on GPIO40–44
+or GPIO52–53, nor writes the unrelated GPIO43 output. The source table is at
+`references/re-mt6261/docs/HARDWARE_NOTES.md` §2, traced to firmware address
+`0x10083c14`; the helper is
 `references/re-mt6261/firmware/hal/lcd.c:lcd_setup_gpio()`.
 
-This omission is a concrete candidate for the previously observed white
-panel because Linux relies on inherited pin electrical state that has not
-been established for the RAM handoff. It is not a proven cause: the exact
-BootROM GPIO state at Linux entry is unknown, and no new hardware test was
-performed. Do not add the full legacy table blindly to the core boot
-configuration; first isolate the LCD config and determine the minimum
-LCD-related registers and their impact on keypad pins. The current driver
-does set `GPIO_MODE`, `GPIO_DRV1`, GPIO47 strap fields, SIF clock/timing,
-panel reset and panel commands; no emulator model should treat successful
-command writes alone as evidence that panel pixels were accepted.
+The isolated source also follows the documented stock RAM-write start
+sequence after `2A/2B/2C`: enable `LCD_INTEN` bit 0, clear bit 15 at
+`0xA0450080`, write `LCD_START=0`, then `LCD_START=0x8000` before pixel bytes.
+The old Linux path wrote pixel bytes immediately after `2C`. This is a
+firmware-confirmed sequence; whether it is sufficient for this Linux panel
+path remains a hardware question.
 
-The legacy hardware note also records a stock `LCD_START`/`LCD_INTEN` setup
-for the ROI/DMA path. The early Linux console's fill path is PIO and the
-legacy `lcd_clear_pio()` likewise uses `2A/2B/2C` followed by direct SIF data
-writes. Therefore the DMA setup is not treated as a required PIO correction
-without further evidence.
+These are targeted source corrections, not a proven explanation for the
+white panel. The exact GPIO state at Linux entry is unknown, and the modified
+patch has not yet been rebuilt or run on hardware. The synthetic LavEmu LCD
+fixture now independently rejects pixel data without the legacy transfer-start
+sequence, but does not model silicon reset values, electrical GPIO behavior,
+or real panel acceptance. See `docs/emulation/LCD_MODEL.md` for the test
+boundary.
 
 ## Linux console API audit
 

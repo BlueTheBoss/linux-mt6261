@@ -1,6 +1,6 @@
 # LavEmu LCD fixture
 
-Updated: 2026-12-25
+Updated: 2026-12-26
 
 LavEmu now has an opt-in, strict fixture for the Linux early LCD driver's
 SIF protocol. `VirtualLcdPanel` represents a 128 × 160 RGB565 panel and stores
@@ -9,8 +9,9 @@ storage is not added to guest RAM.
 
 The fixture models only the register widths and operations exercised by the
 isolated Linux LCD initialization path: controller setup, command/data ports,
-the panel-ID read sequence, 2A/2B address windows, 2C pixel writes and display
-on/off. It supports named synthetic ID profiles `st7735s` (`0x89f0`) and
+the panel-ID read sequence, 2A/2B address windows, the stock `LCD_INTEN` / ROI /
+`LCD_START` RAM-write handshake, 2C pixel writes and display on/off. It
+supports named synthetic ID profiles `st7735s` (`0x89f0`) and
 `gc9106` (`0x9108`). GPIO, gate, PMU ISINK and PMU clock fixtures are enabled
 only when `--lcd-panel` is selected. Unknown addresses, widths, values,
 windows and writes beyond a window fault the guest. A bounded event prefix
@@ -18,9 +19,9 @@ and framebuffer digest are included in the result JSON.
 
 These are explicit software fixtures, not silicon reset values. The model does
 not validate the real panel ID, GPIO electrical state, clock tree, SIF timing,
-backlight behavior or panel acceptance. The actual target LCD path still omits
-the legacy GPIO direction/pull/output setup table noted in
-[`LCD_EARLY_CONSOLE.md`](../LCD_EARLY_CONSOLE.md). Therefore passing this model
+backlight behavior or panel acceptance. The isolated Linux source now contains
+masked GPIO45–51 setup and the transfer-start handshake, but these changes
+still need a fresh target build and physical validation. Passing this model
 does not resolve the physical white-screen issue.
 
 ## Reproduce the actual guest test
@@ -66,15 +67,19 @@ the modeled display on. The JSON result is in ignored build output at
 The all-zero framebuffer hash is expected for the black-fill diagnostic and
 is not evidence that the physical display rendered black.
 
-Six unit tests cover panel ID read ordering, RGB565 window/pixel order,
+Seven unit tests cover panel ID read ordering, RGB565 window/pixel order,
 invalid and incomplete address windows, partial-pixel interruption, strict
-overflow behavior and opt-in setup fixtures. A fresh 8,000,000-instruction
-actual guest run passed after these stricter checks: the synthetic ST7735S
-profile saw 24 commands, 81,995 data bytes, the full 20,480-pixel window, and
-zero overflow. Its result is `build/out/mt6261-emulator-lcd/lcd-strict-window-regression.json`,
-SHA-256 `e1649d60b8067aa853c6296bbdfc03d80d25dff7904ecdf11dfcc7ec84a74ad9`.
-This remains synthetic emulator evidence, not physical panel validation. Run all emulator tests
-with:
+overflow behavior, rejection of pixel bytes before the RAM-write handshake,
+and opt-in setup fixtures. The current isolated guest candidate passed at
+8,000,000 instructions. Its Image is 1,002,016 bytes, SHA-256
+`5b5fae27f485f64945eb4d4edcb219d8d2a0979bddaf8df5c62d8ee95266800c`; ELF
+text/data/BSS are 918,472/73,012/48,436 bytes. The synthetic ST7735S profile
+saw two stock RAM-write starts, 24 commands, 81,995 data bytes, the full
+20,480-pixel final window and zero overflow. This remains emulator evidence,
+not physical panel validation. The captured actual-guest result is
+`build/out/mt6261-emulator-lcd/lcd-gpio-ramwr-regression.json`, SHA-256
+`c87b56e661979dfc163e0a534ea081a42ced049d4f27fdfeb1654014f9a0dc6f`.
+It reports `hardware_verified: false`. Run all emulator tests with:
 
 ```sh
 PYTHONPATH=emulator python3 -m lavemu selftest
