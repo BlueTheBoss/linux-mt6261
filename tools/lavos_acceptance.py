@@ -62,6 +62,8 @@ def run_acceptance(image=None, profile="basic", instructions=1_000_000,
     records.append(emulator_result)
 
     commands = [
+        ("firmware-literal-xrefs", [python, "-m", "unittest",
+                                    "tools.test_firmware_literal_xrefs", "-q"]),
         ("application-packages", [python, "-m", "unittest",
                                   "tools.test_lavos_app_package", "-q"]),
         ("serial-initramfs", [python, "-m", "unittest",

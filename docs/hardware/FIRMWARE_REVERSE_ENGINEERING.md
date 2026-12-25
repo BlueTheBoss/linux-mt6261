@@ -25,7 +25,7 @@ corrections; read the correction sections before reusing older statements.
 | Analysis area | Existing primary material | LavOS/LavEmu crosswalk |
 |---|---|---|
 | Dump identity, flash/GFH, boot stages, XIP and image sections | `docs/reports/RESEARCH.md` §§0–3; `docs/STOCK_RE.md` §§1–3; `firmware/boot/` | [flash layout](FLASH_LAYOUT.md), [boot sequence](BOOT_SEQUENCE.md), Phase 09 tools |
-| Address/literal pools, module tables and firmware function inventory | `docs/reports/RESEARCH.md` §3; `docs/STOCK_RE.md` §§3, 13–14 | [register map](REGISTER_MAP.md), Linux patch provenance, future MMIO xref tool |
+| Address/literal pools, module tables and firmware function inventory | `docs/reports/RESEARCH.md` §3; `docs/STOCK_RE.md` §§3, 13–14 | [register map](REGISTER_MAP.md), Linux patch provenance, bounded `tools/firmware_literal_xrefs.py` |
 | Pinmux, clocks, reset and peripheral sequencing | `docs/STOCK_RE.md` §§4–5; `firmware/hal/mt6261.h`, `main.c` and individual HAL files | per-peripheral source audits and isolated models; preserve unknown reset values |
 | USB controller, endpoint transport, USB clocks/PHY | `firmware/hal/usb_serial.c`; `docs/STOCK_RE.md` §4.2; `docs/reports/RESEARCH.md` §6 | USB UDC/gadget implementation; current emulator only models a constrained scripted host path |
 | MSDC/SD and DMA | `firmware/hal/sd.c`; `docs/reports/SD_RESEARCH.md`; `docs/STOCK_RE.md` §4.2 | [MSDC audit](../MSDC_AUDIT.md); exact Linux CMD0/R2 behavior still unresolved |
@@ -47,9 +47,31 @@ Available in the current development environment: ARM GNU binutils
 installed. The legacy analysis used
 objdump, Capstone, Python literal-pool/MMIO scans, strings, entropy and image
 decompression checks; some later artifacts described under `/tmp` are
-ephemeral and are not present in this checkout. Recreate an analysis artifact
-only when a current LavOS question needs it, record source offset and virtual
-address mapping, and avoid extracting private NVRAM.
+ephemeral and are not present in this checkout. The checked-in scanner accepts
+one explicit code range, ARM/Thumb mode and file-offset/VA mapping; it reports
+only PC-relative LDR literals in a configured candidate MMIO range. A result
+does not prove that the loaded pointer is dereferenced. Its tests use synthetic
+ARM and Thumb fixtures.
+
+As a bounded cross-check, scanning 1,240 bytes at stock XIP VA
+`0x1002D38C` (file offset `0x2D38C`) in Thumb mode found literal loads of
+`0xA0450000` and `0xA0450F80`. The latter matches the documented LCD SIF command
+address in the pinned legacy analysis. This is `FIRMWARE_CONFIRMED` evidence
+for literal values in that selected function range, not hardware evidence or
+proof that the loaded pointer is used as an MMIO transaction. No raw dump or
+private data is copied into the result.
+
+Recreate the check with:
+
+```sh
+python3 tools/firmware_literal_xrefs.py references/re-mt6261/dump.bin \
+  --map-va 0x10000000 --map-offset 0 --code-va 0x1002d38c \
+  --code-size 1240 --mode thumb --json
+```
+
+Recreate an analysis artifact only when a current LavOS question needs it,
+record source offset and virtual address mapping, and avoid extracting private
+NVRAM.
 
 ## Findings that remain open
 

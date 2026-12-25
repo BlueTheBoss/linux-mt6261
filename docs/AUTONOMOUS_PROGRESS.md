@@ -11,6 +11,11 @@ its context, slot array and cache payload, and rejects `size_t` overflow in
 the complete allocation sum. `make -C userspace/lavvm check` passed with the
 new accounting and overflow cases. This is host-only accounting; target ABI
 allocator overhead and filesystem cache remain outside the reported total.
+Phase E11 gained a bounded Capstone literal-pool scanner with ARM/Thumb fixture
+tests and a cross-check of the selected stock LCD function range. Whole-project
+basic acceptance passed with `hardware_verified:false`; result
+`build/out/lavos-acceptance-fw-xrefs.json`, SHA-256
+`8f7dffd17a26826a9a6d4b72755783208952924ab22b907b61fda2afbab7e0a1`.
 
 ## Current state
 
