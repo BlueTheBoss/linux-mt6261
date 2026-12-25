@@ -1,9 +1,15 @@
+import struct
 import unittest
 
 from lavemu.bus import ScriptedUsbDevice
 
 
 class ScriptedUsbDeviceTests(unittest.TestCase):
+    @staticmethod
+    def key_event_line(code, value, event_type=1):
+        event = struct.pack("<iiHHI", 0, 0, event_type, code, value)
+        return b" ".join(("%02x" % byte).encode("ascii") for byte in event)
+
     def test_device_descriptor_response_checks_guest_identity(self):
         usb = ScriptedUsbDevice(host_enumerate=True)
         usb.ep0_setup = usb.SETUPS[0]
@@ -98,6 +104,49 @@ class ScriptedUsbDeviceTests(unittest.TestCase):
         usb.advance_instruction(usb.host_due)
 
         self.assertTrue(usb.serial_test_complete)
+
+    def test_keypad_serial_acceptance_checks_all_matrix_events(self):
+        usb = ScriptedUsbDevice(host_serial=True, host_keypad=True)
+        usb.host_ep1_out_payloads = list(usb.serial_commands)
+        probe = b"A" * 64 + b"B" * 48
+        output = (b"LavOS Linux serial ready. Type help.\r\r\nlavos> " +
+                  b"help\r\n" + usb.EXPECTED_HELP + b"\r\r\nlavos> " +
+                  (b"txprobe\r\n" + probe + b"lavos> ") * 3 +
+                  b"keys\r\n" + usb.KEY_SCAN_PREFIX +
+                  b", 10s idle ends scan:\r\n")
+        for _word, _bit, code in usb.KEYPAD_SCRIPT:
+            output += (self.key_event_line(code, 1) + b"\r\n" +
+                       self.key_event_line(0, 0, event_type=0) + b"\r\n" +
+                       self.key_event_line(code, 0) + b"\r\n" +
+                       self.key_event_line(0, 0, event_type=0) + b"\r\n")
+        usb.host_ep1_in_packets = [output + b"lavos> "]
+
+        usb._check_serial_output()
+
+        self.assertTrue(usb.serial_test_complete)
+        self.assertEqual(usb.serial_verified_commands, len(usb.serial_commands))
+        self.assertEqual(usb.serial_integrity_errors, [])
+
+    def test_keypad_serial_acceptance_rejects_missing_key_release(self):
+        usb = ScriptedUsbDevice(host_serial=True, host_keypad=True)
+        usb.host_ep1_out_payloads = list(usb.serial_commands)
+        output = (b"LavOS Linux serial ready. Type help.\r\r\nlavos> " +
+                  b"help\r\n" + usb.EXPECTED_HELP + b"\r\r\nlavos> " +
+                  (b"txprobe\r\n" + b"A" * 64 + b"B" * 48 + b"lavos> ") * 3 +
+                  b"keys\r\n" + usb.KEY_SCAN_PREFIX + b":\r\n")
+        for _word, _bit, code in usb.KEYPAD_SCRIPT:
+            output += self.key_event_line(code, 1) + b"\r\n"
+            output += self.key_event_line(0, 0, event_type=0) + b"\r\n"
+            if code != usb.KEYPAD_SCRIPT[-1][2]:
+                output += self.key_event_line(code, 0) + b"\r\n"
+                output += self.key_event_line(0, 0, event_type=0) + b"\r\n"
+        usb.host_ep1_in_packets = [output + b"lavos> "]
+
+        usb._check_serial_output()
+
+        self.assertFalse(usb.serial_test_complete)
+        self.assertEqual(usb.serial_integrity_errors[0]["reason"],
+                         "key matrix event sequence mismatch")
 
     def test_serial_rejects_duplicate_bytes_before_prompt(self):
         usb = ScriptedUsbDevice(host_serial=True)

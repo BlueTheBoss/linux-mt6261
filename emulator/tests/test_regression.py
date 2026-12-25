@@ -2,6 +2,7 @@ import re
 import unittest
 from pathlib import Path
 
+from lavemu.bus import ScriptedUsbDevice
 from lavemu.regression import guest_result_passes, msdc_result_passes
 
 
@@ -42,16 +43,22 @@ class RegressionContractTests(unittest.TestCase):
         self.assertFalse(guest_result_passes(
             "enumerate", dict(base, virtual_usb_enumeration_complete=False)))
 
-    def test_keypad_requires_press_and_release_transitions(self):
+    def test_keypad_requires_complete_ordered_matrix_transitions(self):
         base = {"start_kernel_checkpoint_reached": True,
                 "virtual_usb_enumeration_complete": True,
                 "virtual_usb_serial_complete": True,
                 "virtual_usb_serial_integrity_errors": [],
                 "virtual_keypad_transitions": [
-                    {"pressed": True}, {"pressed": False}]}
+                    {"word": word, "bit": bit, "pressed": pressed}
+                    for word, bit, _code in ScriptedUsbDevice.KEYPAD_SCRIPT
+                    for pressed in (True, False)]}
         self.assertTrue(guest_result_passes("keypad", base))
         self.assertFalse(guest_result_passes(
-            "keypad", dict(base, virtual_keypad_transitions=[{"pressed": True}])))
+            "keypad", dict(base, virtual_keypad_transitions=[
+                {"word": 4, "bit": 3, "pressed": True}])))
+        self.assertFalse(guest_result_passes(
+            "keypad", dict(base, virtual_keypad_transitions=list(reversed(
+                base["virtual_keypad_transitions"])))))
 
     def test_msdc_unknown_r2_profile_requires_exact_guest_boundary(self):
         base = {"start_kernel_checkpoint_reached": True,

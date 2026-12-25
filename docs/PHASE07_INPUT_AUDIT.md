@@ -49,6 +49,15 @@ accepts the isolated raw Image and 556-byte SYSRAM stage. No keypad key has
 yet been observed by Linux on physical hardware. See `INPUT-001` in
 `docs/PENDING_HARDWARE_TESTS.md` for the queued test.
 
+LavEmu's expanded guest test scripts all twenty matrix positions from the key
+map above, pressing and releasing each one in order. It checks every Linux
+`EV_KEY` code/value and the associated `SYN_REPORT` in the guest's
+`/dev/input/event0` transcript, and rejects missing or reordered events. The
+guest returned to the prompt after 33,082,236 instructions. This validates
+only the scripted virtual model and guest path; it does not validate physical
+matrix wiring, GPIO electrical behavior or silicon debounce. Physical testing
+remains pending in `INPUT-001`.
+
 ## Indicators and backlight
 
 Legacy hardware notes report `PMU_KPLED_CON0` at `0xA0700C80` with value 3 as

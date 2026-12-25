@@ -277,15 +277,17 @@ long physical LED pulse loops, selects the legacy-header 16-bit UPLL access
 candidate, and packages the repository's real serial bFLT `/init`. It does not
 change the physical bring-up config.
 
-The run used the actual guest Image and a scripted virtual host. The host
-completed five EP0 requests, then sent `help`, three `txprobe` commands, and
-`keys` over EP1 OUT. The guest returned all expected text, including three
-exact 112-byte A/B payloads. The virtual matrix pressed and released word 4,
-bit 3; guest `/dev/input/event0` output contained the Linux `KEY_UP` press and
-release records and returned to the prompt. The run stopped when the scripted
-host verified the complete sequence, at 28,332,261 guest instructions. It
-recorded 2,842 injected IRQ entries and 2,797 accelerated virtual GPT ticks.
-These counts and virtual transitions are emulator evidence only.
+The initial run used the actual guest Image and a scripted virtual host. The
+expanded run completed five EP0 requests, then sent `help`, three `txprobe`
+commands, and `keys` over EP1 OUT. The guest returned all expected text,
+including three exact 112-byte A/B payloads. The virtual matrix exercised all
+20 mapped matrix coordinates, in order, with a press and release for each.
+Linux `/dev/input/event0` output matched every `EV_KEY` code/value and the
+associated `SYN_REPORT` event, then returned to the prompt. The host rejected
+missing or reordered records. The guest completed at 33,082,236 instructions
+within a 34,000,000 instruction budget (367.75 host seconds). The earlier
+single-key run stopped at 28,332,261 instructions. Counts, timing and
+transitions are emulator evidence only, not physical keypad validation.
 
 Two setup issues were resolved before this pass: the hardware-oriented keypad
 config's default pulse loops consume large instruction budgets, and a
@@ -319,10 +321,12 @@ Build/audit evidence for this isolated image:
   scripted transcript and injected-duplicate detection; it does not resolve
   the physical EP1 duplication defect or test queued/concurrent transfers.
 - `lavemu regression --profile keypad` now runs this actual guest path after
-  the host suite and emits a bounded JSON summary. The integrated run passed
-  in 306.98 host seconds at 28,332,261 instructions. Result file
-  `build/out/lavemu-regression-keypad.json` SHA-256:
-  `d06351344c95c213560cc8dbd87c44811ecb28f99062c19ca1d2ec1097dceeef`.
+  the host suite and emits a bounded JSON summary. The full-matrix run passed
+  after 75 host unit/component tests, at 33,082,236 instructions. Result file
+  `build/out/mt6261-emulator-keypad/keypad-matrix-regression.json` SHA-256:
+  `9f1cc318139929352095a8af5cc3dc71129b3e1c91ff5090742ff854ac1b6557`.
+  Host elapsed time was 367.75 seconds; the run reports
+  `hardware_verified: false`.
   The basic 100k guest-entry run and all five SYSRAM stage acceptance/rejection
   cases also passed through the runner. JSON files remain under ignored
   `build/out/`; they are reproducible artifacts, not committed build output.

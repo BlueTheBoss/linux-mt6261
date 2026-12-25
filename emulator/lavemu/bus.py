@@ -275,8 +275,15 @@ class ScriptedUsbDevice(UsbDeviceControl):
     SERIAL_RESPONSES = (EXPECTED_HELP, b"A" * 64 + b"B" * 48,
                         b"A" * 64 + b"B" * 48, b"A" * 64 + b"B" * 48)
     KEY_SCAN_PREFIX = b"Key event bytes (16-byte Linux input_event)"
-    KEY_UP_PRESS = b"01 00 67 00 01 00 00 00"
-    KEY_UP_RELEASE = b"01 00 67 00 00 00 00 00"
+    # Independent virtual stimulus/oracle table based on the pinned legacy
+    # keypad bit map and Linux input-event-codes.h values.
+    KEYPAD_SCRIPT = (
+        (3, 7, 59), (2, 14, 60), (4, 3, 103), (0, 7, 108),
+        (2, 5, 105), (3, 4, 106), (1, 6, 352), (3, 1, 231),
+        (4, 6, 11), (1, 3, 2), (1, 9, 3), (1, 0, 4), (0, 4, 5),
+        (0, 10, 6), (0, 1, 7), (2, 2, 8), (2, 8, 9), (1, 15, 10),
+        (4, 0, 55), (3, 13, 523),
+    )
 
     SETUPS = (
         bytes((0x80, 0x06, 0, 1, 0, 0, 18, 0)),
@@ -441,8 +448,10 @@ class ScriptedUsbDevice(UsbDeviceControl):
                                 "payload_hex": payload.hex(),
                                 "instruction": instruction})
             if payload == b"keys\n" and self.keypad:
-                self.keypad.schedule_key(4, 3, True, instruction + 50_000)
-                self.keypad.schedule_key(4, 3, False, instruction + 200_000)
+                for index, (word, bit, _code) in enumerate(self.KEYPAD_SCRIPT):
+                    pressed_at = instruction + 50_000 + index * 250_000
+                    self.keypad.schedule_key(word, bit, True, pressed_at)
+                    self.keypad.schedule_key(word, bit, False, pressed_at + 150_000)
         elif action == "ep1_ack":
             packet = bytes(self.ep1_in_fifo)
             self.host_ep1_in_packets.append(packet)
@@ -629,21 +638,40 @@ class ScriptedUsbDevice(UsbDeviceControl):
                                            self.serial_scan_offset)
                 if position < 0:
                     return
+                prompt = normalized.find(b"lavos> ", position)
+                if prompt < 0:
+                    return
+                lines = normalized[position:prompt].splitlines()[1:]
+                events = []
+                for line in lines:
+                    fields = line.strip().split()
+                    if len(fields) != 16:
+                        continue
+                    try:
+                        raw = bytes(int(field, 16) for field in fields)
+                    except ValueError:
+                        continue
+                    event_type = int.from_bytes(raw[8:10], "little")
+                    code = int.from_bytes(raw[10:12], "little")
+                    value = int.from_bytes(raw[12:16], "little")
+                    events.append((event_type, code, value))
+                expected_events = [
+                    event
+                    for _word, _bit, code in self.KEYPAD_SCRIPT
+                    for value in (1, 0)
+                    for event in ((1, code, value), (0, 0, 0))
+                ]
+                if events != expected_events:
+                    self.serial_integrity_errors.append({
+                        "command": command.decode("ascii", "replace"),
+                        "reason": "key matrix event sequence mismatch",
+                        "expected_events": expected_events,
+                        "actual_events": events})
+                    return
                 if normalized[self.serial_scan_offset:position] != echo:
                     self.serial_integrity_errors.append({
                         "command": command.decode("ascii", "replace"),
                         "reason": "unexpected bytes before keypad scan output"})
-                    return
-                press = normalized.find(self.KEY_UP_PRESS, position)
-                release = normalized.find(self.KEY_UP_RELEASE, position)
-                prompt = normalized.find(b"lavos> ", position)
-                if min(press, release, prompt) < 0 or prompt < release:
-                    return
-                if (normalized.count(self.KEY_UP_PRESS, position, prompt) != 1 or
-                        normalized.count(self.KEY_UP_RELEASE, position, prompt) != 1):
-                    self.serial_integrity_errors.append({
-                        "command": command.decode("ascii", "replace"),
-                        "reason": "key press/release record duplicated"})
                     return
                 self.serial_scan_offset = prompt + len(b"lavos> ")
                 self.serial_verified_commands += 1

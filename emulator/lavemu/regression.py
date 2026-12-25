@@ -7,6 +7,8 @@ import subprocess
 import sys
 import time
 
+from .bus import ScriptedUsbDevice
+
 MSDC_COMMAND_SEQUENCE = [0, 8, 55, 41, 55, 41, 2]
 MSDC_UNKNOWN_R2_ERROR = "MSDC0 R2 RESP0..3 ordering is unknown"
 
@@ -29,8 +31,14 @@ def guest_result_passes(profile, result):
         return True
     if profile == "keypad":
         events = result.get("virtual_keypad_transitions", [])
-        return (any(event.get("pressed") is True for event in events) and
-                any(event.get("pressed") is False for event in events))
+        expected = [
+            (word, bit, pressed)
+            for word, bit, _code in ScriptedUsbDevice.KEYPAD_SCRIPT
+            for pressed in (True, False)
+        ]
+        actual = [(event.get("word"), event.get("bit"), event.get("pressed"))
+                  for event in events]
+        return actual == expected
     raise ValueError("unknown guest profile %r" % profile)
 
 
