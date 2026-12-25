@@ -27,6 +27,7 @@ hardware-verified merely because it is present in code.
 - [Boot sequence](BOOT_SEQUENCE.md)
 - [Flash layout](FLASH_LAYOUT.md)
 - [Machine-readable seed specification](mt6261-spec.json)
+- [Spec structure/provenance validator](../../tools/validate_hardware_spec.py)
 - [Stock firmware analysis crosswalk and open gaps](FIRMWARE_REVERSE_ENGINEERING.md)
 - [Existing detailed source/evidence ledger](../HARDWARE_EVIDENCE.md)
 - [Pinned legacy project and licensing/provenance](../LEGACY_INTEGRATION.md)

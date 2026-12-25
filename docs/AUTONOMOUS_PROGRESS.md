@@ -15,9 +15,12 @@ Phase E11 gained a bounded Capstone literal-pool scanner with ARM/Thumb fixture
 tests and a cross-check of the selected stock LCD function range. The virtual
 SD card fixture now accepts the Linux-used 512-byte CMD16 after selection,
 fails closed for unsupported block sizes, and keeps SDHC busy if the initial
-ACMD41 omitted HCS. Full basic acceptance passed with 99 LavEmu tests and
-`hardware_verified:false`; result `build/out/lavos-acceptance-sd-hcs.json`,
-SHA-256 `970a4a73e6c0578167dae0f788e4ae7225cd575ad98c3346c1a9531e67d161ca`.
+ACMD41 omitted HCS. A new validator checks the machine-readable hardware
+spec's evidence labels, memory bounds, alignment, and local citations. Full
+basic acceptance passed with 99 LavEmu tests, 4 firmware-xref tests, and 5
+spec-validator tests; `hardware_verified:false`. Result
+`build/out/lavos-acceptance-hw-spec.json`, SHA-256
+`d989062087b4e770e5a7e7f9e53129afbb3a4e3c9c6e4b49650afe083e6fb5da`.
 
 ## Current state
 

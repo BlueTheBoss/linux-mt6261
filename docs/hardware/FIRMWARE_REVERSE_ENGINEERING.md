@@ -73,6 +73,12 @@ Recreate an analysis artifact only when a current LavOS question needs it,
 record source offset and virtual address mapping, and avoid extracting private
 NVRAM.
 
+The machine-readable seed specification is structurally checked with
+`python3 tools/validate_hardware_spec.py`. Its tests reject unapproved evidence
+labels, overlapping physical regions, configured RAM outside physical RAM,
+misaligned register addresses, and missing local source paths. This keeps the
+ledger internally consistent; it does not validate hardware semantics.
+
 ## Findings that remain open
 
 - SYSRAM report wording alternates between 44 KiB and 52 KB. The legacy RAM
