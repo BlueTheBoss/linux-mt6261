@@ -122,3 +122,28 @@ staging package is 985,712 bytes (SHA-256
 `4870ab5aa88a7eee92dd628ffb419c584ca291b5aeb9cfaeb140209a49545611`). The
 ARM/layout audit passed and the diagnostic initcall is present in the linked
 image. This candidate has not been run on physical hardware.
+
+## Related MediaTek R2 ordering references (cross-reference only)
+
+An external source review found two MediaTek Linux controller implementations
+that read an R2 response into the MMC core response array in descending
+register order: `SDC_RESP3`, `SDC_RESP2`, `SDC_RESP1`, then `SDC_RESP0`.
+The Android MediaTek 3.18 tree does this in its MT8173 dump driver, and the
+MT6582 driver does the same in `msdc_command_resp()`. A public MT7628 datasheet
+describes that controller's 32-bit R2 register composition as `RESP0` = bits
+31–0 through `RESP3` = bits 127–96.
+
+Evidence classification: `CROSS_REFERENCE`. These are related MediaTek
+implementations, not MT6261 evidence. The MT7628 register offsets differ from
+the offsets in the pinned MT6261 legacy header, and no source establishes
+identical silicon behavior. This supports a plausible normalized Linux-array
+ordering candidate only; it does not establish how the Lava A3's physical
+`RESP0..RESP3` registers read, their reset/side-effect behavior, or the
+correct CID assembly for this variant. Keep the current LavEmu default
+fail-closed and retain raw-word capture as the physical SD-001 objective.
+
+References:
+
+- [Android MediaTek Linux 3.18 MT8173 diagnostic driver, `RESP_R2` case](https://android.googlesource.com/kernel/mediatek/+/android-mtk-3.18/drivers/mmc/host/mediatek/mt8173/mt_dump.c#750)
+- [Android MediaTek MT6582 driver, `msdc_command_resp()`](https://android.googlesource.com/kernel/mediatek/+/58a89abc8fc05796b12fd8829dac415c9e3f01e2/drivers/misc/mediatek/mmc-host/mt6582/sd.c#3502)
+- [MT7628 datasheet, MSDC SDC_RESP3 field description](https://widora.cn/_media/zh/mt7628_datasheet_full.pdf#page=301)
