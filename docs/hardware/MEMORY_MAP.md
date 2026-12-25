@@ -20,8 +20,9 @@ kept distinct.
   separately recorded in the machine config.
 - SYSRAM is a separate region with bounds checks. A 52 KB claim must not
   silently expand the 44 KiB linker window.
-- NOR defaults to a disposable erased image (`0xff`) and is read-only unless
-  an explicit virtual-NOR test enables flash command modeling.
+- Guest NOR defaults to a read-only erased image (`0xff`); no guest flash
+  command model exists. The separate host image helper supports disposable
+  overlays and does not change guest MMIO behavior.
 - The model reports the faulting guest address and access width. It does not
   turn unmapped addresses into extra RAM.
 - Linux Image, boot stage, ATAGs, stack and scratch overlaps are validated
