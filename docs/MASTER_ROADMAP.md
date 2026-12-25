@@ -41,7 +41,7 @@ success never upgrades a physical-hardware result.
 | E10 automated regression | `EMULATOR_VALIDATED` (initial slice) | `tools/lavos_acceptance.py` runs the 72-test LavEmu suite plus package, GFH, layout, virtual installer, Python/C transfer, serial-harness and LavVM checks, with JSON output; optional raw Image execution remains separately labeled `EMULATOR_VALIDATED`. The keypad guest profile passed five EP0 requests, five sequential serial commands, duplicate-byte checking, and scripted press/release. Complete peripheral/fault coverage remains TODO. |
 | E11 stock firmware research | `TODO` | Bounded, non-sensitive stock code paths and MMIO sequences are traced; unsupported boot stages are documented. |
 | LavOS Phases 01–04 revalidation | `TODO` | Preserved kernel milestones boot in LavEmu with actual guest logs and regression coverage. |
-| LavOS Phase 05 | `IN_PROGRESS` | Resolve serial queue candidate, NOMMU shell, and binary-safe device transfer; emulator and hardware status tracked separately. |
+| LavOS Phase 05 | `IN_PROGRESS` | Resolve serial queue candidate, build an ARM no-MMU/FLAT userspace toolchain, and complete target transfer integration; portable LXF1 receive parsing is host-tested. Toolchain candidate and remaining gates are recorded in `docs/userspace/NOMMU_TOOLCHAIN_READINESS.md`. |
 | LavOS Phase 06 | `HARDWARE_PENDING` | Native MMC driver and virtual storage pass; physical CMD0/R2/card tests remain separately queued. |
 | LavOS Phase 07 | `HARDWARE_PENDING` | Evidence-backed native drivers and emulator models; each physical device remains pending until observed. |
 | LavOS Phase 08 | `IN_PROGRESS` | SLOB comparison, constrained memory profile, LavVM tests, cache/XIP limits and budgets. |

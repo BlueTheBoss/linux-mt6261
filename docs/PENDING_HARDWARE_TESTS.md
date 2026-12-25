@@ -683,7 +683,7 @@ queued.
 | INPUT-001 | 7 | Keypad press/release and debounce validation | Existing isolated keypad artifact | `HARDWARE_PENDING` | No |
 | RTC-001 | 7 | RTC read/progression validation | Existing read-only RTC artifact | `HARDWARE_PENDING` | No |
 | LED-001 | 7 | Keypad LED class on/off | Existing isolated LED artifact | `HARDWARE_PENDING` | No |
-| USER-001 | 5.5 | Minimal BusyBox/bFLT shell and initial console | NOMMU toolchain audit | `TODO` | No |
+| USER-001 | 5.5 | Minimal BusyBox/bFLT shell and initial console | Acquire/pin/build the candidate ARM no-MMU FLAT toolchain and pass its ABI gates in `docs/userspace/NOMMU_TOOLCHAIN_READINESS.md` | `TODO` | No |
 | XFER-001 | 5.6 | Binary transfer with sequence, length and checksum validation | Target NOMMU toolchain, raw TTY/file receiver, whole-file transaction, and reliable or error-detecting USB serial; only portable C framing core is host-tested | `TODO` | No |
 | SD-002 | 6 | Read-only SD block read and MMC-core integration | SD-001 raw response and card-init evidence | `TODO` | No |
 | LCD-001 | 7 | Isolated panel ID and colour-pattern validation | LCD evidence review | `TODO` | No |
