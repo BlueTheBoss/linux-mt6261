@@ -20,7 +20,9 @@ Current actual-kernel runs establish useful compatibility for the executed
 ARM-state path, not complete equivalence: banked state, reset behavior,
 undefined/abort exceptions, Jazelle state, unaligned accesses, cache effects,
 and interrupt corner cases need targeted tests against ARM7EJ-S documentation
-and kernel paths.
+and kernel paths. A focused host test now checks Unicorn's SVC/IRQ/FIQ banked
+SP/LR/SPSR and FIQ R8–R12 behavior. That verifies the selected backend's
+register banking only; it is not an independent ARM7EJ-S conformance test.
 
 ## Alternatives reviewed
 

@@ -65,6 +65,26 @@ change documented controller, pinmux and VMC power state for the diagnostic
 boot. Physical operation and actual response values remain pending in
 `docs/PENDING_HARDWARE_TESTS.md` as SD-001.
 
+## External MT6261 cross-reference candidate
+
+On 2026-12-25, a public project at
+[`ronenkr/ultra700`](https://github.com/ronenkr/ultra700) was found. Its README
+describes a bare-metal MT6261-class Ultra 700 demo and claims SD/MSDC probing,
+CMD0/CMD8/ACMD41/CMD2/CMD3/CMD9/CMD7/CMD17, R2/R6 parsing, and block reads.
+This is a `CROSS_REFERENCE` lead only: the visible README does not establish
+that its board is the Lava A3 variant A, provide raw CMD2 register values, or
+prove the R2 word mapping independently. Its source has not been audited in
+this workspace, and the repository page does not expose an explicit project
+license; no source or binary has been copied. The README also lists an
+MT6261D datasheet, whose redistribution terms need separate review.
+
+Next source-only step, when repository contents can be inspected through an
+approved path: record the upstream commit, license, exact `RESP0..3` reads,
+byte/word assembly, command-completion snapshot order, and whether it was
+tested on the same silicon/board. Compare those details against the pinned
+legacy source and our saved `SD-001` plan. Do not change the Linux R2 decoder
+or LavEmu's fail-closed default from the README claim alone.
+
 The first corrected candidate still differed from legacy `sd_init()` in its
 reset and clock settling intervals: it held MSDC reset for 100 µs rather than
 the source's 1 ms and did not wait 2 ms after the divider update. The latest

@@ -3,7 +3,8 @@ import unittest
 
 from unicorn.arm_const import UC_ARM_REG_CPSR, UC_ARM_REG_R0, UC_ARM_REG_R1
 from unicorn.arm_const import UC_ARM_REG_R2, UC_ARM_REG_R3, UC_ARM_REG_R7
-from unicorn.arm_const import UC_ARM_REG_LR
+from unicorn.arm_const import UC_ARM_REG_R8, UC_ARM_REG_R12, UC_ARM_REG_SP
+from unicorn.arm_const import UC_ARM_REG_LR, UC_ARM_REG_SPSR
 
 from lavemu.cpu import ArmCpu, CpuFault
 from lavemu.bus import BootMemorySetup, Cirq, Gpt, GptClockGate, MmioFault, UsbDeviceControl
@@ -40,6 +41,38 @@ class CpuTests(unittest.TestCase):
         cpu.set_reg(UC_ARM_REG_LR, 0x1101)
         cpu.run(0x1000, 0x1100, thumb=True)
         self.assertEqual(cpu.reg(UC_ARM_REG_R0), 12)
+
+    def test_privileged_modes_keep_banked_stack_link_and_spsr(self):
+        cpu = ArmCpu()
+        values = {
+            0x13: (0x1d, 0x1e, 0xdead0013),  # SVC
+            0x12: (0x2d, 0x2e, 0xdead0012),  # IRQ
+            0x11: (0x3d, 0x3e, 0xdead0011),  # FIQ
+        }
+        for mode, (sp, lr, spsr) in values.items():
+            cpu.set_reg(UC_ARM_REG_CPSR, mode)
+            cpu.set_reg(UC_ARM_REG_SP, sp)
+            cpu.set_reg(UC_ARM_REG_LR, lr)
+            cpu.set_reg(UC_ARM_REG_SPSR, spsr)
+            cpu.set_reg(UC_ARM_REG_R8, mode << 8 | 8)
+            cpu.set_reg(UC_ARM_REG_R12, mode << 8 | 12)
+
+        for mode in (0x13, 0x12):
+            cpu.set_reg(UC_ARM_REG_CPSR, mode)
+            sp, lr, spsr = values[mode]
+            # SVC and IRQ share r8-r12, while retaining distinct SP/LR/SPSR.
+            self.assertEqual(cpu.reg(UC_ARM_REG_R8), 0x1208)
+            self.assertEqual(cpu.reg(UC_ARM_REG_R12), 0x120c)
+            self.assertEqual(cpu.reg(UC_ARM_REG_SP), sp)
+            self.assertEqual(cpu.reg(UC_ARM_REG_LR), lr)
+            self.assertEqual(cpu.reg(UC_ARM_REG_SPSR), spsr)
+
+        cpu.set_reg(UC_ARM_REG_CPSR, 0x11)
+        self.assertEqual(cpu.reg(UC_ARM_REG_R8), 0x1108)
+        self.assertEqual(cpu.reg(UC_ARM_REG_R12), 0x110c)
+        self.assertEqual(cpu.reg(UC_ARM_REG_SP), values[0x11][0])
+        self.assertEqual(cpu.reg(UC_ARM_REG_LR), values[0x11][1])
+        self.assertEqual(cpu.reg(UC_ARM_REG_SPSR), values[0x11][2])
 
     def test_host_loader_rejects_unmapped_address(self):
         cpu = ArmCpu()

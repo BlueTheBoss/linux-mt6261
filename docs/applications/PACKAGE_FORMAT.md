@@ -16,7 +16,8 @@ payload, but the packer does not validate bFLT, ELF, CPU instructions, or ABI.
 The format caps manifests at 64 KiB, the payload at 32 MiB, and members at
 1024. It rejects absolute paths, backslashes, `.` and `..` components,
 duplicate members, symlinks and other non-regular entries, undeclared files,
-size mismatches, and checksum failures. Extraction requires a destination
+duplicate JSON object keys, size mismatches, and checksum failures. Extraction
+requires a destination
 that does not already exist and writes into a temporary sibling directory
 before publishing it. The final directory rename uses Linux
 `renameat2(RENAME_NOREPLACE)` so a destination created during extraction is
@@ -50,10 +51,10 @@ python3 -m unittest tools.test_lavos_app_package -v
 ```
 
 Tests use temporary directories and cover deterministic output, verified
-extraction, binary payload preservation, duplicate-member and traversal
-rejection, source symlink rejection, checksum failure, existing destinations,
-and a destination appearing at publication time. These are host-side format
-tests only.
+extraction, binary payload preservation, duplicate-member, duplicate-key and
+traversal rejection, source symlink rejection, checksum failure, existing
+destinations, and a destination appearing at publication time. These are
+host-side format tests only.
 
 ## Example `app.json`
 

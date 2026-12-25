@@ -97,6 +97,34 @@ class LavosAppPackageTests(unittest.TestCase):
         with self.assertRaisesRegex(app_package.PackageError, "executable source mode"):
             app_package.pack(self.source, self.package)
 
+    def test_duplicate_json_keys_are_rejected_in_source_and_archive(self):
+        (self.source / "app.json").write_text(
+            '{"app_id":"lavos.other","app_id":"lavos.notes",'
+            '"version":"0.1.0","name":"Notes",'
+            '"entry":"bin/notes.bflt","license":"MIT"}', encoding="utf-8")
+        with self.assertRaisesRegex(app_package.PackageError, "duplicate key: app_id"):
+            app_package.pack(self.source, self.package)
+
+        (self.source / "app.json").write_text(json.dumps({
+            "app_id": "lavos.notes", "version": "0.1.0", "name": "Notes",
+            "entry": "bin/notes.bflt", "license": "MIT",
+        }), encoding="utf-8")
+        app_package.pack(self.source, self.package)
+        members = []
+        with zipfile.ZipFile(self.package) as archive:
+            for info in archive.infolist():
+                members.append((info.filename, archive.read(info.filename),
+                                app_package._member_mode(info)))
+        duplicate_manifest = self.root / "duplicate-key.lapp"
+        with zipfile.ZipFile(duplicate_manifest, "w", compression=zipfile.ZIP_STORED) as archive:
+            for name, data, mode in members:
+                if name == app_package.MANIFEST_MEMBER:
+                    data = data.decode("utf-8").replace(
+                        '"app_id":', '"app_id":"shadow","app_id":', 1).encode("utf-8")
+                archive.writestr(app_package._zip_info(name, mode), data)
+        with self.assertRaisesRegex(app_package.PackageError, "duplicate key: app_id"):
+            app_package.verify(duplicate_manifest)
+
     def test_archive_path_traversal_duplicate_and_checksum_tampering_rejected(self):
         app_package.pack(self.source, self.package)
         entries = []

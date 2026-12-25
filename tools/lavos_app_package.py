@@ -33,6 +33,19 @@ class PackageError(ValueError):
     pass
 
 
+def _json_object_without_duplicates(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise PackageError("JSON object contains duplicate key: " + key)
+        result[key] = value
+    return result
+
+
+def _load_json(data):
+    return json.loads(data, object_pairs_hook=_json_object_without_duplicates)
+
+
 def _safe_name(value):
     if (not isinstance(value, str) or not value or "\\" in value or
             "\x00" in value or value.startswith("/")):
@@ -63,7 +76,7 @@ def _read_app_metadata(source):
     if not stat.S_ISREG(info.st_mode) or info.st_size > MAX_MANIFEST_BYTES:
         raise PackageError("app.json must be a regular file within the manifest limit")
     try:
-        data = json.loads(app_json.read_text(encoding="utf-8"))
+        data = _load_json(app_json.read_text(encoding="utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise PackageError("app.json is not valid UTF-8 JSON") from exc
     if not isinstance(data, dict):
@@ -237,7 +250,7 @@ def verify(package):
             if manifest_info.file_size > MAX_MANIFEST_BYTES:
                 raise PackageError("package manifest exceeds size limit")
             try:
-                manifest = json.loads(archive.read(manifest_info).decode("utf-8"))
+                manifest = _load_json(archive.read(manifest_info).decode("utf-8"))
             except (UnicodeDecodeError, json.JSONDecodeError, zipfile.BadZipFile) as exc:
                 raise PackageError("package manifest is invalid or corrupt") from exc
             _validate_manifest(manifest)
@@ -357,7 +370,7 @@ def extract(package, destination):
     temp = Path(tempfile.mkdtemp(prefix=".lavapp-extract-", dir=destination.parent))
     try:
         with zipfile.ZipFile(package, "r") as archive:
-            manifest = json.loads(archive.read(MANIFEST_MEMBER).decode("utf-8"))
+            manifest = _load_json(archive.read(MANIFEST_MEMBER).decode("utf-8"))
             _validate_manifest(manifest)
             names = [info.filename for info in archive.infolist()]
             if (len(names) != len(set(names)) or
