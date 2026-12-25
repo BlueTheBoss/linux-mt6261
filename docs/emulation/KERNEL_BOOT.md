@@ -244,6 +244,32 @@ It does not prove that the modeled timing matches hardware, reproduce the
 physical duplicate defect, or establish that patch 0021 fixes it on silicon.
 USB-007 remains `HARDWARE_PENDING`.
 
+### Matched unguarded control
+
+To check that the stress profile can detect the source-level failure, an
+isolated copy of the prepared kernel tree was built after reversing only patch
+0021. The tracked patch series and normal prepared tree were untouched. Both
+images used the same `mt6261_emulator_defconfig`, generated initramfs, toolchain
+and remaining patches:
+
+| Build | Image SHA-256 | Guest result |
+|---|---|---|
+| Guarded, patch 0021 present | `fa3e8eeba36e8183d04fb99206e78d419775bcf6858cbd7f2a2ca615d7087cf2` | Four commands, 20 ACKed IN packets, no integrity errors. |
+| Matched unguarded control | `bf79a6e39374270294fc9f782d1fbb1a12a1c31ac9b5fd634d9e90709e72381a` | Enumeration completed, but the `help` transcript failed: the same `Commands: help ...` response began in two separate acknowledged IN packets. |
+
+The unguarded run used the same 512-instruction delayed-IRQ profile and
+reached the init execution attempt at 22,000,000 guest instructions. Its
+capture is `build/out/mt6261-emulator/usb-ep1-race-unguarded-matched.json`,
+SHA-256 `3b10e606138c3e2348cc696f35ead1f55a7725d3972445b23ce9c4833507f7cd`.
+The earlier saved Image at `build/out/mt6261-usb-serial/` is not a valid
+control because it stopped at the GPT checkpoint before USB initialization;
+it was excluded from this comparison.
+
+This paired result shows the model exercises the guard's intended software
+window. The IRQ delay remains synthetic, and the modeled FIFO/ACK semantics
+are not independently established for MT6261 silicon. Physical USB-007 is
+still required before treating the candidate as a hardware correction.
+
 ## Scripted virtual USB bus reset
 
 `UsbDeviceControl` has an opt-in `host_reset` profile. Once the guest enables

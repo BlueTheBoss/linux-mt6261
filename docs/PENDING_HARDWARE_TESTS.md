@@ -338,6 +338,14 @@ remain unverified.
   resubmitted from the same offset. Patch 0021 guards that state. This is a
   concrete source-level race candidate matching the symptom, not yet a
   hardware-confirmed root cause or correction.
+- **Emulator comparison:** under the same synthetic 512-instruction delayed
+  completion-IRQ profile, a matched unguarded kernel build duplicated the
+  `help` response in two acknowledged IN packets and failed transcript
+  integrity; the guarded build completed four commands/20 ACKs. This verifies
+  only that the LavEmu scenario exercises the software guard. Its timing and
+  controller ACK/FIFO behavior are not hardware-derived, so USB-007 remains
+  required. See `docs/emulation/KERNEL_BOOT.md` for both image and result
+  hashes.
 - **Configuration:** `configs/mt6261_usb_serial_defconfig`; default
   `USB_G_SERIAL_SINGLE_REQUEST` is unset, so generic g_serial uses its normal
   queue depth 16.

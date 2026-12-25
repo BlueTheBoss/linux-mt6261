@@ -214,13 +214,14 @@ From pinned legacy `firmware/hal/usb_serial.c` and `mt6261.h`:
    handler clears it. The candidate built and passed the ARM/layout audit at
    default g_serial queue depth; hardware validation remains pending. This
    is a source-supported hypothesis, not a confirmed root cause or fix.
-8. LavEmu now has an opt-in delayed EP1 completion-IRQ stress profile. With
-   the default 16-request `g_serial` path and the rebuilt Image containing
-   patch 0021, a deterministic 512-instruction `TXPKTRDY`-clear/IRQ gap
-   completed four commands and 20 IN ACK packets without a transcript error.
-   The guest result and ARM disassembly are recorded in
-   `docs/emulation/KERNEL_BOOT.md`. The delay is synthetic; this is not a
-   hardware timing model and does not resolve the physical USB-007 gate.
+8. LavEmu now has an opt-in delayed EP1 completion-IRQ stress profile. A
+   matched source build with patch 0021 reversed duplicated the `help`
+   response across two ACKed IN packets and failed transcript integrity under
+   a deterministic 512-instruction `TXPKTRDY`-clear/IRQ gap. The guarded build
+   completed four commands and 20 IN ACK packets without an error. This
+   validates the stimulus and guard in the model; the delay is synthetic, not
+   a hardware timing model, and physical USB-007 remains pending. Full hashes
+   and captures are in `docs/emulation/KERNEL_BOOT.md`.
 
 A polling-only private printk transport remains deferred. The generic gadget
 TTY and buffered kernel-log retrieval work, but a registered printk console is
