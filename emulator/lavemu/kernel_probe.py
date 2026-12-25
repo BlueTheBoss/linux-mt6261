@@ -27,6 +27,7 @@ def direct_image_probe(image_path, instruction_count=100000,
                        usb_host_enumerate=False, usb_host_serial=False,
                        usb_host_keypad=False, usb_host_led=False,
                        usb_host_rtc=False,
+                       usb_host_memory=False,
                        msdc_profile="none",
                        nor_image_path=None, nor_overlay_path=None,
                        nor_erase_size=None, nor_page_size=None):
@@ -53,7 +54,9 @@ def direct_image_probe(image_path, instruction_count=100000,
                  usb_host_keypad=usb_host_keypad,
                  usb_host_led=usb_host_led,
                  usb_host_rtc=usb_host_rtc,
-                 stop_on_usb_complete=usb_host_keypad or usb_host_led or usb_host_rtc,
+                 usb_host_memory=usb_host_memory,
+                 stop_on_usb_complete=(usb_host_keypad or usb_host_led or
+                                       usb_host_rtc or usb_host_memory),
                  msdc_controller=msdc)
     cpu.write(IMAGE_BASE, image)
     # Same CORE/MEM/NONE ATAG sequence as the existing volatile loader.
@@ -124,6 +127,7 @@ def direct_image_probe(image_path, instruction_count=100000,
         "virtual_usb_host_keypad": usb_host_keypad,
         "virtual_usb_host_led": usb_host_led,
         "virtual_usb_host_rtc": usb_host_rtc,
+        "virtual_usb_host_memory": usb_host_memory,
         "virtual_rtc_events": next(
             (device.events for device in cpu.mmio.devices
              if device.__class__.__name__ == "VirtualRtcRegisters"), []),
@@ -147,6 +151,10 @@ def direct_image_probe(image_path, instruction_count=100000,
             getattr(cpu.usb, "serial_verified_commands", 0) if cpu.usb else 0),
         "virtual_usb_serial_integrity_errors": (
             getattr(cpu.usb, "serial_integrity_errors", []) if cpu.usb else []),
+        "virtual_usb_serial_meminfo": (getattr(cpu.usb, "serial_meminfo", [])
+                                       if cpu.usb else []),
+        "virtual_usb_serial_uptime": (getattr(cpu.usb, "serial_uptime", [])
+                                      if cpu.usb else []),
         "virtual_keypad_transitions": ([item for item in cpu.keypad.events
                                          if item.get("action") == "virtual key transition"]
                                         if cpu.keypad else []),

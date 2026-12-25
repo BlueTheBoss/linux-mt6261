@@ -85,3 +85,38 @@ results alone.
 - Identify why the verified baseline's reported Slab is 1,020 KiB before
   making additional allocator or cache-sizing changes.
 - Keep external AHB cache disabled; see `docs/CACHE_FEASIBILITY.md`.
+
+## LavEmu matched guest measurement (2026-12-25)
+
+The `memory` guest profile sends `help`, `uptime`, `meminfo`, and `uptime`
+through the actual Linux gadget serial path. It parses procfs output from the
+guest, enforces the 4 MiB guest-RAM bound, requires core allocator fields, and
+checks that uptime does not regress. The virtual host and tick cadence are
+synthetic; elapsed host seconds and allocator performance are not physical
+measurements.
+
+The matched SLAB image is the validated emulator RTC image
+(`build/out/mt6261-emulator-rtc/arch/arm/boot/Image`, 1,011,328 bytes,
+SHA-256 `2554dca7f612ba8bf0c2b24bc33a3f6daa73b435655f14e71e5db5166d95ce81`).
+Its guest run passed after 18,310,353 instructions (201.28 host seconds):
+`MemTotal=2,984 KiB`, `MemFree=1,800 KiB`, `MemAvailable=1,648 KiB`,
+`Slab=1,060 KiB`, `SReclaimable=232 KiB`, `SUnreclaim=828 KiB`, and
+`KernelStack=104 KiB`. Guest uptime increased from 17.68 to 17.91 seconds.
+The JSON is retained in ignored build output at
+`build/out/mt6261-emulator-rtc/memory-regression.json`.
+
+A matched emulator SLOB/reduced-log config was added as
+`configs/mt6261_emulator_rtc_small_defconfig`. Its image is 1,011,232 bytes
+(SHA-256 `b7531d8189da91d7608072353512d827edee543173c43736d1438ffc79551312`)
+and passed the static ARM/image audit. The guest did **not** reach USB
+enumeration or `/init` within 24,000,000 instructions. A diagnostic trace
+ended in repeated `slob_page_alloc`/`slob_next` execution around
+`0x0004f9fc`–`0x0004fa54`, with 1,704 IRQ deliveries and 2,370 modeled GPT
+ticks, no guest exception, and no serial response. This is an observed guest
+stall in the current LavEmu run; it does not establish whether SLOB is
+incompatible with this kernel configuration or the emulator's scheduler and
+memory model exposes a defect. No candidate runtime memory values were
+obtained. The SLOB candidate must not replace the known SLAB configuration.
+
+The physical `MEM-002` comparison remains `HARDWARE_PENDING`. Emulator results
+do not replace that hardware test.

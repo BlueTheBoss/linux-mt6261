@@ -325,6 +325,7 @@ class ScriptedUsbDevice(UsbDeviceControl):
     RTC_RESPONSE = (b"rtc_time\t: 12:34:56\r\n"
                     b"rtc_date\t: 2024-02-29\r\n"
                     b"24hr\t\t: yes\r\n")
+    MEMORY_COMMANDS = (b"help\n", b"uptime\n", b"meminfo\n", b"uptime\n")
     KEY_SCAN_PREFIX = b"Key event bytes (16-byte Linux input_event)"
     # Independent virtual stimulus/oracle table based on the pinned legacy
     # keypad bit map and Linux input-event-codes.h values.
@@ -345,18 +346,23 @@ class ScriptedUsbDevice(UsbDeviceControl):
     )
 
     def __init__(self, host_enumerate=False, host_serial=False,
-                 host_keypad=False, host_led=False, host_rtc=False):
+                 host_keypad=False, host_led=False, host_rtc=False,
+                 host_memory=False):
         super().__init__(host_reset=True)
-        self.host_serial = host_serial or host_led or host_rtc
+        self.host_serial = host_serial or host_led or host_rtc or host_memory
         self.host_keypad = host_keypad
         self.host_led = host_led
         self.host_rtc = host_rtc
+        self.host_memory = host_memory
         self.host_enumerate = host_enumerate or self.host_serial
         if host_led:
             commands, responses = self.LED_COMMANDS, self.LED_RESPONSES
         elif host_rtc:
             commands = self.RTC_COMMANDS
             responses = (self.EXPECTED_HELP, self.RTC_RESPONSE, self.RTC_RESPONSE)
+        elif host_memory:
+            commands = self.MEMORY_COMMANDS
+            responses = (self.EXPECTED_HELP, None, None, None)
         else:
             commands, responses = self.SERIAL_COMMANDS, self.SERIAL_RESPONSES
         self.serial_commands = list(commands)
@@ -398,6 +404,8 @@ class ScriptedUsbDevice(UsbDeviceControl):
         self.serial_verified_commands = 0
         self.serial_scan_offset = 0
         self.serial_integrity_errors = []
+        self.serial_meminfo = []
+        self.serial_uptime = []
 
     def attach_keypad(self, keypad):
         self.keypad = keypad
@@ -694,6 +702,58 @@ class ScriptedUsbDevice(UsbDeviceControl):
             expected = self.serial_responses[command_index]
             echo = command.replace(b"\n", b"\r\n")
             if expected is None:
+                if self.host_memory:
+                    position = normalized.find(echo, self.serial_scan_offset)
+                    if position < 0:
+                        return
+                    prompt = normalized.find(b"lavos> ", position + len(echo))
+                    if prompt < 0:
+                        return
+                    body = normalized[position + len(echo):prompt].strip()
+                    if position != self.serial_scan_offset:
+                        self.serial_integrity_errors.append({
+                            "command": command.decode("ascii", "replace"),
+                            "reason": "unexpected bytes before diagnostic command"})
+                        return
+                    if command == b"meminfo\n":
+                        fields = {}
+                        try:
+                            for line in body.decode("ascii").splitlines():
+                                key, value = line.split(":", 1)
+                                fields[key.strip()] = int(value.strip().split()[0])
+                            required = ("MemTotal", "MemFree", "MemAvailable",
+                                        "Slab", "SUnreclaim", "KernelStack")
+                            if any(key not in fields for key in required):
+                                raise ValueError("missing required meminfo field")
+                            if (not 0 < fields["MemTotal"] <= 4096 or
+                                    fields["MemFree"] > fields["MemTotal"] or
+                                    fields["MemAvailable"] > fields["MemTotal"]):
+                                raise ValueError("meminfo values exceed target RAM bounds")
+                        except (ValueError, IndexError) as exc:
+                            self.serial_integrity_errors.append({
+                                "command": "meminfo", "reason": str(exc),
+                                "response": body.decode("ascii", "replace")})
+                            return
+                        self.serial_meminfo.append(fields)
+                    elif command == b"uptime\n":
+                        try:
+                            values = [float(value) for value in body.split()]
+                            if len(values) != 2 or min(values) < 0:
+                                raise ValueError("expected two nonnegative uptime values")
+                        except ValueError as exc:
+                            self.serial_integrity_errors.append({
+                                "command": "uptime", "reason": str(exc),
+                                "response": body.decode("ascii", "replace")})
+                            return
+                        self.serial_uptime.append(values[0])
+                    else:
+                        self.serial_integrity_errors.append({
+                            "command": command.decode("ascii", "replace"),
+                            "reason": "unsupported dynamic response contract"})
+                        return
+                    self.serial_scan_offset = prompt + len(b"lavos> ")
+                    self.serial_verified_commands += 1
+                    continue
                 position = normalized.find(self.KEY_SCAN_PREFIX,
                                            self.serial_scan_offset)
                 if position < 0:

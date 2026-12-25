@@ -113,6 +113,43 @@ class ScriptedUsbDeviceTests(unittest.TestCase):
         self.assertEqual(usb.serial_responses[1:],
                          [usb.RTC_RESPONSE, usb.RTC_RESPONSE])
 
+    def test_memory_profile_parses_actual_guest_diagnostics(self):
+        usb = ScriptedUsbDevice(host_memory=True)
+        usb.host_ep1_out_payloads = list(usb.serial_commands)
+        meminfo = (b"MemTotal: 3016 kB\r\nMemFree: 1800 kB\r\n"
+                   b"MemAvailable: 1700 kB\r\nSlab: 1016 kB\r\n"
+                   b"SUnreclaim: 788 kB\r\nKernelStack: 104 kB\r\n")
+        output = (b"LavOS Linux serial ready. Type help.\r\r\nlavos> "
+                  b"help\r\n" + usb.EXPECTED_HELP + b"\r\r\nlavos> "
+                  b"uptime\r\n12.40 9.31\r\nlavos> "
+                  b"meminfo\r\n" + meminfo + b"lavos> "
+                  b"uptime\r\n13.10 9.90\r\nlavos> ")
+        usb.host_ep1_in_packets = [output]
+
+        usb._check_serial_output()
+
+        self.assertTrue(usb.serial_test_complete)
+        self.assertEqual(usb.serial_verified_commands, 4)
+        self.assertEqual(usb.serial_meminfo[0]["MemTotal"], 3016)
+        self.assertEqual(usb.serial_uptime, [12.4, 13.1])
+        self.assertEqual(usb.serial_integrity_errors, [])
+
+    def test_memory_profile_rejects_guest_ram_overflow(self):
+        usb = ScriptedUsbDevice(host_memory=True)
+        usb.host_ep1_out_payloads = list(usb.serial_commands[:3])
+        usb.host_ep1_in_packets = [
+            b"LavOS Linux serial ready. Type help.\r\r\nlavos> "
+            b"help\r\n" + usb.EXPECTED_HELP + b"\r\r\nlavos> "
+            b"uptime\r\n12.4 9.3\r\nlavos> "
+            b"meminfo\r\nMemTotal: 8192 kB\r\nMemFree: 1 kB\r\n"
+            b"MemAvailable: 1 kB\r\nSlab: 1 kB\r\nSUnreclaim: 1 kB\r\n"
+            b"KernelStack: 1 kB\r\nlavos> "]
+
+        usb._check_serial_output()
+
+        self.assertFalse(usb.serial_test_complete)
+        self.assertEqual(usb.serial_integrity_errors[0]["command"], "meminfo")
+
     def test_keypad_serial_acceptance_checks_all_matrix_events(self):
         usb = ScriptedUsbDevice(host_serial=True, host_keypad=True)
         usb.host_ep1_out_payloads = list(usb.serial_commands)

@@ -57,6 +57,13 @@ def guest_result_passes(profile, result):
                 actual == expected_cycle * (len(actual) // len(expected_cycle)) and
                 values == expected_values * (len(values) // len(expected_values)) and
                 all(event.get("width") == 2 for event in events))
+    if profile == "memory":
+        meminfo = result.get("virtual_usb_serial_meminfo", [])
+        uptime = result.get("virtual_usb_serial_uptime", [])
+        return (len(meminfo) == 1 and len(uptime) == 2 and
+                0 < meminfo[0].get("MemTotal", 0) <= 4096 and
+                meminfo[0].get("MemFree", 4097) <= meminfo[0]["MemTotal"] and
+                uptime[1] >= uptime[0])
     raise ValueError("unknown guest profile %r" % profile)
 
 
@@ -95,6 +102,8 @@ def _guest_summary(profile, result):
         "keypad_led_virtual_reset_value": result.get(
             "virtual_keypad_led_reset_value"),
         "rtc_events": result.get("virtual_rtc_events", []),
+        "meminfo": result.get("virtual_usb_serial_meminfo", []),
+        "uptime": result.get("virtual_usb_serial_uptime", []),
         "msdc_profile": result.get("virtual_msdc_profile"),
         "msdc_commands": result.get("virtual_msdc_commands", []),
         "guest_error": result.get("error"),
@@ -150,7 +159,8 @@ def run_regression(image=None, profile="basic", instructions=1_000_000,
                       "serial": {"usb_host_serial": True},
                       "keypad": {"usb_host_keypad": True},
                       "led": {"usb_host_led": True},
-                      "rtc": {"usb_host_rtc": True}}[profile]
+                      "rtc": {"usb_host_rtc": True},
+                      "memory": {"usb_host_memory": True}}[profile]
             guest = direct_image_probe(image, instruction_count=instructions, **kwargs)
             records.append({"name": "actual-guest-image", **_guest_summary(profile, guest)})
 

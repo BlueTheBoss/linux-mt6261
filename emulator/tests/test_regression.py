@@ -113,6 +113,21 @@ class RegressionContractTests(unittest.TestCase):
         self.assertFalse(guest_result_passes(
             "rtc", dict(base, virtual_rtc_events=malformed)))
 
+    def test_memory_profile_requires_bounded_meminfo_and_nonregressing_uptime(self):
+        base = {"start_kernel_checkpoint_reached": True,
+                "virtual_usb_enumeration_complete": True,
+                "virtual_usb_serial_complete": True,
+                "virtual_usb_serial_integrity_errors": [],
+                "virtual_usb_serial_meminfo": [{
+                    "MemTotal": 3016, "MemFree": 1800}],
+                "virtual_usb_serial_uptime": [12.4, 13.1]}
+        self.assertTrue(guest_result_passes("memory", base))
+        self.assertFalse(guest_result_passes(
+            "memory", dict(base, virtual_usb_serial_meminfo=[{
+                "MemTotal": 4097, "MemFree": 1}])))
+        self.assertFalse(guest_result_passes(
+            "memory", dict(base, virtual_usb_serial_uptime=[13.1, 12.4])))
+
     def test_msdc_unknown_r2_profile_requires_exact_guest_boundary(self):
         base = {"start_kernel_checkpoint_reached": True,
                 "trace_checkpoint_name": "USB pull-up enabled",

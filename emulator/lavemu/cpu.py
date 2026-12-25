@@ -41,6 +41,7 @@ class ArmCpu:
                  usb_host_enumerate=False, usb_host_serial=False,
                  usb_host_keypad=False, usb_host_led=False,
                  usb_host_rtc=False,
+                 usb_host_memory=False,
                  stop_on_usb_complete=False,
                  msdc_controller=None):
         self.memory = memory or AddressSpace.mt6261()
@@ -51,8 +52,9 @@ class ArmCpu:
                                  host_serial=usb_host_serial or usb_host_keypad,
                                  host_keypad=usb_host_keypad,
                                  host_led=usb_host_led,
-                                 host_rtc=usb_host_rtc)
-               if usb_host_reset or usb_host_enumerate or usb_host_serial or usb_host_keypad or usb_host_led or usb_host_rtc
+                                 host_rtc=usb_host_rtc,
+                                 host_memory=usb_host_memory)
+               if usb_host_reset or usb_host_enumerate or usb_host_serial or usb_host_keypad or usb_host_led or usb_host_rtc or usb_host_memory
                else UsbDeviceControl())
         usb.attach_cirq(cirq)
         if isinstance(usb, ScriptedUsbDevice):
@@ -64,7 +66,9 @@ class ArmCpu:
             PmuKeypadLed(virtual_reset_value=0 if usb_host_led else None),
             UpllCon0(), usb, UsbPhyInit()
         ]
-        if usb_host_rtc:
+        # Memory-profile runs can use the established RTC-enabled emulator
+        # image as their matched control; its read-only driver probes at boot.
+        if usb_host_rtc or usb_host_memory:
             devices.append(VirtualRtcRegisters())
         if msdc_controller is not None:
             devices.append(msdc_controller)
