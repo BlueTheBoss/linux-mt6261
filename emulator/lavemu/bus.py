@@ -905,8 +905,6 @@ class Gpt:
             raise MmioFault("GPT4 counter writes are not modelled")
         else:
             raise MmioFault("unknown GPT write 0x%08x" % address)
-        self.events.append({"register": address, "width": size, "value": value,
-                            "action": "write"})
 
     def advance_instruction(self):
         if not self.clock_gate.gpt_enabled or not self.gpt4_con & 1:
@@ -920,6 +918,150 @@ class Gpt:
             self.gpt1_status |= 1
             self.timer_events += 1
             self.cirq.raise_irq(0x17)
+
+
+class SfiMacPioFixture:
+    """Explicit synthetic SFI MAC PIO profile over a disposable NOR image.
+
+    The BROM and pinned DA sources disagree on ready/busy bit positions. The
+    caller must select one named source profile; neither is a silicon default.
+    Timing is immediate and abstract. XIP memory remains a separate snapshot.
+    """
+
+    base = 0xA0140000
+    size = 0x1000
+    REGISTERS = {0x00, 0x08, 0x10, 0x14}
+    GPRAM_OFFSET = 0x800
+
+    STATUS_PROFILES = {
+        "brom": {"ready": 1 << 2, "busy": 1 << 1},
+        "legacy-da": {"ready": 1 << 1, "busy": 1 << 0},
+    }
+
+    def __init__(self, nor, jedec_id, status_profile, page_size, erase_size,
+                 gpram_size=160):
+        if status_profile not in self.STATUS_PROFILES:
+            raise ValueError("SFI status profile must be 'brom' or 'legacy-da'")
+        if len(jedec_id) != 3:
+            raise ValueError("SFI fixture requires an explicit three-byte JEDEC ID")
+        if gpram_size <= 0 or gpram_size > 0x800:
+            raise ValueError("SFI GPRAM fixture size is outside the mapped window")
+        self.nor = nor
+        self.jedec_id = bytes(jedec_id)
+        self.status_profile = status_profile
+        self.status_bits = self.STATUS_PROFILES[status_profile]
+        self.page_size = page_size
+        self.erase_size = erase_size
+        self.gpram = bytearray(gpram_size)
+        self.regs = {offset: 0 for offset in self.REGISTERS}
+        self.regs[0x08] = 1 << 8  # synthetic REQ_IDLE indication
+        self.mac_ready = False
+        self.write_enable = False
+        self.events = []
+
+    def read(self, address, size):
+        offset = address - self.base
+        if self.GPRAM_OFFSET <= offset < self.GPRAM_OFFSET + len(self.gpram):
+            if size not in (1, 4) or offset + size > self.GPRAM_OFFSET + len(self.gpram):
+                raise MmioFault("SFI GPRAM read has unsupported width or range")
+            start = offset - self.GPRAM_OFFSET
+            value = int.from_bytes(self.gpram[start:start + size], "little")
+        elif size == 4 and offset in self.REGISTERS:
+            value = self.regs[offset]
+            if offset == 0 and self.mac_ready:
+                value |= self.status_bits["ready"]
+                value &= ~self.status_bits["busy"]
+            elif offset == 0x08:
+                value |= 1 << 8  # synthetic idle, regardless of config fields
+        else:
+            raise MmioFault("unmodelled SFI read 0x%08x width=%d" %
+                            (address, size))
+        self.events.append({"action": "read", "register": address,
+                            "width": size, "value": value,
+                            "profile": self.status_profile})
+        return value
+
+    def write(self, address, size, value):
+        offset = address - self.base
+        if self.GPRAM_OFFSET <= offset < self.GPRAM_OFFSET + len(self.gpram):
+            if size != 4 or offset + size > self.GPRAM_OFFSET + len(self.gpram):
+                raise MmioFault("SFI GPRAM write requires an in-range 32-bit access")
+            start = offset - self.GPRAM_OFFSET
+            self.gpram[start:start + size] = (value & 0xffffffff).to_bytes(4, "little")
+            self.events.append({"action": "GPRAM write", "register": address,
+                                "width": size, "value": value & 0xffffffff})
+            return
+        if size != 4 or offset not in self.REGISTERS:
+            raise MmioFault("unmodelled SFI write 0x%08x width=%d" %
+                            (address, size))
+        if offset == 0:
+            if value & (1 << 4):
+                raise MmioFault("SFI QPI/SIO mode is outside this single-line fixture")
+            self.regs[offset] = value & 0xffffffff
+            if value & (1 << 2):
+                if not value & (1 << 3):
+                    raise MmioFault("SFI MAC trigger requires MAC_EN in this fixture")
+                self._trigger()
+            else:
+                self.mac_ready = False
+        elif offset in (0x10, 0x14):
+            if value > len(self.gpram):
+                raise MmioFault("SFI transfer length exceeds explicit GPRAM fixture")
+            self.regs[offset] = value
+        elif offset == 0x08:
+            self.regs[offset] = value & 0xffffffff
+        self.events.append({"action": "write", "register": address,
+                            "width": size, "value": value & 0xffffffff,
+                            "profile": self.status_profile})
+
+    def _trigger(self):
+        out_len, in_len = self.regs[0x10], self.regs[0x14]
+        if out_len == 0 or out_len + in_len > len(self.gpram):
+            raise MmioFault("SFI command has invalid PIO lengths")
+        payload = bytes(self.gpram[:out_len])
+        opcode = payload[0]
+        try:
+            response = self._execute(opcode, payload, in_len)
+        except (ValueError, IndexError) as exc:
+            raise MmioFault("SFI command 0x%02x rejected: %s" % (opcode, exc)) from exc
+        if len(response) != in_len:
+            raise MmioFault("SFI command response length mismatch")
+        self.gpram[out_len:out_len + in_len] = response
+        self.mac_ready = True
+        self.events.append({"action": "command complete", "opcode": opcode,
+                            "out_length": out_len, "in_length": in_len,
+                            "profile": self.status_profile})
+
+    def _execute(self, opcode, payload, in_len):
+        if opcode == 0x9f and len(payload) == 1:
+            return self.jedec_id[:in_len]
+        if opcode == 0x05 and len(payload) == 1:
+            status = (1 << 1) if self.write_enable else 0
+            return bytes([status])[:in_len]
+        if opcode == 0x03 and len(payload) == 4:
+            address = int.from_bytes(payload[1:4], "big")
+            return self.nor.read(address, in_len)
+        if opcode == 0x06 and len(payload) == 1 and in_len == 0:
+            self.write_enable = True
+            return b""
+        if opcode == 0x02 and len(payload) >= 4 and in_len == 0:
+            if not self.write_enable:
+                raise ValueError("page program without WREN")
+            address = int.from_bytes(payload[1:4], "big")
+            data = payload[4:]
+            if len(data) > self.page_size:
+                raise ValueError("page program exceeds configured size")
+            self.nor.program(address, data)
+            self.write_enable = False
+            return b""
+        if opcode == 0x20 and len(payload) == 4 and in_len == 0:
+            if not self.write_enable:
+                raise ValueError("sector erase without WREN")
+            address = int.from_bytes(payload[1:4], "big")
+            self.nor.erase(address, self.erase_size)
+            self.write_enable = False
+            return b""
+        raise ValueError("unsupported opcode/length combination")
 
 
 class MsdcController:

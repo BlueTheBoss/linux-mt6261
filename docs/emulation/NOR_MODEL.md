@@ -32,9 +32,40 @@ experiments, `AddressSpace.mt6261()` can snapshot an exact-size regular-file
 base image and optional already-existing, explicitly-geometrized COW overlay
 into the guest's read-only XIP region. Snapshot loading rejects missing and
 non-regular overlay paths instead of creating host files. Guest writes still
-fault and cannot persist back. This
-is a static XIP snapshot only; there is no SFI controller, BootROM, GFH loader
-or persistent cold-boot emulation.
+fault and cannot persist back. This is a static XIP snapshot only; it is
+separate from the synthetic SFI PIO fixture below. There is still no
+guest-mapped SFI controller, BootROM, GFH loader or persistent cold-boot
+emulation.
+
+## SFI source-candidate fixture
+
+`lavemu.bus.SfiMacPioFixture` is an isolated host-test fixture over
+`VirtualNorImage`; it is not connected to `ArmCpu` or the guest MMIO bus. It
+implements only a small single-line PIO command subset (JEDEC ID, status,
+read, write-enable, page program, and sector erase). All mutations go to the
+disposable COW image. Command completion is immediate, so the fixture does
+not model controller timing, clocks, chip select, reset, FIFO backpressure,
+interrupts, or physical electrical behavior.
+
+The constructor requires a named status-bit candidate: `brom` uses ready bit 2
+and busy bit 1, while `legacy-da` uses ready bit 1 and busy bit 0. These names
+refer only to source-derived polling sequences. The BROM disassembly waits for
+ready bit 2 and then for busy bit 1 to clear; pinned DA source polls ready bit 1
+and busy bit 0. No default profile exists because hardware evidence has not
+resolved the discrepancy. Tests exercise both synthetic contracts but do not
+choose between them.
+
+GPRAM is limited to a caller-visible 160-byte fixture by default, based on a
+legacy source comment; this capacity has not been measured on hardware. Only
+the implemented registers and widths are accepted. Unknown registers, QPI/SIO,
+malformed commands, out-of-range transfers and writes without WREN fail
+closed. Current tests use a synthetic `EF 70 16` ID and declared 4 MiB / 4 KiB
+erase / 256-byte page geometry. These fixture inputs are not a new physical
+device measurement.
+
+The SFI fixture is host validated only. Guest XIP reads remain a separate
+read-only snapshot and cannot observe these PIO mutations. These tests do not
+validate the NOR controller, stock cold boot, installation, or recovery.
 
 ## Host validation
 
@@ -44,11 +75,12 @@ From the repository root:
 PYTHONPATH=emulator python3 -m unittest emulator.tests.test_nor -v
 ```
 
-The eight tests cover base-image immutability, memory and persistent overlay
+The eight helper tests cover base-image immutability, memory and persistent overlay
 program/erase/discard, base identity, record corruption, zero-to-one rejection,
 page and erase alignment, bounds, strict file validation, failed-constructor
-cleanup, and single-writer overlay locking. No physical storage or guest
-execution is involved.
+cleanup, and single-writer overlay locking. `test_sfi.py` adds three isolated
+host tests for both explicit polling profiles and the narrow command subset.
+No physical storage or guest execution is involved.
 
 The host-only virtual installer uses a manifest validated by
 `flash_layout_audit.py` and defaults to plan-only. Applying a placement
@@ -65,9 +97,10 @@ acceptance, create a physical install plan, or access a USB target.
 
 ## Next work
 
-The XIP snapshot supports bounded execution from a supplied NOR window, but a
-virtual SFI controller, GFH/cold-boot execution, interrupted update and
-recovery still require separate models and tests. Before modeling SFI, resolve
-the documented BROM versus legacy-DA completion-bit discrepancy in
-`docs/HARDWARE_BRINGUP_LOG.md`. Do not infer physical installability from
-these host tests.
+The XIP snapshot supports bounded execution from a supplied NOR window. The
+isolated SFI source-candidate fixture does not yet connect to guest execution.
+Guest-mapped SFI, GFH/cold-boot execution, interrupted update, and recovery
+still require separate models and tests. Hardware must resolve the documented
+BROM versus legacy-DA completion-bit discrepancy before a single physical
+profile can be selected. Do not infer physical installability from these host
+tests.
