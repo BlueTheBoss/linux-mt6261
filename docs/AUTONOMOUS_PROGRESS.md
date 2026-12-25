@@ -8,16 +8,20 @@ Updated: 2026-12-25
   E08/E09 host-side foundation work, alongside queued LavOS Phase 05–09 work.
   Physical USB-007 remains blocked at BootROM protocol handshake; emulator
   development is proceeding without the phone.
-- **Current task:** work out a safe NOR command-model contract. Static XIP
-  snapshots can execute actual ARM code at `0x10000000`, but a source audit
-  found BROM completion polling uses MAC_CTL bits 2/1 while pinned DA sources
-  use bits 1/0. This is recorded as unresolved; SFI semantics remain fail
-  closed. Stock-table review finds EXT selects EF7016 index 3; current silicon
-  has not been re-read.
+- **Current task:** keep the NOR source conflict explicit while advancing
+  isolated emulator coverage. Static XIP snapshots execute actual ARM code at
+  `0x10000000`. A separate disposable SFI PIO fixture now has explicit BROM
+  and legacy-DA status candidates; one short ARM instruction sequence drives
+  the fixture through MMIO and reads back its synthetic JEDEC ID. This is not
+  integrated with Linux or selected as physical behavior. The BROM/DA status
+  discrepancy and 160-byte GPRAM candidate remain unresolved. Stock-table
+  review finds EXT selects EF7016 index 3; current silicon has not been
+  re-read. Separately, Phase 11 now has a host-side deterministic `.lapp`
+  package format and bounded verifier/extractor; it is not a target installer.
   E06's bounded diagnostic emulator model is now exercised by an integrated
   regression profile. E05's scripted USB transcript oracle rejects duplicate
   response bytes; the actual guest keypad/serial profile passes under that
-  oracle. E10 has a headless regression command with the current 67 host tests
+  oracle. E10 has a headless regression command with the current 71 host tests
   plus optional guest and stage gates. Queued/concurrent transport and physical
   EP1 behavior remain unresolved. E02/E07 now has one
   passing actual-guest test
@@ -33,7 +37,10 @@ Updated: 2026-12-25
   the symptom. Arbitrary payload, prolonged traffic, and physical cable
   reconnect remain unverified. The default queue-depth-16 config remains
   unchanged pending USB-007.
-- **Latest relevant commits:** `dacef76` made XIP overlay snapshot loading
+- **Latest relevant commits:** `42ff15e` records the SFI ARM-to-MMIO probe;
+  `fe321a6` adds that probe; `4daab7a` adds explicit source-candidate SFI
+  fixture tests. `9f4d367` refreshed the emulator ledger. `dacef76` made XIP
+  overlay snapshot loading
   read-only and fail-closed; `2c9f3e2` added read-only guest XIP snapshots;
   `fd25978` hardened NOR overlay lifecycle and reconciled stock NOR evidence;
   `9f946a3` inventoried emulator dependencies/licenses; `20e8392` added
@@ -197,6 +204,7 @@ Updated: 2026-12-25
 | 8-b | LavVM file-backed buffer library | `HOST_VALIDATED` | `userspace/lavvm/` implements explicit offset reads/writes, fixed clean-first LRU cache, dirty writeback and explicit sync. A regression reproduced and fixed a partial short-read cache-fill bug that returned overwritten bytes under the old block identity. `make -C userspace/lavvm check` and ASan/UBSan (`detect_leaks=0`) pass. No device integration or hardware claim. |
 | 8-e / 9-c | Disposable virtual NOR image helper and XIP snapshot | `HOST_VALIDATED` | `emulator/lavemu/nor.py` overlays changes over a read-only regular base image. Persistent sidecars are CRC checked, base/geometry bound, and single-writer locked. LavEmu can snapshot a base/overlay into the read-only guest XIP window; a test executes an actual ARM instruction from `0x10000000`. Eight NOR-helper tests and two XIP-map tests pass. Guest SFI writes, boot image loading and cold boot remain unimplemented. |
 | 9-e | SFI MAC source-candidate PIO fixture | `HOST_VALIDATED` (isolated fixture plus ARM-to-MMIO probe) | `SfiMacPioFixture` accepts only an explicit `brom` or `legacy-da` completion-bit profile and a disposable `VirtualNorImage`; four tests cover JEDEC/status/read/program/erase, fail-closed malformed accesses, and a short ARM PIO readback. The profile is not attached to the Linux guest and selects no physical behavior. BROM-versus-DA status bits and GPRAM capacity remain unresolved pending hardware evidence. |
+| 11-a | Deterministic application package format | `HOST_VALIDATED` (host tooling only) | `tools/lavos_app_package.py` builds, verifies and extracts bounded `.lapp` ZIPs with per-file SHA-256, executable entry metadata, safe relative paths, duplicate rejection, and no-overwrite behavior. Five host tests pass. No target installer, bFLT/ARM ABI validation, SDK, app execution or dependency backend exists. |
 | 9-d | Manifest-driven virtual NOR install | `HOST_VALIDATED` | `tools/mt6261/virtual_nor_install.py` defaults to plan-only. Explicit virtual apply requires a layout-audited placement, regular fixture files, an empty overlay, and erased destination bytes; it writes only the COW sidecar and reads back the payload. Four temporary-file tests cover plan-only, apply/readback, rejection, and symlink base handling. No guest boot, physical device or flash write is involved. |
 | 8-c | External AHB cache feasibility | `BLOCKED` | Read-only audit in `docs/CACHE_FEASIBILITY.md` found no Linux-safe maintenance path or verified controller completion/coherency contract. Keep cache disabled; do not test raw controller writes. |
 | 8-d | NOR kernel/application execute-in-place | `BLOCKED` | `docs/XIP_FEASIBILITY.md` records Linux NOMMU and bFLT mapping requirements. XIP kernel probe at `0x1000A000` fails the current MT6261 raw-Image linker assertions; application XIP needs a validated direct-mapping file backend. No NOR reads/writes or hardware claim. |

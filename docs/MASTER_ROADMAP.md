@@ -47,7 +47,7 @@ success never upgrades a physical-hardware result.
 | LavOS Phase 08 | `IN_PROGRESS` | SLOB comparison, constrained memory profile, LavVM tests, cache/XIP limits and budgets. |
 | LavOS Phase 09 | `IN_PROGRESS` | Virtual NOR/install/recovery and audited artifacts; no physical flash writes. |
 | Phase 10 graphical OS | `TODO` | Only after a usable emulated kernel/userspace and display/input model; follow `docs/design/`. |
-| Phase 11 apps and SDK | `TODO` | Real target-compatible binaries, selected open-source backends, licensing inventory and guest tests. |
+| Phase 11 apps and SDK | `IN_PROGRESS` | `docs/applications/PACKAGE_FORMAT.md` and `tools/lavos_app_package.py` define and test a deterministic bounded host package format. No target installer, app SDK, target executable verification, application backend or guest app is implemented yet. |
 | Physical validation campaign | `HARDWARE_PENDING` | Consolidated tests with exact artifacts, commands, timeouts and recovery; owner authorization required for persistent writes. |
 
 ## Emulator implementation gates
