@@ -47,7 +47,7 @@ behavior, or USB transport.
 From the repository root:
 
 ```sh
-make -C userspace/lavxfer check sanitize
+make -C userspace/lavxfer check sanitize arm-check
 ```
 
 Tests cover fragmented input, concatenated frames, corruption recovery,

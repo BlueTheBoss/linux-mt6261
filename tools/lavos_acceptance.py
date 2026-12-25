@@ -71,7 +71,7 @@ def run_acceptance(image=None, profile="basic", instructions=1_000_000,
         ("virtual-nor-install", [python, "tools/mt6261/test_virtual_nor_install.py", "-q"]),
         ("transfer-protocol", [python, "tools/mt6261/test_lavos_xfer_protocol.py", "-q"]),
         ("serial-capture-harness", [python, "tools/mt6261/test_usb_serial_regression.py", "-q"]),
-        ("lavxfer", ["make", "-C", "userspace/lavxfer", "check", "sanitize"]),
+        ("lavxfer", ["make", "-C", "userspace/lavxfer", "check", "sanitize", "arm-check"]),
         ("lavvm", ["make", "-C", "userspace/lavvm", "check"]),
     ]
     records.extend(_run(name, command, env) for name, command in commands)
