@@ -29,6 +29,7 @@ def direct_image_probe(image_path, instruction_count=100000,
                        usb_host_rtc=False,
                        usb_host_memory=False,
                        msdc_profile="none",
+                       lcd_panel=None,
                        nor_image_path=None, nor_overlay_path=None,
                        nor_erase_size=None, nor_page_size=None):
     image_path = Path(image_path)
@@ -57,7 +58,7 @@ def direct_image_probe(image_path, instruction_count=100000,
                  usb_host_memory=usb_host_memory,
                  stop_on_usb_complete=(usb_host_keypad or usb_host_led or
                                        usb_host_rtc or usb_host_memory),
-                 msdc_controller=msdc)
+                 msdc_controller=msdc, lcd_panel=lcd_panel)
     cpu.write(IMAGE_BASE, image)
     # Same CORE/MEM/NONE ATAG sequence as the existing volatile loader.
     tags = (5, 0x54410001, 1, 4096, 0,
@@ -141,6 +142,20 @@ def direct_image_probe(image_path, instruction_count=100000,
         "virtual_msdc_commands": ([event for event in msdc.events
                                     if event.get("action") == "command"]
                                    if msdc else []),
+        "virtual_lcd": next(({
+            "panel_profile": device.panel,
+            "panel_id": "0x%04x" % device.panel_id,
+            "display_on": device.display_on,
+            "command_count": device.command_count,
+            "command_prefix": device.commands[:64],
+            "data_byte_count": device.data_byte_count,
+            "pixel_count_last_window": device.pixel_count,
+            "pixel_overflow": device.pixel_overflow,
+            "framebuffer_bytes": len(device.framebuffer),
+            "framebuffer_sha256": device.framebuffer_sha256(),
+            "events": device.events,
+        } for device in cpu.mmio.devices
+            if device.__class__.__name__ == "VirtualLcdPanel"), None),
         "virtual_usb_enumeration_complete": bool(
             cpu.usb and getattr(cpu.usb, "enum_complete", False)),
         "virtual_usb_host_responses": (getattr(cpu.usb, "host_responses", [])

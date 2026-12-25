@@ -1,0 +1,84 @@
+import unittest
+
+from lavemu.bus import GptClockGate, KeypadGpio, MmioFault, PmuKeypadLed
+from lavemu.bus import VirtualLcdClock, VirtualLcdPanel
+
+
+class VirtualLcdPanelTests(unittest.TestCase):
+    def test_lcd_fixture_is_opt_in_and_accepts_only_scoped_setup(self):
+        gate = GptClockGate()
+        with self.assertRaises(MmioFault):
+            gate.write(0xa0010320, 4, 0x81)
+        gate = GptClockGate(lcd_enabled=True)
+        gate.write(0xa0010320, 4, 0x81)
+        gate.write(0xa001011c, 4, 0x50)
+        self.assertEqual(gate.iocfg_11c, 0x50)
+        with self.assertRaises(MmioFault):
+            gate.write(0xa0010320, 4, 0x80)
+
+        gpio = KeypadGpio()
+        with self.assertRaises(MmioFault):
+            gpio.write(gpio.base + 0x314, 4, 0)
+        gpio = KeypadGpio(lcd_enabled=True)
+        gpio.write(gpio.base + 0x314, 4, 1 << 11)
+
+        pmu = PmuKeypadLed(lcd_enabled=True)
+        self.assertEqual(pmu.read(0xa0700c00, 2), 0)
+        pmu.write(0xa0700c00, 2, 0x43)
+        clock = VirtualLcdClock()
+        self.assertEqual(clock.read(clock.register, 2), 0)
+        clock.write(clock.register, 2, 0x10)
+        self.assertEqual(clock.value, 0x10)
+
+    def test_panel_id_requires_command_dummy_then_two_byte_reads(self):
+        panel = VirtualLcdPanel("st7735s")
+        panel.write(panel.base + 0x1c, 4, 0x100)
+        panel.write(panel.base + 0xf80, 1, 0x04)
+        with self.assertRaises(MmioFault):
+            panel.read(panel.base + 0xf90, 1)
+        self.assertEqual(panel.read(panel.base + 0xf90, 2), 0)
+        self.assertEqual(panel.read(panel.base + 0xf90, 1), 0x89)
+        self.assertEqual(panel.read(panel.base + 0xf90, 1), 0xf0)
+        with self.assertRaises(MmioFault):
+            panel.read(panel.base + 0xf90, 1)
+
+    def test_rgb565_window_writes_guest_pixels_in_order(self):
+        panel = VirtualLcdPanel("gc9106")
+        panel.write(panel.base + 0x1c, 4, 0x100)
+        panel.write(panel.base + 0xf80, 1, 0x2a)
+        for value in (0, 1, 0, 2):
+            panel.write(panel.base + 0xf90, 1, value)
+        panel.write(panel.base + 0xf80, 1, 0x2b)
+        for value in (0, 3, 0, 3):
+            panel.write(panel.base + 0xf90, 1, value)
+        panel.write(panel.base + 0xf80, 1, 0x2c)
+        for value in (0xf8, 0, 0x07, 0xe0):
+            panel.write(panel.base + 0xf90, 1, value)
+        panel.write(panel.base + 0xf80, 1, 0x29)
+        self.assertTrue(panel.display_on)
+        self.assertEqual(panel.pixel_count, 2)
+        self.assertEqual(panel.framebuffer[2 * (3 * 128 + 1):
+                                           2 * (3 * 128 + 3)],
+                         bytes((0xf8, 0x00, 0x07, 0xe0)))
+
+    def test_pixel_overrun_and_unmodelled_access_fail_closed(self):
+        panel = VirtualLcdPanel()
+        panel.write(panel.base + 0x1c, 4, 0x100)
+        panel.write(panel.base + 0xf80, 1, 0x2a)
+        for value in (0, 0, 0, 0):
+            panel.write(panel.base + 0xf90, 1, value)
+        panel.write(panel.base + 0xf80, 1, 0x2b)
+        for value in (0, 0, 0, 0):
+            panel.write(panel.base + 0xf90, 1, value)
+        panel.write(panel.base + 0xf80, 1, 0x2c)
+        panel.write(panel.base + 0xf90, 1, 0)
+        panel.write(panel.base + 0xf90, 1, 0)
+        panel.write(panel.base + 0xf90, 1, 0)
+        with self.assertRaises(MmioFault):
+            panel.write(panel.base + 0xf90, 1, 0)
+        with self.assertRaises(MmioFault):
+            panel.read(panel.base + 0xf80, 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

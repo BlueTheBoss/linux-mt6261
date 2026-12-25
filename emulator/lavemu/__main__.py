@@ -31,6 +31,8 @@ def main():
     probe.add_argument("--msdc-profile", choices=("none", "unknown-r2",
                        "synthetic-wire-r2"), default="none",
                        help="enable the explicit synthetic SD command fixture")
+    probe.add_argument("--lcd-panel", choices=("st7735s", "gc9106"),
+                       help="attach an explicit synthetic 128x160 LCD panel fixture")
     probe.add_argument("--nor-image", help="read-only exact-size 4 MiB virtual NOR image")
     probe.add_argument("--nor-overlay", help="optional host COW sidecar snapshot")
     probe.add_argument("--nor-erase-size", type=lambda value: int(value, 0))
@@ -88,6 +90,7 @@ def main():
                                     usb_host_rtc=args.usb_host_rtc,
                                     usb_host_memory=args.usb_host_memory,
                                     msdc_profile=args.msdc_profile,
+                                    lcd_panel=args.lcd_panel,
                                     nor_image_path=args.nor_image,
                                     nor_overlay_path=args.nor_overlay,
                                     nor_erase_size=args.nor_erase_size,
@@ -103,6 +106,11 @@ def main():
                 args.usb_host_rtc or args.usb_host_memory):
             passed = (passed and result["virtual_usb_serial_complete"] and
                       not result["virtual_usb_serial_integrity_errors"])
+        if args.lcd_panel:
+            lcd = result["virtual_lcd"]
+            passed = (passed and lcd is not None and lcd["display_on"] and
+                      lcd["pixel_count_last_window"] == 128 * 160 and
+                      lcd["pixel_overflow"] == 0)
         raise SystemExit(0 if passed else 1)
     elif args.command == "stage-boot":
         from .stage_probe import stage_boot_probe, stage_boot_selftest

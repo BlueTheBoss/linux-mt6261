@@ -46,12 +46,14 @@ class KeypadGpio:
     base = 0xA0020000
     size = 0x1000
 
-    def __init__(self):
+    def __init__(self, lcd_enabled=False):
         self.registers = {}
         self.events = []
-        self.allowed = {self.base + offset for offset in
-                        (0x0100, 0x0500, 0x0a00, 0x0c10, 0x0c20,
-                         0x0c30, 0x0c40)}
+        offsets = (0x0100, 0x0500, 0x0a00, 0x0c10, 0x0c20,
+                   0x0c30, 0x0c40)
+        if lcd_enabled:
+            offsets += (0x0314, 0x0810, 0x0c50, 0x0c60)
+        self.allowed = {self.base + offset for offset in offsets}
 
     def read(self, address, size):
         if size != 4 or address not in self.allowed:
@@ -128,7 +130,7 @@ class PmuKeypadLed:
     register = 0xA0700C80
     VMC_CON0 = 0xA07001C0
 
-    def __init__(self, virtual_reset_value=None):
+    def __init__(self, virtual_reset_value=None, lcd_enabled=False):
         if virtual_reset_value not in (None, 0, 3):
             raise ValueError("unsupported virtual keypad LED reset profile")
         # None preserves fail-closed behavior. Tests may explicitly select a
@@ -136,11 +138,18 @@ class PmuKeypadLed:
         self.value = virtual_reset_value
         self.virtual_reset_value = virtual_reset_value
         self.vmc_value = 0  # deterministic virtual profile; hardware reset unknown
+        self.lcd_enabled = lcd_enabled
+        self.isink = {self.base + offset: 0 for offset in (0xc00, 0xc10, 0xc20)}
         self.events = []
 
     def read(self, address, size):
         if address == self.VMC_CON0 and size == 2:
             return self.vmc_value
+        if self.lcd_enabled and address in self.isink and size == 2:
+            value = self.isink[address]
+            self.events.append({"register": address, "width": size,
+                                "operation": "read", "value": value})
+            return value
         if address != self.register or size != 2:
             raise MmioFault("unknown PMU read 0x%08x width=%d" % (address, size))
         if self.value is None:
@@ -154,6 +163,12 @@ class PmuKeypadLed:
             self.vmc_value = value
             self.events.append({"register": address, "width": size,
                                 "value": value, "action": "synthetic VMC state"})
+            return
+        if self.lcd_enabled and address in self.isink and size == 2:
+            self.isink[address] = value & 0xffff
+            self.events.append({"register": address, "width": size,
+                                "operation": "write", "value": value & 0xffff,
+                                "action": "synthetic LCD ISINK state"})
             return
         if address != self.register or size != 2:
             raise MmioFault("unknown PMU write 0x%08x width=%d" % (address, size))
@@ -199,6 +214,191 @@ class VirtualRtcRegisters:
     def write(self, address, size, value):
         raise MmioFault("read-only virtual RTC write 0x%08x width=%d" %
                         (address, size))
+
+
+class VirtualLcdPanel:
+    """Synthetic 128x160 panel behind the documented MT6261 LCD SIF ports.
+
+    Panel ID, command interface and RGB565 writes are an explicit virtual
+    fixture derived from the pinned legacy protocol notes. This model does not
+    claim silicon reset state, electrical pin behavior, or physical panel
+    acceptance. It accepts only register offsets and widths used by the
+    isolated early Linux console path.
+    """
+
+    base = 0xA0450000
+    size = 0x10000
+    WIDTH = 128
+    HEIGHT = 160
+    IDS = {"st7735s": 0x89f0, "gc9106": 0x9108}
+
+    def __init__(self, panel="st7735s"):
+        if panel not in self.IDS:
+            raise ValueError("unsupported virtual LCD panel profile")
+        self.panel = panel
+        self.panel_id = self.IDS[panel]
+        self.registers = {0x18: 0, 0x1c: 0, 0x28: 0, 0x2c: 1}
+        self.commands = []
+        self.command_count = 0
+        self.data_byte_count = 0
+        self.data_read_index = 0
+        self.read_id_mode = False
+        self.id_dummy_read = False
+        self.id_bytes_read = 0
+        self.display_on = False
+        self.reset_value = 0
+        self.window = (0, 0, self.WIDTH - 1, self.HEIGHT - 1)
+        self.param_command = None
+        self.params = bytearray()
+        self.ram_write = False
+        self.pixel_high = None
+        self.pixel_count = 0
+        self.pixel_overflow = 0
+        self.framebuffer = bytearray(self.WIDTH * self.HEIGHT * 2)
+        self.events = []
+
+    def _event(self, item):
+        if len(self.events) < 128:
+            self.events.append(item)
+
+    def read(self, address, size):
+        offset = address - self.base
+        if offset == 0x00 and size == 4:
+            return 0
+        if offset == 0x18 and size == 2:
+            return self.registers[0x18]
+        if offset == 0x1c and size == 4:
+            return self.registers[0x1c]
+        if offset == 0x28 and size == 4:
+            return self.registers[0x28]
+        if offset == 0x2c and size == 4:
+            return self.registers[0x2c]
+        if offset == 0xf90 and size == 2 and self.read_id_mode:
+            self.id_dummy_read = True
+            return 0
+        if offset == 0xf90 and size == 1 and self.read_id_mode and self.id_dummy_read:
+            values = (self.panel_id >> 8, self.panel_id & 0xff)
+            if self.data_read_index >= len(values):
+                raise MmioFault("virtual LCD panel ID read exceeded two bytes")
+            value = values[self.data_read_index]
+            self.data_read_index += 1
+            self.id_bytes_read += 1
+            return value
+        raise MmioFault("unmodelled virtual LCD read 0x%08x width=%d" %
+                        (address, size))
+
+    def write(self, address, size, value):
+        offset = address - self.base
+        if offset in (0x04, 0x0c, 0x10) and size == 2:
+            if offset == 0x0c and value not in (0, 1, 0x8000):
+                raise MmioFault("unmodelled LCD_START value 0x%x" % value)
+            if offset == 0x10 and value not in (0, 1):
+                raise MmioFault("unmodelled LCD_RSTB value 0x%x" % value)
+            if offset == 0x10:
+                self.reset_value = value
+            self._event({"operation": "register-write", "offset": offset,
+                         "width": size, "value": value})
+            return
+        if offset == 0x18 and size == 2:
+            self.registers[offset] = value & 0xffff
+            return
+        if offset in (0x1c, 0x28, 0x2c) and size == 4:
+            self.registers[offset] = value & 0xffffffff
+            return
+        if offset in (0x50, 0x54, 0x80, 0x240) and size == 4 and value == 0:
+            return
+        if offset == 0xf80 and size == 1:
+            if self.registers[0x1c] == 0:
+                raise MmioFault("LCD SIF command before timing configuration")
+            self.command_count += 1
+            if len(self.commands) < 512:
+                self.commands.append(value)
+            self.param_command = value if value in (0x2a, 0x2b) else None
+            self.params.clear()
+            self.read_id_mode = value == 0x04
+            self.id_dummy_read = False
+            self.data_read_index = 0
+            if value == 0x2c:
+                self.ram_write = True
+                self.pixel_high = None
+                self.pixel_count = 0
+            elif value != 0x3c:
+                self.ram_write = False
+                self.pixel_high = None
+            if value == 0x29:
+                self.display_on = True
+            elif value == 0x28:
+                self.display_on = False
+            self._event({"operation": "command", "value": value})
+            return
+        if offset == 0xf90 and size == 1:
+            self.data_byte_count += 1
+            if self.param_command is not None:
+                self.params.append(value & 0xff)
+                if len(self.params) == 4:
+                    first = (self.params[0] << 8) | self.params[1]
+                    last = (self.params[2] << 8) | self.params[3]
+                    x0, y0, x1, y1 = self.window
+                    if self.param_command == 0x2a:
+                        x0, x1 = first, last
+                    else:
+                        y0, y1 = first, last
+                    self.window = (x0, y0, x1, y1)
+                    self.param_command = None
+            elif self.ram_write:
+                if self.pixel_high is None:
+                    self.pixel_high = value & 0xff
+                else:
+                    self._store_pixel((self.pixel_high << 8) | (value & 0xff))
+                    self.pixel_high = None
+            return
+        raise MmioFault("unmodelled virtual LCD write 0x%08x width=%d value=0x%x" %
+                        (address, size, value))
+
+    def _store_pixel(self, rgb565):
+        x0, y0, x1, y1 = self.window
+        width, height = x1 - x0 + 1, y1 - y0 + 1
+        if (width <= 0 or height <= 0 or x0 < 0 or y0 < 0 or
+                x1 >= self.WIDTH or y1 >= self.HEIGHT):
+            raise MmioFault("virtual LCD window outside 128x160 panel")
+        if self.pixel_count >= width * height:
+            self.pixel_overflow += 1
+            raise MmioFault("virtual LCD pixel stream exceeded selected window")
+        index = ((y0 + self.pixel_count // width) * self.WIDTH +
+                 x0 + self.pixel_count % width) * 2
+        self.framebuffer[index:index + 2] = bytes((rgb565 >> 8, rgb565 & 0xff))
+        self.pixel_count += 1
+
+    def framebuffer_sha256(self):
+        import hashlib
+        return hashlib.sha256(self.framebuffer).hexdigest()
+
+
+class VirtualLcdClock:
+    """Synthetic PMU access-clock register used only by LCD guest tests."""
+
+    base = 0xA0730000
+    size = 0x1000
+    register = base + 0x10
+
+    def __init__(self):
+        self.value = 0  # explicit deterministic virtual profile
+        self.events = []
+
+    def read(self, address, size):
+        if address != self.register or size != 2:
+            raise MmioFault("unmodelled LCD PMU clock read 0x%08x width=%d" %
+                            (address, size))
+        self.events.append({"operation": "read", "address": address,
+                            "width": size, "value": self.value})
+        return self.value
+
+    def write(self, address, size, value):
+        if address != self.register or size != 2:
+            raise MmioFault("unmodelled LCD PMU clock write 0x%08x width=%d" %
+                            (address, size))
+        self.value = value & 0xffff
+        self.events.append(self.value)
 
 
 class UpllCon0:
@@ -942,18 +1142,26 @@ class GptClockGate:
     size = 0x1000
     enable_register = 0xA0010328
     usb_clear_register = 0xA0010324
+    lcd_clear_register = 0xA0010320
     GPT_BIT = 1 << 2
     USB_BIT = 1 << 2
 
-    def __init__(self):
+    def __init__(self, lcd_enabled=False):
         self.gpt_enabled = False  # explicit deterministic virtual reset case
         self.gpt_state_known = False
         self.usb_enabled = False  # virtual reset assumption; silicon unknown
         self.msdc_enabled = False
         self.clk_condd = 0  # synthetic reset profile, not verified silicon state
+        self.lcd_enabled = lcd_enabled
+        self.iocfg_108 = 0
+        self.iocfg_11c = 0
         self.events = []
 
     def read(self, address, size):
+        if self.lcd_enabled and size == 4 and address == 0xA0010108:
+            return self.iocfg_108
+        if self.lcd_enabled and size == 4 and address == 0xA001011c:
+            return self.iocfg_11c
         if address == 0xa001010c and size == 4:
             return self.clk_condd
         if address == 0xA0010308 and size == 4:
@@ -964,6 +1172,18 @@ class GptClockGate:
         raise MmioFault("unknown clock-gate read 0x%08x width=%d" % (address, size))
 
     def write(self, address, size, value):
+        if (self.lcd_enabled and address == self.lcd_clear_register and
+                size == 4 and value == 0x81):
+            self.events.append({"register": address, "width": size,
+                                "value": value,
+                                "action": "synthetic LCD clock gates enabled"})
+            return
+        if self.lcd_enabled and size == 4 and address == 0xA001011c:
+            self.iocfg_11c = value & 0xffffffff
+            self.events.append({"register": address, "width": size,
+                                "value": self.iocfg_11c,
+                                "action": "synthetic LCD IOCFG timing"})
+            return
         if address == 0xa001010c and size == 4 and value == (self.clk_condd | 1):
             self.clk_condd = value
             self.events.append({"register": address, "width": size,

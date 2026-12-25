@@ -19,9 +19,13 @@ The accelerated deterministic timer injects guest IRQs and is not calibrated
 to physical time. USB EP1 is a scripted subset. SD v2 has host-tested card and
 sparse-image helpers plus a narrow synthetic MSDC command-register fixture;
 there is no guest block I/O, FIFO path, or physical-controller validation.
-LCD and boot-device models remain incomplete. The ARM926 backend is not an
-ARM7EJ-S fidelity claim. One narrow PMU keypad LED register is modelled for
-existing checkpoint writes. See the [SD fixture boundary](SD_MODEL.md).
+An opt-in strict synthetic LCD SIF fixture accepts the isolated Linux
+black-fill path and captures target-generated RGB565 writes into a host-side
+128 × 160 surface. It is not panel/electrical validation; see
+[`LCD_MODEL.md`](LCD_MODEL.md). NOR boot-device execution remains incomplete.
+The ARM926 backend is not an ARM7EJ-S fidelity claim. One narrow PMU keypad
+LED register is modelled for existing checkpoint writes. See the
+[SD fixture boundary](SD_MODEL.md).
 
 ## Dependencies
 

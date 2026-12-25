@@ -16,6 +16,7 @@ from capstone import Cs, CS_ARCH_ARM, CS_MODE_ARM, CS_MODE_THUMB, CS_MODE_LITTLE
 
 from .bus import BootMemorySetup, Cirq, Gpt, GptClockGate, KeypadGpio, KeypadMatrix
 from .bus import MmioBus, PmuKeypadLed, UpllCon0, VirtualRtcRegisters
+from .bus import VirtualLcdClock, VirtualLcdPanel
 from .bus import ScriptedUsbDevice, UsbDeviceControl, UsbPhyInit
 from .memory import AddressSpace
 
@@ -43,9 +44,11 @@ class ArmCpu:
                  usb_host_rtc=False,
                  usb_host_memory=False,
                  stop_on_usb_complete=False,
-                 msdc_controller=None):
+                 msdc_controller=None, lcd_panel=None):
         self.memory = memory or AddressSpace.mt6261()
-        gate = GptClockGate()
+        if lcd_panel not in (None, "st7735s", "gc9106"):
+            raise ValueError("unknown virtual LCD panel profile")
+        gate = GptClockGate(lcd_enabled=lcd_panel is not None)
         cirq = Cirq()
         keypad = KeypadMatrix()
         usb = (ScriptedUsbDevice(host_enumerate=usb_host_enumerate,
@@ -61,15 +64,19 @@ class ArmCpu:
             usb.attach_keypad(keypad)
         cirq.usb = usb
         devices = [
-            BootMemorySetup(), KeypadGpio(), keypad, cirq, gate,
+            BootMemorySetup(), KeypadGpio(lcd_enabled=lcd_panel is not None),
+            keypad, cirq, gate,
             Gpt(gate, cirq, instructions_per_tick),
-            PmuKeypadLed(virtual_reset_value=0 if usb_host_led else None),
+            PmuKeypadLed(virtual_reset_value=0 if usb_host_led else None,
+                         lcd_enabled=lcd_panel is not None),
             UpllCon0(), usb, UsbPhyInit()
         ]
         # Memory-profile runs can use the established RTC-enabled emulator
         # image as their matched control; its read-only driver probes at boot.
         if usb_host_rtc or usb_host_memory:
             devices.append(VirtualRtcRegisters())
+        if lcd_panel is not None:
+            devices.extend((VirtualLcdPanel(lcd_panel), VirtualLcdClock()))
         if msdc_controller is not None:
             devices.append(msdc_controller)
         self.mmio = mmio or MmioBus(devices)
