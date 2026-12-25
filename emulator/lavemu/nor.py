@@ -6,7 +6,15 @@ the target's exact erase/program contract has not been independently proven.
 """
 
 import os
+import struct
 import stat
+import zlib
+
+
+_OVERLAY_HEADER = struct.Struct(">4sIIII32s")
+_OVERLAY_RECORD = struct.Struct(">II")
+_OVERLAY_MAGIC = b"LNO1"
+_OVERLAY_VERSION = 1
 
 
 class NorError(ValueError):
@@ -16,7 +24,7 @@ class NorError(ValueError):
 class VirtualNorImage:
     """Read a regular file and keep erase/program changes in a RAM overlay."""
 
-    def __init__(self, path, size, erase_size, page_size):
+    def __init__(self, path, size, erase_size, page_size, overlay_path=None):
         if (size <= 0 or erase_size <= 0 or page_size <= 0 or
                 size % erase_size or erase_size % page_size):
             raise NorError("NOR size/erase/page geometry is inconsistent")
@@ -33,6 +41,110 @@ class VirtualNorImage:
         self.erase_size = erase_size
         self.page_size = page_size
         self._overlay = {}
+        self.overlay_path = overlay_path
+        self.overlay_fd = None
+        self._overlay_header = None
+        if overlay_path is not None:
+            self._open_overlay()
+
+    def _write_all(self, fd, data):
+        view = memoryview(data)
+        written = 0
+        while written < len(view):
+            try:
+                count = os.write(fd, view[written:])
+            except OSError as exc:
+                raise NorError("NOR overlay write failed: %s" % exc) from exc
+            if count <= 0:
+                raise NorError("NOR overlay write made no progress")
+            written += count
+
+    def _base_digest(self):
+        import hashlib
+        digest = hashlib.sha256()
+        offset = 0
+        while offset < self.size:
+            chunk = self._base_read(offset, min(65536, self.size - offset))
+            digest.update(chunk)
+            offset += len(chunk)
+        return digest.digest()
+
+    def _open_overlay(self):
+        flags = os.O_RDWR | getattr(os, "O_CLOEXEC", 0) | getattr(os, "O_NOFOLLOW", 0)
+        created = False
+        try:
+            self.overlay_fd = os.open(self.overlay_path, flags | os.O_CREAT | os.O_EXCL, 0o600)
+            created = True
+        except FileExistsError:
+            try:
+                self.overlay_fd = os.open(self.overlay_path, flags)
+            except OSError as exc:
+                raise NorError("cannot open NOR overlay: %s" % exc) from exc
+        except OSError as exc:
+            raise NorError("cannot create NOR overlay: %s" % exc) from exc
+
+        info = os.fstat(self.overlay_fd)
+        if not stat.S_ISREG(info.st_mode):
+            self.close()
+            raise NorError("NOR overlay must be a regular file")
+        base_digest = self._base_digest()
+        header = _OVERLAY_HEADER.pack(
+            _OVERLAY_MAGIC, _OVERLAY_VERSION, self.size, self.erase_size,
+            self.page_size, base_digest)
+        self._overlay_header = header
+        if created:
+            try:
+                self._write_all(self.overlay_fd, header)
+                os.fsync(self.overlay_fd)
+            except (OSError, NorError) as exc:
+                self.close()
+                raise NorError("cannot initialize NOR overlay: %s" % exc) from exc
+            return
+
+        if info.st_size < _OVERLAY_HEADER.size:
+            self.close()
+            raise NorError("NOR overlay header is truncated")
+        raw_header = os.pread(self.overlay_fd, _OVERLAY_HEADER.size, 0)
+        if len(raw_header) != _OVERLAY_HEADER.size:
+            self.close()
+            raise NorError("NOR overlay header is truncated")
+        fields = _OVERLAY_HEADER.unpack(raw_header)
+        if fields != (_OVERLAY_MAGIC, _OVERLAY_VERSION, self.size,
+                      self.erase_size, self.page_size, base_digest):
+            self.close()
+            raise NorError("NOR overlay identity or geometry does not match base")
+        record_size = _OVERLAY_RECORD.size + self.erase_size
+        records_size = info.st_size - _OVERLAY_HEADER.size
+        if records_size % record_size:
+            self.close()
+            raise NorError("NOR overlay has a truncated block record")
+        offset = _OVERLAY_HEADER.size
+        while offset < info.st_size:
+            raw = os.pread(self.overlay_fd, record_size, offset)
+            if len(raw) != record_size:
+                self.close()
+                raise NorError("NOR overlay block record is truncated")
+            index, expected_crc = _OVERLAY_RECORD.unpack_from(raw)
+            block = raw[_OVERLAY_RECORD.size:]
+            if (index >= self.size // self.erase_size or
+                    zlib.crc32(block) & 0xffffffff != expected_crc):
+                self.close()
+                raise NorError("NOR overlay block record is invalid")
+            self._overlay[index] = block
+            offset += record_size
+
+    def _persist_block(self, index, block):
+        if self.overlay_fd is None:
+            self._overlay[index] = block
+            return
+        record = _OVERLAY_RECORD.pack(index, zlib.crc32(block) & 0xffffffff) + block
+        try:
+            os.lseek(self.overlay_fd, 0, os.SEEK_END)
+            self._write_all(self.overlay_fd, record)
+            os.fsync(self.overlay_fd)
+        except (OSError, NorError) as exc:
+            raise NorError("NOR overlay commit failed: %s" % exc) from exc
+        self._overlay[index] = block
 
     def _bounds(self, offset, length):
         if (not isinstance(offset, int) or not isinstance(length, int) or
@@ -87,7 +199,7 @@ class VirtualNorImage:
             raise NorError("NOR programming cannot change zero bits back to one")
         changed = bytearray(original)
         changed[within:within + len(payload)] = payload
-        self._overlay[index] = bytes(changed)
+        self._persist_block(index, bytes(changed))
 
     def erase(self, offset, length):
         self._bounds(offset, length)
@@ -96,7 +208,7 @@ class VirtualNorImage:
             raise NorError("erase range must align to declared erase blocks")
         for index in range(offset // self.erase_size,
                            (offset + length) // self.erase_size):
-            self._overlay[index] = b"\xff" * self.erase_size
+            self._persist_block(index, b"\xff" * self.erase_size)
 
     @property
     def overlay_blocks(self):
@@ -104,13 +216,34 @@ class VirtualNorImage:
 
     def discard(self):
         """Drop every virtual mutation; the base file is never modified."""
+        if self.overlay_fd is not None:
+            try:
+                os.ftruncate(self.overlay_fd, len(self._overlay_header))
+                self._write_all_at(self.overlay_fd, self._overlay_header, 0)
+                os.fsync(self.overlay_fd)
+            except (OSError, NorError) as exc:
+                raise NorError("cannot reset NOR overlay: %s" % exc) from exc
         self._overlay.clear()
+
+    def _write_all_at(self, fd, data, offset):
+        view = memoryview(data)
+        written = 0
+        while written < len(view):
+            try:
+                count = os.pwrite(fd, view[written:], offset + written)
+            except OSError as exc:
+                raise NorError("NOR overlay header write failed: %s" % exc) from exc
+            if count <= 0:
+                raise NorError("NOR overlay header write made no progress")
+            written += count
 
     def close(self):
         if self.fd is not None:
             os.close(self.fd)
             self.fd = None
-            self._overlay.clear()
+        if self.overlay_fd is not None:
+            os.close(self.overlay_fd)
+            self.overlay_fd = None
 
     def __enter__(self):
         return self

@@ -59,6 +59,37 @@ class VirtualNorImageTests(unittest.TestCase):
             with self.assertRaisesRegex(NorError, "exact declared size"):
                 VirtualNorImage(path, 8192, 4096, 256)
 
+    def test_persistent_overlay_reopens_and_discard_resets_it(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = self.make_image(directory)
+            overlay = Path(directory) / "nor.overlay"
+            with VirtualNorImage(path, 8192, 4096, 256, overlay) as nor:
+                nor.program(19, b"\xf0\x0f")
+                nor.erase(4096, 4096)
+            with VirtualNorImage(path, 8192, 4096, 256, overlay) as nor:
+                self.assertEqual(nor.read(19, 2), b"\xf0\x0f")
+                self.assertEqual(nor.read(4096, 2), b"\xff\xff")
+                nor.discard()
+            with VirtualNorImage(path, 8192, 4096, 256, overlay) as nor:
+                self.assertEqual(nor.read(19, 2), b"\xff\xff")
+                self.assertEqual(nor.read(4096, 2), b"\xa5\xa5")
+
+    def test_persistent_overlay_rejects_wrong_base_and_corruption(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = self.make_image(directory)
+            other = Path(directory) / "other.img"
+            other.write_bytes(bytes([0]) * 8192)
+            overlay = Path(directory) / "nor.overlay"
+            with VirtualNorImage(path, 8192, 4096, 256, overlay) as nor:
+                nor.program(1, b"\x7f")
+            with self.assertRaisesRegex(NorError, "identity or geometry"):
+                VirtualNorImage(other, 8192, 4096, 256, overlay)
+            with overlay.open("r+b") as stream:
+                stream.seek(-1, 2)
+                stream.write(b"\x00")
+            with self.assertRaisesRegex(NorError, "record is invalid"):
+                VirtualNorImage(path, 8192, 4096, 256, overlay)
+
 
 if __name__ == "__main__":
     unittest.main()
