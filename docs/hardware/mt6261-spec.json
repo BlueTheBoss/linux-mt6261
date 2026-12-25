@@ -316,6 +316,7 @@
       "USB": "guest startup, EP0 enumeration, scripted EP1/g_serial path; not a general controller model",
       "KPD": "five active-low matrix words and exact Linux-driver pinmux register subset; synthetic released reset profile",
       "PMU_KPLED": "single documented 16-bit keypad LED register and values 0/3",
+      "SFI_PIO_fixture": "host-test-only command subset with explicit BROM/legacy-DA status candidates; not guest mapped or hardware selected",
       "boot_setup": "loader-seeded CACHE_CON and EMI_REMAP halfwords, not silicon reset behavior"
     },
     "not_modelled": ["full CIRQ priorities and trigger behavior", "physical clock tree and calibrated GPT timing", "general USB host/device traffic and complete endpoint behavior", "MSDC", "LCD/SIF", "analog-die power key", "RTC", "general GPIO electrical behavior", "WDT", "NOR command semantics", "external AHB cache behavior"]
