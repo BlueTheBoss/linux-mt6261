@@ -21,7 +21,9 @@ def main():
     probe.add_argument("--usb-host-serial", action="store_true",
                        help="enumerate and exchange one command through guest EP1/gadget TTY")
     probe.add_argument("--usb-host-serial-race", action="store_true",
-                       help="delay EP1 completion IRQ 512 guest instructions after each host ACK")
+                       help="delay each EP1 completion IRQ after host ACK (default 512 instructions)")
+    probe.add_argument("--usb-ep1-completion-delay", type=int, default=512,
+                       help="guest-instruction IRQ delay for --usb-host-serial-race (0..10000000)")
     probe.add_argument("--usb-host-keypad", action="store_true",
                        help="run serial commands, then test the scripted keypad matrix through guest input")
     probe.add_argument("--usb-host-led", action="store_true",
@@ -78,6 +80,10 @@ def main():
         import json
         if args.instructions <= 0 or args.instructions_per_tick <= 0:
             parser.error("instruction counts must be positive")
+        if not 0 <= args.usb_ep1_completion_delay <= 10_000_000:
+            parser.error("USB EP1 completion delay must be between 0 and 10000000")
+        if args.usb_ep1_completion_delay != 512 and not args.usb_host_serial_race:
+            parser.error("--usb-ep1-completion-delay requires --usb-host-serial-race")
         if args.nor_overlay and not args.nor_image:
             parser.error("--nor-overlay requires --nor-image")
         if args.lcd_ppm and not args.lcd_panel:
@@ -92,6 +98,7 @@ def main():
                                     usb_host_enumerate=args.usb_host_enumerate,
                                     usb_host_serial=args.usb_host_serial,
                                     usb_host_serial_race=args.usb_host_serial_race,
+                                    usb_ep1_irq_delay=args.usb_ep1_completion_delay,
                                     usb_host_keypad=args.usb_host_keypad,
                                     usb_host_led=args.usb_host_led,
                                     usb_host_rtc=args.usb_host_rtc,

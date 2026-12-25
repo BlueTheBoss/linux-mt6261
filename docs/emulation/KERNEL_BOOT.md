@@ -270,6 +270,35 @@ window. The IRQ delay remains synthetic, and the modeled FIFO/ACK semantics
 are not independently established for MT6261 silicon. Physical USB-007 is
 still required before treating the candidate as a hardware correction.
 
+The delay is configurable for emulator sensitivity runs with
+`--usb-ep1-completion-delay`, bounded to 0 through 10,000,000 guest
+instructions and accepted only with `--usb-host-serial-race`. Using the
+977,504-byte guarded Image above, SHA-256
+`fa3e8eeba36e8183d04fb99206e78d419775bcf6858cbd7f2a2ca615d7087cf2`, three
+additional guest runs passed enumeration and all four scripted commands with
+zero serial-integrity errors:
+
+| Deferred completion IRQ | Guest instructions at completion | Delayed IRQ events | Result JSON SHA-256 |
+|---:|---:|---:|---|
+| 64 | 17,769,798 | 19 | `7257c7fd14d5c6b95c21245a9b7a93cf3343ee41e50138a575795545c95568bc` |
+| 2,048 | 17,787,493 | 19 | `d215068201270210b7f6dd134a3899362c22e65bb2097872f79a65a6e4302ac8` |
+| 65,536 | 18,730,925 | 15 | `2d4e159ffa756411258ab62ff8c41d4a3296e42d15bf2620916e887b09244a4c` |
+
+For example, rerun the 65,536-instruction profile with:
+
+```sh
+PYTHONPATH=emulator python3 -m lavemu direct-image \
+  build/out/mt6261-emulator/arch/arm/boot/Image \
+  --instructions 22000000 --instructions-per-tick 10000 \
+  --usb-host-serial-race --usb-ep1-completion-delay 65536 \
+  > build/out/lavemu-usb-delay-65536.json
+```
+
+These are synthetic scheduling windows, not estimates of controller or host
+latency. All three runs use the same virtual FIFO/ACK rules. They expand guest
+coverage of the guard but do not identify the physical duplicate's root cause
+or substitute for USB-007.
+
 ## Scripted virtual USB bus reset
 
 `UsbDeviceControl` has an opt-in `host_reset` profile. Once the guest enables

@@ -28,6 +28,21 @@ class ScriptedUsbDeviceTests(unittest.TestCase):
                             "delayed virtual EP1 completion IRQ"
                             for event in usb.events))
 
+    def test_ep1_race_stimulus_accepts_explicit_delay(self):
+        usb = ScriptedUsbDevice(host_serial_race=True, ep1_irq_delay=2048)
+        cirq = Cirq()
+        usb.attach_cirq(cirq)
+        usb.host_action = "ep1_ack"
+        usb.host_due = 10
+
+        usb.advance_instruction(10)
+
+        self.assertEqual(usb.ep1_irq_due, 2058)
+
+    def test_ep1_race_stimulus_rejects_negative_delay(self):
+        with self.assertRaises(ValueError):
+            ScriptedUsbDevice(host_serial_race=True, ep1_irq_delay=-1)
+
     @staticmethod
     def key_event_line(code, value, event_type=1):
         event = struct.pack("<iiHHI", 0, 0, event_type, code, value)

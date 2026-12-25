@@ -633,14 +633,17 @@ class ScriptedUsbDevice(UsbDeviceControl):
 
     def __init__(self, host_enumerate=False, host_serial=False,
                  host_keypad=False, host_led=False, host_rtc=False,
-                 host_memory=False, host_serial_race=False):
+                 host_memory=False, host_serial_race=False,
+                 ep1_irq_delay=512):
         super().__init__(host_reset=True)
         self.host_serial = (host_serial or host_led or host_rtc or host_memory or
                             host_serial_race)
         self.host_serial_race = host_serial_race
         # Synthetic completion/IRQ separation makes the TXPKTRDY-clear window
         # reproducible; it is not a measurement of silicon latency.
-        self.ep1_irq_delay = 512 if host_serial_race else 0
+        if not isinstance(ep1_irq_delay, int) or ep1_irq_delay < 0:
+            raise ValueError("EP1 completion IRQ delay must be a nonnegative integer")
+        self.ep1_irq_delay = ep1_irq_delay if host_serial_race else 0
         self.ep1_irq_due = None
         self.host_keypad = host_keypad
         self.host_led = host_led

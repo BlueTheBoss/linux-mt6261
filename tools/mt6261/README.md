@@ -91,6 +91,11 @@ Pass `--trace` to print each completed bulk IN/OUT transfer and its bytes to
 stderr. This is useful for locating duplicated or missing data; omit it during
 normal use because it prints command contents.
 
+LavEmu's scripted EP1 completion-race test accepts an explicit delay using
+`--usb-host-serial-race --usb-ep1-completion-delay N` (0 through 10,000,000
+guest instructions). This changes only the synthetic ACK-to-completion-IRQ
+ordering; it is not a physical latency setting.
+
 For the USB-007 default-depth EP1 guard test, after the candidate Linux image
 enumerates as `0525:a4a6`, this harness automates ten `txprobe` commands and
 one `meminfo` query. It captures raw terminal bytes and USB completion traces,
