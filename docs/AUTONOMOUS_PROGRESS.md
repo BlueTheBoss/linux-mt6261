@@ -21,6 +21,11 @@ basic acceptance passed with 99 LavEmu tests, 4 firmware-xref tests, and 5
 spec-validator tests; `hardware_verified:false`. Result
 `build/out/lavos-acceptance-hw-spec.json`, SHA-256
 `d989062087b4e770e5a7e7f9e53129afbb3a4e3c9c6e4b49650afe083e6fb5da`.
+The 22M-instruction MSDC guest regression passed in 415.98 host seconds with
+the recorded 977,504-byte image (`5ad4f25d…d89ce0`): unknown R2 failed closed
+at the R2 read and synthetic R2 reached `/init`. Result
+`build/out/lavemu-regression-msdc-hcs.json`, SHA-256
+`7ccfdd37d47260a68e707ae07d02d4bd58973845dadb3b0aba48662c1873997e`.
 
 ## Current state
 

@@ -105,12 +105,14 @@ the same seven commands and reached the init-process attempt without an
 emulator fault. The selected CID-word mapping is a test fixture only and says
 nothing about actual MT6261 R2 ordering. Both runs use direct Image entry,
 which skips the SYSRAM loader and BootROM. Their raw results are ignored build
-artifacts under `build/out/` and are not tracked. The `lavemu regression
---profile msdc` orchestrator now runs the host suite and both guest profiles;
-the recorded combined run completed in 366.75 host seconds, passed all 56 host
-tests, and passed both expected guest-boundary checks. Result JSON was 4,513
-bytes, SHA-256
-`bac4234f5619cd61ca5d47625edbcdc6c182a66dcc9381a06e1ba059fd201886`.
+artifacts under `build/out/` and are not tracked. The refreshed `lavemu
+regression --profile msdc` run after CMD16/HCS changes completed in 415.98 host
+seconds, passed all 99 LavEmu unit tests, and passed both expected guest-
+boundary checks. Linux sent ACMD41 argument `0x40300000`, including HCS. The
+unknown-R2 guest stopped at the R2 read; the synthetic wire-order guest reached
+the init-process attempt. Result JSON is
+`build/out/lavemu-regression-msdc-hcs.json`, SHA-256
+`7ccfdd37d47260a68e707ae07d02d4bd58973845dadb3b0aba48662c1873997e`.
 
 ## Sources
 
