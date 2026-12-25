@@ -164,7 +164,10 @@ class VirtualNorImage:
         if self._overlay_poisoned:
             raise NorError("NOR overlay is unusable after failed append rollback")
         record = _OVERLAY_RECORD.pack(index, zlib.crc32(block) & 0xffffffff) + block
-        start = os.lseek(self.overlay_fd, 0, os.SEEK_END)
+        try:
+            start = os.lseek(self.overlay_fd, 0, os.SEEK_END)
+        except OSError as exc:
+            raise NorError("cannot position NOR overlay append: %s" % exc) from exc
         try:
             self._write_all(self.overlay_fd, record)
             os.fsync(self.overlay_fd)

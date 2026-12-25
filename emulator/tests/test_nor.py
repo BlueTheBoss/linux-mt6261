@@ -173,6 +173,18 @@ class VirtualNorImageTests(unittest.TestCase):
                 with self.assertRaisesRegex(NorError, "unusable after failed append rollback"):
                     nor.program(20, b"\x0f")
 
+    def test_append_position_failure_does_not_change_overlay(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = self.make_image(directory)
+            overlay = Path(directory) / "nor.overlay"
+            with VirtualNorImage(path, 8192, 4096, 256, overlay) as nor:
+                initial_size = overlay.stat().st_size
+                with mock.patch("lavemu.nor.os.lseek", side_effect=OSError("injected seek failure")):
+                    with self.assertRaisesRegex(NorError, "cannot position"):
+                        nor.program(20, b"\x0f")
+                self.assertEqual(overlay.stat().st_size, initial_size)
+                self.assertEqual(nor.overlay_blocks, 0)
+
 
 if __name__ == "__main__":
     unittest.main()

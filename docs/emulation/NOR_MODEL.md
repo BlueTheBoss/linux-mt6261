@@ -89,13 +89,14 @@ From the repository root:
 PYTHONPATH=emulator python3 -m unittest emulator.tests.test_nor -v
 ```
 
-The twelve helper tests cover base-image immutability, memory and persistent overlay
+The thirteen helper tests cover base-image immutability, memory and persistent overlay
 program/erase/discard, base identity, record corruption, zero-to-one rejection,
 page and erase alignment, bounds, strict file validation, failed-constructor
 cleanup, single-writer overlay locking, and recovery of an incomplete final
 record while retaining earlier records. A complete CRC-corrupt record still
 fails closed. Two failure-injection tests verify rollback of a caught partial
-append and sticky failure when rollback cannot complete. `test_sfi.py` covers both explicit
+append, sticky failure when rollback cannot complete, and append-position I/O
+failure without mutation. `test_sfi.py` covers both explicit
 polling profiles and the narrow command subset, including the ARM-to-MMIO probe.
 No physical storage or Linux guest execution is involved.
 
