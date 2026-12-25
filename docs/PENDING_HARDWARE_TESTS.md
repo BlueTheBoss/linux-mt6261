@@ -7,16 +7,20 @@ do not modify persistent storage.
 ## BROM-002 — Remote read-only BootROM identification
 
 - **Phase:** prerequisite for USB-007 and other RAM-only tests.
-- **State:** `BLOCKED` after one bounded protocol attempt returned an
-  unexpected response before identification reads. Do not repeat unchanged.
+- **State:** `BLOCKED` after two attempts returned an unexpected response at
+  the protocol handshake boundary. Do not repeat unchanged.
 - **Purpose:** distinguish BootROM USB enumeration from an active BootROM
   protocol session and read the hardware/software identification words.
 - **Attempt:** on 2026-12-25, `lavos_boot.py status` detected `0e8d:0003`.
-  One invocation of the pinned `mtk_dump_hold` helper ran `handshake` followed
-  by `read16 0x80000000 8`, with a 5-second enumeration wait and 15-second
-  process timeout. The helper printed `kernel driver is active, trying to
-  detach` and then `unexpected response`; it exited before creating the
-  identification output file. Thus no hardware code was read.
+  First, the pinned `mtk_dump_hold` helper ran `handshake` followed by
+  `read16 0x80000000 8`, with a 5-second enumeration wait and 15-second process
+  timeout. It printed `kernel driver is active, trying to detach` and then
+  `unexpected response`; it exited before creating the identification output
+  file. The user then ran the USB-007 `lavos_boot.py boot` command. Its
+  `connect` step returned the same response before printing a BROM version,
+  performing readbacks, or uploading either RAM artifact. Session:
+  `build/out/mt6261-usb-serial-ep1guard/hardware/linux-ram-20261225-113814/`.
+  Neither attempt read the hardware code.
 - **Writes/recovery:** no target memory, register, RAM, flash or reset command
   was issued. The host kernel driver was detached from the USB interface by
   libusb. Device state after the failed protocol transaction is unknown.
@@ -30,8 +34,9 @@ The EP1-guard Image and staging package were rehashed and the existing ARM,
 layout and package audit passed on 2026-12-25. Image SHA-256 is
 `c2e4ed60466d53839bb3f4d895b7e0d6cf883c17e5b2d15cb10133aed8bfa8e2`; package
 SHA-256 is `4642b84a58624b92a7b7b60de7969747af3c957f57d1d619b125fd2c77bb8ce1`.
-No RAM boot was attempted because BROM-002 did not establish a working
-BootROM protocol session. The test remains `HARDWARE_PENDING`.
+The user subsequently ran the exact queued boot command, but `connect` failed
+during the same handshake before any device RAM write. No stage or Linux
+image was transferred. The test remains `HARDWARE_PENDING`.
 
 ## LIVE-001 — Read-only identity and runtime snapshot of existing Linux
 
@@ -276,22 +281,29 @@ remain unverified.
 - **Host command after `0525:a4a6` enumerates:**
 
   ```fish
-  sudo ./build/out/mt6261-usb-serial/host-tools/usb_serial_terminal --trace 2> build/out/mt6261-usb-serial-ep1guard/hardware/usb-007-trace.txt | tee build/out/mt6261-usb-serial-ep1guard/hardware/usb-007-terminal.txt
+  sudo python3 tools/mt6261/usb_serial_regression.py --bridge build/out/mt6261-usb-serial/host-tools/usb_serial_terminal --output-dir build/out/mt6261-usb-serial-ep1guard/hardware/usb-007-regression --count 10 --timeout 60
   ```
 
-- **Procedure:** wait for the greeting, then run `txprobe` ten times,
-  sequentially, and `meminfo` once. Save both trace and terminal output.
-  From another host prompt, validate the captured responses with:
-
-  ```fish
-  python3 tools/mt6261/usb_trace_audit.py --expect-count 10 build/out/mt6261-usb-serial-ep1guard/hardware/usb-007-trace.txt
-  ```
-
+- **Procedure:** after the RAM boot utility sees Linux gadget `0525:a4a6`, run
+  the command above. The harness waits for the greeting and prompt, sends ten
+  sequential `txprobe` commands and one `meminfo`, saves raw terminal bytes,
+  decoded text, USB transfer records and auditor JSON, then exits the bridge.
+  It requires host permission to open the gadget; `sudo` applies to this
+  bounded USB session only.
 - **Expected result:** each probe has exactly one 64-byte A IN completion
   followed by one 48-byte B completion. The prompt and `meminfo` response
-  should appear once. This validates only the tested traffic on this run.
+  should appear once. Exit code zero means all ten responses matched and
+  exactly one `MemTotal:` header was captured.
+- **Manual audit:** if the harness exits nonzero, preserve its files and
+  inspect the raw data. Re-run the analyzer without issuing another device
+  command:
+
+  ```fish
+  python3 tools/mt6261/usb_trace_audit.py --expect-count 10 build/out/mt6261-usb-serial-ep1guard/hardware/usb-007-regression/transfer-trace.txt
+  ```
+
 - **Timeout:** up to 180 seconds for gadget enumeration, then 60 seconds for
-  all commands.
+  each command response.
 - **Failure conditions:** any duplicate/missing/reordered payload, stuck
   command, USB disconnect, kernel reset, or failure to enumerate.
 - **Recovery:** Ctrl-C exits the host bridge. No flash or SD write occurs.
@@ -566,7 +578,8 @@ queued.
 
 | Test ID | Phase | Purpose | Dependencies | State | Persistent writes |
 |---|---|---|---|---|---|
-| LIVE-001 | 5.3/5.4/8 | Read-only snapshot from existing Linux session | Gadget re-enumerates; no reboot | `HARDWARE_PENDING` | No |
+| BROM-002 | 5/6/7 | Read-only protocol identification | A new BootROM-ready session or protocol evidence | `BLOCKED` | No |
+| LIVE-001 | 5.3/5.4/8 | Read-only snapshot from existing Linux session | Linux gadget `0525:a4a6` and working bridge | `BLOCKED` | No |
 | USB-006 | 5.4 | Host bridge reconnect and repeated q1 response validation | USB-005 single-request diagnostic comparison | `HARDWARE_VERIFIED` | No |
 | USB-007 | 5.4 | Verify EP1 in-flight guard at default g_serial queue depth | Patch 0021 candidate, host build/audit passed | `HARDWARE_PENDING` | No |
 | SD-001 | 6 | Raw CMD2 response after documented reset/clock timing | First CMD0 timeout; v2 timing candidate host-audited | `HARDWARE_PENDING` | No |

@@ -90,3 +90,16 @@ uses no host TTY node or kernel module.
 Pass `--trace` to print each completed bulk IN/OUT transfer and its bytes to
 stderr. This is useful for locating duplicated or missing data; omit it during
 normal use because it prints command contents.
+
+For the USB-007 default-depth EP1 guard test, after the candidate Linux image
+enumerates as `0525:a4a6`, this harness automates ten `txprobe` commands and
+one `meminfo` query. It captures raw terminal bytes and USB completion traces,
+then checks each response with `usb_trace_audit.py`:
+
+```fish
+sudo python3 tools/mt6261/usb_serial_regression.py --bridge build/out/mt6261-usb-serial/host-tools/usb_serial_terminal --output-dir build/out/mt6261-usb-serial-ep1guard/hardware/usb-007-regression --count 10 --timeout 60
+```
+
+Run it only after Linux enumerates. It does not enter BootROM, reset the
+phone, or write persistent storage. Host orchestration is covered by a
+fake-bridge test; device-side results remain hardware-pending.

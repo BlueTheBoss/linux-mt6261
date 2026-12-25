@@ -1485,7 +1485,7 @@ code and SW version were not confirmed in this session; the prior reported
 No target memory or register write, RAM staging, jump, reset, flash access,
 or SD operation occurred. Libusb detached the host kernel driver from the
 interface before the protocol response failure; the target's state afterward
-is unknown. No second handshake or recovery action was attempted.
+is unknown.
 
 The isolated USB-007 EP1-guard candidate was independently rechecked on the
 host: Image 977,504 bytes, SHA-256
@@ -1496,3 +1496,22 @@ staging package 977,520 bytes, SHA-256
 text/data/BSS 901,788/73,028/48,336 bytes, kernel entry `0x8000`, and resident
 end `0x00102730`. USB-007 was not booted because the required BootROM protocol
 session was not established. This is host validation, not device evidence.
+
+The user then ran the queued USB-007 RAM boot command. In session
+`build/out/mt6261-usb-serial-ep1guard/hardware/linux-ram-20261225-113814/`,
+the initial `mtk_dump_hold ... connect ...` command again returned
+`unexpected response`. It produced no `BROM version` line and created no
+target readback files. `usb-before.txt` and `usb-after.txt` both listed
+`0e8d:0003` at device number 40; this is enumeration only. The staged Image
+and 556-byte stage in the session are local host copies, and their hashes
+match the audited artifacts. There is no evidence that RAM staging, the SYSRAM
+handoff, or Linux execution began. The boot attempt stopped at protocol
+handshake, before the `connect` path's watchdog write. No further transaction
+was attempted.
+
+The USB-007 post-enumeration test was automated with
+`tools/mt6261/usb_serial_regression.py`. It drives ten sequential `txprobe`
+requests and one `meminfo`, retains raw terminal bytes and completed USB
+transfer records, and runs the existing response auditor. A synthetic PTY
+bridge test passed on the host. This does not change USB-007's hardware-pending
+state; the harness was not connected to the phone.

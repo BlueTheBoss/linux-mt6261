@@ -8,10 +8,10 @@ Updated: 2026-12-25
   host-validated candidates remain isolated; Phase 09 host tooling is in
   progress.
 - **Current task:** remote USB enumeration reports BootROM VID:PID `0e8d:0003`,
-  but one bounded read-only protocol attempt returned `unexpected response`
-  before any identification bytes were read. The actual current HW code is
-  therefore unconfirmed. Do not repeat this handshake unchanged or infer
-  execution from enumeration. No RAM boot was attempted.
+  but the bounded read-only attempt and the subsequent USB-007 boot command
+  both returned `unexpected response` before identification/readback or RAM
+  transfer. The actual current HW code is unconfirmed. Do not repeat this
+  handshake unchanged or infer execution from enumeration.
 - **Phase 6 dependency:** SD/MMC remains `BLOCKED`; legacy source declares
   RESP0–RESP3 but does not read long R2 responses, so the exact MT6261
   CID/CSD word order is unverified. Do not guess it.
@@ -60,6 +60,7 @@ Updated: 2026-12-25
 | 5.4-f | q1 host bridge reconnect | `HARDWARE_VERIFIED` | Without reboot, bridge reopened; trace audit found two exact 64-A/48-B replies of three attempts, with one extra 48-byte B packet in the first reply. Uptime advanced 1241.28 to 1243.76 seconds. Physical cable reconnect and prolonged traffic remain unverified. |
 | 5.4-g | Default-depth EP1 in-flight guard | `HOST_VALIDATED` | Patch 0021 prevents `ep1_kick_in()` from resubmitting a request while the completion IRQ still owns its current packet. This source-level race candidate matches the queue-depth-16 duplicate and q1 isolation evidence; it is not a proven hardware root cause. Isolated default-depth Image 977,504 bytes, SHA-256 `c2e4ed60466d53839bb3f4d895b7e0d6cf883c17e5b2d15cb10133aed8bfa8e2`; ARM/layout audit passed. USB-007 hardware verification is pending. |
 | 5.4-h | Saved USB trace response auditor | `HOST_VALIDATED` | New stdlib-only `usb_trace_audit.py` reconstructs IN data, accounts for terminal backspace editing, and checks txprobe response contents. Five synthetic tests pass. It reanalyzed saved evidence: USB-005 4/4 exact; USB-006 2/3 exact (the first had one extra B packet). No device interaction. |
+| 5.4-i | Bounded USB-007 regression orchestration | `HOST_VALIDATED` | `usb_serial_regression.py` drives ten sequential `txprobe` commands and one `meminfo` over the existing libusb bridge, saves raw terminal/transfer evidence, and invokes the trace auditor. Its PTY orchestration passed a host-only fake-bridge test. It has not been run on the device; USB-007 remains `HARDWARE_PENDING`. |
 | 5.5-a | Audit NOMMU userspace toolchain and bFLT path | `BLOCKED` | Rechecked locally: `arm-none-eabi-gcc` 16.2 and Clang 23 are present, but no ARM Linux/uClinux compiler, `elf2flt`, or NOMMU libc is installed. The cached BusyBox package is x86_64 `mkinitcpio-busybox`, not target userspace; no matching BusyBox/uClibc/elf2flt/Buildroot archives were found in checked local cache/source locations. Prior source-fetch attempt was blocked by DNS; no network restriction was bypassed. Preserve the assembly init and revisit when a permitted source mirror or compatible toolchain is available. |
 | 5.5-b | Build minimal BusyBox bFLT shell and resolve initial console | `BLOCKED` | A real shell needs the unavailable NOMMU userspace toolchain. The console warning is explained in `docs/USB_CONSOLE_ROADMAP.md`: initramfs lacks an early console node and generic gadget TTY is not a printk console. The userspace command loop still works. |
 | 5.6-a | Binary-safe host/device file transfer | `HOST_VALIDATED` | `docs/USB_TRANSFER_PROTOCOL.md` specifies bounded CRC32 frames and idempotent sequence handling. `FrameStreamDecoder` handles fragmented/concatenated input and bounded resynchronization after corruption; all 11 codec tests pass. Device receiver/file writer remains `TODO`, dependent on raw tty and userspace/toolchain work. |
