@@ -397,11 +397,11 @@ remain unverified.
 - **Phase:** 7, native keypad input.
 - **State:** `HARDWARE_PENDING`.
 - **Emulator evidence:** the SLAB guest memory profile passed using the
-  emulator RTC configuration. A separate matched SLOB emulator image passed
-  static audit but did not reach USB enumeration in 24M guest instructions;
-  sampled execution repeatedly entered `slob_page_alloc`. No SLOB runtime
-  memory values were obtained. See `docs/MEMORY_PROFILE.md`. This does not
-  replace the physical comparison below.
+  emulator RTC configuration. Two matched SLOB emulator images passed static
+  audit but did not reach USB enumeration in 24M guest instructions; one
+  retained the control printk-buffer size. No SLOB runtime values were
+  obtained. See `docs/MEMORY_PROFILE.md`. This does not replace the physical
+  comparison below.
 - **Purpose:** verify Linux KPD matrix reads, source-derived KCOL/KROW pin
   setup, key mapping, press/release reporting and debounce on the Lava A3.
 - **Prior emulator evidence:** the isolated

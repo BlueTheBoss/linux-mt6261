@@ -8,13 +8,13 @@ Updated: 2026-12-25
   E08/E09 host-side foundation work, alongside queued LavOS Phase 05–09 work.
   Physical USB-007 remains blocked at BootROM protocol handshake; emulator
   development is proceeding without the phone.
-- **Current task:** diagnose the SLOB emulator guest stall before attempting a
-  matched runtime allocator comparison. The SLAB guest memory profile now
+- **Current task:** isolate the SLOB emulator guest stall. The SLAB guest
+  memory profile now
   returns actual `/proc/meminfo` and increasing uptime through gadget serial;
-  the matched SLOB image passed static audit but stalled in repeated SLOB
-  allocation code before USB enumeration at a 24M-instruction limit. The
-  evidence is recorded in `docs/MEMORY_PROFILE.md`; no SLOB runtime numbers
-  were produced. This is emulator-only evidence and may expose a model defect.
+  two matched SLOB images passed static audit but stalled before USB
+  enumeration at a 24M-instruction limit, including one with the original
+  printk buffer. The reduced log buffer is unlikely to cause the stall; no
+  SLOB runtime numbers were produced. This remains emulator-only evidence.
   The Phase 7 RTC guest slice is complete against a fixed
   synthetic fixture: the actual Linux image returned two `/proc/driver/rtc`
   reads over the scripted USB TTY and the oracle checked 24 ordered 16-bit
@@ -209,7 +209,7 @@ Updated: 2026-12-25
 | 7-b | Polled MT6261 keypad and Linux evdev | `HOST_VALIDATED` | Tracked patch 0016, isolated serial+keypad config, ARM audit, and `keys` evdev reader are implemented. Image is 1,002,912 bytes; physical key events remain `HARDWARE_PENDING` in `INPUT-001`. |
 | 7-c | Read-only MT6261 RTC class driver | `EMULATOR_VALIDATED` (fixed fixture) | Patch 0017 and isolated serial+RTC config pass ARM audit. Actual Linux guest procfs returned the fixture date twice through gadget serial; the strict oracle verified three complete ordered snapshots (24 16-bit reads) at 18,155,288 instructions, with no serial errors. Result `build/out/mt6261-emulator-rtc/rtc-regression.json`, SHA-256 `912b776407e0742772f76d36544a2eaf45fa60da5ade91ca9f94b9d0b565cf33`. Fixture represents 2024-02-29 12:34:56; physical register validity and progression remain `HARDWARE_PENDING` in `RTC-001`. |
 | 7-d | Keypad LED class driver | `EMULATOR_VALIDATED` (guest class path) | Patch 0018 and isolated `mt6261_usb_serial_led_defconfig` build and pass ARM audit. The actual bFLT `/init` now has its `/sys` mountpoint; the LED regression passed three serial commands at 18,097,596 guest instructions (196.77 host seconds), with no serial-integrity errors and final PMU writes 3→0. Result `build/out/mt6261-emulator-led/keypad-led-regression.json`, SHA-256 `7527a2a87649925a58ce1dfd4b289054ce39b38deec4465e24b84bf4998d286a`. Emulator config Image is 1,003,072 bytes, SHA-256 `9625d05e4a219523d856e02a0fbd7fab838b80c7bd117dc81b1c594236522767`; physical candidate Image is 985,856 bytes, SHA-256 `c1e2c1758d7119defe5239d7f43aa504c4b8e17fccb377cd0ae6bad0037b3afe`. The model uses a synthetic reset value of 0; physical on/off remains `HARDWARE_PENDING` in `LED-001`. |
-| 8-a | Memory profiling/reduced config | `IN_PROGRESS` | A strict `memory` guest profile now parses the actual target `/proc/meminfo` and `/proc/uptime`. The SLAB emulator RTC image passed at 18.31M instructions (MemTotal 2,984 KiB; MemFree 1,800 KiB; MemAvailable 1,648 KiB; Slab 1,060 KiB; uptime advanced). The matched SLOB image passed ARM/layout audit but did not enumerate by 24M instructions; sampled PCs repeatedly entered `slob_page_alloc`. No SLOB runtime values exist. The physical serial-control comparison remains `HARDWARE_PENDING` in `MEM-002`. |
+| 8-a | Memory profiling/reduced config | `IN_PROGRESS` | A strict `memory` guest profile parses actual `/proc/meminfo` and `/proc/uptime`. SLAB emulator RTC image passed at 18.31M instructions (MemTotal 2,984 KiB; MemFree 1,800 KiB; MemAvailable 1,648 KiB; Slab 1,060 KiB; uptime advanced). Two SLOB variants passed static audit but neither enumerated by 24M instructions; sampled PCs in the reduced-log variant repeatedly entered `slob_page_alloc`. No SLOB runtime values exist. The physical serial-control comparison remains `HARDWARE_PENDING` in `MEM-002`. |
 | 8-b | LavVM file-backed buffer library | `HOST_VALIDATED` | `userspace/lavvm/` implements explicit offset reads/writes, fixed clean-first LRU cache, dirty writeback and explicit sync. A regression reproduced and fixed a partial short-read cache-fill bug that returned overwritten bytes under the old block identity. `make -C userspace/lavvm check` and ASan/UBSan (`detect_leaks=0`) pass. No device integration or hardware claim. |
 | 8-e / 9-c | Disposable virtual NOR image helper and XIP snapshot | `HOST_VALIDATED` | `emulator/lavemu/nor.py` overlays changes over a read-only regular base image. Persistent sidecars are CRC checked, base/geometry bound, and single-writer locked. LavEmu can snapshot a base/overlay into the read-only guest XIP window; a test executes an actual ARM instruction from `0x10000000`. Eight NOR-helper tests and two XIP-map tests pass. Guest SFI writes, boot image loading and cold boot remain unimplemented. |
 | 9-e | SFI MAC source-candidate PIO fixture | `HOST_VALIDATED` (isolated fixture plus ARM-to-MMIO probe) | `SfiMacPioFixture` accepts only an explicit `brom` or `legacy-da` completion-bit profile and a disposable `VirtualNorImage`; four tests cover JEDEC/status/read/program/erase, fail-closed malformed accesses, and a short ARM PIO readback. The profile is not attached to the Linux guest and selects no physical behavior. BROM-versus-DA status bits and GPRAM capacity remain unresolved pending hardware evidence. |

@@ -118,5 +118,18 @@ incompatible with this kernel configuration or the emulator's scheduler and
 memory model exposes a defect. No candidate runtime memory values were
 obtained. The SLOB candidate must not replace the known SLAB configuration.
 
+To isolate the smaller log buffer, a second image selected SLOB while
+retaining `CONFIG_LOG_BUF_SHIFT=14`
+(`configs/mt6261_emulator_rtc_slob_defconfig`). Its 1,011,232-byte Image
+(SHA-256 `609ab94fb9e86e44903cedf6f0ddc97ca784fe4a18afe33ad6d8984453d65b6d`)
+also passed the static audit, then failed the same 24M-instruction guest gate:
+no USB enumeration, no `/init`, and no exception. This makes the reduced
+printk buffer an unlikely cause. The current evidence points to the SLOB path
+or an emulator interaction with it, but does not yet distinguish those
+explanations. The result JSON is
+`build/out/mt6261-emulator-rtc-slob/memory-regression.json` in ignored build
+output (SHA-256
+`a7f4d4981bc4c475fc6df202dc5221e3d51bd3004186e5376f650f3f544ce7f1`).
+
 The physical `MEM-002` comparison remains `HARDWARE_PENDING`. Emulator results
 do not replace that hardware test.
