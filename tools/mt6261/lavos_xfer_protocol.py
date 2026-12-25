@@ -12,12 +12,25 @@ HEADER = struct.Struct(">4sBBBBIIH")
 TRAILER = struct.Struct(">I")
 MAX_FRAME_SIZE = HEADER.size + MAX_PAYLOAD + TRAILER.size
 FILE_METADATA = struct.Struct(">II")
+ACK_PAYLOAD = struct.Struct(">BH")
+ERROR_PAYLOAD = struct.Struct(">BB")
 
 DATA = 1
-ACK = 2
-COMMIT = 3
-ERROR = 4
-FRAME_TYPES = {DATA, ACK, COMMIT, ERROR}
+BEGIN = 2
+ACK = 3
+COMMIT = 4
+ERROR = 5
+FRAME_TYPES = {DATA, BEGIN, ACK, COMMIT, ERROR}
+ACKABLE_TYPES = {DATA, BEGIN, COMMIT}
+ERROR_CODES = {
+    "malformed": 1,
+    "unsupported": 2,
+    "limit": 3,
+    "storage": 4,
+    "checksum": 5,
+    "sequence": 6,
+    "timeout": 7,
+}
 
 
 def encode_file_metadata(total_length: int, whole_file_crc32: int) -> bytes:
@@ -34,6 +47,46 @@ def decode_file_metadata(payload: bytes):
     if len(payload) != FILE_METADATA.size:
         raise ValueError("file metadata must be exactly eight bytes")
     return FILE_METADATA.unpack(payload)
+
+
+def encode_ack(session: int, sequence: int, frame_type: int,
+               accepted_length: int) -> bytes:
+    """Encode an ACK naming the accepted frame type and payload length."""
+    if frame_type not in ACKABLE_TYPES:
+        raise ValueError("ACK must identify BEGIN, DATA, or COMMIT")
+    if not 0 <= accepted_length <= MAX_PAYLOAD:
+        raise ValueError("accepted payload length out of range")
+    return encode(Frame(ACK, session, sequence,
+                        ACK_PAYLOAD.pack(frame_type, accepted_length)))
+
+
+def decode_ack(frame: "Frame") -> tuple[int, int]:
+    if frame.kind != ACK or len(frame.payload) != ACK_PAYLOAD.size:
+        raise ValueError("invalid ACK frame")
+    frame_type, accepted_length = ACK_PAYLOAD.unpack(frame.payload)
+    if frame_type not in ACKABLE_TYPES or accepted_length > MAX_PAYLOAD:
+        raise ValueError("invalid ACK fields")
+    return frame_type, accepted_length
+
+
+def encode_error(session: int, sequence: int, frame_type: int,
+                 error_code: int) -> bytes:
+    """Encode an ERROR naming the rejected frame and stable error code."""
+    if frame_type not in FRAME_TYPES:
+        raise ValueError("unknown rejected frame type")
+    if not 1 <= error_code <= max(ERROR_CODES.values()):
+        raise ValueError("unknown error code")
+    return encode(Frame(ERROR, session, sequence,
+                        ERROR_PAYLOAD.pack(frame_type, error_code)))
+
+
+def decode_error(frame: "Frame") -> tuple[int, int]:
+    if frame.kind != ERROR or len(frame.payload) != ERROR_PAYLOAD.size:
+        raise ValueError("invalid ERROR frame")
+    frame_type, error_code = ERROR_PAYLOAD.unpack(frame.payload)
+    if frame_type not in FRAME_TYPES or error_code not in ERROR_CODES.values():
+        raise ValueError("invalid ERROR fields")
+    return frame_type, error_code
 
 
 @dataclass(frozen=True)

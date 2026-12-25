@@ -37,6 +37,19 @@ struct lavxfer_file_txn {
 	enum lavxfer_txn_state state;
 };
 
+/* BEGIN/COMMIT v1 metadata is {be32 total_length, be32 whole_file_crc32}. */
+int lavxfer_file_txn_begin_metadata(struct lavxfer_file_txn *txn,
+				    const struct lavxfer_file_ops *ops,
+				    void *context, uint32_t session,
+				    uint32_t control_sequence,
+				    uint32_t maximum_length,
+				    const uint8_t *metadata, uint16_t metadata_length);
+int lavxfer_file_txn_commit_metadata(struct lavxfer_file_txn *txn,
+				     uint32_t session,
+				     uint32_t control_sequence,
+				     const uint8_t *metadata,
+				     uint16_t metadata_length);
+
 int lavxfer_file_txn_begin(struct lavxfer_file_txn *txn,
 			   const struct lavxfer_file_ops *ops, void *context,
 			   uint32_t session, uint32_t first_sequence,

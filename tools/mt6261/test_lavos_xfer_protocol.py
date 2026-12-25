@@ -5,9 +5,10 @@ import unittest
 import struct
 import zlib
 
-from lavos_xfer_protocol import (ACK, DATA, MAX_FRAME_SIZE, Frame,
+from lavos_xfer_protocol import (ACK, BEGIN, COMMIT, DATA, ERROR, MAX_FRAME_SIZE, Frame,
                                  FrameStreamDecoder, SequenceGuard, decode,
-                                 decode_file_metadata, encode,
+                                 decode_ack, decode_error, decode_file_metadata,
+                                 encode, encode_ack, encode_error,
                                  encode_file_metadata)
 
 
@@ -25,6 +26,30 @@ class TransferProtocolTests(unittest.TestCase):
             encode_file_metadata(0x100000000, 0)
         with self.assertRaisesRegex(ValueError, "checksum out of range"):
             encode_file_metadata(0, -1)
+
+    def test_control_frame_types_and_zero_sequence_metadata(self):
+        metadata = encode_file_metadata(1234, 0x89abcdef)
+        for kind in (BEGIN, COMMIT):
+            frame = Frame(kind, 0x10203040, 0, metadata)
+            decoded = decode(encode(frame))
+            self.assertEqual(decoded, frame)
+            self.assertEqual(decode_file_metadata(decoded.payload),
+                             (1234, 0x89abcdef))
+        self.assertEqual((DATA, BEGIN, ACK, COMMIT, ERROR), (1, 2, 3, 4, 5))
+
+    def test_ack_and_error_payloads_have_stable_wire_vectors(self):
+        ack = encode_ack(0x12345678, 7, DATA, 3)
+        error = encode_error(0x12345678, 7, DATA, 6)
+        self.assertEqual(ack.hex(),
+                         "4c5846310103000012345678000000070003010003099cfa4f")
+        self.assertEqual(error.hex(),
+                         "4c58463101050000123456780000000700020106ef870fd9")
+        self.assertEqual(decode_ack(decode(ack)), (DATA, 3))
+        self.assertEqual(decode_error(decode(error)), (DATA, 6))
+        with self.assertRaisesRegex(ValueError, "ACK must identify"):
+            encode_ack(1, 0, ACK, 0)
+        with self.assertRaisesRegex(ValueError, "unknown error code"):
+            encode_error(1, 0, DATA, 0)
 
     def test_binary_round_trip(self):
         payload = bytes(range(256)) + b"\x00\xff\r\n"

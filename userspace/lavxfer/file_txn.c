@@ -25,6 +25,22 @@ static void fail_and_abort(struct lavxfer_file_txn *txn)
 	txn->state = LAVXFER_TXN_FAILED;
 }
 
+static uint32_t read_be32(const uint8_t *data)
+{
+	return ((uint32_t)data[0] << 24) | ((uint32_t)data[1] << 16) |
+	       ((uint32_t)data[2] << 8) | data[3];
+}
+
+static int decode_metadata(const uint8_t *metadata, uint16_t length,
+			   uint32_t *file_length, uint32_t *crc32)
+{
+	if (!metadata || length != 8 || !file_length || !crc32)
+		return -1;
+	*file_length = read_be32(metadata);
+	*crc32 = read_be32(metadata + 4);
+	return 0;
+}
+
 int lavxfer_file_txn_begin(struct lavxfer_file_txn *txn,
 			   const struct lavxfer_file_ops *ops, void *context,
 			   uint32_t session, uint32_t first_sequence,
@@ -50,6 +66,23 @@ int lavxfer_file_txn_begin(struct lavxfer_file_txn *txn,
 		return -1;
 	}
 	return 0;
+}
+
+int lavxfer_file_txn_begin_metadata(struct lavxfer_file_txn *txn,
+				    const struct lavxfer_file_ops *ops,
+				    void *context, uint32_t session,
+				    uint32_t control_sequence,
+				    uint32_t maximum_length,
+				    const uint8_t *metadata,
+				    uint16_t metadata_length)
+{
+	uint32_t file_length, crc32;
+
+	if (control_sequence ||
+	    decode_metadata(metadata, metadata_length, &file_length, &crc32))
+		return -1;
+	return lavxfer_file_txn_begin(txn, ops, context, session,
+				       0, maximum_length, file_length, crc32);
 }
 
 int lavxfer_file_txn_data(void *context, uint32_t session, uint32_t sequence,
@@ -111,6 +144,24 @@ int lavxfer_file_txn_commit(struct lavxfer_file_txn *txn,
 	}
 	txn->state = LAVXFER_TXN_COMMITTED;
 	return 0;
+}
+
+int lavxfer_file_txn_commit_metadata(struct lavxfer_file_txn *txn,
+				     uint32_t session,
+				     uint32_t control_sequence,
+				     const uint8_t *metadata,
+				     uint16_t metadata_length)
+{
+	uint32_t file_length, crc32;
+
+	if (!txn || txn->state != LAVXFER_TXN_ACTIVE)
+		return -1;
+	if (session != txn->session || control_sequence ||
+	    decode_metadata(metadata, metadata_length, &file_length, &crc32)) {
+		fail_and_abort(txn);
+		return -1;
+	}
+	return lavxfer_file_txn_commit(txn, file_length, crc32);
 }
 
 void lavxfer_file_txn_abort(struct lavxfer_file_txn *txn)

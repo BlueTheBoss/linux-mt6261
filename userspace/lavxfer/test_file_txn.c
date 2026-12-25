@@ -71,23 +71,62 @@ static uint32_t crc32_ieee(const uint8_t *data, uint32_t length)
 	return crc ^ 0xffffffffu;
 }
 
+static void write_be32(uint8_t *data, uint32_t value)
+{
+	data[0] = (uint8_t)(value >> 24);
+	data[1] = (uint8_t)(value >> 16);
+	data[2] = (uint8_t)(value >> 8);
+	data[3] = (uint8_t)value;
+}
+
 static void test_streamed_binary_commit(void)
 {
 	static const uint8_t payload[] = { 0, 'A', 0xff, '\r', '\n', 'Z' };
 	struct memory_writer writer = {0};
 	struct lavxfer_file_txn txn;
+	uint8_t metadata[8];
 	uint32_t crc = crc32_ieee(payload, sizeof(payload));
 
-	assert(lavxfer_file_txn_begin(&txn, &ops, &writer, 9, 4,
-				       sizeof(writer.bytes), sizeof(payload), crc) == 0);
-	assert(lavxfer_file_txn_data(&txn, 9, 4, payload, 2) == 0);
-	assert(lavxfer_file_txn_data(&txn, 9, 5, payload + 2,
+	write_be32(metadata, sizeof(payload));
+	write_be32(metadata + 4, crc);
+	assert(lavxfer_file_txn_begin_metadata(&txn, &ops, &writer, 9, 0,
+						 sizeof(writer.bytes), metadata,
+						 sizeof(metadata)) == 0);
+	assert(lavxfer_file_txn_data(&txn, 9, 0, payload, 2) == 0);
+	assert(lavxfer_file_txn_data(&txn, 9, 1, payload + 2,
 				      sizeof(payload) - 2) == 0);
-	assert(lavxfer_file_txn_commit(&txn, sizeof(payload), crc) == 0);
+	assert(lavxfer_file_txn_commit_metadata(&txn, 9, 0, metadata,
+						 sizeof(metadata)) == 0);
 	assert(txn.state == LAVXFER_TXN_COMMITTED);
 	assert(writer.commits == 1 && writer.aborts == 0);
 	assert(writer.length == sizeof(payload));
 	assert(!memcmp(writer.bytes, payload, sizeof(payload)));
+}
+
+static void test_control_metadata_fields_and_sequence(void)
+{
+	struct memory_writer writer = {0};
+	struct lavxfer_file_txn txn;
+	uint8_t metadata[8];
+
+	write_be32(metadata, 1);
+	write_be32(metadata + 4, 0x12345678u);
+	assert(lavxfer_file_txn_begin_metadata(&txn, &ops, &writer, 3, 1, 32,
+						 metadata, sizeof(metadata)) == -1);
+	assert(lavxfer_file_txn_begin_metadata(&txn, &ops, &writer, 3, 0, 32,
+						 metadata, sizeof(metadata) - 1) == -1);
+	assert(writer.length == 0 && writer.aborts == 0);
+	assert(lavxfer_file_txn_begin_metadata(&txn, &ops, &writer, 3, 0, 32,
+						 metadata, sizeof(metadata)) == 0);
+	assert(lavxfer_file_txn_commit_metadata(&txn, 4, 0, metadata,
+						 sizeof(metadata)) == -1);
+	assert(txn.state == LAVXFER_TXN_FAILED);
+	assert(writer.aborts == 1 && writer.commits == 0);
+	assert(lavxfer_file_txn_begin_metadata(&txn, &ops, &writer, 3, 0, 32,
+						 metadata, sizeof(metadata)) == 0);
+	assert(lavxfer_file_txn_commit_metadata(&txn, 3, 1, metadata,
+						 sizeof(metadata)) == -1);
+	assert(txn.state == LAVXFER_TXN_FAILED && writer.aborts == 2);
 }
 
 static void test_commit_rejects_truncation_and_cleans_up(void)
@@ -209,6 +248,7 @@ static void test_data_callback_rejects_gap_and_wrong_session(void)
 int main(void)
 {
 	test_streamed_binary_commit();
+	test_control_metadata_fields_and_sequence();
 	test_commit_rejects_truncation_and_cleans_up();
 	test_commit_rejects_wrong_digest();
 	test_append_overflow_aborts_before_write();
@@ -218,6 +258,6 @@ int main(void)
 	test_empty_file_commit();
 	test_start_error_cleans_partial_temporary_object();
 	test_data_callback_rejects_gap_and_wrong_session();
-	puts("lavxfer transaction: 10 tests passed");
+	puts("lavxfer transaction: 11 tests passed");
 	return 0;
 }

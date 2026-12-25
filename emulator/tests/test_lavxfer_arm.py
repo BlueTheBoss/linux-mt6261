@@ -1,4 +1,4 @@
-"""Execute the freestanding LXF1 C receive probe as actual ARM instructions."""
+"""Execute the freestanding LXF1 wire-transfer probe as actual ARM code."""
 
 import os
 from pathlib import Path
@@ -14,12 +14,12 @@ from lavemu.cpu import ArmCpu
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / "userspace/lavxfer"
 CODE_BASE = 0x00200000
-RESULT_ADDRESS = 0x00200ff0
+RESULT_ADDRESS = 0x00202000
 PASS_MARKER = 0x4c580000
 
 
 class LavxferArmExecutionTests(unittest.TestCase):
-    def test_armv4t_receiver_accepts_and_suppresses_duplicate(self):
+    def test_armv4t_wire_dispatch_and_file_transaction_execute(self):
         prefix = os.environ.get("ARM_CROSS_COMPILE", "arm-none-eabi-")
         compiler = shutil.which(prefix + "gcc")
         objcopy = shutil.which(prefix + "objcopy")
@@ -37,6 +37,8 @@ class LavxferArmExecutionTests(unittest.TestCase):
                 "-Wl,--build-id=none", "-Wl,--gc-sections",
                 "-Wl,-T," + str(SOURCE / "arm_probe.ld"),
                 str(SOURCE / "arm_start.S"), str(SOURCE / "lavxfer.c"),
+                str(SOURCE / "file_txn.c"),
+                str(SOURCE / "transfer.c"),
                 str(SOURCE / "arm_probe.c"),
                 "-o", str(elf),
             ]
