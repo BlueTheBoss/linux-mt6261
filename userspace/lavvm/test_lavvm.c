@@ -9,11 +9,13 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 int main(void)
 {
 	char path[] = "/tmp/lavvm-test-XXXXXX";
+	char append_path[] = "/tmp/lavvm-append-test-XXXXXX";
 	char partial_path[] = "/tmp/lavvm-partial-test-XXXXXX";
 	char ro_path[] = "/tmp/lavvm-ro-test-XXXXXX";
 	unsigned char initial[1024], got[200], expected[200], patch[100];
@@ -21,7 +23,9 @@ int main(void)
 	struct lavvm *vm;
 	struct lavvm *ro_vm;
 	struct lavvm *partial_vm;
+	struct stat st;
 	int fd = mkstemp(path);
+	int append_fd;
 	int partial_fd;
 	int ro_fd;
 	size_t i;
@@ -30,6 +34,16 @@ int main(void)
 	for (i = 0; i < sizeof(initial); i++)
 		initial[i] = (unsigned char)(i * 37u + 11u);
 	assert(write(fd, initial, sizeof(initial)) == (ssize_t)sizeof(initial));
+	append_fd = mkstemp(append_path);
+	assert(append_fd >= 0);
+	assert(write(append_fd, initial, 64) == 64);
+	assert(fcntl(append_fd, F_SETFL,
+		     fcntl(append_fd, F_GETFL) | O_APPEND) == 0);
+	errno = 0;
+	assert(lavvm_create(append_fd, 64, 64, 1) == NULL && errno == EINVAL);
+	assert(fstat(append_fd, &st) == 0 && st.st_size == 64);
+	assert(close(append_fd) == 0);
+	assert(unlink(append_path) == 0);
 	vm = lavvm_create(fd, sizeof(initial), 64, 2);
 	assert(vm);
 

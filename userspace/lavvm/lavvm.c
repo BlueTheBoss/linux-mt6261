@@ -190,6 +190,7 @@ struct lavvm *lavvm_create(int fd, uint64_t size, size_t block_size,
 {
 	struct lavvm *vm;
 	struct stat st;
+	int fd_flags;
 	size_t i;
 	if (fd < 0 || !size || !block_size || !cache_blocks ||
 	    block_size > SIZE_MAX / cache_blocks ||
@@ -200,6 +201,14 @@ struct lavvm *lavvm_create(int fd, uint64_t size, size_t block_size,
 	}
 	if (block_size * cache_blocks >
 	    SIZE_MAX - sizeof(*vm) - sizeof(*vm->slots) * cache_blocks) {
+		errno = EINVAL;
+		return NULL;
+	}
+	fd_flags = fcntl(fd, F_GETFL);
+	if (fd_flags < 0)
+		return NULL;
+	/* Linux pwrite() appends when O_APPEND is set, ignoring our block offset. */
+	if (fd_flags & O_APPEND) {
 		errno = EINVAL;
 		return NULL;
 	}

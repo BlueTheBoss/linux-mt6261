@@ -24,6 +24,10 @@ as partially applied. File-system cache memory is additional to the LavVM
 cache. This prototype is host-validated only and is not yet integrated into
 the device userspace or SD-backed root.
 
+`lavvm_create()` rejects descriptors with `O_APPEND`. Linux `pwrite()` ignores
+the supplied offset and appends when that status flag is set, which would
+break block placement during writeback.
+
 `lavvm_get_stats()` reports `allocated_bytes`, the sum of requested allocation
 sizes for the context, slot array and cache payload. It excludes allocator
 metadata, alignment, libc state and filesystem page cache. Creation rejects
@@ -42,4 +46,5 @@ block reads and writes, clean-first eviction, explicit sync, bounds checking,
 retention of dirty data after a read-only-backing writeback failure, and cache
 invalidation after a short failed fill into an evicted slot. The latter
 regression prevents partially read replacement bytes from being returned as
-the old cached block.
+the old cached block. It also rejects an append-mode descriptor before a
+cached write can be committed to the wrong backing-file offset.
