@@ -39,7 +39,8 @@ class ArmCpu:
     def __init__(self, memory=None, mmio=None, instructions_per_tick=10000,
                  sample_every=250000, usb_host_reset=False,
                  usb_host_enumerate=False, usb_host_serial=False,
-                 usb_host_keypad=False, stop_on_usb_complete=False):
+                 usb_host_keypad=False, stop_on_usb_complete=False,
+                 msdc_controller=None):
         self.memory = memory or AddressSpace.mt6261()
         gate = GptClockGate()
         cirq = Cirq()
@@ -53,11 +54,14 @@ class ArmCpu:
         if isinstance(usb, ScriptedUsbDevice):
             usb.attach_keypad(keypad)
         cirq.usb = usb
-        self.mmio = mmio or MmioBus([
+        devices = [
             BootMemorySetup(), KeypadGpio(), keypad, cirq, gate,
             Gpt(gate, cirq, instructions_per_tick), PmuKeypadLed(),
             UpllCon0(), usb, UsbPhyInit()
-        ])
+        ]
+        if msdc_controller is not None:
+            devices.append(msdc_controller)
+        self.mmio = mmio or MmioBus(devices)
         self.cirq = next((device for device in self.mmio.devices
                           if isinstance(device, Cirq)), None)
         self.gpt = next((device for device in self.mmio.devices
@@ -66,6 +70,7 @@ class ArmCpu:
                          if isinstance(device, UsbDeviceControl)), None)
         self.keypad = next((device for device in self.mmio.devices
                             if isinstance(device, KeypadMatrix)), None)
+        self.msdc = msdc_controller
         self.irq_deliveries = 0
         self.instruction_count = 0
         self.sample_every = sample_every

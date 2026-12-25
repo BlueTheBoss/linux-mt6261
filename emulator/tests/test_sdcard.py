@@ -1,0 +1,203 @@
+import unittest
+import tempfile
+from pathlib import Path
+
+from lavemu.sdcard import CardState, SdProtocolError, VirtualSdCard
+from lavemu.bus import GptClockGate, KeypadGpio, MmioFault, MsdcController, PmuKeypadLed
+from lavemu.storage import StorageError, VirtualSdImage
+
+
+class VirtualSdCardTests(unittest.TestCase):
+    def initialize(self, card, high_capacity=True):
+        self.assertIsNotNone(card.execute(0))
+        self.assertEqual(card.execute(8, 0x1aa).value, 0x1aa)
+        card.execute(55)
+        first = card.execute(41, 0x40300000)
+        self.assertEqual(first.kind, "R3")
+        self.assertFalse(first.value & (1 << 31))
+        card.execute(55)
+        second = card.execute(41, 0x40300000)
+        self.assertTrue(second.value & (1 << 31))
+        self.assertEqual(bool(second.value & (1 << 30)), high_capacity)
+
+    def test_sd_v2_identification_sequence_and_raw_cid(self):
+        card = VirtualSdCard(ready_after=2)
+        self.initialize(card)
+        self.assertEqual(card.state, CardState.READY)
+        cid = card.execute(2)
+        self.assertEqual(cid.kind, "R2")
+        self.assertEqual(len(cid.value), 16)
+        self.assertEqual(card.state, CardState.IDENTIFICATION)
+        rca = card.execute(3)
+        self.assertEqual((rca.kind, rca.value), ("R6", 0x12340000))
+        self.assertEqual(card.state, CardState.STANDBY)
+
+    def test_application_command_prefix_is_required(self):
+        card = VirtualSdCard()
+        with self.assertRaisesRegex(SdProtocolError, "requires CMD55"):
+            card.execute(41, 0x40300000)
+
+    def test_acmd41_argument_cannot_change_during_initialization(self):
+        card = VirtualSdCard(ready_after=3)
+        card.execute(0)
+        card.execute(8, 0x1aa)
+        card.execute(55)
+        card.execute(41, 0x40300000)
+        card.execute(55)
+        with self.assertRaisesRegex(SdProtocolError, "argument changed"):
+            card.execute(41, 0x40f00000)
+
+    def test_cmd2_before_ready_fails_and_unknown_commands_fail_closed(self):
+        card = VirtualSdCard()
+        with self.assertRaisesRegex(SdProtocolError, "ready state"):
+            card.execute(2)
+        with self.assertRaisesRegex(SdProtocolError, "unsupported SD command"):
+            card.execute(13, 0)
+
+    def test_bad_cmd8_echo_and_never_ready_fault_profiles(self):
+        card = VirtualSdCard(fault_profile="cmd8-bad-echo")
+        card.execute(0)
+        self.assertEqual(card.execute(8, 0x1aa).value, 0x1ab)
+
+        stuck = VirtualSdCard(fault_profile="acmd41-stays-busy", ready_after=1)
+        stuck.execute(0)
+        stuck.execute(8, 0x1aa)
+        stuck.execute(55)
+        response = stuck.execute(41, 0x40300000)
+        self.assertFalse(response.value & (1 << 31))
+        self.assertEqual(stuck.state, CardState.IDLE)
+
+    def test_selected_card_reads_and_writes_one_sector_in_virtual_image(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "test-sd.img"
+            with VirtualSdImage.create(path, 8) as image:
+                card = VirtualSdCard(image=image, ready_after=1)
+                card.execute(0)
+                card.execute(8, 0x1aa)
+                card.execute(55)
+                self.assertTrue(card.execute(41, 0x40300000).value & (1 << 31))
+                card.execute(2)
+                card.execute(3)
+                card.execute(7, card.rca << 16)
+                self.assertEqual(card.state, CardState.TRANSFER)
+                payload = bytes(range(256)) * 2
+                self.assertEqual(card.execute(17, 5).value, bytes(512))
+                self.assertEqual(card.execute(24, 5, payload).value, 0)
+                self.assertEqual(card.execute(17, 5).value, payload)
+
+    def test_selected_card_requires_image_and_rejects_bad_addressing(self):
+        card = VirtualSdCard()
+        self.initialize(card)
+        card.execute(2)
+        card.execute(3)
+        card.execute(7, card.rca << 16)
+        with self.assertRaisesRegex(SdProtocolError, "no disposable"):
+            card.execute(17, 0)
+
+        standard = VirtualSdCard(high_capacity=False)
+        self.initialize(standard, high_capacity=False)
+        standard.execute(2)
+        standard.execute(3)
+        standard.execute(7, standard.rca << 16)
+        with self.assertRaisesRegex(SdProtocolError, "not sector aligned"):
+            standard.execute(17, 1)
+
+
+class VirtualSdImageTests(unittest.TestCase):
+    def test_sparse_image_sector_read_write_and_bounds(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "test-sd.img"
+            with VirtualSdImage.create(path, 8) as image:
+                self.assertEqual(image.sectors, 8)
+                self.assertEqual(image.read_sector(7), bytes(512))
+                payload = bytes(range(256)) * 2
+                image.write_sector(3, payload)
+                image.sync()
+                self.assertEqual(image.read_sector(3), payload)
+                with self.assertRaisesRegex(StorageError, "outside"):
+                    image.read_sector(8)
+                with self.assertRaisesRegex(ValueError, "exactly 512"):
+                    image.write_sector(0, b"short")
+
+    def test_readonly_and_injected_failures(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "test-sd.img"
+            with VirtualSdImage.create(path, 4) as image:
+                image.write_sector(1, b"R" * 512)
+            with VirtualSdImage(path, readonly=True) as image:
+                self.assertEqual(image.read_sector(1), b"R" * 512)
+                with self.assertRaisesRegex(StorageError, "read-only"):
+                    image.write_sector(1, bytes(512))
+            with VirtualSdImage(path, fail_reads={1}, fail_writes={2}) as image:
+                with self.assertRaisesRegex(StorageError, "read failure"):
+                    image.read_sector(1)
+                with self.assertRaisesRegex(StorageError, "write failure"):
+                    image.write_sector(2, bytes(512))
+
+    def test_only_nonempty_regular_sector_files_are_accepted(self):
+        with tempfile.TemporaryDirectory() as directory:
+            empty = Path(directory) / "empty.img"
+            empty.write_bytes(b"")
+            with self.assertRaisesRegex(StorageError, "regular 512-byte-sector"):
+                VirtualSdImage(empty)
+
+
+class MsdcControllerFixtureTests(unittest.TestCase):
+    def send(self, controller, argument, command):
+        controller.write(controller.base + 0x28, 4, argument)
+        controller.write(controller.base + 0x24, 4, command)
+        return controller.read(controller.base + 0x40, 4)
+
+    def initialized_to_cmd2(self, controller):
+        controller.write(controller.base, 4, 3)
+        controller.write(controller.base, 4, 1)
+        self.assertEqual(self.send(controller, 0, 0), controller.READY)
+        self.assertEqual(self.send(controller, 0x1aa, 0x88), controller.READY)
+        self.assertEqual(controller.read(controller.base + 0x30, 4), 0x1aa)
+        self.assertEqual(self.send(controller, 0, 0xb7), controller.READY)
+        self.send(controller, 0x40300000, 0x1a9)
+        controller.read(controller.base + 0x30, 4)
+        controller.read(controller.base + 0x40, 4)
+        self.assertEqual(self.send(controller, 0, 0x502), controller.READY)
+
+    def test_msdc_command_flow_keeps_unknown_r2_word_order_closed(self):
+        controller = MsdcController(VirtualSdCard(ready_after=1))
+        self.initialized_to_cmd2(controller)
+        with self.assertRaisesRegex(MmioFault, "R2 RESP0..3 ordering is unknown"):
+            controller.read(controller.base + 0x30, 4)
+
+    def test_explicit_synthetic_r2_order_is_fixture_only(self):
+        card = VirtualSdCard(ready_after=1)
+        controller = MsdcController(card, r2_register_order=(0, 1, 2, 3))
+        self.initialized_to_cmd2(controller)
+        for index in range(4):
+            expected = int.from_bytes(card.cid[index * 4:index * 4 + 4], "big")
+            self.assertEqual(controller.read(controller.base + 0x30 + 4 * index, 4),
+                             expected)
+
+    def test_msdc_rejects_wrong_width_and_command_before_enable(self):
+        controller = MsdcController()
+        with self.assertRaisesRegex(MmioFault, "before controller enable"):
+            controller.write(controller.base + 0x24, 4, 0)
+        with self.assertRaisesRegex(MmioFault, "declared 32-bit"):
+            controller.read(controller.base + 0x24, 1)
+
+    def test_documented_board_setup_register_subset(self):
+        gate = GptClockGate()
+        gate.write(0xa0010324, 4, 1 << 3)
+        gate.write(0xa001010c, 4, 1)
+        self.assertTrue(gate.msdc_enabled)
+        self.assertEqual(gate.read(0xa001010c, 4), 1)
+
+        gpio = KeypadGpio()
+        gpio.write(0xa0020c30, 4, 1 << 28)
+        gpio.write(0xa0020c40, 4, 0x11111)
+        self.assertEqual(gpio.read(0xa0020c30, 4), 1 << 28)
+
+        pmu = PmuKeypadLed()
+        pmu.write(pmu.VMC_CON0, 2, 1)
+        self.assertEqual(pmu.read(pmu.VMC_CON0, 2), 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

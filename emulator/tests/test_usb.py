@@ -87,7 +87,7 @@ class ScriptedUsbDeviceTests(unittest.TestCase):
         probe = b"A" * 64 + b"B" * 48
         output = (b"LavOS Linux serial ready. Type help.\r\r\nlavos> " +
                   b"help\r\n" + usb.EXPECTED_HELP + b"\r\r\nlavos> " +
-                  (probe + b"lavos> ") * 3)
+                  (b"txprobe\r\n" + probe + b"lavos> ") * 3)
         usb.host_ep1_in_packets = [
             output]
         usb.write(usb.base + 0x0e, 1, 1)
@@ -98,6 +98,22 @@ class ScriptedUsbDeviceTests(unittest.TestCase):
         usb.advance_instruction(usb.host_due)
 
         self.assertTrue(usb.serial_test_complete)
+
+    def test_serial_rejects_duplicate_bytes_before_prompt(self):
+        usb = ScriptedUsbDevice(host_serial=True)
+        usb.host_ep1_out_payloads = [b"help\n", b"txprobe\n"]
+        probe = b"A" * 64 + b"B" * 48
+        usb.host_ep1_in_packets = [
+            b"LavOS Linux serial ready. Type help.\r\r\n"
+            b"lavos> help\r\n" + usb.EXPECTED_HELP + b"\r\r\n"
+            b"lavos> txprobe\r\n" + probe + probe + b"lavos> "]
+
+        usb._check_serial_output()
+
+        self.assertEqual(usb.serial_verified_commands, 1)
+        self.assertFalse(usb.serial_test_complete)
+        self.assertEqual(usb.serial_integrity_errors[0]["reason"],
+                         "unexpected bytes between response and prompt")
 
 
 if __name__ == "__main__":

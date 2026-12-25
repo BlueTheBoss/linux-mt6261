@@ -50,7 +50,8 @@ class KeypadGpio:
         self.registers = {}
         self.events = []
         self.allowed = {self.base + offset for offset in
-                        (0x0100, 0x0500, 0x0a00, 0x0c10, 0x0c20)}
+                        (0x0100, 0x0500, 0x0a00, 0x0c10, 0x0c20,
+                         0x0c30, 0x0c40)}
 
     def read(self, address, size):
         if size != 4 or address not in self.allowed:
@@ -125,12 +126,16 @@ class PmuKeypadLed:
     base = 0xA0700000
     size = 0x10000
     register = 0xA0700C80
+    VMC_CON0 = 0xA07001C0
 
     def __init__(self):
         self.value = None  # cold reset value is not established
+        self.vmc_value = 0  # deterministic virtual profile; hardware reset unknown
         self.events = []
 
     def read(self, address, size):
+        if address == self.VMC_CON0 and size == 2:
+            return self.vmc_value
         if address != self.register or size != 2:
             raise MmioFault("unknown PMU read 0x%08x width=%d" % (address, size))
         if self.value is None:
@@ -138,6 +143,11 @@ class PmuKeypadLed:
         return self.value
 
     def write(self, address, size, value):
+        if address == self.VMC_CON0 and size == 2 and value in (0, 1):
+            self.vmc_value = value
+            self.events.append({"register": address, "width": size,
+                                "value": value, "action": "synthetic VMC state"})
+            return
         if address != self.register or size != 2:
             raise MmioFault("unknown PMU write 0x%08x width=%d" % (address, size))
         if value not in (0, 3):
@@ -320,6 +330,7 @@ class ScriptedUsbDevice(UsbDeviceControl):
         self.serial_test_complete = False
         self.serial_verified_commands = 0
         self.serial_scan_offset = 0
+        self.serial_integrity_errors = []
 
     def attach_keypad(self, keypad):
         self.keypad = keypad
@@ -593,27 +604,46 @@ class ScriptedUsbDevice(UsbDeviceControl):
                             "value": value, "action": "register write"})
 
     def _check_serial_output(self):
-        if not self.host_serial:
+        if not self.host_serial or self.serial_integrity_errors:
             return
         received = b"".join(self.host_ep1_in_packets)
         normalized = received.replace(b"\r\r\n", b"\r\n")
+        if self.serial_scan_offset == 0:
+            greeting = normalized.find(b"LavOS Linux serial ready. Type help.")
+            prompt = normalized.find(b"lavos> ", greeting)
+            if greeting < 0 or prompt < 0:
+                return
+            self.serial_scan_offset = prompt + len(b"lavos> ")
         if (not self.host_ep1_out_payloads and self.rx_enable & 2 and
-                b"LavOS Linux serial ready. Type help." in normalized and
-                b"lavos> " in normalized):
+                self.serial_scan_offset > 0):
             self._schedule("ep1_out", 2048)
             return
 
         while self.serial_verified_commands < len(self.host_ep1_out_payloads):
-            expected = self.serial_responses[self.serial_verified_commands]
+            command_index = self.serial_verified_commands
+            command = self.serial_commands[command_index]
+            expected = self.serial_responses[command_index]
+            echo = command.replace(b"\n", b"\r\n")
             if expected is None:
                 position = normalized.find(self.KEY_SCAN_PREFIX,
                                            self.serial_scan_offset)
                 if position < 0:
                     return
+                if normalized[self.serial_scan_offset:position] != echo:
+                    self.serial_integrity_errors.append({
+                        "command": command.decode("ascii", "replace"),
+                        "reason": "unexpected bytes before keypad scan output"})
+                    return
                 press = normalized.find(self.KEY_UP_PRESS, position)
                 release = normalized.find(self.KEY_UP_RELEASE, position)
                 prompt = normalized.find(b"lavos> ", position)
                 if min(press, release, prompt) < 0 or prompt < release:
+                    return
+                if (normalized.count(self.KEY_UP_PRESS, position, prompt) != 1 or
+                        normalized.count(self.KEY_UP_RELEASE, position, prompt) != 1):
+                    self.serial_integrity_errors.append({
+                        "command": command.decode("ascii", "replace"),
+                        "reason": "key press/release record duplicated"})
                     return
                 self.serial_scan_offset = prompt + len(b"lavos> ")
                 self.serial_verified_commands += 1
@@ -621,8 +651,26 @@ class ScriptedUsbDevice(UsbDeviceControl):
             position = normalized.find(expected, self.serial_scan_offset)
             if position < 0:
                 return
+            if normalized[self.serial_scan_offset:position] != echo:
+                self.serial_integrity_errors.append({
+                    "command": command.decode("ascii", "replace"),
+                    "reason": "unexpected bytes before response"})
+                return
             prompt = normalized.find(b"lavos> ", position + len(expected))
             if prompt < 0:
+                return
+            # The diagnostic command loop appends one CRLF to the help text,
+            # while txprobe writes its fixed payload without a newline. Allow
+            # only that known terminator; all other bytes are integrity errors.
+            terminator = b"\r\n" if command == b"help\n" else b""
+            expected_prompt = position + len(expected) + len(terminator)
+            if (normalized[position + len(expected):prompt] != terminator or
+                    prompt != expected_prompt):
+                self.serial_integrity_errors.append({
+                    "command": command.decode("ascii", "replace"),
+                    "reason": "unexpected bytes between response and prompt",
+                    "extra_bytes_hex": normalized[
+                        position + len(expected):prompt].hex()})
                 return
             self.serial_scan_offset = prompt + len(b"lavos> ")
             self.serial_verified_commands += 1
@@ -750,28 +798,45 @@ class GptClockGate:
 
     def __init__(self):
         self.gpt_enabled = False  # explicit deterministic virtual reset case
+        self.gpt_state_known = False
         self.usb_enabled = False  # virtual reset assumption; silicon unknown
+        self.msdc_enabled = False
+        self.clk_condd = 0  # synthetic reset profile, not verified silicon state
         self.events = []
 
     def read(self, address, size):
+        if address == 0xa001010c and size == 4:
+            return self.clk_condd
         if address == 0xA0010308 and size == 4:
             # Only the modeled GPT bit is known; other gate bits are unknown.
-            if not self.events:
+            if not self.gpt_state_known:
                 raise MmioFault("clock-gate reset state is unknown")
             return 0 if self.gpt_enabled else self.GPT_BIT
         raise MmioFault("unknown clock-gate read 0x%08x width=%d" % (address, size))
 
     def write(self, address, size, value):
-        if address == self.usb_clear_register and size == 4 and value == self.USB_BIT:
-            self.usb_enabled = True
+        if address == 0xa001010c and size == 4 and value == (self.clk_condd | 1):
+            self.clk_condd = value
             self.events.append({"register": address, "width": size,
-                                "value": value,
-                                "action": "enable USB clock (legacy CLR write)"})
+                                "value": value, "action": "CLK_CONDD bit 0 set"})
+            return
+        if address == self.usb_clear_register and size == 4:
+            if value == self.USB_BIT:
+                self.usb_enabled = True
+                action = "enable USB clock (legacy CLR write)"
+            elif value == (1 << 3):
+                self.msdc_enabled = True
+                action = "enable MSDC clock (legacy CLR write)"
+            else:
+                raise MmioFault("unverified clock-gate CLR value 0x%x" % value)
+            self.events.append({"register": address, "width": size,
+                                "value": value, "action": action})
             return
         if address != self.enable_register or size != 4 or value != self.GPT_BIT:
             raise MmioFault("unverified clock-gate write 0x%08x width=%d value=0x%x" %
                             (address, size, value))
         self.gpt_enabled = True
+        self.gpt_state_known = True
         self.events.append({"register": address, "width": size, "value": value,
                             "action": "enable GPT clock"})
 
@@ -855,6 +920,109 @@ class Gpt:
             self.gpt1_status |= 1
             self.timer_events += 1
             self.cirq.raise_irq(0x17)
+
+
+class MsdcController:
+    """Narrow synthetic MSDC0 command-register profile for the R2 diagnostic.
+
+    Register addresses and access widths follow the pinned legacy source.
+    Status clear behavior and reset values are explicit test assumptions. R2
+    words fail closed unless a synthetic register ordering is selected.
+    """
+
+    base = 0xA0130000
+    size = 0x1000
+    REGISTERS = {0x00, 0x14, 0x18, 0x20, 0x24, 0x28, 0x2c,
+                 0x30, 0x34, 0x38, 0x3c, 0x40, 0x44, 0x80}
+    READY = 1 << 0
+    TIMEOUT = 1 << 1
+    CRCERR = 1 << 2
+
+    def __init__(self, card=None, r2_register_order=None):
+        from .sdcard import VirtualSdCard
+        self.card = card or VirtualSdCard()
+        if r2_register_order is not None and sorted(r2_register_order) != [0, 1, 2, 3]:
+            raise ValueError("R2 register order must be a permutation of four CID words")
+        self.r2_register_order = r2_register_order
+        self.registers = {offset: 0 for offset in self.REGISTERS}
+        self.registers[0x2c] = 0x8000  # synthetic legacy-observed idle bit profile
+        self.command_status = 0
+        self.responses = {0x30 + i * 4: 0 for i in range(4)}
+        self.last_r2 = None
+        self.enabled = False
+        self.events = []
+
+    def read(self, address, size):
+        offset = address - self.base
+        if size != 4 or offset not in self.REGISTERS:
+            raise MmioFault("MSDC0 access requires a declared 32-bit register: "
+                            "0x%08x width=%d" % (address, size))
+        if offset == 0x40:
+            value = self.command_status
+            # Legacy code drains command status before each command. This
+            # read-consumes behavior is a modeled assumption, not silicon proof.
+            self.command_status = 0
+        elif offset in self.responses:
+            if self.last_r2 is not None:
+                if self.r2_register_order is None:
+                    raise MmioFault("MSDC0 R2 RESP0..3 ordering is unknown")
+                word_index = self.r2_register_order[(offset - 0x30) // 4]
+                start = word_index * 4
+                value = int.from_bytes(self.last_r2[start:start + 4], "big")
+            else:
+                value = self.responses[offset]
+        elif offset == 0x2c:
+            value = self.registers[offset]
+        elif offset == 0x44:
+            value = self.registers[offset]
+        else:
+            value = self.registers[offset]
+        self.events.append({"action": "read", "register": address,
+                            "width": size, "value": value})
+        return value
+
+    def write(self, address, size, value):
+        offset = address - self.base
+        if size != 4 or offset not in self.REGISTERS:
+            raise MmioFault("MSDC0 access requires a declared 32-bit register: "
+                            "0x%08x width=%d" % (address, size))
+        if offset == 0x24:
+            if not self.enabled:
+                raise MmioFault("MSDC0 command issued before controller enable")
+            self._command(value)
+        elif offset == 0x00:
+            self.registers[offset] = value & 0xffffffff
+            if value & 1:
+                self.enabled = True
+            if value & 2:
+                self.enabled = False
+        elif offset in self.responses or offset in (0x2c, 0x40, 0x44):
+            raise MmioFault("write to read-only or unmodelled MSDC0 register 0x%08x" % address)
+        else:
+            self.registers[offset] = value & 0xffffffff
+        self.events.append({"action": "write", "register": address,
+                            "width": size, "value": value & 0xffffffff})
+
+    def _command(self, command):
+        opcode = command & 0x3f
+        argument = self.registers[0x28]
+        response = self.card.execute(opcode, argument)
+        self.last_r2 = None
+        if response is None:
+            self.command_status = self.TIMEOUT
+        elif response.kind == "R2":
+            self.last_r2 = response.value
+            self.command_status = self.READY
+        elif response.kind == "R1+DATA":
+            raise MmioFault("MSDC0 data FIFO path is not implemented")
+        else:
+            self.command_status = self.READY
+            self.responses[0x30] = (response.value if isinstance(response.value, int)
+                                    else 0)
+        self.events.append({"action": "command", "opcode": opcode,
+                            "argument": argument, "command_word": command,
+                            "status": self.command_status,
+                            "response": response.kind if response else None})
 
 
 class MmioBus:

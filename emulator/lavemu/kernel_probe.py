@@ -10,6 +10,7 @@ from unicorn.arm_const import UC_ARM_REG_CPSR, UC_ARM_REG_R0, UC_ARM_REG_R1
 from unicorn.arm_const import UC_ARM_REG_R2, UC_ARM_REG_PC
 
 from .cpu import ArmCpu, CpuFault
+from .bus import MsdcController
 
 IMAGE_BASE = 0x00008000
 ATAGS_BASE = 0x00002000
@@ -23,7 +24,7 @@ RAM_END = 0x003fb000
 def direct_image_probe(image_path, instruction_count=100000,
                        instructions_per_tick=10000, usb_host_reset=False,
                        usb_host_enumerate=False, usb_host_serial=False,
-                       usb_host_keypad=False):
+                       usb_host_keypad=False, msdc_profile="none"):
     image_path = Path(image_path)
     image = image_path.read_bytes()
     if not image:
@@ -31,12 +32,20 @@ def direct_image_probe(image_path, instruction_count=100000,
     if IMAGE_BASE + len(image) > 0x00200000:
         raise ValueError("Image overlaps the established package staging base")
 
+    msdc = None
+    if msdc_profile == "unknown-r2":
+        msdc = MsdcController()
+    elif msdc_profile == "synthetic-wire-r2":
+        msdc = MsdcController(r2_register_order=(0, 1, 2, 3))
+    elif msdc_profile != "none":
+        raise ValueError("unknown MSDC profile %r" % msdc_profile)
     cpu = ArmCpu(instructions_per_tick=instructions_per_tick,
                  usb_host_reset=usb_host_reset,
                  usb_host_enumerate=usb_host_enumerate,
                  usb_host_serial=usb_host_serial,
                  usb_host_keypad=usb_host_keypad,
-                 stop_on_usb_complete=usb_host_keypad)
+                 stop_on_usb_complete=usb_host_keypad,
+                 msdc_controller=msdc)
     cpu.write(IMAGE_BASE, image)
     # Same CORE/MEM/NONE ATAG sequence as the existing volatile loader.
     tags = (5, 0x54410001, 1, 4096, 0,
@@ -100,20 +109,26 @@ def direct_image_probe(image_path, instruction_count=100000,
         "virtual_usb_host_enumerate": usb_host_enumerate,
         "virtual_usb_host_serial": usb_host_serial,
         "virtual_usb_host_keypad": usb_host_keypad,
+        "virtual_msdc_profile": msdc_profile,
+        "virtual_msdc_commands": ([event for event in msdc.events
+                                    if event.get("action") == "command"]
+                                   if msdc else []),
         "virtual_usb_enumeration_complete": bool(
             cpu.usb and getattr(cpu.usb, "enum_complete", False)),
-        "virtual_usb_host_responses": (cpu.usb.host_responses
+        "virtual_usb_host_responses": (getattr(cpu.usb, "host_responses", [])
                                        if cpu.usb else []),
         "virtual_usb_serial_complete": bool(
             cpu.usb and getattr(cpu.usb, "serial_test_complete", False)),
         "virtual_usb_serial_commands_verified": (
-            cpu.usb.serial_verified_commands if cpu.usb else 0),
+            getattr(cpu.usb, "serial_verified_commands", 0) if cpu.usb else 0),
+        "virtual_usb_serial_integrity_errors": (
+            getattr(cpu.usb, "serial_integrity_errors", []) if cpu.usb else []),
         "virtual_keypad_transitions": ([item for item in cpu.keypad.events
                                          if item.get("action") == "virtual key transition"]
                                         if cpu.keypad else []),
-        "virtual_usb_host_ep1_out": ([item.hex() for item in cpu.usb.host_ep1_out_payloads]
+        "virtual_usb_host_ep1_out": ([item.hex() for item in getattr(cpu.usb, "host_ep1_out_payloads", [])]
                                       if cpu.usb else []),
-        "virtual_usb_host_ep1_in_packets": ([item.hex() for item in cpu.usb.host_ep1_in_packets]
+        "virtual_usb_host_ep1_in_packets": ([item.hex() for item in getattr(cpu.usb, "host_ep1_in_packets", [])]
                                              if cpu.usb else []),
         "virtual_tick_period": "10 ms per configured event; accelerated, not physical timing",
         "elapsed_seconds_host_only": round(elapsed, 6),

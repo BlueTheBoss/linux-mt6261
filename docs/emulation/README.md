@@ -16,9 +16,12 @@ raw Image. Its pre-kernel stage runs without Python instruction callbacks to
 keep the CRC test practical; strict MMIO and guest-memory checks remain active,
 and instruction/IRQ tracing is restored at the kernel entry boundary.
 The accelerated deterministic timer injects guest IRQs and is not calibrated
-to physical time. USB EP1 data, MSDC, LCD, keypad matrix and boot-device models
-remain incomplete. The ARM926 backend is not an ARM7EJ-S fidelity claim. One
-narrow PMU keypad LED register is modelled for existing checkpoint writes.
+to physical time. USB EP1 is a scripted subset. SD v2 has host-tested card and
+sparse-image helpers plus a narrow synthetic MSDC command-register fixture;
+there is no guest block I/O, FIFO path, or physical-controller validation.
+LCD and boot-device models remain incomplete. The ARM926 backend is not an
+ARM7EJ-S fidelity claim. One narrow PMU keypad LED register is modelled for
+existing checkpoint writes. See the [SD fixture boundary](SD_MODEL.md).
 
 ## Dependencies
 
@@ -46,7 +49,19 @@ PYTHONPATH=emulator python3 -m lavemu stage-boot build/out/mt6261-emulator \
   --stage-budget 200000000 --kernel-instructions 2000000
 PYTHONPATH=emulator python3 -m lavemu stage-boot build/out/mt6261-emulator \
   --selftest
+PYTHONPATH=emulator python3 -m lavemu regression \
+  --image build/out/mt6261-emulator-keypad/arch/arm/boot/Image \
+  --profile basic --instructions 100000 \
+  --result build/out/lavemu-regression-basic.json
 ```
+
+`regression` runs the complete host unit suite, then optional actual-guest and
+SYSRAM-stage checks. Use `--profile enumerate`, `serial`, or `keypad` for the
+corresponding scripted host scenario and set an instruction budget large
+enough for the image to reach that scenario. `--stage-build-dir` adds the
+stage self-test. The command prints a concise JSON result and can save the
+same result with `--result`; all elapsed times are host-side. A passing result
+does not imply hardware verification.
 
 The CPU tests execute small ARM and Thumb instruction sequences in Unicorn,
 reject conventional CP15 `MRC`/`MCR` instructions, check strict target-memory

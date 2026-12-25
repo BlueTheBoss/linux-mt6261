@@ -22,6 +22,9 @@ def main():
                        help="enumerate and exchange one command through guest EP1/gadget TTY")
     probe.add_argument("--usb-host-keypad", action="store_true",
                        help="run serial commands, then test scripted KEY_UP press/release through guest input")
+    probe.add_argument("--msdc-profile", choices=("none", "unknown-r2",
+                       "synthetic-wire-r2"), default="none",
+                       help="enable the explicit synthetic SD command fixture")
     stage = sub.add_parser("stage-boot", help="execute the built SYSRAM stage and package")
     stage.add_argument("build_dir")
     stage.add_argument("--stage-budget", type=int, default=200_000_000)
@@ -31,6 +34,14 @@ def main():
                        "bad-cache", "bad-header", "bad-source-crc"), default="none")
     stage.add_argument("--selftest", action="store_true",
                        help="run valid and four expected stage rejection profiles")
+    regression = sub.add_parser("regression", help="run headless unit and guest checks")
+    regression.add_argument("--image", help="raw target Linux Image for real guest execution")
+    regression.add_argument("--profile", choices=("basic", "enumerate", "serial", "keypad"),
+                            default="basic")
+    regression.add_argument("--instructions", type=int, default=1_000_000)
+    regression.add_argument("--stage-build-dir", help="also run SYSRAM stage acceptance profiles")
+    regression.add_argument("--stage-budget", type=int, default=200_000_000)
+    regression.add_argument("--result", help="write the concise machine-readable result here")
     args = parser.parse_args()
     if args.command == "map":
         for name, base, size, writable, executable in AddressSpace.mt6261().describe():
@@ -56,13 +67,16 @@ def main():
                                     usb_host_reset=args.usb_host_reset,
                                     usb_host_enumerate=args.usb_host_enumerate,
                                     usb_host_serial=args.usb_host_serial,
-                                    usb_host_keypad=args.usb_host_keypad)
+                                    usb_host_keypad=args.usb_host_keypad,
+                                    msdc_profile=args.msdc_profile)
         print(json.dumps(result, indent=2))
-        passed = result["start_kernel_checkpoint_reached"]
+        passed = (result["start_kernel_checkpoint_reached"] and
+                  result["error"] is None)
         if args.usb_host_enumerate or args.usb_host_serial or args.usb_host_keypad:
             passed = passed and result["virtual_usb_enumeration_complete"]
         if args.usb_host_serial or args.usb_host_keypad:
-            passed = passed and result["virtual_usb_serial_complete"]
+            passed = (passed and result["virtual_usb_serial_complete"] and
+                      not result["virtual_usb_serial_integrity_errors"])
         raise SystemExit(0 if passed else 1)
     elif args.command == "stage-boot":
         from .stage_probe import stage_boot_probe, stage_boot_selftest
@@ -87,6 +101,19 @@ def main():
                     result["kernel_copy_matches_Image"] and
                     result["start_kernel_checkpoint_reached"])))
         raise SystemExit(0 if passed else 1)
+    elif args.command == "regression":
+        import json
+        from .regression import run_regression, write_result
+        if args.instructions <= 0 or args.stage_budget <= 0:
+            parser.error("instruction budgets must be positive")
+        if args.profile != "basic" and not args.image:
+            parser.error("--image is required for non-basic guest profiles")
+        result = run_regression(args.image, args.profile, args.instructions,
+                                args.stage_build_dir, args.stage_budget)
+        if args.result:
+            write_result(args.result, result)
+        print(json.dumps(result, indent=2))
+        raise SystemExit(0 if result["passed"] else 1)
 
 
 if __name__ == "__main__":

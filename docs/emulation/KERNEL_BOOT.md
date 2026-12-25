@@ -310,6 +310,22 @@ Build/audit evidence for this isolated image:
   accesses.
 - Raw successful run JSON: `build/out/mt6261-emulator-keypad/keypad-guest-complete.json`,
   SHA-256 `8fb375d6b909f61e16856b8c26035487adcd937f289562cb5c1ac1a89a71769e`.
+- The USB transcript oracle was tightened to require the exact command echo,
+  response bytes, and prompt adjacency, allowing only the guest's known CRLF
+  after `help`. A negative unit test injects a duplicate 112-byte probe and
+  requires rejection. The 35-test host suite passes. Re-running the actual
+  guest with `--usb-host-keypad` completed at 28,332,261 instructions with
+  exit status 0 under the stricter oracle. This validates the emulator's
+  scripted transcript and injected-duplicate detection; it does not resolve
+  the physical EP1 duplication defect or test queued/concurrent transfers.
+- `lavemu regression --profile keypad` now runs this actual guest path after
+  the host suite and emits a bounded JSON summary. The integrated run passed
+  in 306.98 host seconds at 28,332,261 instructions. Result file
+  `build/out/lavemu-regression-keypad.json` SHA-256:
+  `d06351344c95c213560cc8dbd87c44811ecb28f99062c19ca1d2ec1097dceeef`.
+  The basic 100k guest-entry run and all five SYSRAM stage acceptance/rejection
+  cases also passed through the runner. JSON files remain under ignored
+  `build/out/`; they are reproducible artifacts, not committed build output.
 - The actual SYSRAM stage also passed its five-profile acceptance suite for
   this package; a 1M traced kernel continuation verified status `9`, exact
   Image copy and the `start_kernel()` checkpoint. Stage JSON SHA-256:

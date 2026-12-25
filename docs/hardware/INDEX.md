@@ -42,7 +42,7 @@ maintained by the Linux project:
 | Area | Current detailed source | Emulator status |
 |---|---|---|
 | USB | [USB console roadmap](../USB_CONSOLE_ROADMAP.md), [serial duplication audit](../SERIAL_DUPLICATION_AUDIT.md), `references/re-mt6261/firmware/hal/usb_serial.c` | Linux EP0/EP1/g_serial were physically exercised historically; LavEmu runs scripted EP0/EP1/g_serial paths, not a complete controller model. |
-| MSDC | [MSDC audit](../MSDC_AUDIT.md), `references/re-mt6261/firmware/hal/sd.c`, `references/re-mt6261/docs/reports/SD_RESEARCH.md` | Legacy init source exists; Linux CMD0/R2 remains unresolved; no controller model. |
+| MSDC | [MSDC audit](../MSDC_AUDIT.md), `references/re-mt6261/firmware/hal/sd.c`, `references/re-mt6261/docs/reports/SD_RESEARCH.md` | Legacy init source exists; Linux CMD0/R2 remains unresolved. LavEmu has host-tested card/image helpers and a narrow synthetic MSDC command-register fixture; R2 ordering fails closed, with no guest block I/O or physical validation. |
 | LCD | [early LCD audit](../LCD_EARLY_CONSOLE.md), `references/re-mt6261/firmware/hal/lcd.c`, panel source | Firmware reports 128×160; Linux pixel path failed physically; no LCD model. |
 | Keypad | [input audit](../PHASE07_INPUT_AUDIT.md), `references/re-mt6261/firmware/hal/keypad.c` | Polled Linux candidate is host-audited; physical events pending. LavEmu passed a scripted guest test: active-low matrix KEY_UP press/release appeared through `/dev/input/event0` and USB TTY. This validates only the model and guest path, not physical keys or silicon. |
 | RTC | [RTC audit](../PHASE07_RTC_AUDIT.md), `firmware/hal/rtc.c` | Read-only Linux candidate host-audited; physical read/progression pending. |
