@@ -38,6 +38,48 @@ The user subsequently ran the exact queued boot command, but `connect` failed
 during the same handshake before any device RAM write. No stage or Linux
 image was transferred. The test remains `HARDWARE_PENDING`.
 
+## USB-009 — EP0 endpoint-index fix on physical Linux gadget
+
+- **Phase:** 5, validate the EP0 correction discovered during LavEmu guest
+  execution.
+- **State:** `HARDWARE_PENDING`; phone is unavailable and no physical result
+  is claimed.
+- **Purpose:** RAM-boot the isolated emulator configuration on the phone and
+  check Linux-controlled `0525:a4a6` enumeration, including GET_DESCRIPTOR,
+  SET_ADDRESS, SET_CONFIGURATION and GET_CONFIGURATION. The emulator result
+  demonstrates only guest behavior under the model; this test checks silicon.
+- **Build configuration:** `configs/mt6261_emulator_defconfig`.
+- **Artifacts:**
+  - Image: `build/out/mt6261-emulator/arch/arm/boot/Image`, 977,504 bytes,
+    SHA-256 `63a6aae9906535d7bfe681a224c4f4721535907193cdc13ceaf3e5814bf69d81`.
+  - Package: `build/out/mt6261-emulator/handoff/staged-image.bin`, 977,520
+    bytes, SHA-256 `e825e2251174db2a3c4751c19a6d0719b63ae8b40ad447d9098016a20948f5a5`.
+  - SYSRAM stage: `build/out/mt6261-emulator/handoff/stage.bin`, 556 bytes,
+    SHA-256 `2efb47bbc62f2abb96b8b22c9c7908c0f77d4d947cd2cfafd5911c1394abe9f3`.
+  - Kernel ARM/layout audit passed. Staging uses the existing RAM-only loader.
+- **Working directory:** `/home/armevox/linux-mt6261`.
+- **Boot requirement:** owner enters battery-installed BootROM; no flash write.
+- **Exact command (fish-compatible):**
+
+  ```fish
+  python3 tools/mt6261/lavos_boot.py --build-dir build/out/mt6261-emulator --observe-seconds 300 --wait-for-gadget boot
+  ```
+
+- **Expected observations:** BootROM `6261:8000` identified, artifact readback
+  passes, then a new Linux gadget `0525:a4a6` appears. Host kernel logs should
+  show the Linux serial gadget rather than only BootROM `0e8d:0003`. If
+  available, run the existing libusb terminal and request `help` to prove
+  EP1 transport separately.
+- **Timeout:** 300 seconds after the handoff observation window begins.
+- **Failure conditions:** artifact validation/readback fails, no Linux gadget
+  appears, or enumeration fails to complete. Do not infer kernel execution
+  from jump status or USB add/remove alone.
+- **Recovery:** existing RAM-only workflow; no automatic reconnect is issued.
+  If the target leaves BootROM but the gadget does not appear, retain session
+  logs and wait for an owner-directed recovery procedure.
+- **Persistent storage:** no NOR/flash writes; no SD access is part of this
+  test.
+
 ## LIVE-001 — Read-only identity and runtime snapshot of existing Linux
 
 - **Phase:** 5.3/5.4/8, live development interface and memory baseline.

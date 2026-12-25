@@ -15,7 +15,7 @@ from unicorn.arm_const import UC_ARM_REG_R12, UC_ARM_REG_SP, UC_ARM_REG_LR
 from capstone import Cs, CS_ARCH_ARM, CS_MODE_ARM, CS_MODE_THUMB, CS_MODE_LITTLE_ENDIAN
 
 from .bus import Cirq, Gpt, GptClockGate, MmioBus, PmuKeypadLed, UpllCon0
-from .bus import UsbDeviceControl, UsbPhyInit
+from .bus import ScriptedUsbDevice, UsbDeviceControl, UsbPhyInit
 from .memory import AddressSpace
 
 
@@ -36,12 +36,15 @@ class ArmCpu:
                  UC_ARM_REG_R12, UC_ARM_REG_SP, UC_ARM_REG_LR, UC_ARM_REG_PC)
 
     def __init__(self, memory=None, mmio=None, instructions_per_tick=10000,
-                 sample_every=250000, usb_host_reset=False):
+                 sample_every=250000, usb_host_reset=False,
+                 usb_host_enumerate=False):
         self.memory = memory or AddressSpace.mt6261()
         gate = GptClockGate()
         cirq = Cirq()
-        usb = UsbDeviceControl(host_reset=usb_host_reset)
+        usb = (ScriptedUsbDevice(host_enumerate=usb_host_enumerate)
+               if usb_host_reset or usb_host_enumerate else UsbDeviceControl())
         usb.attach_cirq(cirq)
+        cirq.usb = usb
         self.mmio = mmio or MmioBus([
             cirq, gate, Gpt(gate, cirq, instructions_per_tick), PmuKeypadLed(),
             UpllCon0(), usb, UsbPhyInit()

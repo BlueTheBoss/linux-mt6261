@@ -16,6 +16,8 @@ def main():
     probe.add_argument("--instructions-per-tick", type=int, default=10000)
     probe.add_argument("--usb-host-reset", action="store_true",
                        help="script one virtual USB bus reset after pull-up")
+    probe.add_argument("--usb-host-enumerate", action="store_true",
+                       help="script one virtual host reset and EP0 enumeration")
     args = parser.parse_args()
     if args.command == "map":
         for name, base, size, writable, executable in AddressSpace.mt6261().describe():
@@ -38,9 +40,13 @@ def main():
             parser.error("instruction counts must be positive")
         result = direct_image_probe(args.image, args.instructions,
                                     args.instructions_per_tick,
-                                    usb_host_reset=args.usb_host_reset)
+                                    usb_host_reset=args.usb_host_reset,
+                                    usb_host_enumerate=args.usb_host_enumerate)
         print(json.dumps(result, indent=2))
-        raise SystemExit(0 if result["start_kernel_checkpoint_reached"] else 1)
+        passed = result["start_kernel_checkpoint_reached"]
+        if args.usb_host_enumerate:
+            passed = passed and result["virtual_usb_enumeration_complete"]
+        raise SystemExit(0 if passed else 1)
 
 
 if __name__ == "__main__":

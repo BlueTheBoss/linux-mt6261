@@ -7,9 +7,9 @@ Updated: 2026-12-25
 - **Current phase:** emulator-first campaign, LavEmu E01–E05 foundations.
   Physical USB-007 remains blocked at BootROM protocol handshake; emulator
   development is proceeding without the phone.
-- **Current task:** build guest-observable console/USB host behavior after
-  establishing real bFLT syscall entry and return. Native USB transactions,
-  physical behavior, full boot acceptance and ARM7EJ-S fidelity remain open.
+- **Current task:** extend the scripted USB host from standard EP0 enumeration
+  to EP1 data and actual guest TTY I/O. EP0 is emulator-validated; physical
+  behavior, complete transport and ARM7EJ-S fidelity remain open.
 - **Phase 6 dependency:** SD/MMC remains `BLOCKED`; legacy source declares
   RESP0–RESP3 but does not read long R2 responses, so the exact MT6261
   CID/CSD word order is unverified. Do not guess it.
@@ -47,7 +47,7 @@ Updated: 2026-12-25
   hook rejects conventional CP15 MRC/MCR operations. The machine map loads
   from `docs/hardware/mt6261-spec.json` and enforces 4 MiB PSRAM, 44 KiB
   SYSRAM, and read-only erased 4 MiB NOR.
-- **LavEmu validation:** the focused suite passes 22 tests covering ARM/Thumb
+- **LavEmu validation:** the focused suite passes 25 tests covering ARM/Thumb
   execution, CP15 rejection, mapped keypad LED writes, fail-closed unknown PMU
   reads, CIRQ mask/status/EOI, GPT setup and virtual tick, IRQ entry/return,
   strict memory bounds, and read-only NOR. A 100k-instruction direct Image
@@ -81,7 +81,8 @@ Updated: 2026-12-25
   the `USB_PHY_CON4` read at `0xA09108C4`. A 17.3M run captured UDC stages 64,
   65, 66, and 67 (`UDC_ENTER`, `PHY_READY`, `CTRL_READY`, `PULLUP`) without a
   model fault. This is guest-local startup only, with no external USB host;
-  EP0/enumeration remains unmodeled. LavEmu models only documented
+  EP0/enumeration was subsequently modeled and exercised as described below.
+  LavEmu models only documented
   `USB_CTRL_CON` bits 0/5 and PHY bits CON4[15]/CON0[11], each under an
   explicitly synthetic reset profile. The emulator Image ELF text/data/BSS are
   901,652/73,028/48,336 bytes; linked RAM span is 1,025,840 bytes.
@@ -89,12 +90,26 @@ Updated: 2026-12-25
   `--usb-host-reset` profile delivered one scripted bus reset after Linux
   enabled its pull-up. Guest trace stage 68 was written by the Linux UDC IRQ
   handler; total counts were 1,762 injected IRQ entries and 1,764 virtual
-  ticks, no emulator fault. The model handles only this one reset event;
-  setup packets, EP0 data/status stages, enumeration, and EP1 remain absent.
-- **Pending local work:** the bus-reset profile is implemented and exercised
-  against the guest but is not yet committed. Next test is to derive and
-  implement scripted EP0 SETUP and status-stage behavior using the pinned
-  controller access widths and actual Linux gadget responses.
+  ticks, no emulator fault. A later scripted host profile handles EP0
+  enumeration; that does not yet implement EP1 transactions.
+- **Virtual USB EP0 enumeration:** patch 0024 was added after guest execution
+  exposed `ep0_send()` using the currently selected EP1 register bank. It now
+  explicitly selects endpoint zero. The isolated emulator Image is 977,504
+  bytes, SHA-256
+  `63a6aae9906535d7bfe681a224c4f4721535907193cdc13ceaf3e5814bf69d81`;
+  ELF text/data/BSS are 901,652/73,028/48,336 bytes and the ARM/layout audit
+  passed. The 18M actual-guest run completed five scripted standard requests;
+  device/config descriptors and address/configuration state all validated.
+  It reached the gadget TTY greeting write path, but the host did not ACK EP1
+  or send data. Host JSON is retained at
+  `build/out/mt6261-emulator/logs/usb-enumeration-0024.json`, SHA-256
+  `5ba00bf6d81a55d4aab347d01f32d76a146f36ecbe19a5991e019178ad2592cc`.
+  Duration 189.56 host seconds, 1,764 accelerated virtual ticks, 1,773
+  injected IRQ entries. This is emulator evidence, not physical USB evidence.
+- **Pending local work:** model EP1 IN ACK and OUT payload delivery only from
+  documented/indexed controller behavior; validate actual guest TTY bytes and
+  completion callbacks. Do not infer physical serial reliability from the
+  model.
 - **2026-12-25 remote attempt:** `lavos_boot.py status` saw `0e8d:0003`. The
   pinned helper's `handshake` plus `read16 0x80000000 8` command exited during
   handshake with `unexpected response`; no identification file was produced.
@@ -236,5 +251,5 @@ There is no verified Linux cold-boot stage, installer, or flash-write backend.
 | E03-a | Direct raw Image entry | `EMULATOR_VALIDATED` (partial) | At 100k instructions guest trace checkpoint 4; at 1M, checkpoint 6 after CIRQ init and GPT setup. See `docs/emulation/KERNEL_BOOT.md`. This bypasses SYSRAM stage and BootROM. |
 | E03-b | SYSRAM stage execution and virtual NOR boot | `TODO` | Loader code and direct-entry setup are not equivalent; stage CRC/copy/handoff and NOR startup remain untested/unimplemented. |
 | E04 | Guest IRQ/timer/kernel init | `EMULATOR_VALIDATED` (initial guest userspace path) | The 18M guest run reached stage 12, attempted `/init`, entered bFLT, and executed three mount calls plus open/write calls through the real guest SVC vector. Guest later reached `arch_cpu_idle`; virtual timer cadence remains accelerated and ARM926-based. |
-| E05 | USB host and gadget transport | `IN_PROGRESS` | Guest reaches UDC stage 67 and the bFLT init attempts greeting output to `ttyGS0`. No emulated host, bus reset, EP0 transactions, or endpoint FIFO behavior yet, so greeting completion is not observed. |
+| E05 | USB host and gadget transport | `IN_PROGRESS` | A scripted host completed five standard EP0 requests with actual Linux gadget responses; device/configuration descriptors and address/configuration readback validated. EP1 ACK/OUT data and returned greeting are the next implementation. |
 | E06–E11 | Storage/peripherals/persistent boot/regression/stock analysis | `TODO` | Dependency ordered in `docs/MASTER_ROADMAP.md`; no complete peripheral or system models exist. |

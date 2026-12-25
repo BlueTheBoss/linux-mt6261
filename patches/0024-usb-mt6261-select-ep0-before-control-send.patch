@@ -1,0 +1,9 @@
+--- a/drivers/usb/gadget/udc/mt6261_udc.c
++++ b/drivers/usb/gadget/udc/mt6261_udc.c
+@@ -107,5 +107,6 @@ static void ep0_send(struct mt_udc *u)
+ {
+ 	struct mt_ep *e=&u->ep0; struct mt_req *q; unsigned int i,n;
++	W(0x0e, 0);
+ 	if(list_empty(&e->q)) { W(0x11,INREADY|DATAEND); return; }
+ 	q=list_first_entry(&e->q,struct mt_req,r.list);
+ 	n=min_t(unsigned int,q->r.length-q->r.actual,64);

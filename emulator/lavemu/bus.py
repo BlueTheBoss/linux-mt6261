@@ -142,6 +142,285 @@ class UsbDeviceControl:
                             "value": value, "action": "startup write"})
 
 
+class ScriptedUsbDevice(UsbDeviceControl):
+    """Scripted USB host exercising the guest UDC's EP0 enumeration path."""
+
+    SETUPS = (
+        bytes((0x80, 0x06, 0, 1, 0, 0, 18, 0)),
+        bytes((0x00, 0x05, 1, 0, 0, 0, 0, 0)),
+        bytes((0x80, 0x06, 0, 2, 0, 0, 64, 0)),
+        bytes((0x00, 0x09, 1, 0, 0, 0, 0, 0)),
+        bytes((0x80, 0x08, 0, 0, 0, 0, 1, 0)),
+    )
+
+    def __init__(self, host_enumerate=False):
+        super().__init__(host_reset=True)
+        self.host_enumerate = host_enumerate
+        self.host_action = None
+        self.host_due = None
+        self.index = 0
+        self.tx_irq = 0
+        self.rx_irq = 0
+        self.tx_enable = 0
+        self.rx_enable = 0
+        self.ep0_csr = 0
+        self.ep0_count = 0
+        self.ep0_rx = bytearray()
+        self.ep0_tx = bytearray()
+        self.ep0_packet = b""
+        self.ep0_final = False
+        self.ep0_setup = None
+        self.ep0_response = bytearray()
+        self.host_step = 0
+        self.host_responses = []
+        self.await_irq_eoi = None
+        self.enum_complete = False
+        self.configuration = 0
+        self.ep1_mode_in = False
+        self.ep1_in_csr = 0
+        self.ep1_out_csr = 0
+        self.ep1_fifo = bytearray()
+        self.ep1_out_fifo = bytearray()
+        self.ep1_count = 0
+
+    def _schedule(self, action, delay=2048):
+        self.host_action = action
+        self.host_due = self.instruction + delay
+
+    def _inject_irq(self):
+        if self.cirq:
+            self.cirq.raise_irq(25)
+
+    def _inject_setup(self):
+        if self.host_step >= len(self.SETUPS):
+            return
+        self.ep0_setup = self.SETUPS[self.host_step]
+        self.ep0_response.clear()
+        self.ep0_rx = bytearray(self.ep0_setup)
+        self.ep0_count = 8
+        self.ep0_csr |= 1
+        self.tx_irq |= 1
+        self.events.append({"action": "virtual host SETUP",
+                            "step": self.host_step,
+                            "packet": self.ep0_setup.hex(),
+                            "instruction": self.instruction})
+        self._inject_irq()
+
+    def _validate_response(self):
+        request = self.ep0_setup[1]
+        data = bytes(self.ep0_response)
+        valid = False
+        check = ""
+        if request == 0x06 and self.ep0_setup[3] == 1:
+            valid = (len(data) == 18 and data[1] == 1 and
+                     int.from_bytes(data[8:10], "little") == 0x0525 and
+                     int.from_bytes(data[10:12], "little") == 0xa4a6)
+            check = "Linux gadget device descriptor identity"
+        elif request == 0x06 and self.ep0_setup[3] == 2:
+            valid = (len(data) >= 9 and data[1] == 2 and
+                     int.from_bytes(data[2:4], "little") == len(data))
+            check = "configuration descriptor length"
+        elif request == 0x08:
+            valid = data == b"\x01"
+            check = "GET_CONFIGURATION response"
+        elif request == 0x05:
+            valid = self.address == self.ep0_setup[2]
+            check = "SET_ADDRESS applied after status IN"
+        elif request == 0x09:
+            valid = self.configuration == self.ep0_setup[2] == 1
+            check = "SET_CONFIGURATION applied after status IN"
+        result = {"step": self.host_step, "request": request,
+                  "setup": self.ep0_setup.hex(), "data": data.hex(),
+                  "valid": valid, "check": check}
+        self.host_responses.append(result)
+        self.events.append({"action": "virtual host control result",
+                            **result, "instruction": self.instruction})
+        self.host_step += 1
+        if self.host_step == len(self.SETUPS):
+            self.enum_complete = all(item["valid"] for item in self.host_responses)
+        else:
+            self._schedule("setup")
+
+    def advance_instruction(self, instruction):
+        self.instruction = instruction
+        if self.host_due is None or instruction < self.host_due:
+            return
+        action = self.host_action
+        self.host_due = None
+        self.host_action = None
+        if action == "bus_reset":
+            if self.bus_irq_enable & 4:
+                self.bus_status |= 4
+                self._inject_irq()
+                self.events.append({"action": "virtual host bus reset",
+                                    "instruction": instruction})
+        elif action == "setup":
+            self._inject_setup()
+        elif action == "ep0_ack":
+            self.ep0_response.extend(self.ep0_packet)
+            self.ep0_csr &= ~2
+            if self.ep0_setup and self.ep0_setup[1] == 0x09:
+                self.configuration = self.ep0_setup[2]
+            self.tx_irq |= 1
+            self._inject_irq()
+            self.await_irq_eoi = "ep0_ack"
+            self.events.append({"action": "virtual host EP0 IN ACK",
+                                "bytes": len(self.ep0_packet),
+                                "final": self.ep0_final,
+                                "instruction": instruction})
+            if not self.ep0_final:
+                self.ep0_tx.clear()
+        elif action == "status_out":
+            self.ep0_count = 0
+            self.ep0_csr |= 1
+            self.tx_irq |= 1
+            self._inject_irq()
+            self.await_irq_eoi = "status_out"
+
+    def on_irq_eoi(self):
+        action, self.await_irq_eoi = self.await_irq_eoi, None
+        if action == "status_out":
+            self._validate_response()
+        elif action == "ep0_ack" and self.ep0_final:
+            length = self.ep0_setup[6] | self.ep0_setup[7] << 8
+            if length:
+                self._schedule("status_out")
+            else:
+                self._validate_response()
+
+    def read(self, address, size):
+        if address == self.register and size == 4:
+            return self.value
+        offset = address - self.base
+        if size != 1:
+            raise MmioFault("scripted USB register requires byte access: "
+                            "0x%08x width=%d" % (address, size))
+        if offset == 0x00:
+            return self.address
+        if offset == 0x02:
+            result, self.tx_irq = self.tx_irq, 0
+            return result
+        if offset == 0x04:
+            result, self.rx_irq = self.rx_irq, 0
+            return result
+        if offset == 0x06:
+            result, self.bus_status = self.bus_status, 0
+            if result & 4 and self.host_enumerate:
+                self._schedule("setup")
+            return result
+        if offset == 0x07:
+            return self.tx_enable
+        if offset == 0x09:
+            return self.rx_enable
+        if offset == 0x0b:
+            return self.bus_irq_enable
+        if offset == 0x0e:
+            return self.index
+        if offset == 0x11:
+            if self.index == 0:
+                return self.ep0_csr
+            return self.ep1_in_csr if self.ep1_mode_in else 0
+        if offset == 0x12 and self.index == 1:
+            return 0x20 if self.ep1_mode_in else 0
+        if offset == 0x14 and self.index == 1:
+            return self.ep1_out_csr
+        if offset == 0x16:
+            return self.ep0_count if self.index == 0 else self.ep1_count & 0xff
+        if offset == 0x17:
+            return 0 if self.index == 0 else (self.ep1_count >> 8) & 3
+        if offset == 0x20 and self.index == 0:
+            if not self.ep0_rx:
+                raise MmioFault("EP0 FIFO read without an OUT packet")
+            return self.ep0_rx.pop(0)
+        if offset == 0x24 and self.index == 1 and not self.ep1_mode_in:
+            if not self.ep1_fifo:
+                raise MmioFault("EP1 OUT FIFO read without a host packet")
+            return self.ep1_fifo.pop(0)
+        raise MmioFault("unmodelled scripted USB read 0x%08x index=%d" %
+                        (address, self.index))
+
+    def write(self, address, size, value):
+        if address == self.register and size == 4:
+            allowed = self.DPPULLUP | self.NULLPKT_FIX
+            if value & ~allowed:
+                raise MmioFault("unmodelled USB control write value=0x%x" % value)
+            previous = self.value
+            self.value = value
+            if value & self.DPPULLUP and not previous & self.DPPULLUP:
+                self._schedule("bus_reset", 64)
+            self.events.append({"register": address, "width": size,
+                                "value": value,
+                                "pullup": bool(value & self.DPPULLUP)})
+            return
+        offset = address - self.base
+        if size != 1:
+            raise MmioFault("scripted USB register requires byte access: "
+                            "0x%08x width=%d" % (address, size))
+        if offset == 0x00:
+            self.address = value & 0x7f
+        elif offset == 0x01:
+            self.registers[offset] = value
+        elif offset == 0x07:
+            self.tx_enable = value
+        elif offset == 0x09:
+            self.rx_enable = value
+        elif offset == 0x0b:
+            self.bus_irq_enable = value
+        elif offset == 0x0e:
+            if value not in (0, 1):
+                raise MmioFault("unmodelled USB endpoint index %d" % value)
+            self.index = value
+        elif offset == 0x0f:
+            if value not in (0, 0x80):
+                raise MmioFault("unmodelled USB reset-control value 0x%x" % value)
+        elif offset in (0x10, 0x13):
+            self.registers[(self.index, offset)] = value
+        elif offset == 0x11 and self.index == 0:
+            if value & 0x40:
+                self.ep0_csr &= ~1
+                self.ep0_rx.clear()
+                if self.ep0_count == 0 and self.host_step < len(self.SETUPS):
+                    self.await_irq_eoi = "status_out"
+            if value & 0x80:
+                self.ep0_csr &= ~0x10
+            if value & 0x20:
+                self.ep0_csr |= 4
+            if value & 2:
+                self.ep0_packet = bytes(self.ep0_tx)
+                self.ep0_tx.clear()
+                self.ep0_final = bool(value & 8)
+                self.ep0_csr = (self.ep0_csr & ~1) | (value & 0x0e)
+                if self.host_enumerate:
+                    self._schedule("ep0_ack")
+        elif offset == 0x11 and self.index == 1 and self.ep1_mode_in:
+            if value & 0x40:
+                self.ep1_in_csr &= ~1
+            if value & 0x88:
+                self.ep1_in_csr &= ~1
+                self.ep1_fifo.clear()
+            if value & 1:
+                self.ep1_in_csr |= 1
+        elif offset == 0x12 and self.index == 1:
+            if value not in (0, 0x20):
+                raise MmioFault("unmodelled EP1 mode value 0x%x" % value)
+            self.ep1_mode_in = bool(value & 0x20)
+        elif offset == 0x14 and self.index == 1 and not self.ep1_mode_in:
+            if value & 0x90:
+                self.ep1_out_fifo.clear()
+                self.ep1_out_csr &= ~1
+        elif offset == 0x15 and self.index == 1:
+            self.registers[(1, offset)] = value
+        elif offset == 0x20 and self.index == 0:
+            self.ep0_tx.append(value & 0xff)
+        elif offset == 0x24 and self.index == 1 and self.ep1_mode_in:
+            self.ep1_fifo.append(value & 0xff)
+        else:
+            raise MmioFault("unmodelled scripted USB write 0x%08x value=0x%x index=%d" %
+                            (address, value, self.index))
+        self.events.append({"register": address, "width": size,
+                            "value": value, "action": "register write"})
+
+
 class UsbPhyInit:
     """Two USB PHY control words used by the documented cold-init sequence."""
 
@@ -188,6 +467,7 @@ class Cirq:
         self.sensitivity = 0
         self.fsel0 = 0
         self.events = []
+        self.usb = None
 
     def read(self, address, size):
         if size != 4:
@@ -220,6 +500,9 @@ class Cirq:
             source = value & self.SOURCE_MASK
             if source in self.pending:
                 self.pending.remove(source)
+            if (source == 25 and self.usb and
+                    hasattr(self.usb, "on_irq_eoi")):
+                self.usb.on_irq_eoi()
             self.events.append({"register": address, "width": size,
                                 "value": value, "action": "eoi"})
             return

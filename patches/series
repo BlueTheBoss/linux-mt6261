@@ -21,3 +21,4 @@
 0021-usb-mt6261-guard-in-flight-ep1-packet.patch
 0022-init-configure-mt6261-visual-checkpoint-pulses.patch
 0023-usb-mt6261-add-legacy-width-upll-option.patch
+0024-usb-mt6261-select-ep0-before-control-send.patch

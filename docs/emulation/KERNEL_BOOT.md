@@ -118,6 +118,51 @@ The target Image was rerun with an 18,000,000-instruction budget:
   and stage 13 (the `/init` execution attempt).
 - Five SVCs entered the guest vector: three `mount` calls (syscall 21),
   `open` (5) for `/dev/ttyGS0`, and `write` (4) of the startup greeting.
+
+## Scripted host EP0 enumeration
+
+The guest gadget's initial GET_DESCRIPTOR run exposed a Linux UDC bug: after
+EP1 was selected during configuration, `ep0_send()` used the currently
+indexed endpoint rather than selecting EP0. Patch 0024 now writes endpoint
+index 0 before programming/transmitting each EP0 response. This finding came
+from the guest's actual MMIO sequence under LavEmu; it is not a claim that the
+physical controller failed in this way. The patch preserves the prior
+endpoint-index selection for EP1 and does not change the existing normal
+hardware configuration's UPLL width setting.
+
+With patch 0024 applied, the isolated emulator image was built and audited:
+
+- Configuration: `configs/mt6261_emulator_defconfig`.
+- Raw Image: 977,504 bytes, SHA-256
+  `63a6aae9906535d7bfe681a224c4f4721535907193cdc13ceaf3e5814bf69d81`.
+- ELF text/data/BSS: 901,652 / 73,028 / 48,336 bytes.
+- Host audit: kernel entry `0x8000`, linked RAM end `0x00102730`, stage 556
+  bytes; target ARM/layout checks passed.
+- Command: `PYTHONPATH=emulator python3 -m lavemu direct-image
+  build/out/mt6261-emulator/arch/arm/boot/Image --instructions 18000000
+  --usb-host-enumerate`.
+- Result JSON: `build/out/mt6261-emulator/logs/usb-enumeration-0024.json`,
+  SHA-256
+  `5ba00bf6d81a55d4aab347d01f32d76a146f36ecbe19a5991e019178ad2592cc`.
+- Guest executed the full 18,000,000-instruction budget in 189.56 host
+  seconds, with 1,764 accelerated virtual GPT ticks and 1,773 injected guest
+  IRQ entries. This is not target-time performance.
+- The host script sent a device-descriptor GET, SET_ADDRESS(1), configuration
+  descriptor GET, SET_CONFIGURATION(1), and GET_CONFIGURATION. All five
+  completed from guest-produced endpoint data/state and passed checks. Device
+  descriptor bytes identified `0525:a4a6`; the 32-byte configuration exposed
+  the Linux serial gadget's two EP1 bulk descriptors; configuration readback
+  returned 1.
+- Linux reached trace stage 13 (`/init` execution attempt), and actual bFLT
+  code entered Linux's syscall vector for mount/open/write. The scripted host
+  does not ACK EP1 IN packets or supply EP1 OUT data. Therefore this result
+  does not demonstrate a returned serial greeting, interactive shell, bulk
+  transport, physical enumeration, or ARM7EJ-S hardware behavior.
+
+The focused emulator test suite now passes 25 tests, including positive and
+negative device-identity checks and deferred SET_ADDRESS validation. Repeat
+the full deterministic run with the command above; the CLI exits nonzero if
+the start-kernel checkpoint or the complete EP0 sequence is missing.
 - The guest returned to subsequent userspace code after the earlier mount and
   open calls, then the CPU reached `arch_cpu_idle` without an emulator fault.
   No host USB peer is modeled, so this run cannot establish that the greeting
