@@ -33,6 +33,17 @@ ERROR_CODES = {
 }
 
 
+class RemoteTransferError(RuntimeError):
+    """A matching device ERROR response for the pending frame."""
+
+    def __init__(self, frame_type: int, sequence: int, error_code: int):
+        self.frame_type = frame_type
+        self.sequence = sequence
+        self.error_code = error_code
+        super().__init__("remote rejected frame type %d sequence %d (error %d)" %
+                         (frame_type, sequence, error_code))
+
+
 def encode_file_metadata(total_length: int, whole_file_crc32: int) -> bytes:
     """Encode the eight-byte BEGIN/COMMIT metadata payload."""
     if not 0 <= total_length <= 0xFFFFFFFF:
@@ -144,6 +155,60 @@ def iter_file_frames(source, session: int, chunk_size: int = MAX_PAYLOAD):
     if sent != total or (sent_crc & 0xFFFFFFFF) != whole_crc:
         raise OSError("source changed between metadata and data passes")
     yield encode(Frame(COMMIT, session, 0, metadata))
+
+
+class AckTracker:
+    """Match one outstanding frame to ACK/ERROR responses and expose retries."""
+
+    def __init__(self, session: int):
+        if not 1 <= session <= 0xFFFFFFFF:
+            raise ValueError("session must be nonzero and in range")
+        self.session = session
+        self.pending = None
+        self.last_ack = None
+
+    def expect(self, wire: bytes) -> None:
+        outgoing = decode(wire)
+        if outgoing.kind not in ACKABLE_TYPES or outgoing.session != self.session:
+            raise ValueError("outgoing frame is not an ACKable frame in this session")
+        identity = (outgoing.kind, outgoing.session, outgoing.sequence,
+                    len(outgoing.payload))
+        if self.pending is not None:
+            if self.pending == (identity, bytes(wire)):
+                return  # Caller is retrying the exact same frame.
+            raise ValueError("another frame is awaiting acknowledgement")
+        self.pending = (identity, bytes(wire))
+
+    @property
+    def retry_wire(self):
+        """The exact outstanding bytes, or None when no ACK is pending."""
+        return None if self.pending is None else self.pending[1]
+
+    def accept(self, wire: bytes) -> bool:
+        """Consume response; return False only for an exact duplicate ACK."""
+        response = decode(wire)
+        if response.session != self.session:
+            raise ValueError("response session mismatch")
+        if response.kind == ACK:
+            frame_type, accepted_length = decode_ack(response)
+            identity = (frame_type, response.session, response.sequence,
+                        accepted_length)
+            if self.pending is not None and self.pending[0] == identity:
+                self.pending = None
+                self.last_ack = identity
+                return True
+            if identity == self.last_ack:
+                return False
+            raise ValueError("ACK does not match pending frame")
+        if response.kind == ERROR:
+            frame_type, error_code = decode_error(response)
+            identity = (frame_type, response.session, response.sequence)
+            if (self.pending is None or
+                    self.pending[0][:3] != identity):
+                raise ValueError("ERROR does not match pending frame")
+            self.pending = None
+            raise RemoteTransferError(frame_type, response.sequence, error_code)
+        raise ValueError("response is not ACK or ERROR")
 
 
 @dataclass(frozen=True)

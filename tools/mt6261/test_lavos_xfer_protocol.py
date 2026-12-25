@@ -6,8 +6,9 @@ import io
 import struct
 import zlib
 
-from lavos_xfer_protocol import (ACK, BEGIN, COMMIT, DATA, ERROR, MAX_FRAME_SIZE, Frame,
-                                 FrameStreamDecoder, SequenceGuard, decode,
+from lavos_xfer_protocol import (ACK, BEGIN, COMMIT, DATA, ERROR, MAX_FRAME_SIZE,
+                                 AckTracker, Frame, FrameStreamDecoder,
+                                 RemoteTransferError, SequenceGuard, decode,
                                  decode_ack, decode_error, decode_file_metadata,
                                  encode, encode_ack, encode_error,
                                  encode_file_metadata, iter_file_frames)
@@ -99,6 +100,34 @@ class TransferProtocolTests(unittest.TestCase):
                 emitted.append(decode(wire))
         self.assertEqual(emitted[0].kind, BEGIN)
         self.assertNotIn(COMMIT, [item.kind for item in emitted])
+
+    def test_ack_tracker_retries_exact_frame_and_suppresses_duplicate_ack(self):
+        tracker = AckTracker(0x12345678)
+        outgoing = encode(Frame(DATA, tracker.session, 4, b"payload"))
+        tracker.expect(outgoing)
+        tracker.expect(outgoing)
+        self.assertEqual(tracker.retry_wire, outgoing)
+        with self.assertRaisesRegex(ValueError, "does not match"):
+            tracker.accept(encode_ack(tracker.session, 4, DATA, 6))
+        ack = encode_ack(tracker.session, 4, DATA, 7)
+        self.assertTrue(tracker.accept(ack))
+        self.assertIsNone(tracker.retry_wire)
+        self.assertFalse(tracker.accept(ack))
+        with self.assertRaisesRegex(ValueError, "does not match"):
+            tracker.accept(encode_ack(tracker.session, 5, DATA, 7))
+
+    def test_ack_tracker_reports_only_matching_remote_error(self):
+        tracker = AckTracker(9)
+        outgoing = encode(Frame(BEGIN, 9, 0, encode_file_metadata(0, 0)))
+        tracker.expect(outgoing)
+        with self.assertRaisesRegex(ValueError, "does not match"):
+            tracker.accept(encode_error(9, 1, BEGIN, 6))
+        with self.assertRaises(RemoteTransferError) as raised:
+            tracker.accept(encode_error(9, 0, BEGIN, 3))
+        self.assertEqual((raised.exception.frame_type,
+                          raised.exception.sequence,
+                          raised.exception.error_code), (BEGIN, 0, 3))
+        self.assertIsNone(tracker.retry_wire)
 
     def test_binary_round_trip(self):
         payload = bytes(range(256)) + b"\x00\xff\r\n"

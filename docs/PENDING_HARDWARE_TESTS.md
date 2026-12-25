@@ -771,7 +771,7 @@ queued.
 | RTC-001 | 7 | RTC read/progression validation | Existing read-only RTC artifact | `HARDWARE_PENDING` | No |
 | LED-001 | 7 | Keypad LED class on/off | Existing isolated LED artifact | `HARDWARE_PENDING` | No |
 | USER-001 | 5.5 | Minimal BusyBox/bFLT shell and initial console | Acquire/pin/build the candidate ARM no-MMU FLAT toolchain and pass its ABI gates in `docs/userspace/NOMMU_TOOLCHAIN_READINESS.md` | `TODO` | No |
-| XFER-001 | 5.6 | Binary transfer with sequence, length and checksum validation | Target NOMMU toolchain, raw TTY/file receiver, whole-file transaction, and reliable or error-detecting USB serial; only portable C framing core is host-tested | `TODO` | No |
+| XFER-001 | 5.6 | Binary transfer with sequence, length and checksum validation | Portable C parser/dispatcher, host POSIX writer, two-pass bounded Python frame sender, ACK matcher and ARMv4T response vectors are host/component validated. Still needs target NOMMU toolchain, Linux raw TTY/file receiver and a running-image transfer harness. Physical EP1 reliability remains independently unresolved. | `TODO` | No |
 | SD-002 | 6 | Read-only SD block read and MMC-core integration | SD-001 raw response and card-init evidence | `TODO` | No |
 | LCD-001 | 7 | Physical panel ID and colour-pattern validation | New isolated LCD image, panel fixture and GPIO initialization review | `HARDWARE_PENDING` | No |
 | MEM-001 | 8 | Runtime memory profile after shell/storage services | Userspace and diagnostics | `TODO` | No |

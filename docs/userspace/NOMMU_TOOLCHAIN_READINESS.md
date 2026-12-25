@@ -12,12 +12,15 @@ artifacts. That toolchain does not provide Linux headers, a Linux C library,
 `elf2flt`, or a target BusyBox. The current minimal `/init` is freestanding
 assembly and does not establish a C userspace ABI.
 
-The 2026-12-25 host recheck found no `buildroot`, `elf2flt`, `flthdr`,
+The 2026-12-26 host recheck again found no `buildroot`, `elf2flt`, `flthdr`,
 `arm-linux-gnueabi-gcc`, `arm-linux-musleabi-gcc`, or
 `arm-linux-uclinux-uclibcgnueabi-gcc` command. A bounded search under `/usr`,
 `/opt`, and `/var/cache` found no Buildroot, BusyBox, uClibc-ng, or elf2flt
 source archives. Earlier source retrieval was blocked by host DNS. No source
-was fetched and no network restriction was bypassed.
+was fetched and no network restriction was bypassed. The only matching
+compiler command remains `/usr/bin/arm-none-eabi-gcc`; the installed packages
+are `arm-none-eabi-gcc 16.2.0-1` and `arm-none-eabi-binutils 2.47-1`. They do
+not provide Linux target headers or a target libc.
 
 ## Evidence-backed candidate route
 
@@ -86,5 +89,8 @@ runtime needs and recorded as a build input, not left as an unexamined default.
 - [Buildroot ARM FLAT configuration source reference](https://gitlab.com/buildroot.org/buildroot/-/blob/2022.02-rc3/arch/Config.in)
 - [Buildroot report on ARM elf2flt/Binutils compatibility history](https://lists.busybox.net/pipermail/buildroot/2020-March/263547.html)
 
-The upstream references above were checked on 2026-12-25. They do not
-substitute for pinning and building the selected source revisions locally.
+The upstream references above were rechecked on 2026-12-26. The elf2flt
+upstream README lists ARM among supported targets, and uClibc-ng documents
+MMU-less Linux support. These establish candidate project capability, not a
+locally buildable or kernel-compatible toolchain. They do not substitute for
+pinning and building the selected source revisions locally.

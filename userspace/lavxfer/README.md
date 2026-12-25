@@ -73,8 +73,9 @@ writer failures, and cleanup (11 C transaction tests); POSIX tests check atomic
 no-overwrite publication, cleanup and path rejection (3 tests). Six C dispatcher tests cover complete wire transaction, fragmented input,
 duplicate data, exact BEGIN/COMMIT retries, invalid control frames, sequence
 gaps, empty files, explicit abort, and ACK/ERROR golden vectors. The Python
-codec has 17 tests including BEGIN/COMMIT frame types, metadata bounds,
-response vectors and streaming source-change checks. The emulator test compiles the parser, transaction core and dispatcher as
+codec has 19 tests including BEGIN/COMMIT frame types, metadata bounds,
+response vectors, streaming/source-change checks, exact retry bytes, duplicate
+ACK suppression and ERROR matching. The emulator test compiles the parser, transaction core and dispatcher as
 freestanding ARMv4T code and executes BEGIN/DATA/COMMIT, duplicate suppression,
 binary-content check, valid CRC commit, and abort on an incorrect final
 checksum under LavEmu’s ARM926 Unicorn backend. This is a component result, not
