@@ -93,7 +93,9 @@ core now streams accepted payloads to caller-provided temporary-object
 callbacks, enforces configured and declared lengths, checks the final whole-
 file CRC32, and calls commit only after validation. Host tests cover binary
 chunks, empty files, truncation, overflow, checksum mismatch, callback errors
-and cleanup. This is not a filesystem writer and is not connected to the DATA
-parser, raw TTY, target initramfs, ACK encoder or executable validator. No
-target NOMMU or USB file-transfer result is established. See the component
-README for the callback contract.
+and cleanup. It exposes a session/sequence-checking DATA callback compatible
+with the stream parser's callback type, though BEGIN/COMMIT frame dispatch is
+still outside the core. This is not a filesystem writer and is not connected
+to a raw TTY, target initramfs, ACK encoder or executable validator. No target
+NOMMU or USB file-transfer result is established. See the component README
+for the callback contract.

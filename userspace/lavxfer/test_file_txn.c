@@ -78,11 +78,11 @@ static void test_streamed_binary_commit(void)
 	struct lavxfer_file_txn txn;
 	uint32_t crc = crc32_ieee(payload, sizeof(payload));
 
-	assert(lavxfer_file_txn_begin(&txn, &ops, &writer, sizeof(writer.bytes),
-				       sizeof(payload), crc) == 0);
-	assert(lavxfer_file_txn_append(&txn, payload, 2) == 0);
-	assert(lavxfer_file_txn_append(&txn, payload + 2,
-				       sizeof(payload) - 2) == 0);
+	assert(lavxfer_file_txn_begin(&txn, &ops, &writer, 9, 4,
+				       sizeof(writer.bytes), sizeof(payload), crc) == 0);
+	assert(lavxfer_file_txn_data(&txn, 9, 4, payload, 2) == 0);
+	assert(lavxfer_file_txn_data(&txn, 9, 5, payload + 2,
+				      sizeof(payload) - 2) == 0);
 	assert(lavxfer_file_txn_commit(&txn, sizeof(payload), crc) == 0);
 	assert(txn.state == LAVXFER_TXN_COMMITTED);
 	assert(writer.commits == 1 && writer.aborts == 0);
@@ -97,7 +97,7 @@ static void test_commit_rejects_truncation_and_cleans_up(void)
 	static const uint8_t payload[] = "partial";
 	uint32_t crc = crc32_ieee(payload, sizeof(payload) - 1);
 
-	assert(lavxfer_file_txn_begin(&txn, &ops, &writer, 32,
+	assert(lavxfer_file_txn_begin(&txn, &ops, &writer, 1, 0, 32,
 				       sizeof(payload) - 1, crc) == 0);
 	assert(lavxfer_file_txn_append(&txn, payload, 3) == 0);
 	assert(lavxfer_file_txn_commit(&txn, sizeof(payload) - 1, crc) == -1);
@@ -112,7 +112,7 @@ static void test_commit_rejects_wrong_digest(void)
 	static const uint8_t payload[] = "data";
 	uint32_t crc = crc32_ieee(payload, sizeof(payload) - 1);
 
-	assert(lavxfer_file_txn_begin(&txn, &ops, &writer, 32,
+	assert(lavxfer_file_txn_begin(&txn, &ops, &writer, 1, 0, 32,
 				       sizeof(payload) - 1, crc ^ 1u) == 0);
 	assert(lavxfer_file_txn_append(&txn, payload, sizeof(payload) - 1) == 0);
 	assert(lavxfer_file_txn_commit(&txn, sizeof(payload) - 1, crc ^ 1u) == -1);
@@ -125,7 +125,7 @@ static void test_append_overflow_aborts_before_write(void)
 	struct lavxfer_file_txn txn;
 	static const uint8_t payload[] = "too long";
 
-	assert(lavxfer_file_txn_begin(&txn, &ops, &writer, 4, 4, 0) == 0);
+	assert(lavxfer_file_txn_begin(&txn, &ops, &writer, 1, 0, 4, 4, 0) == 0);
 	assert(lavxfer_file_txn_append(&txn, payload, sizeof(payload) - 1) == -1);
 	assert(txn.state == LAVXFER_TXN_FAILED);
 	assert(writer.aborts == 1 && writer.length == 0);
@@ -137,7 +137,7 @@ static void test_storage_error_aborts_transaction(void)
 	struct lavxfer_file_txn txn;
 	static const uint8_t payload[] = "x";
 
-	assert(lavxfer_file_txn_begin(&txn, &ops, &writer, 8, 1, 0) == 0);
+	assert(lavxfer_file_txn_begin(&txn, &ops, &writer, 1, 0, 8, 1, 0) == 0);
 	assert(lavxfer_file_txn_append(&txn, payload, 1) == -1);
 	assert(txn.state == LAVXFER_TXN_FAILED);
 	assert(writer.aborts == 1 && writer.length == 0);
@@ -150,7 +150,7 @@ static void test_commit_error_aborts_temporary_object(void)
 	static const uint8_t payload[] = "ok";
 	uint32_t crc = crc32_ieee(payload, sizeof(payload) - 1);
 
-	assert(lavxfer_file_txn_begin(&txn, &ops, &writer, 8,
+	assert(lavxfer_file_txn_begin(&txn, &ops, &writer, 1, 0, 8,
 				       sizeof(payload) - 1, crc) == 0);
 	assert(lavxfer_file_txn_append(&txn, payload, sizeof(payload) - 1) == 0);
 	assert(lavxfer_file_txn_commit(&txn, sizeof(payload) - 1, crc) == -1);
@@ -163,9 +163,9 @@ static void test_begin_limits_and_explicit_abort(void)
 	struct memory_writer writer = {0};
 	struct lavxfer_file_txn txn;
 
-	assert(lavxfer_file_txn_begin(&txn, &ops, &writer, 8, 9, 0) == -1);
-	assert(lavxfer_file_txn_begin(&txn, &ops, &writer, 0, 0, 0) == -1);
-	assert(lavxfer_file_txn_begin(&txn, &ops, &writer, 8, 4, 0) == 0);
+	assert(lavxfer_file_txn_begin(&txn, &ops, &writer, 1, 0, 8, 9, 0) == -1);
+	assert(lavxfer_file_txn_begin(&txn, &ops, &writer, 0, 0, 8, 4, 0) == -1);
+	assert(lavxfer_file_txn_begin(&txn, &ops, &writer, 1, 0, 8, 4, 0) == 0);
 	lavxfer_file_txn_abort(&txn);
 	assert(txn.state == LAVXFER_TXN_ABORTED && writer.aborts == 1);
 	assert(lavxfer_file_txn_append(&txn, (const uint8_t *)"x", 1) == -1);
@@ -176,7 +176,7 @@ static void test_empty_file_commit(void)
 	struct memory_writer writer = {0};
 	struct lavxfer_file_txn txn;
 
-	assert(lavxfer_file_txn_begin(&txn, &ops, &writer, 8, 0, 0) == 0);
+	assert(lavxfer_file_txn_begin(&txn, &ops, &writer, 1, 0, 8, 0, 0) == 0);
 	assert(lavxfer_file_txn_commit(&txn, 0, 0) == 0);
 	assert(txn.state == LAVXFER_TXN_COMMITTED && writer.commits == 1);
 }
@@ -186,7 +186,23 @@ static void test_start_error_cleans_partial_temporary_object(void)
 	struct memory_writer writer = { .fail_start = 1 };
 	struct lavxfer_file_txn txn;
 
-	assert(lavxfer_file_txn_begin(&txn, &ops, &writer, 8, 4, 0) == -1);
+	assert(lavxfer_file_txn_begin(&txn, &ops, &writer, 1, 0, 8, 4, 0) == -1);
+	assert(txn.state == LAVXFER_TXN_FAILED && writer.aborts == 1);
+}
+
+static void test_data_callback_rejects_gap_and_wrong_session(void)
+{
+	struct memory_writer writer = {0};
+	struct lavxfer_file_txn txn;
+	static const uint8_t payload[] = "x";
+
+	assert(lavxfer_file_txn_begin(&txn, &ops, &writer, 7, 3, 8, 2, 0) == 0);
+	assert(lavxfer_file_txn_data(&txn, 7, 3, payload, 1) == 0);
+	assert(lavxfer_file_txn_data(&txn, 7, 5, payload, 1) == -1);
+	assert(txn.state == LAVXFER_TXN_FAILED && writer.aborts == 1);
+	memset(&writer, 0, sizeof(writer));
+	assert(lavxfer_file_txn_begin(&txn, &ops, &writer, 7, 3, 8, 2, 0) == 0);
+	assert(lavxfer_file_txn_data(&txn, 8, 3, payload, 1) == -1);
 	assert(txn.state == LAVXFER_TXN_FAILED && writer.aborts == 1);
 }
 
@@ -201,6 +217,7 @@ int main(void)
 	test_begin_limits_and_explicit_abort();
 	test_empty_file_commit();
 	test_start_error_cleans_partial_temporary_object();
-	puts("lavxfer transaction: 9 tests passed");
+	test_data_callback_rejects_gap_and_wrong_session();
+	puts("lavxfer transaction: 10 tests passed");
 	return 0;
 }

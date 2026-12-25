@@ -407,9 +407,12 @@ remain unverified.
 - **Emulator evidence:** the SLAB guest memory profile passed using the
   emulator RTC configuration. Two matched SLOB emulator images passed static
   audit but did not reach USB enumeration in 24M guest instructions; one
-  retained the control printk-buffer size. No SLOB runtime values were
-  obtained. See `docs/MEMORY_PROFILE.md`. This does not replace the physical
-  comparison below.
+  retained the control printk-buffer size. A 32M traced run of that variant
+  recorded timer and IRQ activity but no stage-12 or userspace progress. PC
+  samples do not prove an allocator deadlock. No SLOB runtime values were
+  obtained. Further emulator attempts are parked pending focused allocator or
+  initcall instrumentation. See `docs/MEMORY_PROFILE.md`. This does not
+  replace the physical comparison below.
 - **Purpose:** verify Linux KPD matrix reads, source-derived KCOL/KROW pin
   setup, key mapping, press/release reporting and debounce on the Lava A3.
 - **Prior emulator evidence:** the isolated

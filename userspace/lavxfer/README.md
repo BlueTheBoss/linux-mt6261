@@ -34,9 +34,12 @@ all-or-error: if its underlying writes partially modify the temporary file
 before failing, `abort` must remove the entire temporary object. This is a
 transaction core, not a filesystem adapter; it does not choose paths, sync
 storage, handle disconnect timeouts, encode ACKs, or validate executable
-formats. The C suite covers the state machine with an in-memory writer, not a
-real filesystem. No target NOMMU toolchain or running LavOS integration is
-available. A separate freestanding ARMv4T probe compiles the parser
+formats. Its `lavxfer_file_txn_data()` callback validates session and
+contiguous sequence before appending; it can be passed to the existing DATA
+parser, but BEGIN/COMMIT frame dispatch is not integrated. The C suite covers
+the state machine with an in-memory writer, not a real filesystem. No target
+NOMMU toolchain or running LavOS integration is available. A separate
+freestanding ARMv4T probe compiles the parser
 and executes its accept/duplicate path as actual guest ARM instructions under
 LavEmu's current ARM926 Unicorn backend. That is a component-emulator result;
 it does not verify ARM7EJ-S exception fidelity, Linux process startup, libc
@@ -55,7 +58,7 @@ session and sequence rejection, maximum payload, exact duplicate suppression,
 sequence-space exhaustion, callback retry behavior, and a fixed wire vector
 emitted by the existing Python codec. Transaction tests cover exact binary
 streaming, empty files, truncation, metadata/checksum mismatch, size overflow,
-writer failures, and cleanup (9 C transaction tests). The Python codec has 12
+writer failures, and cleanup (10 C transaction tests). The Python codec has 12
 tests including BEGIN/COMMIT metadata bounds. The emulator test runs one
 fixed-vector DATA-plus-duplicate scenario from ARMv4T code. Neither result is
 target or USB validation.

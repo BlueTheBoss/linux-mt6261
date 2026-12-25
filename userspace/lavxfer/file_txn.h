@@ -28,6 +28,8 @@ struct lavxfer_file_txn {
 	const struct lavxfer_file_ops *ops;
 	void *context;
 	uint32_t maximum_length;
+	uint32_t session;
+	uint64_t expected_sequence;
 	uint32_t expected_length;
 	uint32_t expected_crc32;
 	uint32_t received_length;
@@ -37,8 +39,12 @@ struct lavxfer_file_txn {
 
 int lavxfer_file_txn_begin(struct lavxfer_file_txn *txn,
 			   const struct lavxfer_file_ops *ops, void *context,
+			   uint32_t session, uint32_t first_sequence,
 			   uint32_t maximum_length, uint32_t expected_length,
 			   uint32_t expected_crc32);
+/* Signature-compatible with lavxfer_data_fn; parser already checked frame CRC. */
+int lavxfer_file_txn_data(void *context, uint32_t session, uint32_t sequence,
+			  const uint8_t *payload, uint16_t length);
 int lavxfer_file_txn_append(struct lavxfer_file_txn *txn,
 			    const uint8_t *data, uint32_t length);
 int lavxfer_file_txn_commit(struct lavxfer_file_txn *txn,

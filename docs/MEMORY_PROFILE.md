@@ -126,7 +126,19 @@ also passed the static audit, then failed the same 24M-instruction guest gate:
 no USB enumeration, no `/init`, and no exception. This makes the reduced
 printk buffer an unlikely cause. The current evidence points to the SLOB path
 or an emulator interaction with it, but does not yet distinguish those
-explanations. The result JSON is
+explanations. A third, distinct trace extended the SLOB/original-log-buffer
+guest run to 32,000,000 instructions. It still did not reach trace stage 12,
+USB enumeration, or `/init`; it recorded 3,170 virtual GPT ticks, 2,144 IRQ
+deliveries, and no guest exception. The 128 periodic PC samples included 32
+in `slob_page_alloc`, 17 in `slob_next`, and 32 in scheduler load accounting;
+these samples establish continued guest activity, not an allocator deadlock.
+The capture is
+`build/out/mt6261-emulator-rtc-slob/memory-32m-trace.json`, SHA-256
+`10ddee8e09c72eb3271de6aecf1a58751185bc52a8adebc46f4c721a9f72e982`.
+After the two 24M configuration variants and this higher-budget trace, stop
+repeating the same SLOB boot. Further emulator work needs focused initcall or
+allocator-progress instrumentation; the physical `MEM-002` comparison remains
+independent. The original 24M result JSON is
 `build/out/mt6261-emulator-rtc-slob/memory-regression.json` in ignored build
 output (SHA-256
 `a7f4d4981bc4c475fc6df202dc5221e3d51bd3004186e5376f650f3f544ce7f1`).

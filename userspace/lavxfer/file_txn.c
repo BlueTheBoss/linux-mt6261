@@ -27,16 +27,19 @@ static void fail_and_abort(struct lavxfer_file_txn *txn)
 
 int lavxfer_file_txn_begin(struct lavxfer_file_txn *txn,
 			   const struct lavxfer_file_ops *ops, void *context,
+			   uint32_t session, uint32_t first_sequence,
 			   uint32_t maximum_length, uint32_t expected_length,
 			   uint32_t expected_crc32)
 {
-	if (!txn || !ops || !ops->start || !ops->append || !ops->commit ||
+	if (!txn || !session || !ops || !ops->start || !ops->append || !ops->commit ||
 	    !ops->abort || !maximum_length ||
 	    expected_length > maximum_length)
 		return -1;
 	txn->ops = ops;
 	txn->context = context;
 	txn->maximum_length = maximum_length;
+	txn->session = session;
+	txn->expected_sequence = first_sequence;
 	txn->expected_length = expected_length;
 	txn->expected_crc32 = expected_crc32;
 	txn->received_length = 0;
@@ -46,6 +49,24 @@ int lavxfer_file_txn_begin(struct lavxfer_file_txn *txn,
 		fail_and_abort(txn);
 		return -1;
 	}
+	return 0;
+}
+
+int lavxfer_file_txn_data(void *context, uint32_t session, uint32_t sequence,
+			  const uint8_t *payload, uint16_t length)
+{
+	struct lavxfer_file_txn *txn = context;
+
+	if (!txn || txn->state != LAVXFER_TXN_ACTIVE)
+		return -1;
+	if (session != txn->session || txn->expected_sequence > UINT32_MAX ||
+	    sequence != txn->expected_sequence) {
+		fail_and_abort(txn);
+		return -1;
+	}
+	if (lavxfer_file_txn_append(txn, payload, length))
+		return -1;
+	++txn->expected_sequence;
 	return 0;
 }
 
