@@ -121,3 +121,14 @@ Synthetic tests use temporary files:
 ```fish
 python3 tools/mt6261/test_virtual_nor_install.py -v
 ```
+
+`gfh_scan.py` performs a read-only, bounded inventory of structurally
+plausible `FILE_INFO` headers in a regular firmware/container file. It reports
+offsets, declared extents and metadata only; it does not extract payloads,
+authenticate signatures, or determine bootability. Input defaults to a 64 MiB
+maximum scan size.
+
+```fish
+python3 tools/mt6261/gfh_scan.py path/to/firmware.bin
+python3 -m unittest tools.test_gfh_scan -v
+```

@@ -120,3 +120,10 @@ readback. It has no USB/device backend and is not a physical write planner.
 The SD A/B design proposal in `docs/UPDATE_AND_RECOVERY.md` is
 also blocked on an independently validated SD block driver and durable update
 semantics.
+
+`tools/mt6261/gfh_scan.py` inventories structurally plausible FILE_INFO
+candidates in a regular container using bounded reads and emitting header
+metadata only. Its scan of the pinned stock dump found four candidates; one
+has an invalid entry offset and remains non-bootable/unknown. This aids layout
+review but does not change any readiness gate, authenticate signatures, or
+establish bootloader acceptance.

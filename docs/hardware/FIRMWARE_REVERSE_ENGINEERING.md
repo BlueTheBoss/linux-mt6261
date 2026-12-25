@@ -61,6 +61,28 @@ for literal values in that selected function range, not hardware evidence or
 proof that the loaded pointer is used as an MMIO transaction. No raw dump or
 private data is copied into the result.
 
+`tools/mt6261/gfh_scan.py` adds a bounded, metadata-only inventory pass for
+regular firmware containers. On the pinned local stock dump it found four
+structurally plausible `FILE_INFO` headers at file offsets `0x800`, `0x2800`,
+`0xa000`, and `0xc33dc`. Their declared file ranges fit the 4 MiB container
+and do not overlap. The last candidate has a jump offset before its payload,
+so the scanner records it as a header candidate with an invalid entry offset;
+it does not call it bootable. This confirms only the visible on-disk header
+metadata. It does not authenticate signatures or establish how BL1/EXT
+interprets any image. The firmware dump stays in the pinned private reference
+and is not emitted as a scan artifact.
+
+Recreate the metadata inventory without writing or extracting the dump:
+
+```sh
+python3 tools/mt6261/gfh_scan.py references/re-mt6261/dump.bin
+```
+
+Five synthetic tests cover declared range relationships, a signature crossing the
+64 KiB read boundary, invalid entry metadata, non-regular input and the size
+and candidate-count limits. Reported range containment is a relationship between declared file
+extents, not proof of intentional nesting.
+
 Recreate the check with:
 
 ```sh
