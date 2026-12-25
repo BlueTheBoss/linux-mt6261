@@ -8,8 +8,9 @@ Updated: 2026-12-25
   E08/E09 host-side foundation work, alongside queued LavOS Phase 05–09 work.
   Physical USB-007 remains blocked at BootROM protocol handshake; emulator
   development is proceeding without the phone.
-- **Current task:** validate the host-only virtual NOR placement installer;
-  the helper and synthetic install path now have regression coverage.
+- **Current task:** keep Phase 09 host tooling and emulator dependencies
+  auditable; virtual install safety tests pass and the dependency versions and
+  licenses are being synchronized.
   E06's bounded diagnostic emulator model is now exercised by an integrated
   regression profile. E05's scripted USB transcript oracle rejects duplicate
   response bytes; the actual guest keypad/serial profile passes under that
@@ -29,7 +30,8 @@ Updated: 2026-12-25
   the symptom. Arbitrary payload, prolonged traffic, and physical cable
   reconnect remain unverified. The default queue-depth-16 config remains
   unchanged pending USB-007.
-- **Latest relevant commits:** `6802a14` clarified the candidate NOR identity
+- **Latest relevant commits:** `20e8392` added virtual NOR install checks;
+  `6802a14` clarified the candidate NOR identity
   against Winbond's W25Q32JV datasheet; `e8953fe` added persistent disposable
   NOR sidecars; `633c9e1` added the initial COW image helper; `d180a23` fixed
   LavVM cache invalidation after
@@ -57,8 +59,12 @@ Updated: 2026-12-25
   RAM boot, first userspace, USB EP0 enumeration, EP1 bulk transport, and
   generic gadget serial remain separate from the pending diagnostic image.
 - **Pinned legacy submodule:** unchanged.
+- **Third-party inventory:** `THIRD_PARTY_NOTICES.md` now records the installed
+  emulator dependencies and their upstream licenses; no application backend
+  has been selected or copied.
 - **Flash writes:** none.
-- **LavEmu architecture:** interim Unicorn 2.1.4 + Capstone 5.0.7 backend
+- **LavEmu architecture:** interim Unicorn 2.1.4 + Capstone Python 5.0.9
+  (engine API 5.0.7) backend
   selected. ARM926 is only a backend candidate, not ARM7EJ-S identity; a code
   hook rejects conventional CP15 MRC/MCR operations. The machine map loads
   from `docs/hardware/mt6261-spec.json` and enforces 4 MiB PSRAM, 44 KiB
@@ -286,7 +292,7 @@ There is no verified Linux cold-boot stage, installer, or flash-write backend.
 
 | ID | Task | State | Evidence / next action |
 |---|---|---|---|
-| E01-a | Repository/tool/evidence audit | `HOST_VALIDATED` | Local stock dump and BootROM image are confined to the pinned legacy submodule; legacy README warns dump contains device-unique NVRAM. No copies or generated derivatives were made. Ghidra/Rizin/QEMU/Renode are unavailable; Unicorn 2.1.4, Capstone 5.0.7 and ARM binutils are available. |
+| E01-a | Repository/tool/evidence audit | `HOST_VALIDATED` | Local stock dump and BootROM image are confined to the pinned legacy submodule; legacy README warns dump contains device-unique NVRAM. No copies or generated derivatives were made. Ghidra/Rizin/QEMU/Renode are unavailable; Unicorn 2.1.4, Capstone package 5.0.9 (engine API 5.0.7) and ARM binutils are available. `THIRD_PARTY_NOTICES.md` records current emulator dependency licenses. |
 | E01-b | Sourced hardware specification seed | `IN_PROGRESS` | Added source-indexed SoC, memory, register, boot and flash docs plus JSON. Reconcile entries against subsystem reports and targeted disassembly; this is not a complete register contract. |
 | E02-a | ARM/Thumb execution substrate | `HOST_VALIDATED` (limited) | Unicorn ARM926 backend runs short actual ARM/Thumb instruction sequences. CP15 MRC/MCR is rejected by Capstone code hook. CPU mode banking, exceptions, aborts and target fidelity remain unvalidated. |
 | E02-b | Target memory/access enforcement | `HOST_VALIDATED` (limited) | 4 MiB PSRAM, 44 KiB SYSRAM and read-only 4 MiB erased NOR map from JSON. Bounds/overlap tests pass; all MMIO except the narrow LED model fails closed. |

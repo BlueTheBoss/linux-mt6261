@@ -6,8 +6,9 @@ Status: interim decision for E02–E04. Reassess at the E04 gate.
 
 Use the installed Unicorn Engine 2.1.4 CPU backend with a LavEmu-owned
 MT6261 system, memory bus, interrupt controller and peripherals. Begin with a
-headless Python driver and `unicorn` Python bindings. Use Capstone 5.0.7 for
-bounded disassembly and instruction-policy checks. Do not vendor either
+headless Python driver and `unicorn` Python bindings. Use the pinned Capstone
+Python distribution 5.0.9 for bounded disassembly and instruction-policy
+checks (its engine reports API 5.0.7). Do not vendor either
 dependency. Pin the versions in `requirements-emulator.txt`.
 
 The installed Unicorn 2.1.4 exposes an ARM926 model but no ARM7EJ-S model.
@@ -28,7 +29,7 @@ and kernel paths.
 | QEMU system mode | QEMU documents TCG support for ARMv5 A-profile, but has no MT6261 board model. No `qemu-system-arm` binary or local QEMU source is installed in this environment. A custom machine would still need the MT6261 bus, IRQ, timer and device models. | Reassess as a future CPU/system backend when its source or binary is available. Do not claim QEMU was tested locally. |
 | Unicorn | Installed Python package version 2.1.4; exposes ARM CPU emulation and memory/instruction hooks, but it is a CPU framework, not a full system. License reported by upstream as GPL-2.0. | Use for first custom system model, with strict unsupported-feature trapping and version pinning. |
 | Renode | No local installation or source tree found. MT6261 model availability is not established. | Do not make it a dependency; revisit only with evidence of a usable model or integration path. |
-| Ghidra / Rizin / radare2 | No local executable found. Capstone 5.0.7 and ARM binutils are available. | Use Capstone/binutils for targeted analysis. Do not claim Ghidra decompilation. |
+| Ghidra / Rizin / radare2 | No local executable found. Capstone 5.0.9 Python bindings (engine API 5.0.7) and ARM binutils are available. | Use Capstone/binutils for targeted analysis. Do not claim Ghidra decompilation. |
 | Custom CPU interpreter | Unnecessary while Unicorn provides ARM translation and instruction execution. | Reject for the main CPU; only use small reference models for specific tests. |
 
 Sources reviewed 2026-12-25:

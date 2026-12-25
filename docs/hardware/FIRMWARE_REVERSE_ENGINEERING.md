@@ -42,8 +42,9 @@ power sequence.
 ## Tools and reproducibility
 
 Available in the current development environment: ARM GNU binutils
-2.47.20260726, Capstone 5.0.7, and Unicorn 2.1.4. Ghidra, Rizin/radare2,
-QEMU system binaries, and Renode are not installed. The legacy analysis used
+2.47.20260726, Capstone Python bindings 5.0.9 (engine API 5.0.7), and Unicorn
+2.1.4. Ghidra, Rizin/radare2, QEMU system binaries, and Renode are not
+installed. The legacy analysis used
 objdump, Capstone, Python literal-pool/MMIO scans, strings, entropy and image
 decompression checks; some later artifacts described under `/tmp` are
 ephemeral and are not present in this checkout. Recreate an analysis artifact

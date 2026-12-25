@@ -25,7 +25,8 @@ existing checkpoint writes. See the [SD fixture boundary](SD_MODEL.md).
 
 ## Dependencies
 
-The current local environment has Unicorn 2.1.4 and Capstone 5.0.7. Pinned
+The current local environment has Unicorn 2.1.4 and Capstone Python bindings
+5.0.9 (the bundled engine reports API version 5.0.7). Pinned
 Python versions are listed in the repository-root `requirements-emulator.txt`.
 No dependency is vendored. To install in a virtual environment on a machine
 with permitted package access:
@@ -35,6 +36,9 @@ python3 -m venv .venv-lavemu
 . .venv-lavemu/bin/activate
 python3 -m pip install -r requirements-emulator.txt
 ```
+
+The current dependency inventory and license notes are in
+[`THIRD_PARTY_NOTICES.md`](../../THIRD_PARTY_NOTICES.md).
 
 ## Run the current checks
 
