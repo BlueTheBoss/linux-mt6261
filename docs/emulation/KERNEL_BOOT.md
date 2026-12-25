@@ -262,3 +262,9 @@ stage: 556 bytes,
 `2efb47bbc62f2abb96b8b22c9c7908c0f77d4d947cd2cfafd5911c1394abe9f3`.
 This is LavEmu validation under its ARM926 candidate, not ARM7EJ-S fidelity
 or physical-device evidence.
+
+The artifact-dependent `--selftest` suite passed five profiles: the valid
+handoff (status 9 and exact pre-entry copy) and guest rejection statuses
+`0x101` bad remap, `0x102` active cache, `0x103` bad header, and `0x104` bad
+source CRC. This does not cover destination corruption or all exception and
+cache/remap side effects.

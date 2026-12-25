@@ -44,6 +44,8 @@ PYTHONPATH=emulator python3 -m lavemu direct-image \
   build/out/mt6261-usb-serial/arch/arm/boot/Image --instructions 100000
 PYTHONPATH=emulator python3 -m lavemu stage-boot build/out/mt6261-emulator \
   --stage-budget 200000000 --kernel-instructions 2000000
+PYTHONPATH=emulator python3 -m lavemu stage-boot build/out/mt6261-emulator \
+  --selftest
 ```
 
 The CPU tests execute small ARM and Thumb instruction sequences in Unicorn,
@@ -82,4 +84,7 @@ bounded stage run because it has IRQ/FIQ masked and does not use modeled timer
 or IRQ services. MMIO callbacks, access widths, memory permissions and the
 instruction budget remain enforced. Normal kernel tracing is restored at
 `0x00008000`. This validates a guest path under the candidate backend, not
-BootROM behavior, ARM7EJ-S fidelity, or physical hardware.
+BootROM behavior, ARM7EJ-S fidelity, or physical hardware. `--selftest` runs
+the success path and checks guest rejection statuses for bad remap, active
+cache, invalid package magic, and source CRC corruption. These are targeted
+stage tests, not a full machine regression suite.

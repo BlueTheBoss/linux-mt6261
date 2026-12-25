@@ -25,6 +25,10 @@ def main():
     stage.add_argument("--stage-budget", type=int, default=200_000_000)
     stage.add_argument("--kernel-instructions", type=int, default=2_000_000)
     stage.add_argument("--instructions-per-tick", type=int, default=10000)
+    stage.add_argument("--fault-profile", choices=("none", "bad-remap",
+                       "bad-cache", "bad-header", "bad-source-crc"), default="none")
+    stage.add_argument("--selftest", action="store_true",
+                       help="run valid and four expected stage rejection profiles")
     args = parser.parse_args()
     if args.command == "map":
         for name, base, size, writable, executable in AddressSpace.mt6261().describe():
@@ -58,19 +62,27 @@ def main():
             passed = passed and result["virtual_usb_serial_complete"]
         raise SystemExit(0 if passed else 1)
     elif args.command == "stage-boot":
-        from .stage_probe import stage_boot_probe
+        from .stage_probe import stage_boot_probe, stage_boot_selftest
         import json
-        if (args.stage_budget <= 0 or args.kernel_instructions <= 0 or
+        if (args.stage_budget <= 0 or (not args.selftest and args.kernel_instructions <= 0) or
                 args.instructions_per_tick <= 0):
             parser.error("instruction counts must be positive")
+        if args.selftest:
+            result = stage_boot_selftest(args.build_dir, args.stage_budget)
+            print(json.dumps(result, indent=2))
+            raise SystemExit(0 if result["passed"] else 1)
         result = stage_boot_probe(args.build_dir, args.stage_budget,
                                   args.kernel_instructions,
-                                  args.instructions_per_tick)
+                                  args.instructions_per_tick, args.fault_profile)
         print(json.dumps(result, indent=2))
-        passed = (result["raw_kernel_entry_reached"] and
-                  result["stage_status"] == "0x00000009" and
-                  result["kernel_copy_matches_Image"] and
-                  result["start_kernel_checkpoint_reached"])
+        expected = {"none": "0x00000009", "bad-remap": "0x00000101",
+                    "bad-cache": "0x00000102", "bad-header": "0x00000103",
+                    "bad-source-crc": "0x00000104"}[args.fault_profile]
+        passed = (result["stage_status"] == expected and
+                  (args.fault_profile != "none" or
+                   (result["raw_kernel_entry_reached"] and
+                    result["kernel_copy_matches_Image"] and
+                    result["start_kernel_checkpoint_reached"])))
         raise SystemExit(0 if passed else 1)
 
 

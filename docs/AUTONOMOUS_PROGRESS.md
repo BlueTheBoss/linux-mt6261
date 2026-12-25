@@ -130,7 +130,10 @@ Updated: 2026-12-25
   `2efb47bbc62f2abb96b8b22c9c7908c0f77d4d947cd2cfafd5911c1394abe9f3`.
   CACHE_CON and EMI_REMAP initial state comes from the existing loader's
   `setup_args` values, not silicon reset state. Raw JSON is ignored under
-  `build/out`.
+  `build/out`. The stage artifact selftest additionally passed the guest
+  rejection statuses for bad remap (`0x101`), active cache (`0x102`), bad
+  header (`0x103`) and bad source CRC (`0x104`). Destination corruption is
+  not yet covered.
 - **Pending local work:** repeat non-repeating serial payloads across EP1
   packet/request boundaries and trace the initial missing-token capture. Do
   not infer physical serial reliability from the emulator script.
@@ -273,7 +276,7 @@ There is no verified Linux cold-boot stage, installer, or flash-write backend.
 | E02-b | Target memory/access enforcement | `HOST_VALIDATED` (limited) | 4 MiB PSRAM, 44 KiB SYSRAM and read-only 4 MiB erased NOR map from JSON. Bounds/overlap tests pass; all MMIO except the narrow LED model fails closed. |
 | E02-c | PMU keypad LED, boot setup, CIRQ and GPT init MMIO subset | `HOST_VALIDATED` (partial) | PMU values 0/3 only; loader-seeded CACHE_CON/EMI_REMAP reads, CIRQ mask/status/EOI and GPT init pass focused tests. The virtual GPT profile generates modeled CIRQ source 23 and injects guest IRQ entries. Timing and reset state remain synthetic assumptions. |
 | E03-a | Direct raw Image entry | `EMULATOR_VALIDATED` (partial) | At 100k instructions guest trace checkpoint 4; at 1M, checkpoint 6 after CIRQ init and GPT setup. See `docs/emulation/KERNEL_BOOT.md`. This bypasses SYSRAM stage and BootROM. |
-| E03-b | SYSRAM stage execution | `EMULATOR_VALIDATED` (RAM handoff slice) | Actual stage status 9, pre-entry copied Image byte equality, and Linux checkpoint 7 verified in `stage-boot`; only loader-provided cache/remap state is modeled. |
+| E03-b | SYSRAM stage execution | `EMULATOR_VALIDATED` (RAM handoff slice) | Actual stage status 9, pre-entry copied Image byte equality, and Linux checkpoint 7 verified. Artifact-dependent stage selftest also validates bad-remap, active-cache, bad-header and bad-source-CRC rejection statuses. |
 | E03-c | Virtual BootROM/NOR cold boot | `TODO` | No virtual NOR controller, image format execution or cold-boot path exists. |
 | E04 | Guest IRQ/timer/kernel init | `EMULATOR_VALIDATED` (initial guest userspace path) | The 18M guest run reached stage 12, attempted `/init`, entered bFLT, and executed three mount calls plus open/write calls through the real guest SVC vector. Guest later reached `arch_cpu_idle`; virtual timer cadence remains accelerated and ARM926-based. |
 | E05 | USB host and gadget transport | `IN_PROGRESS` | Five EP0 requests and four guest TTY commands pass against the actual Linux Image; three 112-byte A/B probe responses validated. One earlier capture omitted bytes; repeated stress and model fidelity remain unresolved. |

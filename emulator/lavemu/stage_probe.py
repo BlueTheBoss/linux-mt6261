@@ -21,7 +21,7 @@ TRACE_MAGIC = 0x4c415654
 
 def stage_boot_probe(build_dir, stage_budget=200_000_000,
                      kernel_instruction_count=2_000_000,
-                     instructions_per_tick=10000):
+                     instructions_per_tick=10000, fault_profile="none"):
     """Run _start, C loader, CRC/copy, then a bounded raw kernel entry.
 
     The host checks package shape but the guest stage performs the actual
@@ -53,6 +53,17 @@ def stage_boot_probe(build_dir, stage_budget=200_000_000,
     # `setup_args()` in lavos_boot.py performs these writes before jump_da.
     boot_setup = next(item for item in cpu.mmio.devices
                       if item.__class__.__name__ == "BootMemorySetup")
+    if fault_profile == "bad-remap":
+        boot_setup.write(boot_setup.EMI_REMAP, 2, 0)
+    elif fault_profile == "bad-cache":
+        boot_setup.write(boot_setup.CACHE_CON, 2, 0x010f)
+    elif fault_profile == "bad-header":
+        cpu.write(PACKAGE_BASE, b"NOPE")
+    elif fault_profile == "bad-source-crc":
+        corrupt_at = PACKAGE_BASE + 16 + max(0, image_size // 2)
+        cpu.write(corrupt_at, bytes((cpu.read(corrupt_at, 1)[0] ^ 1,)))
+    elif fault_profile != "none":
+        raise ValueError("unknown stage fault profile: %s" % fault_profile)
     cpu.set_reg(UC_ARM_REG_CPSR, 0xd3)  # observed loader contract: SVC, IRQ/FIQ masked
 
     started = time.monotonic()
@@ -99,6 +110,7 @@ def stage_boot_probe(build_dir, stage_budget=200_000_000,
                            "truncated": max(0, len(device_events) - 10)})
     return {
         "mode": "actual SYSRAM stage + package + bounded Linux execution",
+        "fault_profile": fault_profile,
         "hardware_verified": False,
         "backend": "Unicorn ARM926 candidate; not ARM7EJ-S fidelity",
         "build_dir": str(build_dir),
@@ -134,6 +146,30 @@ def stage_boot_probe(build_dir, stage_budget=200_000_000,
     }
 
 
+def stage_boot_selftest(build_dir, stage_budget=200_000_000):
+    """Check the valid loader path and four guest-side rejection boundaries."""
+    expected = {"none": 9, "bad-remap": 0x101, "bad-cache": 0x102,
+                "bad-header": 0x103, "bad-source-crc": 0x104}
+    cases = []
+    for profile, status in expected.items():
+        result = stage_boot_probe(build_dir, stage_budget,
+                                  kernel_instruction_count=1,
+                                  fault_profile=profile)
+        observed = int(result["stage_status"], 16)
+        passed = observed == status
+        if profile == "none":
+            passed = (passed and result["raw_kernel_entry_reached"] and
+                      result["kernel_copy_matches_Image"])
+        cases.append({"profile": profile, "expected_status": "0x%08x" % status,
+                      "observed_status": result["stage_status"],
+                      "raw_kernel_entry_reached": result["raw_kernel_entry_reached"],
+                      "kernel_copy_matches_Image": result["kernel_copy_matches_Image"],
+                      "passed": passed})
+    return {"suite": "guest SYSRAM stage acceptance and reject paths",
+            "hardware_verified": False, "cases": cases,
+            "passed": all(item["passed"] for item in cases)}
+
+
 def main(argv=None):
     import argparse
     parser = argparse.ArgumentParser(description=__doc__)
@@ -141,15 +177,27 @@ def main(argv=None):
     parser.add_argument("--stage-budget", type=int, default=200_000_000)
     parser.add_argument("--kernel-instructions", type=int, default=2_000_000)
     parser.add_argument("--instructions-per-tick", type=int, default=10000)
+    parser.add_argument("--fault-profile", choices=("none", "bad-remap",
+                       "bad-cache", "bad-header", "bad-source-crc"), default="none")
+    parser.add_argument("--selftest", action="store_true",
+                        help="run valid and four expected stage rejection profiles")
     args = parser.parse_args(argv)
     if (args.stage_budget <= 0 or args.kernel_instructions <= 0 or
             args.instructions_per_tick <= 0):
         parser.error("instruction counts must be positive")
+    if args.selftest:
+        result = stage_boot_selftest(args.build_dir, args.stage_budget)
+        print(json.dumps(result, indent=2))
+        return 0 if result["passed"] else 1
     result = stage_boot_probe(args.build_dir, args.stage_budget,
                               args.kernel_instructions,
-                              args.instructions_per_tick)
+                              args.instructions_per_tick, args.fault_profile)
     print(json.dumps(result, indent=2))
-    passed = (result["stage_status"] == "0x00000009" and
-              result["kernel_copy_matches_Image"] and
-              result["start_kernel_checkpoint_reached"])
+    expected = {"none": "0x00000009", "bad-remap": "0x00000101",
+                "bad-cache": "0x00000102", "bad-header": "0x00000103",
+                "bad-source-crc": "0x00000104"}[args.fault_profile]
+    passed = (result["stage_status"] == expected and
+              (args.fault_profile != "none" or
+               (result["kernel_copy_matches_Image"] and
+                result["start_kernel_checkpoint_reached"])))
     return 0 if passed else 1
