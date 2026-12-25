@@ -43,8 +43,10 @@ implement a transport timeout policy.
 directory FD and one basename, creates an exclusive temporary file with mode
 0600, syncs streamed contents and publishes via no-replace `linkat`. Its tests
 use temporary host directories. This adapter has not been cross-built against
-the target libc and is not connected to the raw TTY receiver. The C suite also
-covers the in-memory writer and complete frame dispatcher. No target NOMMU
+the target libc and is not connected to the raw TTY receiver. The Python host
+codec also has a two-pass bounded file-frame generator that checks the source
+length and CRC again before emitting COMMIT. The C suite covers the in-memory
+writer and complete frame dispatcher. No target NOMMU
 toolchain or running LavOS integration is available. A freestanding ARMv4T
 probe compiles the parser, transaction core, dispatcher and response encoders
 and executes BEGIN, DATA, duplicate suppression, binary-content verification,
@@ -68,11 +70,11 @@ sequence-space exhaustion, callback retry behavior, and a fixed wire vector
 emitted by the existing Python codec. Transaction tests cover exact binary
 streaming, empty files, truncation, metadata/checksum mismatch, size overflow,
 writer failures, and cleanup (11 C transaction tests); POSIX tests check atomic
-no-overwrite publication, cleanup and path rejection (3 tests). Five C dispatcher tests cover complete wire transaction, fragmented input,
+no-overwrite publication, cleanup and path rejection (3 tests). Six C dispatcher tests cover complete wire transaction, fragmented input,
 duplicate data, exact BEGIN/COMMIT retries, invalid control frames, sequence
 gaps, empty files, explicit abort, and ACK/ERROR golden vectors. The Python
-codec has 14 tests including BEGIN/COMMIT frame types, metadata bounds and
-response vectors. The emulator test compiles the parser, transaction core and dispatcher as
+codec has 17 tests including BEGIN/COMMIT frame types, metadata bounds,
+response vectors and streaming source-change checks. The emulator test compiles the parser, transaction core and dispatcher as
 freestanding ARMv4T code and executes BEGIN/DATA/COMMIT, duplicate suppression,
 binary-content check, valid CRC commit, and abort on an incorrect final
 checksum under LavEmu’s ARM926 Unicorn backend. This is a component result, not

@@ -2,6 +2,7 @@
 """Host tests for the bounded binary transfer frame codec."""
 
 import unittest
+import io
 import struct
 import zlib
 
@@ -9,7 +10,7 @@ from lavos_xfer_protocol import (ACK, BEGIN, COMMIT, DATA, ERROR, MAX_FRAME_SIZE
                                  FrameStreamDecoder, SequenceGuard, decode,
                                  decode_ack, decode_error, decode_file_metadata,
                                  encode, encode_ack, encode_error,
-                                 encode_file_metadata)
+                                 encode_file_metadata, iter_file_frames)
 
 
 class TransferProtocolTests(unittest.TestCase):
@@ -50,6 +51,54 @@ class TransferProtocolTests(unittest.TestCase):
             encode_ack(1, 0, ACK, 0)
         with self.assertRaisesRegex(ValueError, "unknown error code"):
             encode_error(1, 0, DATA, 0)
+
+    def test_stream_sender_emits_bounded_complete_transaction(self):
+        payload = bytes(range(256)) * 4 + b"tail"
+        encoded = list(iter_file_frames(io.BytesIO(payload), 0x12345678, 512))
+        frames = [decode(wire) for wire in encoded]
+        self.assertEqual([item.kind for item in frames],
+                         [BEGIN, DATA, DATA, DATA, COMMIT])
+        self.assertEqual([item.sequence for item in frames], [0, 0, 1, 2, 0])
+        self.assertEqual(b"".join(item.payload for item in frames[1:4]), payload)
+        self.assertEqual(decode_file_metadata(frames[0].payload),
+                         (len(payload), zlib.crc32(payload) & 0xffffffff))
+        self.assertEqual(frames[-1].payload, frames[0].payload)
+
+    def test_stream_sender_supports_empty_and_rejects_unseekable_source(self):
+        frames = [decode(wire) for wire in iter_file_frames(io.BytesIO(b""), 9)]
+        self.assertEqual([item.kind for item in frames], [BEGIN, COMMIT])
+        self.assertEqual(decode_file_metadata(frames[0].payload), (0, 0))
+        with self.assertRaisesRegex(ValueError, "seekable"):
+            list(iter_file_frames(io.BytesIO(b"x").read, 9))
+
+    def test_stream_sender_does_not_commit_if_source_changes(self):
+        class ChangedBetweenPasses(io.BytesIO):
+            def __init__(self):
+                super().__init__(b"original")
+                self.second_pass = False
+                self.second_offset = 0
+
+            def seek(self, offset, whence=0):
+                if offset == 0 and whence == 0 and self.tell() != 0:
+                    self.second_pass = True
+                return super().seek(offset, whence)
+
+            def read(self, size=-1):
+                if self.second_pass:
+                    data = b"changed!"
+                    if size < 0:
+                        size = len(data) - self.second_offset
+                    chunk = data[self.second_offset:self.second_offset + size]
+                    self.second_offset += len(chunk)
+                    return chunk
+                return super().read(size)
+
+        emitted = []
+        with self.assertRaisesRegex(OSError, "source changed"):
+            for wire in iter_file_frames(ChangedBetweenPasses(), 10, 4):
+                emitted.append(decode(wire))
+        self.assertEqual(emitted[0].kind, BEGIN)
+        self.assertNotIn(COMMIT, [item.kind for item in emitted])
 
     def test_binary_round_trip(self):
         payload = bytes(range(256)) + b"\x00\xff\r\n"

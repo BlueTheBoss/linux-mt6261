@@ -73,11 +73,15 @@ ERROR headers repeat the offending frame session and sequence. Python and C
 encoders share golden vectors. Retry timing, transport delivery and a target
 response loop are not implemented.
 
-No current userspace process implements these operations. The existing init
-is a diagnostic command loop; its tty is in canonical mode and cannot yet
-accept arbitrary binary payloads. A NOMMU toolchain / userspace execution path
-and device-side raw TTY support are prerequisites. The codec is host-only and
-does not establish usable transfer throughput or USB reliability.
+The host codec can now stream a seekable file in two bounded passes: it emits
+BEGIN metadata, DATA frames of at most 1,024 bytes, and COMMIT only after the
+second pass matches the first pass length and CRC. A source change causes an
+exception before COMMIT is emitted. This is frame construction, not transport
+or acknowledgement handling. No current userspace process implements the
+receiver. The existing init is a diagnostic command loop; its tty is in
+canonical mode and cannot yet accept arbitrary binary payloads. A NOMMU
+toolchain / userspace execution path and device-side raw TTY support remain
+prerequisites. The host sender does not establish USB reliability.
 
 ## Host validation
 
@@ -87,10 +91,11 @@ Run the stdlib-only host tests from the repository root:
 python3 tools/mt6261/test_lavos_xfer_protocol.py -v
 ```
 
-The current fourteen host tests pass. They include fragmented and concatenated
+The current seventeen host tests pass. They include fragmented and concatenated
 stream input, noise/corruption recovery, oversized length rejection, a
 maximum-sized incomplete frame, a zero-session frame with a recomputed valid
-CRC and sequence-space exhaustion.
+CRC, sequence-space exhaustion, ACK/ERROR vectors, and stream-sender bounds,
+empty-file, and source-change behavior.
 This remains codec validation: there is no device receiver and no hardware
 transfer result.
 

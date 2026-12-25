@@ -89,6 +89,63 @@ def decode_error(frame: "Frame") -> tuple[int, int]:
     return frame_type, error_code
 
 
+def iter_file_frames(source, session: int, chunk_size: int = MAX_PAYLOAD):
+    """Yield bounded BEGIN/DATA/COMMIT frames from a stable seekable stream.
+
+    The source is scanned once to calculate transaction metadata and again to
+    emit DATA. The second pass is checked before COMMIT is emitted. If contents
+    or length changed, an OSError is raised and the receiver must discard the
+    incomplete transaction. At most one data chunk is retained at a time.
+    """
+    if not 1 <= chunk_size <= MAX_PAYLOAD:
+        raise ValueError("chunk size out of range")
+    try:
+        origin = source.tell()
+        source.seek(origin)
+    except (AttributeError, OSError) as exc:
+        raise ValueError("source must be seekable") from exc
+
+    total = 0
+    whole_crc = 0
+    while True:
+        chunk = source.read(chunk_size)
+        if chunk == b"":
+            break
+        if not isinstance(chunk, (bytes, bytearray, memoryview)):
+            raise ValueError("source read must return bytes")
+        if len(chunk) > chunk_size:
+            raise ValueError("source returned more bytes than requested")
+        total += len(chunk)
+        if total > 0xFFFFFFFF:
+            raise ValueError("file exceeds v1 length limit")
+        whole_crc = zlib.crc32(chunk, whole_crc)
+    whole_crc &= 0xFFFFFFFF
+
+    try:
+        source.seek(origin)
+    except OSError as exc:
+        raise ValueError("source must be seekable") from exc
+    metadata = encode_file_metadata(total, whole_crc)
+    yield encode(Frame(BEGIN, session, 0, metadata))
+
+    sent = 0
+    sent_crc = 0
+    sequence = 0
+    while True:
+        chunk = source.read(chunk_size)
+        if chunk == b"":
+            break
+        if not isinstance(chunk, (bytes, bytearray, memoryview)) or len(chunk) > chunk_size:
+            raise OSError("source returned invalid data during transfer")
+        sent += len(chunk)
+        sent_crc = zlib.crc32(chunk, sent_crc)
+        yield encode(Frame(DATA, session, sequence, bytes(chunk)))
+        sequence += 1
+    if sent != total or (sent_crc & 0xFFFFFFFF) != whole_crc:
+        raise OSError("source changed between metadata and data passes")
+    yield encode(Frame(COMMIT, session, 0, metadata))
+
+
 @dataclass(frozen=True)
 class Frame:
     kind: int
