@@ -82,6 +82,13 @@ class AddressSpace:
             else:
                 if nor_erase_size is None or nor_page_size is None:
                     raise MemoryFault("NOR overlay requires explicit erase and page geometry")
+                try:
+                    overlay_info = Path(nor_overlay).lstat()
+                except OSError as exc:
+                    raise MemoryFault("NOR overlay snapshot must already exist: %s" %
+                                      exc) from exc
+                if not stat.S_ISREG(overlay_info.st_mode):
+                    raise MemoryFault("NOR overlay snapshot must be a regular file")
                 from .nor import NorError, VirtualNorImage
                 try:
                     with VirtualNorImage(nor_image, nor_region.size,

@@ -69,6 +69,20 @@ class MemoryTests(unittest.TestCase):
             with self.assertRaises(MemoryFault):
                 memory.write(0x10000120, b"\x00")
 
+    def test_xip_snapshot_does_not_create_or_follow_overlay_paths(self):
+        with tempfile.TemporaryDirectory() as directory:
+            image = Path(directory) / "virtual-nor.img"
+            missing_overlay = Path(directory) / "missing.overlay"
+            with image.open("wb") as stream:
+                stream.write(b"\xff" * 0x00400000)
+            with self.assertRaisesRegex(MemoryFault, "already exist"):
+                AddressSpace.mt6261(image, missing_overlay, 0x1000, 0x100)
+            self.assertFalse(missing_overlay.exists())
+            symlink = Path(directory) / "symlink.overlay"
+            symlink.symlink_to(image)
+            with self.assertRaisesRegex(MemoryFault, "regular file"):
+                AddressSpace.mt6261(image, symlink, 0x1000, 0x100)
+
     def test_overlaps_rejected(self):
         with self.assertRaises(ValueError):
             AddressSpace([Region("a", 0, 8, True, True),

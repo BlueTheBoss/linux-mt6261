@@ -29,8 +29,10 @@ define device addresses or partitions. `flash_layout_audit.py`
 continues to validate a separately supplied, evidence-backed manifest. The
 guest NOR address range defaults to a read-only erased window. For XIP
 experiments, `AddressSpace.mt6261()` can snapshot an exact-size regular-file
-base image and optional explicitly-geometrized COW overlay into the guest's
-read-only XIP region. Guest writes still fault and cannot persist back. This
+base image and optional already-existing, explicitly-geometrized COW overlay
+into the guest's read-only XIP region. Snapshot loading rejects missing and
+non-regular overlay paths instead of creating host files. Guest writes still
+fault and cannot persist back. This
 is a static XIP snapshot only; there is no SFI controller, BootROM, GFH loader
 or persistent cold-boot emulation.
 
