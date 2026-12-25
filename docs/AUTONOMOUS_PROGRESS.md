@@ -8,8 +8,8 @@ Updated: 2026-12-25
   E08/E09 host-side foundation work, alongside queued LavOS Phase 05–09 work.
   Physical USB-007 remains blocked at BootROM protocol handshake; emulator
   development is proceeding without the phone.
-- **Current task:** develop and validate host-only disposable NOR storage; the
-  LavVM short-read cache corruption is fixed and tested.
+- **Current task:** validate the host-only virtual NOR placement installer;
+  the helper and synthetic install path now have regression coverage.
   E06's bounded diagnostic emulator model is now exercised by an integrated
   regression profile. E05's scripted USB transcript oracle rejects duplicate
   response bytes; the actual guest keypad/serial profile passes under that
@@ -29,7 +29,10 @@ Updated: 2026-12-25
   the symptom. Arbitrary payload, prolonged traffic, and physical cable
   reconnect remain unverified. The default queue-depth-16 config remains
   unchanged pending USB-007.
-- **Latest relevant commits:** `d180a23` fixed LavVM cache invalidation after
+- **Latest relevant commits:** `6802a14` clarified the candidate NOR identity
+  against Winbond's W25Q32JV datasheet; `e8953fe` added persistent disposable
+  NOR sidecars; `633c9e1` added the initial COW image helper; `d180a23` fixed
+  LavVM cache invalidation after
   short backing reads; `e674000` integrated both MSDC guest boundary
   checks; `1636f12` fixed the omitted MSDC initcall and isolated test configs;
   `eb4feee` added the host-side MSDC fixture. `ef6ae4d` added the synthetic keypad matrix and
@@ -180,9 +183,10 @@ Updated: 2026-12-25
 | 8-a | Memory profiling/reduced config | `HOST_VALIDATED` | `docs/MEMORY_PROFILE.md` records a matched serial-control/SLOB candidate build. Candidate Image is 8,320 B smaller and BSS 8,288 B smaller; actual runtime memory, allocator behavior and serial reliability remain `HARDWARE_PENDING` in `MEM-002`. |
 | 8-b | LavVM file-backed buffer library | `HOST_VALIDATED` | `userspace/lavvm/` implements explicit offset reads/writes, fixed clean-first LRU cache, dirty writeback and explicit sync. A regression reproduced and fixed a partial short-read cache-fill bug that returned overwritten bytes under the old block identity. `make -C userspace/lavvm check` and ASan/UBSan (`detect_leaks=0`) pass. No device integration or hardware claim. |
 | 8-e / 9-c | Disposable virtual NOR image helper | `HOST_VALIDATED` | `emulator/lavemu/nor.py` overlays changes over a read-only regular base image. An optional host sidecar stores CRC-checked block records and binds to the base SHA-256 and explicit geometry. Six tests cover reopen/discard, record corruption, base mismatch, bounds, and NOR program/erase rules; the base fixture remains unmodified. This does not model the guest NOR controller, boot image format, or physical flash. |
+| 9-d | Manifest-driven virtual NOR install | `HOST_VALIDATED` | `tools/mt6261/virtual_nor_install.py` defaults to plan-only. Explicit virtual apply requires a layout-audited placement, regular fixture files, an empty overlay, and erased destination bytes; it writes only the COW sidecar and reads back the payload. Four temporary-file tests cover plan-only, apply/readback, rejection, and symlink base handling. No guest boot, physical device or flash write is involved. |
 | 8-c | External AHB cache feasibility | `BLOCKED` | Read-only audit in `docs/CACHE_FEASIBILITY.md` found no Linux-safe maintenance path or verified controller completion/coherency contract. Keep cache disabled; do not test raw controller writes. |
 | 8-d | NOR kernel/application execute-in-place | `BLOCKED` | `docs/XIP_FEASIBILITY.md` records Linux NOMMU and bFLT mapping requirements. XIP kernel probe at `0x1000A000` fails the current MT6261 raw-Image linker assertions; application XIP needs a validated direct-mapping file backend. No NOR reads/writes or hardware claim. |
-| 9-a | Flash layout, persistent image and recovery tooling | `HOST_VALIDATED` | Source-based readiness/update proposal is in `docs/PERSISTENT_BOOT_READINESS.md` and `docs/UPDATE_AND_RECOVERY.md`. `gfh_audit.py` validates candidate GFH structure; new `flash_layout_audit.py` validates only an explicit manifest's geometry, region/placement bounds, overlap and hashes. Eight manifest/CLI tests pass. No handset layout manifest is checked in because device NOR was not read; tool never reports installation readiness. Current raw Image lacks GFH/cold RAM setup; no installer/write backend exists. |
+| 9-a | Flash layout, persistent image and recovery tooling | `HOST_VALIDATED` (virtual host slice) | `gfh_audit.py` and `flash_layout_audit.py` remain read-only validators. New `virtual_nor_install.py` performs plan-only output by default and can apply a placement only to disposable regular-file fixtures through a COW sidecar, requiring an empty overlay and erased destination. Eight layout-audit tests plus four virtual-installer tests pass. No handset manifest or physical write backend exists; raw Image still lacks GFH/cold RAM setup. |
 | 9-b | Cold persistent boot and rollback | `BLOCKED` | No Linux boot stage, handset-specific verified backup, proven recovery test or separate persistent-write authorization. |
 
 ## Current build record

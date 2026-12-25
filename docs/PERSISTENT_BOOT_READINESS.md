@@ -113,7 +113,10 @@ slot from legacy notes, authenticate GFH signatures, or establish bootloader
 acceptance. Its `installation_ready` output is deliberately always false:
 structural consistency of claims is not an installation authorization. No
 handset manifest is checked in because the exact device NOR has not been
-read and independently verified. No write planner or flash writer is
-implemented. The SD A/B design proposal in `docs/UPDATE_AND_RECOVERY.md` is
+read and independently verified. The separate `virtual_nor_install.py` tool
+applies placements only to disposable regular-file fixtures through a COW
+sidecar, requires an empty overlay and erased destination bytes, and verifies
+readback. It has no USB/device backend and is not a physical write planner.
+The SD A/B design proposal in `docs/UPDATE_AND_RECOVERY.md` is
 also blocked on an independently validated SD block driver and durable update
 semantics.

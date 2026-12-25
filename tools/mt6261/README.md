@@ -103,3 +103,16 @@ sudo python3 tools/mt6261/usb_serial_regression.py --bridge build/out/mt6261-usb
 Run it only after Linux enumerates. It does not enter BootROM, reset the
 phone, or write persistent storage. Host orchestration is covered by a
 fake-bridge test; device-side results remain hardware-pending.
+
+## Disposable virtual NOR install check
+
+`virtual_nor_install.py` audits one named manifest placement and emits a
+plan-only JSON result by default. `--apply-virtual` is an explicit request to
+write a separate COW sidecar against a disposable regular file; it requires
+the overlay to be empty and all destination bytes to be erased, then verifies
+the virtual readback. There is no USB-device or physical-flash backend.
+Synthetic tests use temporary files:
+
+```fish
+python3 tools/mt6261/test_virtual_nor_install.py -v
+```

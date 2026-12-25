@@ -41,9 +41,21 @@ program/erase/discard, base identity, record corruption, zero-to-one rejection,
 page and erase alignment, bounds, and strict file validation. No physical
 storage or guest execution is involved.
 
+The host-only virtual installer uses a manifest validated by
+`flash_layout_audit.py` and defaults to plan-only. Applying a placement
+requires `--apply-virtual`, an empty COW overlay and erased destination bytes;
+the tool writes and verifies only the overlay. Its synthetic-file tests run
+with:
+
+```sh
+python3 tools/mt6261/test_virtual_nor_install.py -v
+```
+
+The installer does not authenticate GFH signatures, validate bootloader
+acceptance, create a physical install plan, or access a USB target.
+
 ## Next work
 
-Use disposable images to test a future virtual NOR controller and installer.
-Keep flash layout, image containers, cold boot, interrupted updates, and
-recovery separate from this image helper. Do not infer physical installability
-from these host tests.
+The host fixture supports installation checks, but a virtual NOR controller,
+GFH/cold-boot execution, interrupted update and recovery still require separate
+models and tests. Do not infer physical installability from these host tests.
