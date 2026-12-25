@@ -74,6 +74,35 @@ class CpuTests(unittest.TestCase):
         self.assertEqual(cpu.reg(UC_ARM_REG_LR), values[0x11][1])
         self.assertEqual(cpu.reg(UC_ARM_REG_SPSR), values[0x11][2])
 
+    def test_arm7_reserved_processor_modes_are_rejected(self):
+        cpu = ArmCpu()
+        with self.assertRaisesRegex(CpuFault, "unsupported CPSR mode 0x16"):
+            cpu.set_reg(UC_ARM_REG_CPSR, 0x16)
+        # Reject the guest MSR before the ARM926 backend silently accepts a
+        # mode absent from ARM7EJ-S.
+        cpu.write(0x1000, struct.pack("<I", 0xe121f000))
+        cpu.set_reg(UC_ARM_REG_CPSR, 0x13)
+        cpu.set_reg(UC_ARM_REG_R0, 0x16)
+        cpu.set_reg(UC_ARM_REG_LR, 0x1100)
+        with self.assertRaisesRegex(CpuFault, "unsupported CPSR mode 0x16"):
+            cpu.run(0x1000, 0x1100, count=4)
+
+        cpu = ArmCpu()
+        # MSR CPSR_c,#0x16 must be decoded as an immediate-form write too.
+        cpu.write(0x1000, struct.pack("<II", 0xe321f016, 0xe12fff1e))
+        cpu.set_reg(UC_ARM_REG_CPSR, 0x13)
+        cpu.set_reg(UC_ARM_REG_LR, 0x1100)
+        with self.assertRaisesRegex(CpuFault, "unsupported CPSR mode 0x16"):
+            cpu.run(0x1000, 0x1100, count=4)
+
+        cpu = ArmCpu()
+        # Valid ARM7 mode transitions remain executable.
+        cpu.write(0x1000, struct.pack("<II", 0xe121f000, 0xe12fff1e))
+        cpu.set_reg(UC_ARM_REG_CPSR, 0x13)
+        cpu.set_reg(UC_ARM_REG_R0, 0x1f)
+        cpu.run(0x1000, count=1)
+        self.assertEqual(cpu.reg(UC_ARM_REG_CPSR) & 0x1f, 0x1f)
+
     def test_host_loader_rejects_unmapped_address(self):
         cpu = ArmCpu()
         with self.assertRaises(MemoryFault):

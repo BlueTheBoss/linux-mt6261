@@ -249,6 +249,7 @@ class VirtualLcdPanel:
         self.reset_value = 0
         self.window = (0, 0, self.WIDTH - 1, self.HEIGHT - 1)
         self.param_command = None
+        self.address_params_open = False
         self.params = bytearray()
         self.ram_write = False
         self.pixel_high = None
@@ -310,10 +311,15 @@ class VirtualLcdPanel:
         if offset == 0xf80 and size == 1:
             if self.registers[0x1c] == 0:
                 raise MmioFault("LCD SIF command before timing configuration")
+            if self.param_command is not None:
+                raise MmioFault("LCD command interrupted an incomplete address window")
+            if self.ram_write and self.pixel_high is not None:
+                raise MmioFault("LCD command interrupted a partial RGB565 pixel")
             self.command_count += 1
             if len(self.commands) < 512:
                 self.commands.append(value)
             self.param_command = value if value in (0x2a, 0x2b) else None
+            self.address_params_open = value in (0x2a, 0x2b)
             self.params.clear()
             self.read_id_mode = value == 0x04
             self.id_dummy_read = False
@@ -333,6 +339,8 @@ class VirtualLcdPanel:
             return
         if offset == 0xf90 and size == 1:
             self.data_byte_count += 1
+            if self.address_params_open and self.param_command is None:
+                raise MmioFault("extra LCD address-window parameter byte")
             if self.param_command is not None:
                 self.params.append(value & 0xff)
                 if len(self.params) == 4:
@@ -343,6 +351,10 @@ class VirtualLcdPanel:
                         x0, x1 = first, last
                     else:
                         y0, y1 = first, last
+                    horizontal = self.param_command == 0x2a
+                    limit = self.WIDTH if horizontal else self.HEIGHT
+                    if first > last or last >= limit:
+                        raise MmioFault("virtual LCD address window is invalid")
                     self.window = (x0, y0, x1, y1)
                     self.param_command = None
             elif self.ram_write:

@@ -79,6 +79,37 @@ class VirtualLcdPanelTests(unittest.TestCase):
         with self.assertRaises(MmioFault):
             panel.read(panel.base + 0xf80, 1)
 
+    def test_malformed_window_and_partial_pixel_fail_closed(self):
+        panel = VirtualLcdPanel()
+        panel.write(panel.base + 0x1c, 4, 0x100)
+        panel.write(panel.base + 0xf80, 1, 0x2a)
+        for value in (0, 1, 0, 2):
+            panel.write(panel.base + 0xf90, 1, value)
+        with self.assertRaisesRegex(MmioFault, "extra LCD address-window"):
+            panel.write(panel.base + 0xf90, 1, 0)
+
+        panel = VirtualLcdPanel()
+        panel.write(panel.base + 0x1c, 4, 0x100)
+        panel.write(panel.base + 0xf80, 1, 0x2a)
+        panel.write(panel.base + 0xf90, 1, 0)
+        with self.assertRaisesRegex(MmioFault, "incomplete address window"):
+            panel.write(panel.base + 0xf80, 1, 0x2b)
+
+        panel = VirtualLcdPanel()
+        panel.write(panel.base + 0x1c, 4, 0x100)
+        panel.write(panel.base + 0xf80, 1, 0x2c)
+        panel.write(panel.base + 0xf90, 1, 0xf8)
+        with self.assertRaisesRegex(MmioFault, "partial RGB565 pixel"):
+            panel.write(panel.base + 0xf80, 1, 0x29)
+
+    def test_out_of_range_address_window_is_rejected_before_pixel_write(self):
+        panel = VirtualLcdPanel()
+        panel.write(panel.base + 0x1c, 4, 0x100)
+        panel.write(panel.base + 0xf80, 1, 0x2a)
+        with self.assertRaisesRegex(MmioFault, "address window is invalid"):
+            for value in (0, 127, 0, 128):
+                panel.write(panel.base + 0xf90, 1, value)
+
 
 if __name__ == "__main__":
     unittest.main()

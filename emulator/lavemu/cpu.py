@@ -36,6 +36,7 @@ class ArmCpu:
                  UC_ARM_REG_R4, UC_ARM_REG_R5, UC_ARM_REG_R6, UC_ARM_REG_R7,
                  UC_ARM_REG_R8, UC_ARM_REG_R9, UC_ARM_REG_R10, UC_ARM_REG_R11,
                  UC_ARM_REG_R12, UC_ARM_REG_SP, UC_ARM_REG_LR, UC_ARM_REG_PC)
+    ARM7EJS_MODES = frozenset((0x10, 0x11, 0x12, 0x13, 0x17, 0x1b, 0x1f))
 
     def __init__(self, memory=None, mmio=None, instructions_per_tick=10000,
                  sample_every=250000, usb_host_reset=False,
@@ -187,6 +188,7 @@ class ArmCpu:
 
     def _check_instruction(self, uc, address, size, _user):
         self.instruction_count += 1
+        cpsr = uc.reg_read(UC_ARM_REG_CPSR)
         if self.sample_every and self.instruction_count % self.sample_every == 0:
             self.pc_samples.append({"instruction": self.instruction_count,
                                     "pc": address,
@@ -204,7 +206,6 @@ class ArmCpu:
             self.keypad.advance_instruction(self.instruction_count)
         if self._maybe_take_irq(address):
             return
-        cpsr = uc.reg_read(UC_ARM_REG_CPSR)
         thumb = bool(cpsr & (1 << 5))
         raw = bytes(uc.mem_read(address, size))
         if not raw:
@@ -213,6 +214,9 @@ class ArmCpu:
             return
         if not thumb and size == 4:
             word = int.from_bytes(raw, "little")
+            if self._reserved_cpsr_mode_write(word, cpsr, address):
+                uc.emu_stop()
+                return
             coprocessor_class = word & 0x0e000000 in (0x0c000000, 0x0e000000)
             coprocessor_number = (word >> 8) & 0xf
             if coprocessor_class and coprocessor_number == 15:
@@ -223,6 +227,43 @@ class ArmCpu:
                 self.fault = "target-unsupported CP15 instruction at 0x%08x: %s" % (
                     address, description)
                 uc.emu_stop()
+
+    def _reserved_cpsr_mode_write(self, word, cpsr, address):
+        """Reject guest MSR attempts to enter modes absent on ARM7EJ-S."""
+        condition = word >> 28
+        n, z, c, v = ((cpsr >> 31) & 1, (cpsr >> 30) & 1,
+                      (cpsr >> 29) & 1, (cpsr >> 28) & 1)
+        conditions = (z, not z, c, not c, n, not n, v, not v,
+                      c and not z, not c or z, n == v, n != v,
+                      not z and n == v, z or n != v, True, False)
+        if not conditions[condition]:
+            return False
+
+        register_form = (word & 0x0fb0f000) == 0x0120f000
+        immediate_form = (word & 0x0fb0f000) == 0x0320f000
+        if register_form and (word & 0x00000ff0):
+            return False  # MSR register form fixes bits 11:4 to zero.
+        if (not register_form and not immediate_form) or word & (1 << 22):
+            return False  # Not an MSR to CPSR.
+        if not ((word >> 16) & 1):
+            return False  # CPSR control field is not selected.
+        if (cpsr & 0x1f) == 0x10:
+            return False  # User mode cannot update CPSR control bits.
+
+        if register_form:
+            source = word & 0xf
+            value = self.uc.reg_read(self.REGISTERS[source])
+        else:
+            immediate = word & 0xff
+            rotate = ((word >> 8) & 0xf) * 2
+            value = ((immediate >> rotate) | (immediate << (32 - rotate))) \
+                & 0xffffffff if rotate else immediate
+        mode = value & 0x1f
+        if mode in self.ARM7EJS_MODES:
+            return False
+        self.fault = "ARM7EJ-S unsupported CPSR mode 0x%02x at 0x%08x" % (
+            mode, address)
+        return True
 
     def _maybe_take_irq(self, address):
         if not self.cirq:
@@ -253,6 +294,8 @@ class ArmCpu:
         return self.uc.reg_read(register)
 
     def set_reg(self, register, value):
+        if register == UC_ARM_REG_CPSR and (value & 0x1f) not in self.ARM7EJS_MODES:
+            raise CpuFault("ARM7EJ-S unsupported CPSR mode 0x%02x" % (value & 0x1f))
         self.uc.reg_write(register, value)
 
     def run(self, entry, until=0, count=1000, thumb=False):

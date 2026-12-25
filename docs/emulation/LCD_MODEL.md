@@ -66,8 +66,14 @@ the modeled display on. The JSON result is in ignored build output at
 The all-zero framebuffer hash is expected for the black-fill diagnostic and
 is not evidence that the physical display rendered black.
 
-Three unit tests cover panel ID read ordering, RGB565 window/pixel order,
-strict overflow behavior and opt-in setup fixtures. Run all emulator tests
+Six unit tests cover panel ID read ordering, RGB565 window/pixel order,
+invalid and incomplete address windows, partial-pixel interruption, strict
+overflow behavior and opt-in setup fixtures. A fresh 8,000,000-instruction
+actual guest run passed after these stricter checks: the synthetic ST7735S
+profile saw 24 commands, 81,995 data bytes, the full 20,480-pixel window, and
+zero overflow. Its result is `build/out/mt6261-emulator-lcd/lcd-strict-window-regression.json`,
+SHA-256 `e1649d60b8067aa853c6296bbdfc03d80d25dff7904ecdf11dfcc7ec84a74ad9`.
+This remains synthetic emulator evidence, not physical panel validation. Run all emulator tests
 with:
 
 ```sh
