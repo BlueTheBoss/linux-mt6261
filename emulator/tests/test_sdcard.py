@@ -80,10 +80,22 @@ class VirtualSdCardTests(unittest.TestCase):
                 card.execute(3)
                 card.execute(7, card.rca << 16)
                 self.assertEqual(card.state, CardState.TRANSFER)
+                self.assertEqual(card.execute(16, 512).value, 0)
                 payload = bytes(range(256)) * 2
                 self.assertEqual(card.execute(17, 5).value, bytes(512))
                 self.assertEqual(card.execute(24, 5, payload).value, 0)
                 self.assertEqual(card.execute(17, 5).value, payload)
+
+    def test_cmd16_is_limited_to_selected_state_and_fixture_block_size(self):
+        card = VirtualSdCard()
+        self.initialize(card)
+        with self.assertRaisesRegex(SdProtocolError, "selected transfer state"):
+            card.execute(16, 512)
+        card.execute(2)
+        card.execute(3)
+        card.execute(7, card.rca << 16)
+        with self.assertRaisesRegex(SdProtocolError, "only models 512-byte"):
+            card.execute(16, 1024)
 
     def test_selected_card_requires_image_and_rejects_bad_addressing(self):
         card = VirtualSdCard()

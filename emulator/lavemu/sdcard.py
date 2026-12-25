@@ -56,9 +56,10 @@ class VirtualSdCard:
     def execute(self, opcode, argument=0, data=None):
         """Execute one SD-mode command and return its response or ``None``.
 
-        Only CMD0, CMD2, CMD3, CMD7, CMD8, CMD17, CMD24, CMD55 and ACMD41 are
-        implemented. CMD17/24 are single-sector helpers, not controller PIO.
-        Other commands fail closed.
+        Only CMD0, CMD2, CMD3, CMD7, CMD8, CMD16, CMD17, CMD24, CMD55 and
+        ACMD41 are implemented. CMD16 is constrained to the 512-byte block
+        size used by this fixture. CMD17/24 are single-sector helpers, not
+        controller PIO. Other commands fail closed.
         """
         if not 0 <= opcode <= 63 or not 0 <= argument <= 0xffffffff:
             raise ValueError("command fields are outside their wire widths")
@@ -125,6 +126,12 @@ class VirtualSdCard:
                 raise SdProtocolError("CMD7 requires the published RCA in standby state")
             self.state = CardState.TRANSFER
             response = SdResponse("R1b", 0)
+        elif opcode == 16:
+            if self.state is not CardState.TRANSFER:
+                raise SdProtocolError("CMD16 requires selected transfer state")
+            if argument != 512:
+                raise SdProtocolError("fixture only models 512-byte CMD16 blocks")
+            response = SdResponse("R1", 0)
         elif opcode in (17, 24):
             if self.state is not CardState.TRANSFER:
                 raise SdProtocolError("single-block I/O requires selected transfer state")

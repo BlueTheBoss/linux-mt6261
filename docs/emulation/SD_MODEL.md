@@ -8,8 +8,9 @@ controller data-FIFO path, or physical SD evidence.
 ## Evidence boundary
 
 `VirtualSdCard` models the command-level SD v2 initialization slice required by
-the current Linux read-only R2 diagnostic: CMD0, CMD8, CMD55/ACMD41, CMD2, and
-CMD3, CMD7, and single-block CMD17/CMD24 semantics. Card protocol behavior is based on SD Association *Physical Layer
+the current Linux read-only R2 diagnostic: CMD0, CMD8, CMD55/ACMD41, CMD2,
+CMD3, CMD7, CMD16 with the fixture's 512-byte block size, and single-block
+CMD17/CMD24 semantics. Card protocol behavior is based on SD Association *Physical Layer
 Simplified Specification*, version 7.10 (2020), §§4.2–4.2.3. The sequence
 requires CMD8 before ACMD41 for SDHC/SDXC, uses the OCR busy bit to signal
 initialization completion, then uses CMD2 to return CID and CMD3 to publish
@@ -32,6 +33,11 @@ word order exists to check plumbing, not to assert the hardware order.
 - Explicit card states: idle, ready, identification, standby, and transfer.
 - CMD0 reset, CMD8 check-pattern echo, CMD55 application prefix, bounded
   ACMD41 readiness, raw 16-byte CMD2 CID, CMD3 RCA, and CMD7 selection.
+- CMD16 is accepted only after card selection and only for the 512-byte block
+  size represented by this fixture. Other block lengths remain outside this
+  model. The SD specification defines fixed 512-byte memory blocks for
+  SDHC/SDXC regardless of CMD16; this fixture does not model partial-block
+  SDSC support.
 - Single-sector CMD17/CMD24 helper operations against an attached virtual
   image. High-capacity sector addressing and standard-capacity byte alignment
   are distinguished. Multi-block commands are unsupported.
@@ -68,8 +74,9 @@ PYTHONPATH=emulator python3 -m lavemu regression \
 ```
 
 The SD/storage tests cover valid identification, application-command ordering,
-argument stability, state errors, injected card failures, single-block reads
-and writes, sparse image bounds, read-only behavior, storage faults, strict
+argument stability, state errors, injected card failures, selected-state
+CMD16 (512-byte fixture constraint), single-block reads and writes, sparse
+image bounds, read-only behavior, storage faults, strict
 register widths, command dispatch, fail-closed unknown R2 order, and board
 setup subsets.
 
