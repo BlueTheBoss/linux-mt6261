@@ -80,6 +80,43 @@ image was transferred. The test remains `HARDWARE_PENDING`.
 - **Persistent storage:** no NOR/flash writes; no SD access is part of this
   test.
 
+## USB-010 — EP1 serial command integrity on physical Linux gadget
+
+- **Phase:** 5.2/5.3, verify the one-command guest TTY path and follow the
+  earlier verified bulk transfer campaign.
+- **State:** `HARDWARE_PENDING`; LavEmu completed one guest `help` exchange,
+  but physical endpoint transfer and the known duplicate/loss symptom remain
+  unverified.
+- **Dependencies:** USB-009 physical boot/enumeration, then a host terminal
+  able to open `0525:a4a6`.
+- **Build configuration:** `configs/mt6261_emulator_defconfig`; same isolated
+  image as USB-009, with the EP0 index correction.
+- **Artifact:** Image SHA-256
+  `63a6aae9906535d7bfe681a224c4f4721535907193cdc13ceaf3e5814bf69d81`;
+  package SHA-256
+  `e825e2251174db2a3c4751c19a6d0719b63ae8b40ad447d9098016a20948f5a5`.
+- **Working directory:** `/home/armevox/linux-mt6261` (fish-compatible).
+- **Boot requirement:** battery-installed BootROM, RAM-only. Do not write NOR.
+- **Commands:**
+
+  ```fish
+  python3 tools/mt6261/lavos_boot.py --build-dir build/out/mt6261-emulator --observe-seconds 300 --wait-for-gadget boot
+  sudo ./build/out/mt6261-usb-serial/host-tools/usb_serial_terminal --trace 2> build/out/mt6261/hardware/usb-010-transfer-trace.txt | tee build/out/mt6261/hardware/usb-010-terminal-output.txt
+  ```
+
+- **Procedure:** wait for the greeting, then issue `help`, `txprobe`, and
+  `txprobe` again. Save stdout and the trace. Compare each txprobe response
+  against 64 `A` bytes followed by 48 `B` bytes; retain transfer counts and
+  ordering. Do not treat enumeration as proof of transport.
+- **Expected observation:** full help output and exact, nonduplicated 112-byte
+  response for both probes, with the prompt restored between commands.
+- **Timeout:** 300 seconds for gadget enumeration; 60 seconds per command.
+- **Failure conditions:** missing/extra bytes, duplicate packets, lost prompt,
+  disconnect, or command timeout. Keep raw traces; do not rerun unchanged.
+- **Recovery:** no persistent state is changed. Use only the documented RAM
+  recovery path after the owner is present; no remote reset is authorized.
+- **Persistent storage:** none; RAM-only.
+
 ## LIVE-001 — Read-only identity and runtime snapshot of existing Linux
 
 - **Phase:** 5.3/5.4/8, live development interface and memory baseline.
@@ -625,6 +662,8 @@ queued.
 | USB-006 | 5.4 | Host bridge reconnect and repeated q1 response validation | USB-005 single-request diagnostic comparison | `HARDWARE_VERIFIED` | No |
 | USB-007 | 5.4 | Verify EP1 in-flight guard at default g_serial queue depth | Patch 0021 candidate, host build/audit passed | `HARDWARE_PENDING` | No |
 | USB-008 | E05 / 5.1 | Compare legacy-width 16-bit UPLL access in an isolated RAM image | Patch 0023, emulator build/audit passed; physical width acceptance unknown | `HARDWARE_PENDING` | No |
+| USB-009 | E05 | Validate EP0 endpoint-index correction on physical Linux gadget | Patch 0024, emulator guest enumeration passed | `HARDWARE_PENDING` | No |
+| USB-010 | E05 / 5.2–5.3 | Verify EP1 help/txprobe payload integrity | USB-009 physical enumeration | `HARDWARE_PENDING` | No |
 | SD-001 | 6 | Raw CMD2 response after documented reset/clock timing | First CMD0 timeout; v2 timing candidate host-audited | `HARDWARE_PENDING` | No |
 | MEM-002 | 8 | SLOB/control runtime memory comparison | Existing isolated artifact pair | `HARDWARE_PENDING` | No |
 | INPUT-001 | 7 | Keypad press/release and debounce validation | Existing isolated keypad artifact | `HARDWARE_PENDING` | No |

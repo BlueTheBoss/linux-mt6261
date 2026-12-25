@@ -145,6 +145,12 @@ class UsbDeviceControl:
 class ScriptedUsbDevice(UsbDeviceControl):
     """Scripted USB host exercising the guest UDC's EP0 enumeration path."""
 
+    EXPECTED_HELP = (b"Commands: help uname meminfo interrupts uptime dmesg "
+                     b"rtc ledon ledoff txprobe keys")
+    SERIAL_COMMANDS = (b"help\n", b"txprobe\n", b"txprobe\n", b"txprobe\n")
+    SERIAL_RESPONSES = (EXPECTED_HELP, b"A" * 64 + b"B" * 48,
+                        b"A" * 64 + b"B" * 48, b"A" * 64 + b"B" * 48)
+
     SETUPS = (
         bytes((0x80, 0x06, 0, 1, 0, 0, 18, 0)),
         bytes((0x00, 0x05, 1, 0, 0, 0, 0, 0)),
@@ -153,9 +159,10 @@ class ScriptedUsbDevice(UsbDeviceControl):
         bytes((0x80, 0x08, 0, 0, 0, 0, 1, 0)),
     )
 
-    def __init__(self, host_enumerate=False):
+    def __init__(self, host_enumerate=False, host_serial=False):
         super().__init__(host_reset=True)
-        self.host_enumerate = host_enumerate
+        self.host_serial = host_serial
+        self.host_enumerate = host_enumerate or host_serial
         self.host_action = None
         self.host_due = None
         self.index = 0
@@ -179,9 +186,15 @@ class ScriptedUsbDevice(UsbDeviceControl):
         self.ep1_mode_in = False
         self.ep1_in_csr = 0
         self.ep1_out_csr = 0
-        self.ep1_fifo = bytearray()
+        self.ep1_in_fifo = bytearray()
         self.ep1_out_fifo = bytearray()
         self.ep1_count = 0
+        self.host_ep1_in_packets = []
+        self.host_ep1_out_payloads = []
+        self.ep1_out_consumed = bytearray()
+        self.serial_test_complete = False
+        self.serial_verified_commands = 0
+        self.serial_scan_offset = 0
 
     def _schedule(self, action, delay=2048):
         self.host_action = action
@@ -276,6 +289,30 @@ class ScriptedUsbDevice(UsbDeviceControl):
             self.tx_irq |= 1
             self._inject_irq()
             self.await_irq_eoi = "status_out"
+        elif action == "ep1_out":
+            payload = self.SERIAL_COMMANDS[len(self.host_ep1_out_payloads)]
+            self.host_ep1_out_payloads.append(payload)
+            self.ep1_out_fifo.extend(payload)
+            self.ep1_count = len(payload)
+            self.ep1_out_csr |= 1
+            self.rx_irq |= 2
+            self._inject_irq()
+            self.events.append({"action": "virtual host EP1 OUT",
+                                "bytes": len(payload),
+                                "payload_hex": payload.hex(),
+                                "instruction": instruction})
+        elif action == "ep1_ack":
+            packet = bytes(self.ep1_in_fifo)
+            self.host_ep1_in_packets.append(packet)
+            self.ep1_in_fifo.clear()
+            self.ep1_in_csr &= ~1
+            self.tx_irq |= 2
+            self._inject_irq()
+            self.events.append({"action": "virtual host EP1 IN ACK",
+                                "bytes": len(packet),
+                                "payload_hex": packet.hex(),
+                                "instruction": instruction})
+            self._check_serial_output()
 
     def on_irq_eoi(self):
         action, self.await_irq_eoi = self.await_irq_eoi, None
@@ -333,9 +370,11 @@ class ScriptedUsbDevice(UsbDeviceControl):
                 raise MmioFault("EP0 FIFO read without an OUT packet")
             return self.ep0_rx.pop(0)
         if offset == 0x24 and self.index == 1 and not self.ep1_mode_in:
-            if not self.ep1_fifo:
+            if not self.ep1_out_fifo:
                 raise MmioFault("EP1 OUT FIFO read without a host packet")
-            return self.ep1_fifo.pop(0)
+            value = self.ep1_out_fifo.pop(0)
+            self.ep1_out_consumed.append(value)
+            return value
         raise MmioFault("unmodelled scripted USB read 0x%08x index=%d" %
                         (address, self.index))
 
@@ -397,9 +436,11 @@ class ScriptedUsbDevice(UsbDeviceControl):
                 self.ep1_in_csr &= ~1
             if value & 0x88:
                 self.ep1_in_csr &= ~1
-                self.ep1_fifo.clear()
+                self.ep1_in_fifo.clear()
             if value & 1:
                 self.ep1_in_csr |= 1
+                if self.host_serial:
+                    self._schedule("ep1_ack")
         elif offset == 0x12 and self.index == 1:
             if value not in (0, 0x20):
                 raise MmioFault("unmodelled EP1 mode value 0x%x" % value)
@@ -413,12 +454,41 @@ class ScriptedUsbDevice(UsbDeviceControl):
         elif offset == 0x20 and self.index == 0:
             self.ep0_tx.append(value & 0xff)
         elif offset == 0x24 and self.index == 1 and self.ep1_mode_in:
-            self.ep1_fifo.append(value & 0xff)
+            self.ep1_in_fifo.append(value & 0xff)
         else:
             raise MmioFault("unmodelled scripted USB write 0x%08x value=0x%x index=%d" %
                             (address, value, self.index))
         self.events.append({"register": address, "width": size,
                             "value": value, "action": "register write"})
+
+    def _check_serial_output(self):
+        if not self.host_serial:
+            return
+        received = b"".join(self.host_ep1_in_packets)
+        normalized = received.replace(b"\r\r\n", b"\r\n")
+        if (not self.host_ep1_out_payloads and self.rx_enable & 2 and
+                b"LavOS Linux serial ready. Type help." in normalized and
+                b"lavos> " in normalized):
+            self._schedule("ep1_out", 2048)
+            return
+
+        while self.serial_verified_commands < len(self.host_ep1_out_payloads):
+            expected = self.SERIAL_RESPONSES[self.serial_verified_commands]
+            position = normalized.find(expected, self.serial_scan_offset)
+            if position < 0:
+                return
+            prompt = normalized.find(b"lavos> ", position + len(expected))
+            if prompt < 0:
+                return
+            self.serial_scan_offset = prompt + len(b"lavos> ")
+            self.serial_verified_commands += 1
+
+        self.serial_test_complete = (
+            self.serial_verified_commands == len(self.SERIAL_COMMANDS))
+        if (self.serial_verified_commands == len(self.host_ep1_out_payloads) and
+                len(self.host_ep1_out_payloads) < len(self.SERIAL_COMMANDS) and
+                self.rx_enable & 2):
+            self._schedule("ep1_out", 2048)
 
 
 class UsbPhyInit:

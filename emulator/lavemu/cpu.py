@@ -37,12 +37,14 @@ class ArmCpu:
 
     def __init__(self, memory=None, mmio=None, instructions_per_tick=10000,
                  sample_every=250000, usb_host_reset=False,
-                 usb_host_enumerate=False):
+                 usb_host_enumerate=False, usb_host_serial=False):
         self.memory = memory or AddressSpace.mt6261()
         gate = GptClockGate()
         cirq = Cirq()
-        usb = (ScriptedUsbDevice(host_enumerate=usb_host_enumerate)
-               if usb_host_reset or usb_host_enumerate else UsbDeviceControl())
+        usb = (ScriptedUsbDevice(host_enumerate=usb_host_enumerate,
+                                 host_serial=usb_host_serial)
+               if usb_host_reset or usb_host_enumerate or usb_host_serial
+               else UsbDeviceControl())
         usb.attach_cirq(cirq)
         cirq.usb = usb
         self.mmio = mmio or MmioBus([

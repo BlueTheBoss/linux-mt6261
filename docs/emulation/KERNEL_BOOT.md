@@ -84,8 +84,9 @@ This is genuine execution of the target Linux ARM Image in an emulator. It is
 not hardware evidence and does not establish target CPU fidelity. A limited
 CIRQ/GPT model produces deterministic virtual ticks and injected IRQ entries;
 it is not a physically calibrated timer. The later run below updates the
-kernel-init/userspace boundary. USB/MMC native host transactions remain
-unmodeled. Current MMIO behavior is intentionally sparse; unknown accesses
+kernel-init/userspace boundary. At the time of this run USB/MMC host
+transactions were unmodeled; later EP0/EP1 guest results are below. Current
+MMIO behavior is intentionally sparse; unknown accesses
 stop the guest. The direct-image path does not test the stage's
 CRC/copy/handoff code.
 
@@ -159,23 +160,49 @@ With patch 0024 applied, the isolated emulator image was built and audited:
   does not demonstrate a returned serial greeting, interactive shell, bulk
   transport, physical enumeration, or ARM7EJ-S hardware behavior.
 
-The focused emulator test suite now passes 25 tests, including positive and
+The focused emulator test suite now passes 29 tests, including positive and
 negative device-identity checks and deferred SET_ADDRESS validation. Repeat
 the full deterministic run with the command above; the CLI exits nonzero if
 the start-kernel checkpoint or the complete EP0 sequence is missing.
-- The guest returned to subsequent userspace code after the earlier mount and
-  open calls, then the CPU reached `arch_cpu_idle` without an emulator fault.
-  No host USB peer is modeled, so this run cannot establish that the greeting
-  write completed or that a terminal received it.
-- The virtual GPT profile counted 1,764 ticks, with 1,761 injected IRQ
-  entries. These remain accelerated model counts.
 
-This is emulator evidence that the current Linux guest reaches and executes
-the beginning of the actual bFLT userspace path, including Linux syscall
-dispatch. It is not physical hardware evidence, full userspace validation,
-native USB communication, or ARM7EJ-S silicon validation. Next, the emulator
-needs explicit syscall-return / console observations and a bounded virtual
-host path for the existing gadget serial configuration.
+## Gadget serial command and payload exchange
+
+The scripted host ACKs guest EP1 IN packets and injects `help\n`, then three
+`txprobe\n` lines only after each guest response and prompt. It runs the same
+Linux serial init; it does not synthesize returned responses. A 22M
+instruction run completed all four exchanges and the guest returned full help
+text plus each exact 112-byte A/B probe response:
+
+- Earlier one-command capture:
+  `build/out/mt6261-emulator/logs/usb-serial-command-test.json`, SHA-256
+  `f2c8cadca85c49faccb379ab874c6e89c02e7010c6e08969feef185fe15dd68f`.
+- Post-run audit:
+  `build/out/mt6261-emulator/logs/usb-serial-command-test-audit.json`, SHA-256
+  `d9ff939584dd49265dac8f18498f3099c83c3f6f1562778819f2788b1a410b56`.
+- Four-command stress capture:
+  `build/out/mt6261-emulator/logs/usb-serial-stress.json`, SHA-256
+  `e79924b590e0bfa3742dae1935344a95edb01f5ed2189d0dcc30c838f54df3e0`.
+- Stress result: four commands verified, one `help\n` and three
+  `txprobe\n` packets delivered. Each probe response contained exactly 64
+  `A` bytes followed by 48 `B` bytes, in order, and returned to the prompt.
+  The guest run took 243.65 host seconds and counted 2,164 accelerated virtual
+  ticks; these are not target timings.
+- An earlier capture under the same model omitted the `ledon ` token. This
+  discrepancy was not reproduced by the three-probe run and remains an
+  unresolved repeatability/model-timing concern.
+
+Repeat this gate with:
+
+```sh
+PYTHONPATH=emulator python3 -m lavemu direct-image \
+  build/out/mt6261-emulator/arch/arm/boot/Image --instructions 22000000 \
+  --usb-host-serial
+```
+
+The CLI exits nonzero unless the kernel checkpoint, all EP0 requests, the
+guest greeting/help exchange, and all three complete probe responses pass.
+EP1 timing is scripted and is not a validated silicon timing model. Physical
+USB reliability remains unverified.
 
 ## Scripted virtual USB bus reset
 
@@ -198,5 +225,5 @@ fault. The controller event log recorded one virtual reset at guest instruction
 17,237,456. Linux's UDC interrupt handler wrote trace stage 68 (`BUS_RESET`).
 The run counted 1,762 injected IRQ entries and 1,764 virtual GPT events. These
 are deterministic model results, not USB waveform/timing or physical
-measurements. Device descriptor enumeration and all USB data transfers remain
-future work.
+measurements. Later sections record the currently implemented EP0 and bounded
+EP1 serial tests; generalized USB behavior remains future work.

@@ -6,8 +6,10 @@ map. Direct-entry execution of the actual raw Linux Image reaches
 `kernel_init_freeable()`, enters bFLT `/init`, and routes guest SVC calls
 through Linux's vector and syscall path. A scripted host now drives five
 standard EP0 requests against the guest Linux UDC; all five guest-generated
-responses pass the model's independent checks. The run reaches the guest's
-gadget TTY greeting write path, but host ACK/data on EP1 is not implemented.
+responses pass the model's independent checks. A scripted host also exchanges
+`help\n` and three `txprobe\n` lines with the actual gadget TTY and validates
+the guest's response bytes. Repeated stress and root-cause analysis of one
+mismatching capture remain open.
 The accelerated deterministic timer injects guest IRQs and is not calibrated
 to physical time. USB EP1 data, MSDC, LCD, keypad matrix and boot-device models
 remain incomplete. The ARM926 backend is not an ARM7EJ-S fidelity claim. One

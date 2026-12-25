@@ -7,9 +7,10 @@ Updated: 2026-12-25
 - **Current phase:** emulator-first campaign, LavEmu E01–E05 foundations.
   Physical USB-007 remains blocked at BootROM protocol handshake; emulator
   development is proceeding without the phone.
-- **Current task:** extend the scripted USB host from standard EP0 enumeration
-  to EP1 data and actual guest TTY I/O. EP0 is emulator-validated; physical
-  behavior, complete transport and ARM7EJ-S fidelity remain open.
+- **Current task:** repeat guest serial integrity tests and investigate one
+  mismatching EP1 capture. One bounded `help` command completed through the
+  actual Linux gadget TTY in LavEmu. Physical behavior and ARM7EJ-S fidelity
+  remain open.
 - **Phase 6 dependency:** SD/MMC remains `BLOCKED`; legacy source declares
   RESP0–RESP3 but does not read long R2 responses, so the exact MT6261
   CID/CSD word order is unverified. Do not guess it.
@@ -47,7 +48,7 @@ Updated: 2026-12-25
   hook rejects conventional CP15 MRC/MCR operations. The machine map loads
   from `docs/hardware/mt6261-spec.json` and enforces 4 MiB PSRAM, 44 KiB
   SYSRAM, and read-only erased 4 MiB NOR.
-- **LavEmu validation:** the focused suite passes 25 tests covering ARM/Thumb
+- **LavEmu validation:** the focused suite passes 29 tests covering ARM/Thumb
   execution, CP15 rejection, mapped keypad LED writes, fail-closed unknown PMU
   reads, CIRQ mask/status/EOI, GPT setup and virtual tick, IRQ entry/return,
   strict memory bounds, and read-only NOR. A 100k-instruction direct Image
@@ -62,8 +63,8 @@ Updated: 2026-12-25
   actual guest SVC instructions through the Linux vector: three mount calls,
   open of `/dev/ttyGS0`, and a write attempt. The guest then reached the
   kernel idle loop without an emulator fault. Progress past each successive
-  SVC establishes that earlier calls returned; the final TTY write has no
-  observed completion because the virtual USB host/endpoint model is absent.
+  SVC establishes that earlier calls returned; the later virtual host captured
+  gadget TTY output and exercised one command.
   The run took 184.24 host seconds, not a target performance estimate. Current base serial Image
   SHA is `d2634e70d839f90691a480fa0d69893303060d0c4500a4c39a21ba39d5e7803a`.
   The emulator-only Image is 977,504 bytes, SHA-256
@@ -106,10 +107,17 @@ Updated: 2026-12-25
   `5ba00bf6d81a55d4aab347d01f32d76a146f36ecbe19a5991e019178ad2592cc`.
   Duration 189.56 host seconds, 1,764 accelerated virtual ticks, 1,773
   injected IRQ entries. This is emulator evidence, not physical USB evidence.
-- **Pending local work:** model EP1 IN ACK and OUT payload delivery only from
-  documented/indexed controller behavior; validate actual guest TTY bytes and
-  completion callbacks. Do not infer physical serial reliability from the
-  model.
+- **Virtual gadget serial:** a scripted host ACKed guest EP1 IN packets and
+  exchanged one `help\n` plus three `txprobe\n` OUT packets. All four actual
+  guest responses validated; each probe returned exactly 64 `A` bytes and 48
+  `B` bytes. One earlier capture omitted `ledon `, so no repeatability or
+  physical root-cause claim is made. Stress JSON is in
+  `build/out/mt6261-emulator/logs/`, SHA-256
+  `e79924b590e0bfa3742dae1935344a95edb01f5ed2189d0dcc30c838f54df3e0`.
+  Host run duration was 243.65 seconds, not target timing.
+- **Pending local work:** repeat non-repeating serial payloads across EP1
+  packet/request boundaries and trace the initial missing-token capture. Do
+  not infer physical serial reliability from the emulator script.
 - **2026-12-25 remote attempt:** `lavos_boot.py status` saw `0e8d:0003`. The
   pinned helper's `handshake` plus `read16 0x80000000 8` command exited during
   handshake with `unexpected response`; no identification file was produced.
@@ -251,5 +259,5 @@ There is no verified Linux cold-boot stage, installer, or flash-write backend.
 | E03-a | Direct raw Image entry | `EMULATOR_VALIDATED` (partial) | At 100k instructions guest trace checkpoint 4; at 1M, checkpoint 6 after CIRQ init and GPT setup. See `docs/emulation/KERNEL_BOOT.md`. This bypasses SYSRAM stage and BootROM. |
 | E03-b | SYSRAM stage execution and virtual NOR boot | `TODO` | Loader code and direct-entry setup are not equivalent; stage CRC/copy/handoff and NOR startup remain untested/unimplemented. |
 | E04 | Guest IRQ/timer/kernel init | `EMULATOR_VALIDATED` (initial guest userspace path) | The 18M guest run reached stage 12, attempted `/init`, entered bFLT, and executed three mount calls plus open/write calls through the real guest SVC vector. Guest later reached `arch_cpu_idle`; virtual timer cadence remains accelerated and ARM926-based. |
-| E05 | USB host and gadget transport | `IN_PROGRESS` | A scripted host completed five standard EP0 requests with actual Linux gadget responses; device/configuration descriptors and address/configuration readback validated. EP1 ACK/OUT data and returned greeting are the next implementation. |
+| E05 | USB host and gadget transport | `IN_PROGRESS` | Five EP0 requests and four guest TTY commands pass against the actual Linux Image; three 112-byte A/B probe responses validated. One earlier capture omitted bytes; repeated stress and model fidelity remain unresolved. |
 | E06–E11 | Storage/peripherals/persistent boot/regression/stock analysis | `TODO` | Dependency ordered in `docs/MASTER_ROADMAP.md`; no complete peripheral or system models exist. |

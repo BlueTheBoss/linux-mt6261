@@ -18,6 +18,8 @@ def main():
                        help="script one virtual USB bus reset after pull-up")
     probe.add_argument("--usb-host-enumerate", action="store_true",
                        help="script one virtual host reset and EP0 enumeration")
+    probe.add_argument("--usb-host-serial", action="store_true",
+                       help="enumerate and exchange one command through guest EP1/gadget TTY")
     args = parser.parse_args()
     if args.command == "map":
         for name, base, size, writable, executable in AddressSpace.mt6261().describe():
@@ -41,11 +43,14 @@ def main():
         result = direct_image_probe(args.image, args.instructions,
                                     args.instructions_per_tick,
                                     usb_host_reset=args.usb_host_reset,
-                                    usb_host_enumerate=args.usb_host_enumerate)
+                                    usb_host_enumerate=args.usb_host_enumerate,
+                                    usb_host_serial=args.usb_host_serial)
         print(json.dumps(result, indent=2))
         passed = result["start_kernel_checkpoint_reached"]
-        if args.usb_host_enumerate:
+        if args.usb_host_enumerate or args.usb_host_serial:
             passed = passed and result["virtual_usb_enumeration_complete"]
+        if args.usb_host_serial:
+            passed = passed and result["virtual_usb_serial_complete"]
         raise SystemExit(0 if passed else 1)
 
 
