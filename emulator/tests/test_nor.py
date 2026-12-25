@@ -1,5 +1,6 @@
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 from lavemu.nor import NorError, VirtualNorImage
@@ -131,6 +132,46 @@ class VirtualNorImageTests(unittest.TestCase):
                 stream.write(b"\x00")
             with self.assertRaisesRegex(NorError, "record is invalid"):
                 VirtualNorImage(path, 8192, 4096, 256, overlay)
+
+    def test_caught_partial_append_is_rolled_back_before_next_record(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = self.make_image(directory)
+            overlay = Path(directory) / "nor.overlay"
+            with VirtualNorImage(path, 8192, 4096, 256, overlay) as nor:
+                valid_size = overlay.stat().st_size
+                original_write_all = nor._write_all
+
+                def partial_then_fail(fd, data):
+                    original_write_all(fd, data[:7])
+                    raise NorError("injected partial write")
+
+                with mock.patch.object(nor, "_write_all", side_effect=partial_then_fail):
+                    with self.assertRaisesRegex(NorError, "commit failed"):
+                        nor.program(19, b"\xf0")
+                self.assertEqual(overlay.stat().st_size, valid_size)
+                nor.program(20, b"\x0f")
+                self.assertEqual(nor.read(20, 1), b"\x0f")
+            with VirtualNorImage(path, 8192, 4096, 256, overlay) as nor:
+                self.assertEqual(nor.read(19, 1), b"\xff")
+                self.assertEqual(nor.read(20, 1), b"\x0f")
+
+    def test_failed_partial_append_rollback_poisoned_until_reopen(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = self.make_image(directory)
+            overlay = Path(directory) / "nor.overlay"
+            with VirtualNorImage(path, 8192, 4096, 256, overlay) as nor:
+                original_write_all = nor._write_all
+
+                def partial_then_fail(fd, data):
+                    original_write_all(fd, data[:7])
+                    raise NorError("injected partial write")
+
+                with mock.patch.object(nor, "_write_all", side_effect=partial_then_fail):
+                    with mock.patch("lavemu.nor.os.ftruncate", side_effect=OSError("injected truncate failure")):
+                        with self.assertRaisesRegex(NorError, "commit failed"):
+                            nor.program(19, b"\xf0")
+                with self.assertRaisesRegex(NorError, "unusable after failed append rollback"):
+                    nor.program(20, b"\x0f")
 
 
 if __name__ == "__main__":

@@ -21,6 +21,11 @@ ended in a short EOF tail, the helper truncates only those incomplete bytes
 and reports `recovered_truncated_tail`; complete records with invalid CRCs or
 indices remain fatal. This models recovery from an interrupted host-side
 overlay append, not power-failure behavior of physical NOR.
+If an append fails while the process remains alive, the helper rolls the
+sidecar back to its prior record boundary before allowing another write. If
+that rollback itself fails, the overlay object becomes unusable until closed
+and reopened; this prevents a later record being appended after a torn one.
+Failure-injection tests cover both paths.
 
 The caller must provide exact image size, erase-block size, and program-page
 size. The helper rejects inconsistent geometry, non-regular or wrong-sized
@@ -84,12 +89,13 @@ From the repository root:
 PYTHONPATH=emulator python3 -m unittest emulator.tests.test_nor -v
 ```
 
-The ten helper tests cover base-image immutability, memory and persistent overlay
+The twelve helper tests cover base-image immutability, memory and persistent overlay
 program/erase/discard, base identity, record corruption, zero-to-one rejection,
 page and erase alignment, bounds, strict file validation, failed-constructor
 cleanup, single-writer overlay locking, and recovery of an incomplete final
 record while retaining earlier records. A complete CRC-corrupt record still
-fails closed. `test_sfi.py` covers both explicit
+fails closed. Two failure-injection tests verify rollback of a caught partial
+append and sticky failure when rollback cannot complete. `test_sfi.py` covers both explicit
 polling profiles and the narrow command subset, including the ARM-to-MMIO probe.
 No physical storage or Linux guest execution is involved.
 

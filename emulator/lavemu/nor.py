@@ -45,6 +45,7 @@ class VirtualNorImage:
         self.overlay_path = overlay_path
         self.overlay_fd = None
         self._overlay_header = None
+        self._overlay_poisoned = False
         self.recovered_truncated_tail = False
         if overlay_path is not None:
             try:
@@ -160,12 +161,19 @@ class VirtualNorImage:
         if self.overlay_fd is None:
             self._overlay[index] = block
             return
+        if self._overlay_poisoned:
+            raise NorError("NOR overlay is unusable after failed append rollback")
         record = _OVERLAY_RECORD.pack(index, zlib.crc32(block) & 0xffffffff) + block
+        start = os.lseek(self.overlay_fd, 0, os.SEEK_END)
         try:
-            os.lseek(self.overlay_fd, 0, os.SEEK_END)
             self._write_all(self.overlay_fd, record)
             os.fsync(self.overlay_fd)
         except (OSError, NorError) as exc:
+            try:
+                os.ftruncate(self.overlay_fd, start)
+                os.fsync(self.overlay_fd)
+            except OSError:
+                self._overlay_poisoned = True
             raise NorError("NOR overlay commit failed: %s" % exc) from exc
         self._overlay[index] = block
 
