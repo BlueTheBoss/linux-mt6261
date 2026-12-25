@@ -2,6 +2,13 @@
 
 Updated: 2026-12-26
 
+Latest continuation note: the tree was clean at `b17e4f6` and `main` matched
+`origin/main` before this note. Phase 11 now has a source-backed, explicitly
+unselected shortlist in `docs/applications/BACKEND_RESEARCH.md` (TinyExpr,
+minimp3, TJpgDec and BusyBox). No upstream source was added. ARMv5TEJ/NOMMU
+builds, bFLT compatibility, target memory costs and actual guest execution
+remain unvalidated. This documentation change is not pushed yet.
+
 ## Current state
 
 - **Current phase:** emulator-first campaign, LavEmu E01–E06 foundations and

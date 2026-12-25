@@ -48,7 +48,7 @@ success never upgrades a physical-hardware result.
 | LavOS Phase 08 | `IN_PROGRESS` | The guest SLAB memory profile passes and records bounded meminfo/advancing uptime. Two matched SLOB candidates pass static audit but fail before stage 12/USB at 24M instructions; a third 32M trace records GPT/IRQ activity and allocator/scheduler PCs but no exception or userspace. SLOB runtime memory remains unavailable; repeated boots are parked pending focused initcall/allocator instrumentation. Physical MEM-002, LavVM, cache/XIP limits and budgets remain open. |
 | LavOS Phase 09 | `IN_PROGRESS` | Virtual NOR/install/recovery and audited artifacts; no physical flash writes. |
 | Phase 10 graphical OS | `TODO` | Only after a usable emulated kernel/userspace and display/input model; follow `docs/design/`. |
-| Phase 11 apps and SDK | `IN_PROGRESS` | `docs/applications/PACKAGE_FORMAT.md` and `tools/lavos_app_package.py` define and test a deterministic bounded host package format. No target installer, app SDK, target executable verification, application backend or guest app is implemented yet. |
+| Phase 11 apps and SDK | `IN_PROGRESS` | `docs/applications/PACKAGE_FORMAT.md` and `tools/lavos_app_package.py` define and test a deterministic bounded host package format. `docs/applications/BACKEND_RESEARCH.md` now records a source-backed but unselected shortlist (TinyExpr, minimp3, TJpgDec, BusyBox). No target installer, app SDK, target executable verification, selected application backend or guest app is implemented yet. |
 | Physical validation campaign | `HARDWARE_PENDING` | Consolidated tests with exact artifacts, commands, timeouts and recovery; owner authorization required for persistent writes. |
 
 ## Emulator implementation gates
