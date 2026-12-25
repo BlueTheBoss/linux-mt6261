@@ -24,15 +24,23 @@ copied from the caller, allowing the caller to retain and retry the unconsumed
 suffix. A callback error leaves the complete frame buffered; the callback must
 make its own partial-write retry idempotent before the caller retries.
 
-This core is not a file receiver. It does not define file length, whole-file
-digest, temporary-file lifecycle, ACK encoding, timeout, reconnect, path
-validation, or executable verification. Those remain required before a target
-file can be accepted or run. It has not been built with an ARM Linux NOMMU
-toolchain or executed on LavOS. A separate freestanding ARMv4T probe compiles
-this parser and executes its accept/duplicate path as actual guest ARM
-instructions under LavEmu's current ARM926 Unicorn backend. That is a
-component-emulator result; it does not verify ARM7EJ-S exception fidelity,
-Linux process startup, libc behavior, or USB transport.
+`file_txn.c` is a separate bounded transaction state machine. It keeps no file
+contents in memory. A caller supplies `start`, all-or-error `append`, atomic
+`commit`, and cleanup `abort` callbacks. The core enforces a caller-selected
+maximum and declared length, incrementally checks the whole-file IEEE CRC32,
+and exposes a final object only after an exact COMMIT length and checksum.
+Callback failures abort the temporary object. The caller must make `append`
+all-or-error: if its underlying writes partially modify the temporary file
+before failing, `abort` must remove the entire temporary object. This is a
+transaction core, not a filesystem adapter; it does not choose paths, sync
+storage, handle disconnect timeouts, encode ACKs, or validate executable
+formats. The C suite covers the state machine with an in-memory writer, not a
+real filesystem. No target NOMMU toolchain or running LavOS integration is
+available. A separate freestanding ARMv4T probe compiles the parser
+and executes its accept/duplicate path as actual guest ARM instructions under
+LavEmu's current ARM926 Unicorn backend. That is a component-emulator result;
+it does not verify ARM7EJ-S exception fidelity, Linux process startup, libc
+behavior, or USB transport.
 
 ## Host checks
 
@@ -45,6 +53,9 @@ make -C userspace/lavxfer check sanitize
 Tests cover fragmented input, concatenated frames, corruption recovery,
 session and sequence rejection, maximum payload, exact duplicate suppression,
 sequence-space exhaustion, callback retry behavior, and a fixed wire vector
-emitted by the existing Python codec. The emulator test runs one fixed-vector
-DATA-plus-duplicate scenario from ARMv4T code. Neither result is target or USB
-validation.
+emitted by the existing Python codec. Transaction tests cover exact binary
+streaming, empty files, truncation, metadata/checksum mismatch, size overflow,
+writer failures, and cleanup (9 C transaction tests). The Python codec has 12
+tests including BEGIN/COMMIT metadata bounds. The emulator test runs one
+fixed-vector DATA-plus-duplicate scenario from ARMv4T code. Neither result is
+target or USB validation.

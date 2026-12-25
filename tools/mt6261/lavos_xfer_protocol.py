@@ -11,12 +11,29 @@ MAX_PAYLOAD = 1024
 HEADER = struct.Struct(">4sBBBBIIH")
 TRAILER = struct.Struct(">I")
 MAX_FRAME_SIZE = HEADER.size + MAX_PAYLOAD + TRAILER.size
+FILE_METADATA = struct.Struct(">II")
 
 DATA = 1
 ACK = 2
 COMMIT = 3
 ERROR = 4
 FRAME_TYPES = {DATA, ACK, COMMIT, ERROR}
+
+
+def encode_file_metadata(total_length: int, whole_file_crc32: int) -> bytes:
+    """Encode the eight-byte BEGIN/COMMIT metadata payload."""
+    if not 0 <= total_length <= 0xFFFFFFFF:
+        raise ValueError("file length out of range")
+    if not 0 <= whole_file_crc32 <= 0xFFFFFFFF:
+        raise ValueError("file checksum out of range")
+    return FILE_METADATA.pack(total_length, whole_file_crc32)
+
+
+def decode_file_metadata(payload: bytes):
+    """Decode exactly the eight-byte BEGIN/COMMIT metadata payload."""
+    if len(payload) != FILE_METADATA.size:
+        raise ValueError("file metadata must be exactly eight bytes")
+    return FILE_METADATA.unpack(payload)
 
 
 @dataclass(frozen=True)

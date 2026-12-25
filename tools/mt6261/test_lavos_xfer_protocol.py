@@ -7,10 +7,25 @@ import zlib
 
 from lavos_xfer_protocol import (ACK, DATA, MAX_FRAME_SIZE, Frame,
                                  FrameStreamDecoder, SequenceGuard, decode,
-                                 encode)
+                                 decode_file_metadata, encode,
+                                 encode_file_metadata)
 
 
 class TransferProtocolTests(unittest.TestCase):
+    def test_file_transaction_metadata_round_trip_and_bounds(self):
+        metadata = encode_file_metadata(0x12345678, 0x90abcdef)
+        self.assertEqual(metadata, bytes.fromhex("1234567890abcdef"))
+        self.assertEqual(decode_file_metadata(metadata),
+                         (0x12345678, 0x90abcdef))
+        self.assertEqual(decode_file_metadata(encode_file_metadata(0, 0)),
+                         (0, 0))
+        with self.assertRaisesRegex(ValueError, "exactly eight"):
+            decode_file_metadata(metadata[:-1])
+        with self.assertRaisesRegex(ValueError, "length out of range"):
+            encode_file_metadata(0x100000000, 0)
+        with self.assertRaisesRegex(ValueError, "checksum out of range"):
+            encode_file_metadata(0, -1)
+
     def test_binary_round_trip(self):
         payload = bytes(range(256)) + b"\x00\xff\r\n"
         frame = Frame(DATA, 0x12345678, 7, payload)
