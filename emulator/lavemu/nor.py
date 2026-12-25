@@ -9,6 +9,7 @@ import os
 import struct
 import stat
 import zlib
+import fcntl
 
 
 _OVERLAY_HEADER = struct.Struct(">4sIIII32s")
@@ -45,7 +46,11 @@ class VirtualNorImage:
         self.overlay_fd = None
         self._overlay_header = None
         if overlay_path is not None:
-            self._open_overlay()
+            try:
+                self._open_overlay()
+            except Exception:
+                self.close()
+                raise
 
     def _write_all(self, fd, data):
         view = memoryview(data)
@@ -82,6 +87,12 @@ class VirtualNorImage:
                 raise NorError("cannot open NOR overlay: %s" % exc) from exc
         except OSError as exc:
             raise NorError("cannot create NOR overlay: %s" % exc) from exc
+
+        try:
+            fcntl.flock(self.overlay_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError as exc:
+            self.close()
+            raise NorError("NOR overlay is already open by another process") from exc
 
         info = os.fstat(self.overlay_fd)
         if not stat.S_ISREG(info.st_mode):

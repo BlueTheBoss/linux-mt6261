@@ -1,14 +1,32 @@
 # NOR and stock flash layout evidence
 
 The pinned legacy stock analysis reports a 4 MiB NOR mapped at XIP base
-`0x10000000`, with candidate JEDEC ID `EF7016` and erase unit `0x1000` in the
-decoded MAUI GFH. Winbond's [W25Q32JV datasheet, Rev. I](https://media.digikey.com/pdf/Data%20Sheets/Winbond%20PDFs/W25Q32JV_RevI_5-4-21.pdf)
+`0x10000000`; the MAUI GFH gives a 4 MiB size and `0x1000` erase unit. The
+stock EXT image contains a six-entry SFI device table. Its entry 2 is
+`C2 20 16` (Macronix), while entry 3 is `EF 70 16` (Winbond); the stock EXT
+selection path is documented as matching entry 3 for this Lava image. The
+same selected `EF7016` configuration is corroborated by the legacy SFI
+initialization analysis and the `nor.c` comments about the bootloader-loaded
+EF7016 table. Therefore the `C2 20 16` bytes are an alternate table candidate,
+not evidence that the Lava unit selected or contains that part.
+
+Evidence trail: pinned
+`references/re-mt6261/docs/reports/re2-artifacts/bromsfi/REPORT.md` §B.1
+records the table ordering and selected entry; `sfi_init_sites.csv` records
+the EXT match at `0x10005392` and selected table index 3; `STOCK_RE.md` §2
+records the MAUI `CMEM_ID_INFO` and `CMEM_NOR_INFO`; and
+`references/re-mt6261/firmware/hal/nor.c` describes the already configured
+EF7016 SFI table. These are stock-firmware/source findings, not a new live
+JEDEC read from the device. A current physical identification remains
+`HARDWARE_PENDING`.
+
+Winbond's [W25Q32JV datasheet, Rev. I](https://media.digikey.com/pdf/Data%20Sheets/Winbond%20PDFs/W25Q32JV_RevI_5-4-21.pdf)
 lists `EFh/7016h` for W25Q32JV-IM/JM variants and describes 32 Mbit capacity,
-256-byte pages and 4 KiB sectors. This is a strong match to the legacy
-firmware's device table and size, not a direct read of the currently fitted
-part or a silicon-revision determination. Preserve that distinction in the
-emulator. The datasheet documents JEDEC-ID and SFDP read commands, but no
-MT6261 controller sequence has been established here.
+256-byte pages and 4 KiB sectors. This is consistent with the stock selected
+ID and reported capacity, but does not establish the exact currently fitted
+part or silicon revision. Preserve that distinction in the emulator. The
+datasheet documents JEDEC-ID and SFDP read commands, but no complete MT6261
+guest NOR-controller behavior has been validated here.
 
 The stock `dump.bin` is inside the legacy submodule and contains device-unique
 NVRAM; do not copy it to LavEmu artifacts or overwrite the reference.

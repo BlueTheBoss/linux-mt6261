@@ -74,6 +74,21 @@ class VirtualNorImageTests(unittest.TestCase):
                 self.assertEqual(nor.read(19, 2), b"\xff\xff")
                 self.assertEqual(nor.read(4096, 2), b"\xa5\xa5")
 
+    def test_persistent_overlay_has_single_writer_lock(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = self.make_image(directory)
+            overlay = Path(directory) / "nor.overlay"
+            with VirtualNorImage(path, 8192, 4096, 256, overlay):
+                with self.assertRaisesRegex(NorError, "already open"):
+                    VirtualNorImage(path, 8192, 4096, 256, overlay)
+
+    def test_failed_overlay_open_closes_base_descriptor(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = self.make_image(directory)
+            missing_overlay = Path(directory) / "missing" / "nor.overlay"
+            with self.assertRaises(NorError):
+                VirtualNorImage(path, 8192, 4096, 256, missing_overlay)
+
     def test_persistent_overlay_rejects_wrong_base_and_corruption(self):
         with tempfile.TemporaryDirectory() as directory:
             path = self.make_image(directory)

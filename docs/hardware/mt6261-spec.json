@@ -93,6 +93,62 @@
       "semantics": "external AHB cache operation; operation behavior not modeled yet"
     },
     {
+      "name": "SFI_MAC_CTL",
+      "address": "0xA0140000",
+      "width_bits": 32,
+      "evidence": "FIRMWARE_CONFIRMED",
+      "source": "references/re-mt6261/docs/reports/re2-artifacts/bromsfi/sfi_init_sites.csv",
+      "semantics": "stock EXT/BROM MAC command sequences access this register; bit-level timing/status semantics are not modeled"
+    },
+    {
+      "name": "SFI_DIRECT_CTL",
+      "address": "0xA0140004",
+      "width_bits": 32,
+      "evidence": "FIRMWARE_CONFIRMED",
+      "source": "references/re-mt6261/docs/reports/re2-artifacts/bromsfi/sfi_init_sites.csv",
+      "semantics": "EXT loads selected EF7016 table value 0xEB0B57F0; exact mode fields remain partly unresolved"
+    },
+    {
+      "name": "SFI_MISC_CTL",
+      "address": "0xA0140008",
+      "width_bits": 32,
+      "evidence": "FIRMWARE_CONFIRMED",
+      "source": "references/re-mt6261/docs/reports/re2-artifacts/bromsfi/sfi_init_sites.csv",
+      "semantics": "stock EXT loads selected EF7016 table value 0x52F80000; no reset value claimed"
+    },
+    {
+      "name": "SFI_MISC_CTL2",
+      "address": "0xA014000C",
+      "width_bits": 32,
+      "evidence": "FIRMWARE_CONFIRMED",
+      "source": "references/re-mt6261/docs/reports/re2-artifacts/bromsfi/sfi_init_sites.csv",
+      "semantics": "stock EXT loads selected EF7016 table value 1"
+    },
+    {
+      "name": "SFI_MAC_OUTL",
+      "address": "0xA0140010",
+      "width_bits": 32,
+      "evidence": "FIRMWARE_CONFIRMED",
+      "source": "references/re-mt6261/docs/reports/re2-artifacts/bromsfi/sfi_init_sites.csv",
+      "semantics": "stock BROM/EXT command path writes outgoing byte count"
+    },
+    {
+      "name": "SFI_MAC_INL",
+      "address": "0xA0140014",
+      "width_bits": 32,
+      "evidence": "FIRMWARE_CONFIRMED",
+      "source": "references/re-mt6261/docs/reports/re2-artifacts/bromsfi/sfi_init_sites.csv",
+      "semantics": "stock BROM/EXT command path writes incoming byte count"
+    },
+    {
+      "name": "SFI_GPRAM",
+      "address": "0xA0140800",
+      "width_bits": 32,
+      "evidence": "FIRMWARE_CONFIRMED",
+      "source": "references/re-mt6261/docs/reports/re2-artifacts/bromsfi/sfi_init_sites.csv",
+      "semantics": "BROM and EXT pack serial command and payload bytes as 32-bit words"
+    },
+    {
       "name": "CIRQ_MASK_SET0",
       "address": "0xA0060020",
       "width_bits": 32,

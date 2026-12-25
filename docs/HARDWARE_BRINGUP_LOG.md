@@ -1515,3 +1515,21 @@ requests and one `meminfo`, retains raw terminal bytes and completed USB
 transfer records, and runs the existing response auditor. A synthetic PTY
 bridge test passed on the host. This does not change USB-007's hardware-pending
 state; the harness was not connected to the phone.
+
+### 2026-12-25 — Stock NOR candidate ID reconciliation (source audit)
+
+The pinned stock analysis contains two nearby JEDEC candidates. The six-entry
+EXT SFI table lists `C2 20 16` at index 2 (Macronix) and `EF 70 16` at index
+3 (Winbond). The recorded EXT selection site at `0x10005392` matches index 3
+for the Lava stock image. The MAUI GFH separately records `CMEM_ID_INFO`
+including `EF 70 16`, `CMEM_NOR_INFO` size `0x400000`, and erase unit
+`0x1000`. Legacy SFI source comments refer to the bootloader-programmed
+EF7016 configuration. Thus the C2 bytes are an alternate supported table
+candidate, not a competing report of the selected Lava part.
+
+This conclusion is `FIRMWARE_CONFIRMED` for the analyzed stock image and
+`LEGACY_IMPLEMENTATION` for the source comments. It is not a new live JEDEC
+read or current physical silicon confirmation. The W25Q32JV datasheet remains
+a compatible cross-reference, not exact-package identification. No device
+commands or writes were performed for this audit. Details and pinned evidence
+paths are in [the NOR and flash layout record](hardware/FLASH_LAYOUT.md).
