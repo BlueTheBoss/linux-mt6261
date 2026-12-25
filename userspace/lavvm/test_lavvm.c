@@ -6,6 +6,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <stdio.h>
+#include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
@@ -47,6 +48,7 @@ int main(void)
 	assert(lavvm_write(vm, 55, patch, sizeof(patch)) == 0);
 	assert(lavvm_get_stats(vm, &stats) == 0);
 	assert(stats.cache_blocks == 2 && stats.resident_blocks == 2);
+	assert(stats.allocated_bytes >= stats.block_size * stats.cache_blocks);
 	assert(stats.dirty_blocks > 0 && stats.evictions > 0);
 	assert(lavvm_read(vm, 55, got, sizeof(patch)) == 0);
 	assert(memcmp(got, patch, sizeof(patch)) == 0);
@@ -94,8 +96,11 @@ int main(void)
 	assert(memcmp(got, initial, 64) == 0);
 	assert(lavvm_get_stats(partial_vm, &stats) == 0 && stats.resident_blocks == 1);
 	lavvm_destroy(partial_vm);
+	errno = 0;
+	assert(lavvm_create(partial_fd, 128, 1, SIZE_MAX) == NULL &&
+	       errno == EINVAL);
 	assert(close(partial_fd) == 0);
 	assert(unlink(partial_path) == 0);
-	puts("LavVM host tests passed: bounded cache, partial reads, eviction, sync, bounds, short-read recovery");
+	puts("LavVM host tests passed: bounded allocation accounting, cache, partial reads, eviction, sync, bounds, short-read recovery");
 	return 0;
 }

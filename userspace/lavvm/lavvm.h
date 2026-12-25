@@ -11,6 +11,8 @@ struct lavvm;
 struct lavvm_stats {
 	size_t block_size;
 	size_t cache_blocks;
+	/* Requested bytes for context, slots and cache payload; excludes allocator overhead. */
+	size_t allocated_bytes;
 	size_t resident_blocks;
 	size_t dirty_blocks;
 	uint64_t reads;

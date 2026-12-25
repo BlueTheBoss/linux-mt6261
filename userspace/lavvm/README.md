@@ -24,6 +24,13 @@ as partially applied. File-system cache memory is additional to the LavVM
 cache. This prototype is host-validated only and is not yet integrated into
 the device userspace or SD-backed root.
 
+`lavvm_get_stats()` reports `allocated_bytes`, the sum of requested allocation
+sizes for the context, slot array and cache payload. It excludes allocator
+metadata, alignment, libc state and filesystem page cache. Creation rejects
+cache geometry whose allocation-size sum would overflow `size_t`. This is a
+host API accounting value; target totals must be measured with the target ABI
+because pointer and structure sizes can differ.
+
 Run the host checks from the repository root:
 
 ```sh

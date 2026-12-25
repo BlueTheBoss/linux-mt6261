@@ -2,12 +2,15 @@
 
 Updated: 2026-12-26
 
-Latest continuation note: the tree was clean at `b17e4f6` and `main` matched
-`origin/main` before this note. Phase 11 now has a source-backed, explicitly
+Latest continuation note: `501c94f` is pushed. Phase 11 now has a source-backed, explicitly
 unselected shortlist in `docs/applications/BACKEND_RESEARCH.md` (TinyExpr,
 minimp3, TJpgDec and BusyBox). No upstream source was added. ARMv5TEJ/NOMMU
 builds, bFLT compatibility, target memory costs and actual guest execution
-remain unvalidated. This documentation change is not pushed yet.
+remain unvalidated. Phase 08 LavVM now reports requested allocation bytes for
+its context, slot array and cache payload, and rejects `size_t` overflow in
+the complete allocation sum. `make -C userspace/lavvm check` passed with the
+new accounting and overflow cases. This is host-only accounting; target ABI
+allocator overhead and filesystem cache remain outside the reported total.
 
 ## Current state
 

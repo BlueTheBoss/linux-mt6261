@@ -193,7 +193,13 @@ struct lavvm *lavvm_create(int fd, uint64_t size, size_t block_size,
 	size_t i;
 	if (fd < 0 || !size || !block_size || !cache_blocks ||
 	    block_size > SIZE_MAX / cache_blocks ||
+	    cache_blocks > (SIZE_MAX - sizeof(*vm)) / sizeof(*vm->slots) ||
 	    size > (uint64_t)INT64_MAX) {
+		errno = EINVAL;
+		return NULL;
+	}
+	if (block_size * cache_blocks >
+	    SIZE_MAX - sizeof(*vm) - sizeof(*vm->slots) * cache_blocks) {
 		errno = EINVAL;
 		return NULL;
 	}
@@ -221,6 +227,8 @@ struct lavvm *lavvm_create(int fd, uint64_t size, size_t block_size,
 	vm->count = cache_blocks;
 	vm->stats.block_size = block_size;
 	vm->stats.cache_blocks = cache_blocks;
+	vm->stats.allocated_bytes = sizeof(*vm) +
+		sizeof(*vm->slots) * cache_blocks + block_size * cache_blocks;
 	for (i = 0; i < cache_blocks; i++)
 		vm->slots[i].data = vm->storage + i * block_size;
 	return vm;
