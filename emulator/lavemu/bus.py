@@ -968,9 +968,10 @@ class SfiMacPioFixture:
             value = int.from_bytes(self.gpram[start:start + size], "little")
         elif size == 4 and offset in self.REGISTERS:
             value = self.regs[offset]
-            if offset == 0 and self.mac_ready:
-                value |= self.status_bits["ready"]
-                value &= ~self.status_bits["busy"]
+            if offset == 0:
+                value &= ~(self.status_bits["ready"] | self.status_bits["busy"])
+                if self.mac_ready:
+                    value |= self.status_bits["ready"]
             elif offset == 0x08:
                 value |= 1 << 8  # synthetic idle, regardless of config fields
         else:
@@ -997,12 +998,13 @@ class SfiMacPioFixture:
         if offset == 0:
             if value & (1 << 4):
                 raise MmioFault("SFI QPI/SIO mode is outside this single-line fixture")
-            self.regs[offset] = value & 0xffffffff
             if value & (1 << 2):
                 if not value & (1 << 3):
                     raise MmioFault("SFI MAC trigger requires MAC_EN in this fixture")
+                self.regs[offset] = value & ~(1 << 2)
                 self._trigger()
             else:
+                self.regs[offset] = value & 0xffffffff
                 self.mac_ready = False
         elif offset in (0x10, 0x14):
             if value > len(self.gpram):

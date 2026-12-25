@@ -63,9 +63,12 @@ closed. Current tests use a synthetic `EF 70 16` ID and declared 4 MiB / 4 KiB
 erase / 256-byte page geometry. These fixture inputs are not a new physical
 device measurement.
 
-The SFI fixture is host validated only. Guest XIP reads remain a separate
-read-only snapshot and cannot observe these PIO mutations. These tests do not
-validate the NOR controller, stock cold boot, installation, or recovery.
+The SFI fixture is host validated only. One short ARM instruction sequence
+drives it through an explicitly constructed `MmioBus` and reads the synthetic
+JEDEC ID back; this is not a Linux guest integration test. Guest XIP reads
+remain a separate read-only snapshot and cannot observe these PIO mutations.
+These tests do not validate the physical NOR controller, stock cold boot,
+installation, or recovery.
 
 ## Host validation
 
@@ -78,9 +81,9 @@ PYTHONPATH=emulator python3 -m unittest emulator.tests.test_nor -v
 The eight helper tests cover base-image immutability, memory and persistent overlay
 program/erase/discard, base identity, record corruption, zero-to-one rejection,
 page and erase alignment, bounds, strict file validation, failed-constructor
-cleanup, and single-writer overlay locking. `test_sfi.py` adds three isolated
-host tests for both explicit polling profiles and the narrow command subset.
-No physical storage or guest execution is involved.
+cleanup, and single-writer overlay locking. `test_sfi.py` covers both explicit
+polling profiles and the narrow command subset, including the ARM-to-MMIO probe.
+No physical storage or Linux guest execution is involved.
 
 The host-only virtual installer uses a manifest validated by
 `flash_layout_audit.py` and defaults to plan-only. Applying a placement

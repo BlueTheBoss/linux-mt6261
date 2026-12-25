@@ -2,7 +2,12 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from lavemu.bus import MmioFault, SfiMacPioFixture
+from unicorn.arm_const import UC_ARM_REG_LR, UC_ARM_REG_R1, UC_ARM_REG_R2
+from unicorn.arm_const import UC_ARM_REG_R3, UC_ARM_REG_R4, UC_ARM_REG_R5
+from unicorn.arm_const import UC_ARM_REG_R6, UC_ARM_REG_R7, UC_ARM_REG_R8
+
+from lavemu.bus import MmioBus, MmioFault, SfiMacPioFixture
+from lavemu.cpu import ArmCpu
 from lavemu.nor import VirtualNorImage
 
 
@@ -18,6 +23,8 @@ class SfiMacFixtureTests(unittest.TestCase):
         return nor, controller, base, overlay
 
     def command(self, controller, payload, incoming, status_profile):
+        self.assertFalse(controller.read(controller.base, 4) &
+                         controller.STATUS_PROFILES[status_profile]["ready"])
         padded = payload + bytes((-len(payload)) % 4)
         for offset in range(0, len(padded), 4):
             controller.write(controller.base + 0x800 + offset, 4,
@@ -86,6 +93,36 @@ class SfiMacFixtureTests(unittest.TestCase):
                 controller.write(controller.base + 0x14, 4, 0)
                 with self.assertRaisesRegex(MmioFault, "without WREN"):
                     controller.write(controller.base, 4, 0x0c)
+            finally:
+                nor.close()
+
+    def test_guest_arm_pio_sequence_reads_synthetic_jedec_id(self):
+        with tempfile.TemporaryDirectory() as directory:
+            nor, controller, _base, _overlay = self.make_fixture(directory, "brom")
+            try:
+                cpu = ArmCpu(mmio=MmioBus([controller]), sample_every=1)
+                # Actual ARM instructions write a command to guest MMIO and
+                # read three response bytes back from the modeled GPRAM.
+                code = bytes.fromhex(
+                    "9f00a0e3 000081e5 "  # mov r0,#0x9f; str r0,[r1]
+                    "0100a0e3 000082e5 "  # out length 1
+                    "0300a0e3 000083e5 "  # in length 3
+                    "0c00a0e3 000084e5 "  # MAC_EN | trigger
+                    "0050d6e5 0170d6e5 0280d6e5 "  # ldrb r5/r7/r8,[r6 + 0/1/2]
+                    "1eff2fe1")  # bx lr
+                cpu.write(0x1000, code)
+                cpu.set_reg(UC_ARM_REG_R1, controller.base + controller.GPRAM_OFFSET)
+                cpu.set_reg(UC_ARM_REG_R2, controller.base + 0x10)
+                cpu.set_reg(UC_ARM_REG_R3, controller.base + 0x14)
+                cpu.set_reg(UC_ARM_REG_R4, controller.base)
+                cpu.set_reg(UC_ARM_REG_R6, controller.base + controller.GPRAM_OFFSET + 1)
+                cpu.set_reg(UC_ARM_REG_LR, 0x1100)
+                cpu.run(0x1000, 0x1100, count=32)
+                self.assertEqual([cpu.reg(register) for register in
+                                  (UC_ARM_REG_R5, UC_ARM_REG_R7, UC_ARM_REG_R8)],
+                                 [0xef, 0x70, 0x16])
+                self.assertTrue(any(event.get("action") == "command complete"
+                                    for event in controller.events))
             finally:
                 nor.close()
 
