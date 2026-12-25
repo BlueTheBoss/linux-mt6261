@@ -204,6 +204,46 @@ guest greeting/help exchange, and all three complete probe responses pass.
 EP1 timing is scripted and is not a validated silicon timing model. Physical
 USB reliability remains unverified.
 
+## EP1 delayed-completion race stimulus
+
+The `--usb-host-serial-race` profile separates a scripted host's EP1 IN ACK
+from the Linux completion IRQ: the virtual host clears the modeled
+`TXPKTRDY` state, retains the completion status, and delays CIRQ source 25 by
+512 guest instructions. The delay is a deterministic ordering stimulus, not a
+measured MT6261 latency. It runs the actual Linux Image and userspace serial
+init; the transcript oracle still checks exact `help` and 112-byte A/B
+responses.
+
+The current `mt6261_emulator_defconfig` guest was rebuilt after the prepared
+UDC source update. `arm-none-eabi-objdump` confirms the generated
+`ep1_kick_in()` checks the `in_flight` byte and returns before using the
+request's `actual` offset. Static/layout audit passed for its 977,504-byte
+Image, SHA-256
+`fa3e8eeba36e8183d04fb99206e78d419775bcf6858cbd7f2a2ca615d7087cf2`.
+
+With the delayed-completion profile, the actual guest enumerated, exchanged
+four commands and completed all 20 ACKed IN packets. The model recorded 19
+delayed completion IRQs, no guest fault, and no transcript integrity errors;
+the test stopped at 17,768,210 instructions. Host-only elapsed time was
+192.02 seconds. The ignored JSON capture is
+`build/out/mt6261-emulator/usb-ep1-race-guarded.json`, SHA-256
+`c6bd66497a64970b59dc4b00f216acde9dc3c7421d0455d18080c87dc996adb6`.
+
+Run the regression with:
+
+```sh
+PYTHONPATH=emulator python3 -m lavemu direct-image \
+  build/out/mt6261-emulator/arch/arm/boot/Image \
+  --instructions 22000000 --instructions-per-tick 10000 \
+  --usb-host-serial-race \
+  > build/out/mt6261-emulator/usb-ep1-race-guarded.json
+```
+
+This validates the guest request path against a synthetic delayed IRQ window.
+It does not prove that the modeled timing matches hardware, reproduce the
+physical duplicate defect, or establish that patch 0021 fixes it on silicon.
+USB-007 remains `HARDWARE_PENDING`.
+
 ## Scripted virtual USB bus reset
 
 `UsbDeviceControl` has an opt-in `host_reset` profile. Once the guest enables

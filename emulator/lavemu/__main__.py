@@ -20,6 +20,8 @@ def main():
                        help="script one virtual host reset and EP0 enumeration")
     probe.add_argument("--usb-host-serial", action="store_true",
                        help="enumerate and exchange one command through guest EP1/gadget TTY")
+    probe.add_argument("--usb-host-serial-race", action="store_true",
+                       help="delay EP1 completion IRQ 512 guest instructions after each host ACK")
     probe.add_argument("--usb-host-keypad", action="store_true",
                        help="run serial commands, then test the scripted keypad matrix through guest input")
     probe.add_argument("--usb-host-led", action="store_true",
@@ -85,6 +87,7 @@ def main():
                                     usb_host_reset=args.usb_host_reset,
                                     usb_host_enumerate=args.usb_host_enumerate,
                                     usb_host_serial=args.usb_host_serial,
+                                    usb_host_serial_race=args.usb_host_serial_race,
                                     usb_host_keypad=args.usb_host_keypad,
                                     usb_host_led=args.usb_host_led,
                                     usb_host_rtc=args.usb_host_rtc,
@@ -99,10 +102,12 @@ def main():
         passed = (result["start_kernel_checkpoint_reached"] and
                   result["error"] is None)
         if (args.usb_host_enumerate or args.usb_host_serial or
+                args.usb_host_serial_race or
                 args.usb_host_keypad or args.usb_host_led or args.usb_host_rtc or
                 args.usb_host_memory):
             passed = passed and result["virtual_usb_enumeration_complete"]
-        if (args.usb_host_serial or args.usb_host_keypad or args.usb_host_led or
+        if (args.usb_host_serial or args.usb_host_serial_race or
+                args.usb_host_keypad or args.usb_host_led or
                 args.usb_host_rtc or args.usb_host_memory):
             passed = (passed and result["virtual_usb_serial_complete"] and
                       not result["virtual_usb_serial_integrity_errors"])

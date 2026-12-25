@@ -547,9 +547,15 @@ class ScriptedUsbDevice(UsbDeviceControl):
 
     def __init__(self, host_enumerate=False, host_serial=False,
                  host_keypad=False, host_led=False, host_rtc=False,
-                 host_memory=False):
+                 host_memory=False, host_serial_race=False):
         super().__init__(host_reset=True)
-        self.host_serial = host_serial or host_led or host_rtc or host_memory
+        self.host_serial = (host_serial or host_led or host_rtc or host_memory or
+                            host_serial_race)
+        self.host_serial_race = host_serial_race
+        # Synthetic completion/IRQ separation makes the TXPKTRDY-clear window
+        # reproducible; it is not a measurement of silicon latency.
+        self.ep1_irq_delay = 512 if host_serial_race else 0
+        self.ep1_irq_due = None
         self.host_keypad = host_keypad
         self.host_led = host_led
         self.host_rtc = host_rtc
@@ -670,6 +676,11 @@ class ScriptedUsbDevice(UsbDeviceControl):
 
     def advance_instruction(self, instruction):
         self.instruction = instruction
+        if self.ep1_irq_due is not None and instruction >= self.ep1_irq_due:
+            self.ep1_irq_due = None
+            self._inject_irq()
+            self.events.append({"action": "delayed virtual EP1 completion IRQ",
+                                "instruction": instruction})
         if self.host_due is None or instruction < self.host_due:
             return
         action = self.host_action
@@ -726,9 +737,13 @@ class ScriptedUsbDevice(UsbDeviceControl):
             self.ep1_in_fifo.clear()
             self.ep1_in_csr &= ~1
             self.tx_irq |= 2
-            self._inject_irq()
+            if self.ep1_irq_delay:
+                self.ep1_irq_due = instruction + self.ep1_irq_delay
+            else:
+                self._inject_irq()
             self.events.append({"action": "virtual host EP1 IN ACK",
                                 "bytes": len(packet),
+                                "completion_irq_delay": self.ep1_irq_delay,
                                 "payload_hex": packet.hex(),
                                 "instruction": instruction})
             self._check_serial_output()

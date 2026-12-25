@@ -40,6 +40,7 @@ class ArmCpu:
     def __init__(self, memory=None, mmio=None, instructions_per_tick=10000,
                  sample_every=250000, usb_host_reset=False,
                  usb_host_enumerate=False, usb_host_serial=False,
+                 usb_host_serial_race=False,
                  usb_host_keypad=False, usb_host_led=False,
                  usb_host_rtc=False,
                  usb_host_memory=False,
@@ -53,11 +54,12 @@ class ArmCpu:
         keypad = KeypadMatrix()
         usb = (ScriptedUsbDevice(host_enumerate=usb_host_enumerate,
                                  host_serial=usb_host_serial or usb_host_keypad,
+                                 host_serial_race=usb_host_serial_race,
                                  host_keypad=usb_host_keypad,
                                  host_led=usb_host_led,
                                  host_rtc=usb_host_rtc,
                                  host_memory=usb_host_memory)
-               if usb_host_reset or usb_host_enumerate or usb_host_serial or usb_host_keypad or usb_host_led or usb_host_rtc or usb_host_memory
+               if usb_host_reset or usb_host_enumerate or usb_host_serial or usb_host_serial_race or usb_host_keypad or usb_host_led or usb_host_rtc or usb_host_memory
                else UsbDeviceControl())
         usb.attach_cirq(cirq)
         if isinstance(usb, ScriptedUsbDevice):

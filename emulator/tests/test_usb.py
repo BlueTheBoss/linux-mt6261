@@ -1,10 +1,33 @@
 import struct
 import unittest
 
-from lavemu.bus import ScriptedUsbDevice
+from lavemu.bus import Cirq, ScriptedUsbDevice
 
 
 class ScriptedUsbDeviceTests(unittest.TestCase):
+    def test_ep1_ack_can_delay_completion_irq_as_explicit_race_stimulus(self):
+        usb = ScriptedUsbDevice(host_serial_race=True)
+        cirq = Cirq()
+        usb.attach_cirq(cirq)
+        usb.ep1_in_fifo.extend(b"non-repeating-EP1-payload")
+        usb.ep1_in_csr = 1
+        usb.host_action = "ep1_ack"
+        usb.host_due = 10
+
+        usb.advance_instruction(10)
+
+        self.assertEqual(usb.host_ep1_in_packets, [b"non-repeating-EP1-payload"])
+        self.assertEqual(usb.ep1_irq_due, 522)
+        self.assertNotIn(25, cirq.pending)
+
+        usb.advance_instruction(522)
+
+        self.assertIsNone(usb.ep1_irq_due)
+        self.assertIn(25, cirq.pending)
+        self.assertTrue(any(event.get("action") ==
+                            "delayed virtual EP1 completion IRQ"
+                            for event in usb.events))
+
     @staticmethod
     def key_event_line(code, value, event_type=1):
         event = struct.pack("<iiHHI", 0, 0, event_type, code, value)
