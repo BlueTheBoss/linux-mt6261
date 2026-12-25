@@ -444,6 +444,21 @@ class VirtualLcdPanel:
         import hashlib
         return hashlib.sha256(self.framebuffer).hexdigest()
 
+    def ppm_bytes(self):
+        """Render captured guest RGB565 pixels as a dependency-free P6 image."""
+        output = bytearray(self.WIDTH * self.HEIGHT * 3)
+        for source in range(0, len(self.framebuffer), 2):
+            pixel = (self.framebuffer[source] << 8) | self.framebuffer[source + 1]
+            red5 = (pixel >> 11) & 0x1f
+            green6 = (pixel >> 5) & 0x3f
+            blue5 = pixel & 0x1f
+            destination = (source // 2) * 3
+            output[destination] = (red5 << 3) | (red5 >> 2)
+            output[destination + 1] = (green6 << 2) | (green6 >> 4)
+            output[destination + 2] = (blue5 << 3) | (blue5 >> 2)
+        header = ("P6\n%d %d\n255\n" % (self.WIDTH, self.HEIGHT)).encode("ascii")
+        return header + bytes(output)
+
 
 class VirtualLcdClock:
     """Synthetic PMU access-clock register used only by LCD guest tests."""

@@ -23,6 +23,9 @@ An opt-in strict synthetic LCD SIF fixture accepts the isolated Linux
 black-fill path and captures target-generated RGB565 writes into a host-side
 128 × 160 surface. It is not panel/electrical validation; see
 [`LCD_MODEL.md`](LCD_MODEL.md). NOR boot-device execution remains incomplete.
+`direct-image --lcd-panel PROFILE --lcd-ppm PATH` exports that virtual surface
+as a P6 RGB image for headless inspection; the file comes from guest MMIO
+writes and is not a physical display capture.
 The ARM926 backend is not an ARM7EJ-S fidelity claim. One narrow PMU keypad
 LED register is modelled for existing checkpoint writes. See the
 [SD fixture boundary](SD_MODEL.md).

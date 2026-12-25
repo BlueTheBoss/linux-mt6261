@@ -132,6 +132,17 @@ class VirtualLcdPanelTests(unittest.TestCase):
         self.assertEqual(panel.ramwr_start_count, 1)
         self.assertEqual(panel.pixel_count, 1)
 
+    def test_ppm_export_uses_guest_rgb565_pixels_and_native_geometry(self):
+        panel = VirtualLcdPanel()
+        panel.framebuffer[0:8] = bytes((0xf8, 0x00, 0x07, 0xe0,
+                                        0x00, 0x1f, 0xff, 0xff))
+        ppm = panel.ppm_bytes()
+        header = b"P6\n128 160\n255\n"
+        self.assertTrue(ppm.startswith(header))
+        self.assertEqual(len(ppm) - len(header), 128 * 160 * 3)
+        self.assertEqual(ppm[len(header):len(header) + 12], bytes((
+            255, 0, 0, 0, 255, 0, 0, 0, 255, 255, 255, 255)))
+
     def test_out_of_range_address_window_is_rejected_before_pixel_write(self):
         panel = VirtualLcdPanel()
         panel.write(panel.base + 0x1c, 4, 0x100)

@@ -47,6 +47,7 @@ not a physical clock rate:
 PYTHONPATH=emulator python3 -m lavemu direct-image \
   build/out/mt6261-emulator-lcd/arch/arm/boot/Image \
   --instructions 8000000 --instructions-per-tick 1 --lcd-panel st7735s \
+  --lcd-ppm build/out/mt6261-emulator-lcd/lcd-guest-frame.ppm \
   > build/out/mt6261-emulator-lcd/lcd-regression.json
 ```
 
@@ -55,6 +56,12 @@ existing IRQ-gate checkpoint without a modeled fault, the fixture observes
 display-on, the last full-screen window receives exactly 20,480 pixels, and no
 pixel overflow occurs. This is a synthetic peripheral-contract regression;
 it is not a physical-hardware test or a complete LCD controller model.
+
+`--lcd-ppm PATH` writes the fixture's captured 128 × 160 RGB565 pixels as a
+dependency-free P6 RGB image. It requires an explicit `--lcd-panel` profile
+and exports the current virtual panel surface, including black pixels for
+areas the guest did not write. The image is useful for inspecting guest output
+and is not a hardware screenshot.
 
 The observed build was Linux 3.18.140 Image size 1,002,016 bytes, SHA-256
 `d0e27c8814ef6b873af8c149003203016789221cc5129452af2c919f6ad61bfc`.
@@ -84,3 +91,13 @@ It reports `hardware_verified: false`. Run all emulator tests with:
 ```sh
 PYTHONPATH=emulator python3 -m lavemu selftest
 ```
+
+The headless PPM export was exercised against the same 1,002,016-byte guest
+Image (SHA-256
+`5b5fae27f485f64945eb4d4edcb219d8d2a0979bddaf8df5c62d8ee95266800c`) at a
+10,000,000-instruction budget. The resulting 61,454-byte P6 file has SHA-256
+`1941471555302e96816ac4081c35c002dc90eed77a6bab432101a0171dff69de`; its
+pixel payload contains 61,440 RGB bytes and one color (black), matching the
+guest's black-fill diagnostic. This is emulator output only. The suite now
+has 95 passing unit tests, including exact RGB565-to-RGB888 primary-color and
+geometry checks for PPM export.

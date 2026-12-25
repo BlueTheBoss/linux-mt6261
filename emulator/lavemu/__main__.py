@@ -35,6 +35,7 @@ def main():
                        help="enable the explicit synthetic SD command fixture")
     probe.add_argument("--lcd-panel", choices=("st7735s", "gc9106"),
                        help="attach an explicit synthetic 128x160 LCD panel fixture")
+    probe.add_argument("--lcd-ppm", help="write the captured guest RGB565 framebuffer as a P6 image")
     probe.add_argument("--nor-image", help="read-only exact-size 4 MiB virtual NOR image")
     probe.add_argument("--nor-overlay", help="optional host COW sidecar snapshot")
     probe.add_argument("--nor-erase-size", type=lambda value: int(value, 0))
@@ -79,6 +80,8 @@ def main():
             parser.error("instruction counts must be positive")
         if args.nor_overlay and not args.nor_image:
             parser.error("--nor-overlay requires --nor-image")
+        if args.lcd_ppm and not args.lcd_panel:
+            parser.error("--lcd-ppm requires --lcd-panel")
         if bool(args.nor_erase_size) != bool(args.nor_page_size):
             parser.error("--nor-erase-size and --nor-page-size must be supplied together")
         if args.nor_overlay and not args.nor_erase_size:
@@ -95,6 +98,7 @@ def main():
                                     usb_host_memory=args.usb_host_memory,
                                     msdc_profile=args.msdc_profile,
                                     lcd_panel=args.lcd_panel,
+                                    lcd_ppm_path=args.lcd_ppm,
                                     nor_image_path=args.nor_image,
                                     nor_overlay_path=args.nor_overlay,
                                     nor_erase_size=args.nor_erase_size,

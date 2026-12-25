@@ -31,6 +31,7 @@ def direct_image_probe(image_path, instruction_count=100000,
                        usb_host_memory=False,
                        msdc_profile="none",
                        lcd_panel=None,
+                       lcd_ppm_path=None,
                        nor_image_path=None, nor_overlay_path=None,
                        nor_erase_size=None, nor_page_size=None):
     image_path = Path(image_path)
@@ -80,6 +81,19 @@ def direct_image_probe(image_path, instruction_count=100000,
         error = str(exc)
     elapsed = time.monotonic() - started
     trace = struct.unpack("<7I", cpu.read(TRACE_BASE, 28))
+    lcd_device = next((device for device in cpu.mmio.devices
+                       if device.__class__.__name__ == "VirtualLcdPanel"), None)
+    lcd_capture = None
+    if lcd_ppm_path is not None:
+        if lcd_device is None:
+            raise ValueError("--lcd-ppm requires an enabled LCD panel fixture")
+        lcd_path = Path(lcd_ppm_path)
+        lcd_path.parent.mkdir(parents=True, exist_ok=True)
+        ppm = lcd_device.ppm_bytes()
+        lcd_path.write_bytes(ppm)
+        lcd_capture = {"path": str(lcd_path), "bytes": len(ppm),
+                       "sha256": hashlib.sha256(ppm).hexdigest(),
+                       "format": "P6 RGB888 converted from captured RGB565"}
     reached = (trace[0] == TRACE_MAGIC and trace[1] == 1 and
                any(event["value"] == 4 for event in cpu.trace_write_events))
     stage_names = {
@@ -145,6 +159,7 @@ def direct_image_probe(image_path, instruction_count=100000,
         "virtual_msdc_commands": ([event for event in msdc.events
                                     if event.get("action") == "command"]
                                    if msdc else []),
+        "virtual_lcd_capture": lcd_capture,
         "virtual_lcd": next(({
             "panel_profile": device.panel,
             "panel_id": "0x%04x" % device.panel_id,
