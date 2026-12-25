@@ -57,11 +57,12 @@ PYTHONPATH=emulator python3 -m lavemu regression \
 
 `regression` runs the complete host unit suite, then optional actual-guest and
 SYSRAM-stage checks. Use `--profile enumerate`, `serial`, or `keypad` for the
-corresponding scripted host scenario and set an instruction budget large
-enough for the image to reach that scenario. `--stage-build-dir` adds the
-stage self-test. The command prints a concise JSON result and can save the
-same result with `--result`; all elapsed times are host-side. A passing result
-does not imply hardware verification.
+corresponding scripted host scenario. `--profile msdc` runs both unknown-R2
+fail-closed and explicitly synthetic-order guest checks; use an instruction
+budget of at least 18 million. Set a budget large enough for the selected
+scenario. `--stage-build-dir` adds the stage self-test. The command prints a
+concise JSON result and can save the same result with `--result`; all elapsed
+times are host-side. A passing result does not imply hardware verification.
 
 The CPU tests execute small ARM and Thumb instruction sequences in Unicorn,
 reject conventional CP15 `MRC`/`MCR` instructions, check strict target-memory

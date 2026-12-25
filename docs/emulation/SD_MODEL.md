@@ -61,6 +61,10 @@ Run from the repository root:
 ```sh
 PYTHONPATH=emulator python3 -m unittest emulator.tests.test_sdcard -v
 PYTHONPATH=emulator python3 -m lavemu selftest
+PYTHONPATH=emulator python3 -m lavemu regression \
+  --image build/out/mt6261-emulator-msdc/arch/arm/boot/Image \
+  --profile msdc --instructions 22000000 \
+  --result build/out/lavemu-regression-msdc.json
 ```
 
 The SD/storage tests cover valid identification, application-command ordering,
@@ -90,7 +94,12 @@ the same seven commands and reached the init-process attempt without an
 emulator fault. The selected CID-word mapping is a test fixture only and says
 nothing about actual MT6261 R2 ordering. Both runs use direct Image entry,
 which skips the SYSRAM loader and BootROM. Their raw results are ignored build
-artifacts under `build/out/` and are not tracked.
+artifacts under `build/out/` and are not tracked. The `lavemu regression
+--profile msdc` orchestrator now runs the host suite and both guest profiles;
+the recorded combined run completed in 366.75 host seconds, passed all 56 host
+tests, and passed both expected guest-boundary checks. Result JSON was 4,513
+bytes, SHA-256
+`bac4234f5619cd61ca5d47625edbcdc6c182a66dcc9381a06e1ba059fd201886`.
 
 ## Sources
 

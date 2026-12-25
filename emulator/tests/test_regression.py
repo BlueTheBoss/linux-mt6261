@@ -2,7 +2,7 @@ import re
 import unittest
 from pathlib import Path
 
-from lavemu.regression import guest_result_passes
+from lavemu.regression import guest_result_passes, msdc_result_passes
 
 
 class RegressionContractTests(unittest.TestCase):
@@ -52,6 +52,28 @@ class RegressionContractTests(unittest.TestCase):
         self.assertTrue(guest_result_passes("keypad", base))
         self.assertFalse(guest_result_passes(
             "keypad", dict(base, virtual_keypad_transitions=[{"pressed": True}])))
+
+    def test_msdc_unknown_r2_profile_requires_exact_guest_boundary(self):
+        base = {"start_kernel_checkpoint_reached": True,
+                "trace_checkpoint_name": "USB pull-up enabled",
+                "error": "MSDC0 R2 RESP0..3 ordering is unknown pc=0x000dd4c0",
+                "virtual_msdc_commands": [{"opcode": opcode} for opcode in
+                                           (0, 8, 55, 41, 55, 41, 2)]}
+        self.assertTrue(msdc_result_passes("msdc-unknown-r2", base))
+        self.assertFalse(msdc_result_passes(
+            "msdc-unknown-r2", dict(base, virtual_msdc_commands=base["virtual_msdc_commands"][:-1])))
+        self.assertFalse(msdc_result_passes(
+            "msdc-unknown-r2", dict(base, error="unmapped MMIO")))
+
+    def test_msdc_synthetic_profile_requires_completion_through_init_attempt(self):
+        base = {"start_kernel_checkpoint_reached": True,
+                "trace_checkpoint_name": "init execution attempt",
+                "error": None,
+                "virtual_msdc_commands": [{"opcode": opcode} for opcode in
+                                           (0, 8, 55, 41, 55, 41, 2)]}
+        self.assertTrue(msdc_result_passes("msdc-synthetic-r2", base))
+        self.assertFalse(msdc_result_passes(
+            "msdc-synthetic-r2", dict(base, trace_checkpoint_name="GPT tick")))
 
 
 if __name__ == "__main__":

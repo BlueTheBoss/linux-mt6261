@@ -36,7 +36,7 @@ def main():
                        help="run valid and four expected stage rejection profiles")
     regression = sub.add_parser("regression", help="run headless unit and guest checks")
     regression.add_argument("--image", help="raw target Linux Image for real guest execution")
-    regression.add_argument("--profile", choices=("basic", "enumerate", "serial", "keypad"),
+    regression.add_argument("--profile", choices=("basic", "enumerate", "serial", "keypad", "msdc"),
                             default="basic")
     regression.add_argument("--instructions", type=int, default=1_000_000)
     regression.add_argument("--stage-build-dir", help="also run SYSRAM stage acceptance profiles")
@@ -108,6 +108,8 @@ def main():
             parser.error("instruction budgets must be positive")
         if args.profile != "basic" and not args.image:
             parser.error("--image is required for non-basic guest profiles")
+        if args.profile == "msdc" and args.instructions < 18_000_000:
+            parser.error("--profile msdc requires --instructions >= 18000000")
         result = run_regression(args.image, args.profile, args.instructions,
                                 args.stage_build_dir, args.stage_budget)
         if args.result:

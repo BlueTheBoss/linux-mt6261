@@ -7,6 +7,9 @@ import subprocess
 import sys
 import time
 
+MSDC_COMMAND_SEQUENCE = [0, 8, 55, 41, 55, 41, 2]
+MSDC_UNKNOWN_R2_ERROR = "MSDC0 R2 RESP0..3 ordering is unknown"
+
 
 def guest_result_passes(profile, result):
     """Return whether a real guest probe met the selected profile contract."""
@@ -31,6 +34,21 @@ def guest_result_passes(profile, result):
     raise ValueError("unknown guest profile %r" % profile)
 
 
+def msdc_result_passes(profile, result):
+    """Validate the real guest's bounded MSDC diagnostic at known boundaries."""
+    commands = result.get("virtual_msdc_commands", [])
+    opcodes = [item.get("opcode") for item in commands]
+    common = (result.get("start_kernel_checkpoint_reached") and
+              opcodes == MSDC_COMMAND_SEQUENCE)
+    if profile == "msdc-unknown-r2":
+        return (common and MSDC_UNKNOWN_R2_ERROR in (result.get("error") or "") and
+                result.get("trace_checkpoint_name") == "USB pull-up enabled")
+    if profile == "msdc-synthetic-r2":
+        return (common and result.get("error") is None and
+                result.get("trace_checkpoint_name") == "init execution attempt")
+    raise ValueError("unknown MSDC profile %r" % profile)
+
+
 def _guest_summary(profile, result):
     return {
         "profile": profile,
@@ -47,6 +65,8 @@ def _guest_summary(profile, result):
         "serial_commands_verified": result.get("virtual_usb_serial_commands_verified"),
         "serial_integrity_errors": result.get("virtual_usb_serial_integrity_errors", []),
         "keypad_transitions": result.get("virtual_keypad_transitions", []),
+        "msdc_profile": result.get("virtual_msdc_profile"),
+        "msdc_commands": result.get("virtual_msdc_commands", []),
         "guest_error": result.get("error"),
         "hardware_verified": False,
     }
@@ -79,11 +99,28 @@ def run_regression(image=None, profile="basic", instructions=1_000_000,
 
     if image:
         from .kernel_probe import direct_image_probe
-        kwargs = {"basic": {}, "enumerate": {"usb_host_enumerate": True},
-                  "serial": {"usb_host_serial": True},
-                  "keypad": {"usb_host_keypad": True}}[profile]
-        guest = direct_image_probe(image, instruction_count=instructions, **kwargs)
-        records.append({"name": "actual-guest-image", **_guest_summary(profile, guest)})
+        if profile == "msdc":
+            unknown = direct_image_probe(image, instruction_count=instructions,
+                                         msdc_profile="unknown-r2")
+            synthetic_budget = min(instructions, 18_000_000)
+            synthetic = direct_image_probe(image,
+                                           instruction_count=synthetic_budget,
+                                           msdc_profile="synthetic-wire-r2")
+            for name, msdc_profile, guest in (
+                    ("msdc-unknown-r2", "unknown-r2", unknown),
+                    ("msdc-synthetic-r2", "synthetic-wire-r2", synthetic)):
+                summary = _guest_summary("basic", guest)
+                summary["profile"] = name
+                summary["passed"] = msdc_result_passes(name, guest)
+                summary["msdc_profile"] = msdc_profile
+                summary["msdc_commands"] = guest.get("virtual_msdc_commands", [])
+                records.append({"name": "actual-guest-" + name, **summary})
+        else:
+            kwargs = {"basic": {}, "enumerate": {"usb_host_enumerate": True},
+                      "serial": {"usb_host_serial": True},
+                      "keypad": {"usb_host_keypad": True}}[profile]
+            guest = direct_image_probe(image, instruction_count=instructions, **kwargs)
+            records.append({"name": "actual-guest-image", **_guest_summary(profile, guest)})
 
     return {"schema": "lavemu-regression-v1",
             "elapsed_seconds_host_only": round(time.monotonic() - started, 6),
