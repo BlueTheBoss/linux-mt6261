@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# Compile and link a C program against LavOS's ARMv5TEJ NOMMU uClibc-ng sysroot
+# and emit an audited Linux bFLT v4 executable.
+# Usage: lavos-cc [-s STACK_SIZE] -o output.bflt input1.c [input2.c ...]
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
+SYSROOT="${LAVOS_SYSROOT:-$ROOT/build/toolchain-nommu/sysroot}"
+CROSS="${CROSS_COMPILE:-arm-none-eabi-}"
+STACK_SIZE=8192
+OUT=""
+SRCS=()
+
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        -o) OUT="$2"; shift 2 ;;
+        -s) STACK_SIZE="$2"; shift 2 ;;
+        *) SRCS+=("$1"); shift ;;
+    esac
+done
+
+if [[ -z "$OUT" || ${#SRCS[@]} -eq 0 ]]; then
+    echo "Usage: lavos-cc [-s STACK_SIZE] -o output.bflt input.c ..." >&2
+    exit 2
+fi
+
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
+
+LIBGCC="$("${CROSS}gcc" -march=armv5te -marm -msoft-float -print-libgcc-file-name)"
+CFLAGS=(
+    -march=armv5te -marm -msoft-float -Os -ffreestanding -nostdinc
+    -isystem "$SYSROOT/usr/include"
+    -isystem "$("${CROSS}gcc" -print-file-name=include)"
+    -fno-stack-protector -fno-pic -fno-pie -mno-thumb-interwork
+    -Wall
+)
+
+OBJS=()
+for src in "${SRCS[@]}"; do
+    obj="$TMP/$(basename "$src").o"
+    "${CROSS}gcc" "${CFLAGS[@]}" -c "$src" -o "$obj"
+    OBJS+=("$obj")
+done
+
+CRT0_OBJ="$TMP/lavos_crt0.o"
+"${CROSS}as" -march=armv5te -o "$CRT0_OBJ" "$ROOT/tools/mt6261/userspace/lavos_crt0.S"
+
+"${CROSS}ld" -q --gc-sections -T "$ROOT/tools/mt6261/bflt.ld" \
+    -o "$TMP/out.elf" \
+    "$CRT0_OBJ" \
+    "${OBJS[@]}" \
+    --start-group "$SYSROOT/usr/lib/libc.a" "$LIBGCC" --end-group
+
+python3 "$ROOT/tools/mt6261/elf2bflt.py" "$TMP/out.elf" "$OUT" --stack-size "$STACK_SIZE"
+python3 "$ROOT/tools/mt6261/audit_bflt.py" "$OUT" --min-stack-bytes "$STACK_SIZE" >/dev/null

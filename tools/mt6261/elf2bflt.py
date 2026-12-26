@@ -1,0 +1,193 @@
+#!/usr/bin/env python3
+"""Convert a linked ARM ELF32-LE (--emit-relocs) image into Linux bFLT v4.
+
+Emits big-endian 64-byte header (magic='bFLT', rev=4, flags=BFLT_FLAG_RAM)
+followed by flat text, data, and big-endian 32-bit absolute relocation offsets
+matching fs/binfmt_flat.c. Zero external dependencies beyond Python stdlib.
+"""
+
+import argparse
+from pathlib import Path
+import struct
+import sys
+
+BFLT_HEADER_SIZE = 64
+BFLT_FLAG_RAM = 0x01
+
+EI_CLASS = 4
+ELFCLASS32 = 1
+EI_DATA = 5
+ELFDATA2LSB = 1
+EM_ARM = 40
+SHT_PROGBITS = 1
+SHT_NOBITS = 8
+SHT_REL = 9
+SHF_ALLOC = 0x2
+R_ARM_ABS32 = 2
+R_ARM_TARGET1 = 38
+
+
+def convert_elf_to_bflt(elf_bytes: bytes, stack_size: int = 8192) -> bytes:
+    if len(elf_bytes) < 52 or elf_bytes[:4] != b"\x7fELF":
+        raise ValueError("input is not an ELF binary")
+    if elf_bytes[EI_CLASS] != ELFCLASS32 or elf_bytes[EI_DATA] != ELFDATA2LSB:
+        raise ValueError("expected ELF32 little-endian input")
+
+    (
+        _e_type,
+        e_machine,
+        _e_version,
+        e_entry,
+        _e_phoff,
+        e_shoff,
+        _e_flags,
+        _e_ehsize,
+        _e_phentsize,
+        _e_phnum,
+        e_shentsize,
+        e_shnum,
+        e_shstrndx,
+    ) = struct.unpack_from("<HHIIIIIHHHHHH", elf_bytes, 16)
+    if e_machine != EM_ARM:
+        raise ValueError(f"expected EM_ARM (40), got {e_machine}")
+
+    sections = []
+    for i in range(e_shnum):
+        off = e_shoff + i * e_shentsize
+        sh = struct.unpack_from("<10I", elf_bytes, off)
+        sections.append({
+            "index": i,
+            "name_off": sh[0],
+            "type": sh[1],
+            "flags": sh[2],
+            "addr": sh[3],
+            "offset": sh[4],
+            "size": sh[5],
+            "link": sh[6],
+            "info": sh[7],
+            "align": sh[8],
+            "entsize": sh[9],
+        })
+
+    strtab_sec = sections[e_shstrndx]
+    strtab = elf_bytes[strtab_sec["offset"]:strtab_sec["offset"] + strtab_sec["size"]]
+
+    def sec_name(sec):
+        end = strtab.index(b"\x00", sec["name_off"])
+        return strtab[sec["name_off"]:end].decode("ascii", errors="replace")
+
+    for sec in sections:
+        sec["name"] = sec_name(sec)
+
+    # Identify contiguous .text (RX/R), .data (RW PROGBITS), .bss (RW NOBITS).
+    text_secs = [s for s in sections if (s["flags"] & SHF_ALLOC) and s["type"] == SHT_PROGBITS and s["size"] > 0 and (s["name"].startswith((".text", ".rodata", ".ARM.extab")) or s["name"] in (".init", ".fini"))]
+    data_secs = [s for s in sections if (s["flags"] & SHF_ALLOC) and s["type"] == SHT_PROGBITS and s["size"] > 0 and s not in text_secs]
+    bss_secs = [s for s in sections if (s["flags"] & SHF_ALLOC) and s["type"] == SHT_NOBITS and s["size"] > 0]
+
+    if not text_secs:
+        raise ValueError("no allocatable .text section found in ELF")
+
+    base_addr = min(s["addr"] for s in text_secs)
+    text_end_addr = max(s["addr"] + s["size"] for s in text_secs)
+    # Align data_start to 4 bytes.
+    data_start_addr = (text_end_addr + 3) & ~3
+    if data_secs:
+        first_data = min(s["addr"] for s in data_secs)
+        if first_data < data_start_addr:
+            raise ValueError("data section overlaps text section")
+        data_end_addr = max(s["addr"] + s["size"] for s in data_secs)
+        data_end_addr = (data_end_addr + 3) & ~3
+    else:
+        data_end_addr = data_start_addr
+
+    if bss_secs:
+        bss_end_addr = max(s["addr"] + s["size"] for s in bss_secs)
+        bss_end_addr = (bss_end_addr + 3) & ~3
+    else:
+        bss_end_addr = data_end_addr
+
+    if bss_end_addr < data_end_addr:
+        bss_end_addr = data_end_addr
+
+    image_size = data_end_addr - base_addr
+    flat_img = bytearray(image_size)
+    alloc_indices = set()
+    for sec in text_secs + data_secs:
+        rel_off = sec["addr"] - base_addr
+        flat_img[rel_off:rel_off + sec["size"]] = elf_bytes[sec["offset"]:sec["offset"] + sec["size"]]
+        alloc_indices.add(sec["index"])
+
+    # Collect absolute 32-bit relocations targeting allocatable PROGBITS sections.
+    relocs = set()
+    for sec in sections:
+        if sec["type"] != SHT_REL or sec["info"] not in alloc_indices:
+            continue
+        for pos in range(sec["offset"], sec["offset"] + sec["size"], 8):
+            r_offset, r_info = struct.unpack_from("<II", elf_bytes, pos)
+            r_type = r_info & 0xFF
+            if r_type in (R_ARM_ABS32, R_ARM_TARGET1):
+                if r_offset < base_addr or r_offset + 4 > data_end_addr:
+                    continue
+                target_off = r_offset - base_addr
+                # Skip relocations pointing outside [base_addr, bss_end_addr) (e.g., weak undefined 0).
+                (val,) = struct.unpack_from("<I", flat_img, target_off)
+                if base_addr <= val < bss_end_addr:
+                    # binfmt_flat.c calls ntohl() on the slot value when
+                    # FLAT_FLAG_GOTPIC is not set, so store offset big-endian.
+                    struct.pack_into(">I", flat_img, target_off, val - base_addr)
+                    relocs.add(target_off)
+
+    # Static ld -q may leave resolved .got/.got.plt pointer slots without SHT_REL entries.
+    # Relocate any non-zero word inside .got/.got.plt pointing into [base_addr, bss_end_addr).
+    for sec in sections:
+        if sec["name"] in (".got", ".got.plt") and sec["type"] == SHT_PROGBITS:
+            for off in range(0, sec["size"], 4):
+                target_off = (sec["addr"] + off) - base_addr
+                if target_off in relocs or target_off < 0 or target_off + 4 > len(flat_img):
+                    continue
+                (val,) = struct.unpack_from("<I", flat_img, target_off)
+                if val != 0 and base_addr <= val < bss_end_addr:
+                    struct.pack_into(">I", flat_img, target_off, val - base_addr)
+                    relocs.add(target_off)
+
+    sorted_relocs = sorted(relocs)
+    entry_off = BFLT_HEADER_SIZE + (e_entry - base_addr)
+    data_start = BFLT_HEADER_SIZE + (data_start_addr - base_addr)
+    data_end = BFLT_HEADER_SIZE + (data_end_addr - base_addr)
+    bss_end = BFLT_HEADER_SIZE + (bss_end_addr - base_addr)
+    reloc_start = data_end
+
+    header = struct.pack(
+        ">4s15I",
+        b"bFLT",
+        4,
+        entry_off,
+        data_start,
+        data_end,
+        bss_end,
+        stack_size,
+        reloc_start,
+        len(sorted_relocs),
+        BFLT_FLAG_RAM,
+        0, 0, 0, 0, 0, 0,
+    )
+    reloc_bytes = b"".join(struct.pack(">I", off) for off in sorted_relocs)
+    return header + bytes(flat_img) + reloc_bytes
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("elf", type=Path)
+    parser.add_argument("output", type=Path)
+    parser.add_argument("--stack-size", type=int, default=8192)
+    args = parser.parse_args(argv)
+    bflt = convert_elf_to_bflt(args.elf.read_bytes(), stack_size=args.stack_size)
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    args.output.write_bytes(bflt)
+    args.output.chmod(0o755)
+    print(f"wrote {len(bflt)} bytes bFLT v4 to {args.output}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

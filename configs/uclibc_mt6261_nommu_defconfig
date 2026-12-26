@@ -1,0 +1,36 @@
+# LavOS MT6261 ARMv5TEJ NOMMU uClibc-ng 1.0.50 defconfig
+TARGET_arm=y
+TARGET_ARCH="arm"
+FORCE_OPTIONS_FOR_ARCH=y
+CONFIG_ARM_EABI=y
+ARCH_LITTLE_ENDIAN=y
+ARCH_WANTS_LITTLE_ENDIAN=y
+ARCH_HAS_NO_MMU=y
+# ARCH_USE_MMU is not set
+UCLIBC_FORMAT_FLAT=y
+# UCLIBC_FORMAT_ELF is not set
+# HAVE_SHARED is not set
+# DOPIC is not set
+# UCLIBC_HAS_THREADS is not set
+# UCLIBC_HAS_LOCALE is not set
+# UCLIBC_HAS_WCHAR is not set
+# UCLIBC_HAS_IPV6 is not set
+# UCLIBC_HAS_RPC is not set
+# UCLIBC_HAS_BACKTRACE is not set
+# UCLIBC_HAS_LIBICONV is not set
+# UCLIBC_HAS_GETTEXT_AWARENESS is not set
+# UCLIBC_HAS_FLOATS is not set
+UCLIBC_HAS_STDIO_BUFFERS=y
+UCLIBC_HAS_STDIO_BUFSIZ_1024=y
+UCLIBC_HAS_STRING_GENERIC_OPT=y
+UCLIBC_HAS_STRING_ARCH_OPT=y
+MALLOC_SIMPLE=y
+UCLIBC_STATIC_LDCONFIG=y
+KERNEL_HEADERS="/home/armevox/linux-mt6261/build/toolchain-nommu/sysroot/usr/include"
+RUNTIME_PREFIX="/"
+DEVEL_PREFIX="/usr/"
+MULTILIB_DIR="lib"
+HARDWIRED_ABSPATH=y
+OPTIMIZATION="-Os -march=armv5te -marm -msoft-float"
+UCLIBC_EXTRA_CFLAGS="-fno-stack-protector -fno-pic -fno-pie -mno-thumb-interwork"
+CROSS_COMPILER_PREFIX="arm-none-eabi-"
