@@ -1,5 +1,10 @@
 # MT6261 MSDC0 source audit
 
+See [current hardware findings](MSDC_FINDINGS.md) and [test log](SD_INVESTIGATION.md).
+These supersede the historical field names and pending-test statements below.
+
+### Stage 1 archive
+
 Status: **`BLOCKED` at `CMD0`** after three materially distinct evidence-backed
 physical attempts (`clock-fast`, `fifo-clear` patch `0026`, and integrated
 `gpio-pull+gate-snapshot` patch `0034`). Legacy evidence is tied to
@@ -11,7 +16,7 @@ Lava A3 variant A.
 - Config: `configs/mt6261_usb_dev_sd_defconfig`, `Image` `5b8d3e7181e778a18d1be34ce12b4a76d7aec32abeb56a8551e33ecf34e6d611`.
 - Result: identical `CMD0 failed ret=-110 cmdsta=00000000 sdcsta=00008003 msdcsta=00008002 ps=01ff0008`.
 - New snapshot fields: `gate1=0000dff3` (bit 3 = 0, clock un-gated), `dir1=0003eec0`, `pullen1=00e01000`, `pullsel1=00201000`, `pupden1=000fe6c0`.
-- Remaining unknown: `PULLEN1`/`PULLSEL1` bits 0..4 read back `0` even after explicit writes of `0x1f`, and `SDC_CMDSTA` stays `00000000` with `SDC_STA=00008003` / `MSDC_STA=00008002`. Do not repeat `CMD0` setup variations without new evidence (e.g., comparing stock/BareOS `MSDC_CFG` bit 5, `SD_PS` card-detect state, or `PULLEN1`/`PULLSEL1` silicon behavior).
+- Resolved by the implemented mask 00f01800. `PULLEN1`/`PULLSEL1` bits 0..4 read back `0` even after explicit writes of `0x1f`, and `SDC_CMDSTA` stays `00000000` with `SDC_STA=00008003` / `MSDC_STA=00008002`. See SD-001A for new clock and reset observations.
 
 ## Evidence ledger
 
@@ -20,8 +25,8 @@ Lava A3 variant A.
 | Register map | MSDC0 base `0xA0130000`; registers at offsets 0x00–0x44 and 0x80 are declared 32-bit. | Legacy `firmware/hal/sd.c:11–30`; inherited reverse-engineered comments. Linux accessors must preserve those widths. |
 | Clock and power | Legacy enables MSDC clock gate bit 3, sets `CLK_CONDD` bit 0 and VMC LDO bit 0. | `sd.c:501–504`. This sequence is code evidence; no standalone Linux cold-start validation exists. |
 | Pins | GPIO31 MCCK, GPIO32 MCCM0, GPIO33–36 MCDA0–3. | `sd.c:505–512`. Pin configuration includes a 5 ms delay. Start in one-bit mode; exact four-bit operation needs validation. |
-| Reset and PIO setup | Enables controller, pulses reset, clears FIFO; sets IOCON `0x01280000`, PAD_CTL `0x00022222`, block length 512, and clears DMA/interrupt enable fields. | `sd.c:514–527`; inherited register values, not a Linux initialization recipe proven on cold hardware. |
-| Card power-up | Requests a slow clock, pulses a 74-clock sequence, then issues CMD0, CMD8, CMD55/ACMD41, CMD2, CMD3 and CMD7; CMD16 is skipped for SDHC. | `sd.c:529–575`. Legacy README reports PIO mount/sector reads, but does not provide a trace for every card/board variant. |
+| Reset and PIO setup | Enables controller, pulses reset and toggles NOCRC (misnamed FIFOCLR); sets IOCON `0x01280000`, PAD_CTL `0x00022222`, block length 512, and clears DMAEN and CLKSRC fields. | `sd.c:514–527`; inherited register values, not a Linux initialization recipe proven on cold hardware. |
+| Card power-up | Requests a slow clock, times an SCLKON interval, then issues CMD0, CMD8, CMD55/ACMD41, CMD2, CMD3 and CMD7; CMD16 is skipped for SDHC. | `sd.c:529–575`. Legacy README reports PIO mount/sector reads, but does not provide a trace for every card/board variant. |
 | Command layout | Command field uses opcode bits 5:0 and response encoding beginning at bit 7; single-block data and write bits are set separately. | `sd.c:67–114`. Linux MMC command flags require an explicit mapping. |
 | PIO read | CMD17 uses sector addressing for SDHC and byte addressing for SDSC; code moves 128 32-bit FIFO words per 512-byte block and handles unaligned destinations. | `sd.c:166–180` onward. Legacy README and `docs/HW_PROBES.md:P6` report reads; no Linux driver validation yet. |
 | Timeouts | GPT4 bounds command/data waits; command pre-wait allows 250 ms and response wait 100 ms. | `sd.c:46–52,67–114`; timing uses the legacy GPT4 rate estimate. Reconcile with the Linux timer driver. |

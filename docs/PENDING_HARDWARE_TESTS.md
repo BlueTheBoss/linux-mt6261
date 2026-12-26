@@ -990,6 +990,15 @@ hash is claimed.
 
 ## SD-001 — Read-only CMD2/R2 raw response capture
 
+**HARDWARE_VERIFIED** for command completion and SDHC identification.
+[Dedicated investigation](SD_INVESTIGATION.md) supersedes the archived
+commands below. B left CONDD=0 and saw CMDRDY. C captured CID/CSD,
+established RESP3 first, obtained RCA aaaa and reached ready TRAN.
+SD-002 separately verified native read-only mmcblk0, partition detection
+and three fresh 512-byte reads on the same SDHC card. No mount or writes.
+
+### Stage 1 archive · do not repeat
+
 - **Phase:** 6, MSDC bring-up.
 - **State:** `BLOCKED` at CMD0 for R2 capture; the FIFO-clear candidate was
   successfully RAM-booted on retry and `g_serial` plus the MSDC diagnostic
@@ -1003,7 +1012,7 @@ hash is claimed.
   diagnostic sends CMD0, CMD8, CMD55/ACMD41 and CMD2 only. It does not issue
   sector reads, writes, erase, format, or partition commands.
 - **Configuration:** `configs/mt6261_usb_serial_msdc_r2_clock_fast_defconfig`
-  plus tracked patch 0026 (`MSDC_CFG.FIFOCLR` assert, bounded 64-iteration
+  plus tracked patch 0026 (CFG bit 2, subsequently identified as NOCRC, assert, bounded 64-iteration
   wait, explicit clear after controller reset);
   retains the q1 USB serial diagnostic queue setting, performs the legacy
   `SDC_CFG` bit-16 clock-update toggle around the slow divider write, and
@@ -1123,14 +1132,14 @@ ready. No persistent installation action is exposed.
 | USB-010 | E05 / 5.2–5.3 | Verify EP1 help/txprobe payload integrity | USB-009 physical enumeration | `HARDWARE_PENDING` | No |
 | LCD-001 | 7 | GPIO table and black fill | Both variants stayed white | `BLOCKED` | No |
 | LCD-002 | 7 | Serial progress and raw panel ID | Backlit black screen, step 13 and two 0x13c0 reads | `HARDWARE_VERIFIED` (CPU writes and readback) | No |
-| SD-001 | 6 | CMD0 completion | 3 distinct attempts timed out (`clock-fast`, `fifo-clear`, `gpio-pull+gate`); `gate1=0000dff3` (un-gated), `pullen1`/`pullsel1` bits 0..4 read back 0 | `BLOCKED` | No |
+| SD-001 | 6 | CMD0, R2 and card selection | [Dedicated campaign](SD_INVESTIGATION.md), B and C | `HARDWARE_VERIFIED` | No |
 | MEM-002 | 8 | Matched no-PTY SLAB/SLOB runtime comparison | Both isolated images booted; metrics and progressing GPT1/USB/uptime captured; PTY-enabled behavior remains separate | `HARDWARE_VERIFIED` (no-PTY scope) | No |
 | INPUT-001 | 7 | Keypad press/release and debounce validation | All 20 individual mappings have press/release evidence; repeated simultaneous physical 1+2 produced Linux codes 2+4; cause/support unresolved | `HARDWARE_PENDING` (single-key mapping verified) | No |
 | RTC-001 | 7 | RTC read/progression and valid calendar | Stable raw reads and advancing seconds observed; month remains zero and calendar validation returns `-EINVAL` | `HARDWARE_PENDING` (partial read/progression verified) | No |
 | LED-001 | 7 | Keypad LED class on/off | Integrated `mt6261-usb-dev-led` verified (`ledon`/`ledoff` ×2, `fbt`, `Err: 0`, 12.069 s boot) | `HARDWARE_VERIFIED` (2026-12-26) | No |
 | USER-001 | 5.5 | Minimal BusyBox/bFLT shell and initial console | Acquire/pin/build the candidate ARM no-MMU FLAT toolchain and pass its ABI gates in `docs/userspace/NOMMU_TOOLCHAIN_READINESS.md` | `TODO` | No |
 | XFER-001 | 5.6 | Binary transfer with sequence, length and checksum validation | Portable C parser/dispatcher, host POSIX writer, two-pass bounded Python frame sender, ACK matcher and ARMv4T response vectors are host/component validated. Still needs target NOMMU toolchain, Linux raw TTY/file receiver and a running-image transfer harness. Physical EP1 reliability remains independently unresolved. | `TODO` | No |
-| SD-002 | 6 | Read-only SD block read and MMC-core integration | SD-001 raw response and card-init evidence | `TODO` | No |
+| SD-002 | 6 | Read-only SD block read and MMC-core integration | [Three fresh Linux reads](SD_INVESTIGATION.md), LBAs 0, 62333951, 0 | `HARDWARE_VERIFIED` (one SDHC card) | No |
 | LCD-003 | 7 | Colour patterns and orientation | Patch 0029 | `HARDWARE_VERIFIED` (visible frames; exact orientation/fidelity open) | No |
 | MEM-001 | 8 | Runtime memory profile after shell/storage services | Userspace and diagnostics | `TODO` | No |
 | BOOT-001 | 9 | Persistent cold boot and recovery | Readiness report and separate explicit owner approval | `BLOCKED` | Yes, only if separately authorized |

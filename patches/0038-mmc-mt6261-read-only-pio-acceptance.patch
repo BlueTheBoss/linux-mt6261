@@ -1,0 +1,491 @@
+Subject: [PATCH] arm: mt6261: add opt-in single-block read-only MMC host
+
+Use the SD-001B/C clock path and physically checked R2 layout. Bound
+PIO and reject requests outside the SD read-only command set. Verify
+fresh reads through Linux mmcblk without mounting a filesystem.
+
+--- a/arch/arm/Kconfig
++++ b/arch/arm/Kconfig
+@@ -903,6 +903,16 @@
+ 	  override. With CMD0 trace disabled, capture CID and CSD, select
+ 	  the card and check its state. Never access sectors.
+ 
++config MMC_MT6261_RO
++	bool "MT6261 fixed-clock read-only SD acceptance host"
++	depends on ARCH_MT6261 && MMC=y && MMC_BLOCK=y && !MT6261_IRQ_GATE
++	depends on !MT6261_MSDC_R2_DIAG
++	select CRC32
++	help
++	  For an inserted SD card on the Lava A3 RAM boot path only.
++	  Register a one-bit, single-block Linux MMC host. Check repeated
++	  reads through the block device. No hotplug or write support.
++
+ menu "Multiple platform selection"
+ 	depends on ARCH_MULTIPLATFORM
+ 
+--- a/arch/arm/mach-mt6261/Makefile
++++ b/arch/arm/mach-mt6261/Makefile
+@@ -3,6 +3,7 @@
+ obj-$(CONFIG_MT6261_LAVBOOT_CONSOLE) += lcd_console.o
+ obj-$(CONFIG_MT6261_EARLY_LCD) += lcd_console.o
+ obj-$(CONFIG_MT6261_MSDC_R2_DIAG) += msdc_r2_diag.o
++obj-$(CONFIG_MMC_MT6261_RO) += msdc_r2_diag.o msdc_host.o
+ ifeq ($(CONFIG_MT6261_IRQ_GATE),)
+ obj-y += core.o
+ endif
+--- a/arch/arm/mach-mt6261/msdc_r2_diag.c
++++ b/arch/arm/mach-mt6261/msdc_r2_diag.c
+@@ -7,31 +7,7 @@
+ #include <linux/ktime.h>
+ #include <linux/mmc/mmc.h>
+ 
+-/* Register addresses and the one-bit bring-up sequence are sourced from
+- * references/re-mt6261/firmware/hal/sd.c at the pinned legacy commit. */
+-#define MSDC_BASE       0xa0130000
+-#define MSDC_CFG        (MSDC_BASE + 0x00)
+-#define MSDC_CLKACB_CFG (MSDC_BASE + 0x80)
+-#define SDC_CFG         (MSDC_BASE + 0x20)
+-#define SDC_CMD         (MSDC_BASE + 0x24)
+-#define SDC_ARG         (MSDC_BASE + 0x28)
+-#define SDC_STA         (MSDC_BASE + 0x2c)
+-#define SDC_RESP0       (MSDC_BASE + 0x30)
+-#define SDC_RESP1       (MSDC_BASE + 0x34)
+-#define SDC_RESP2       (MSDC_BASE + 0x38)
+-#define SDC_RESP3       (MSDC_BASE + 0x3c)
+-#define SDC_CMDSTA      (MSDC_BASE + 0x40)
+-#define SDC_DATSTA      (MSDC_BASE + 0x44)
+-
+-#define MSDC_CLOCK_GATE     0xa0010304
+-#define MSDC_CLOCK_GATE_CLR 0xa0010324
+-#define CLK_CONDD           0xa001010c
+-#define CLK_CONDA           0xa0010100
+-#define CLK_CONDC           0xa0010108
+-#define MPLL_CON0           0xa0170100
+-#define GPIO_MODE24         0xa0020c30
+-#define GPIO_MODE32         0xa0020c40
+-#define PMU_VMC_CON0        0xa07001c0
++#include "msdc.h"
+ 
+ #define CMDSTA_READY  (1U << 0)
+ #define CMDSTA_TIMEOUT (1U << 1)
+@@ -43,9 +19,9 @@
+ static struct {
+ 	u32 conda, condc, inherited, reset, before, launched, first, done;
+ 	u16 mpll;
+-} trace __initdata;
+-
+-static int __init mt6261_msdc_send(u32 command, u32 argument, u32 *result)
++} trace;
++
++int mt6261_msdc_send(u32 command, u32 argument, u32 *result)
+ {
+ 	u64 deadline;
+ 	u32 status;
+@@ -85,13 +61,14 @@
+ 	return 0;
+ }
+ 
+-static void __init mt6261_msdc_setup(void)
++void __init mt6261_msdc_setup(void)
+ {
+ 	u32 value;
+ 
+ 	/* Documented clock gate, CLK_CONDD, VMC and board pin setup. */
+ 	writel(1U << 3, (void __iomem *)MSDC_CLOCK_GATE_CLR);
+-	if (!IS_ENABLED(CONFIG_MT6261_MSDC_KEEP_CONDD)) {
++	if (!IS_ENABLED(CONFIG_MT6261_MSDC_KEEP_CONDD) &&
++	    !IS_ENABLED(CONFIG_MMC_MT6261_RO)) {
+ 		value = readl((void __iomem *)CLK_CONDD);
+ 		writel(value | 1U, (void __iomem *)CLK_CONDD);
+ 	}
+@@ -150,6 +127,7 @@
+ 	udelay(1000);
+ }
+ 
++#ifdef CONFIG_MT6261_MSDC_R2_DIAG
+ /* Stock templates from 100109f4, 10010c40, 10010a34, 10010a70,
+  * 100373a4. Keep R2 words in register order until physically verified.
+  */
+@@ -319,3 +297,4 @@
+ 	return 0;
+ }
+ late_initcall(mt6261_msdc_r2_diag);
++#endif
+--- /dev/null
++++ b/arch/arm/mach-mt6261/msdc.h
+@@ -0,0 +1,34 @@
++// SPDX-License-Identifier: GPL-2.0-only
++#ifndef MT6261_MSDC_H
++#define MT6261_MSDC_H
++
++/* Register addresses and the one-bit bring-up sequence are sourced from
++ * references/re-mt6261/firmware/hal/sd.c at the pinned legacy commit. */
++#define MSDC_BASE       0xa0130000
++#define MSDC_CFG        (MSDC_BASE + 0x00)
++#define MSDC_CLKACB_CFG (MSDC_BASE + 0x80)
++#define SDC_CFG         (MSDC_BASE + 0x20)
++#define SDC_CMD         (MSDC_BASE + 0x24)
++#define SDC_ARG         (MSDC_BASE + 0x28)
++#define SDC_STA         (MSDC_BASE + 0x2c)
++#define SDC_RESP0       (MSDC_BASE + 0x30)
++#define SDC_RESP1       (MSDC_BASE + 0x34)
++#define SDC_RESP2       (MSDC_BASE + 0x38)
++#define SDC_RESP3       (MSDC_BASE + 0x3c)
++#define SDC_CMDSTA      (MSDC_BASE + 0x40)
++#define SDC_DATSTA      (MSDC_BASE + 0x44)
++
++#define MSDC_CLOCK_GATE     0xa0010304
++#define MSDC_CLOCK_GATE_CLR 0xa0010324
++#define CLK_CONDD           0xa001010c
++#define CLK_CONDA           0xa0010100
++#define CLK_CONDC           0xa0010108
++#define MPLL_CON0           0xa0170100
++#define GPIO_MODE24         0xa0020c30
++#define GPIO_MODE32         0xa0020c40
++#define PMU_VMC_CON0        0xa07001c0
++
++int mt6261_msdc_send(u32 command, u32 argument, u32 *result);
++void __init mt6261_msdc_setup(void);
++
++#endif
+--- /dev/null
++++ b/arch/arm/mach-mt6261/msdc_host.c
+@@ -0,0 +1,338 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/* Lava A3 RAM-only, fixed one-bit SD slot. See docs/MSDC_FINDINGS.md. */
++#include <linux/bio.h>
++#include <linux/blkdev.h>
++#include <linux/crc32.h>
++#include <linux/init.h>
++#include <linux/io.h>
++#include <linux/ktime.h>
++#include <linux/major.h>
++#include <linux/mmc/card.h>
++#include <linux/mmc/host.h>
++#include <linux/mmc/mmc.h>
++#include <linux/scatterlist.h>
++#include "msdc.h"
++
++#define MSDC_STA (MSDC_BASE + 0x04)
++#define MSDC_DAT (MSDC_BASE + 0x10)
++
++struct mt6261_slot {
++	u32 buf[128];
++	bool app;
++	bool ready;
++	bool failed;
++	unsigned int reads;
++};
++
++static u32 reg_read(unsigned long addr)
++{
++	return readl((void __iomem *)addr);
++}
++
++/* No raw passthrough. Even a privileged ioctl cannot submit a data write,
++ * erase, lock, SDIO access, mode change or multiple-block operation.
++ */
++static int sd_template(struct mmc_command *c, bool app, unsigned int len)
++{
++	if (app) {
++		switch (c->opcode) {
++		case 41: return !len ? 0x01a9 : -EINVAL;
++		case 51: return len == 8 && !c->arg ? 0x08b3 : -EINVAL;
++		case 13: return len == 64 && !c->arg ? 0x088d : -EINVAL;
++		default: return -EOPNOTSUPP;
++		}
++	}
++	if (len) {
++		if (c->opcode == 17 && len == 512)
++			return 0x0891;
++		/* SD function query only, never SWITCH mode. */
++		if (c->opcode == 6 && len == 64 && c->arg == 0x00fffff0)
++			return 0x0886;
++		return -EINVAL;
++	}
++	switch (c->opcode) {
++	case 0:  return !c->arg ? 0 : -EINVAL;
++	case 2:  return 0x0502;
++	case 3:  return !c->arg ? 0x0303 : -EINVAL;
++	case 7:  return c->arg ? 0x0387 : 0x0007;
++	case 8:  return c->arg == 0x1aa ? 0x0088 : -EINVAL;
++	case 9:  return 0x0109;
++	case 13: return 0x008d;
++	case 16: return c->arg == 512 ? 0x0090 : -EINVAL;
++	case 55: return 0x00b7;
++	default: return -EOPNOTSUPP;
++	}
++}
++
++static int sd_idle(void)
++{
++	u64 end = ktime_get_ns() + 250000000ULL;
++
++	while (reg_read(SDC_STA) & 1)
++		if (ktime_get_ns() >= end)
++			return -EBUSY;
++	return 0;
++}
++
++/* DATSTA is read-clear. Keep the first BLKDONE even if FIFO still has
++ * words. Do not expose partial data to the block layer on any error.
++ */
++static int sd_pio(struct mt6261_slot *slot, struct mmc_data *d)
++{
++	u64 end = ktime_get_ns() + 500000000ULL;
++	u32 events = 0;
++	unsigned int n = 0, words = d->blksz / 4;
++
++	for (;;) {
++		u32 sta = reg_read(MSDC_STA);
++
++		if (n < words && !(sta & BIT(1))) {
++			slot->buf[n++] = reg_read(MSDC_DAT);
++			continue;
++		}
++		events |= reg_read(SDC_DATSTA);
++		if (events & BIT(1))
++			return -ETIMEDOUT;
++		if (events & 0x3fc)
++			return -EILSEQ;
++		if (n == words && (events & 1) && !(reg_read(SDC_STA) & 1)) {
++			if (!(sta & BIT(1)))
++				return -EIO;
++			break;
++		}
++		if (ktime_get_ns() >= end)
++			return -ETIMEDOUT;
++	}
++	if (sg_copy_from_buffer(d->sg, d->sg_len, slot->buf, d->blksz) != d->blksz)
++		return -EIO;
++	d->bytes_xfered = d->blksz;
++	return 0;
++}
++
++static int sd_before_read(struct mmc_card *card)
++{
++	u32 r;
++	int ret;
++
++	if (!card || !mmc_card_sd(card) || !mmc_card_readonly(card))
++		return -ENODEV;
++	ret = mt6261_msdc_send(0x008d, card->rca << 16, NULL);
++	if (ret)
++		return ret;
++	r = reg_read(SDC_RESP0);
++	if (R1_STATUS(r) || R1_CURRENT_STATE(r) != R1_STATE_TRAN ||
++	    !(r & R1_READY_FOR_DATA))
++		return -EIO;
++	if (!mmc_card_blockaddr(card)) {
++		ret = mt6261_msdc_send(0x0090, 512, NULL);
++		if (ret || R1_STATUS(reg_read(SDC_RESP0)))
++			return -EIO;
++	}
++	return 0;
++}
++
++static void sd_request(struct mmc_host *host, struct mmc_request *mrq)
++{
++	struct mt6261_slot *slot = mmc_priv(host);
++	struct mmc_command *c = mrq->cmd;
++	struct mmc_data *d = mrq->data;
++	unsigned int i;
++	int word, ret = -EOPNOTSUPP;
++	u32 status = 0;
++	bool app = slot->app;
++
++	slot->app = false;
++	if (mrq->sbc || mrq->stop)
++		goto out;
++	if (d && (d->flags != MMC_DATA_READ || d->blocks != 1 ||
++		  !d->blksz || !d->sg || !d->sg_len)) {
++		ret = -EROFS;
++		goto out;
++	}
++	word = sd_template(c, app, d ? d->blksz : 0);
++	if (word < 0) {
++		ret = word;
++		goto out;
++	}
++	if (slot->failed) {
++		ret = -EIO;
++		goto out;
++	}
++	if (c->opcode == 0 || c->opcode == 7)
++		slot->ready = false;
++	if (c->opcode == 17 && !slot->ready) {
++		ret = sd_before_read(host->card);
++		if (ret)
++			goto fault;
++		slot->ready = true;
++	}
++	if (d) {
++		ret = sd_idle();
++		if (ret)
++			goto fault;
++		if (!(reg_read(MSDC_STA) & BIT(1))) {
++			ret = -EIO;
++			goto fault;
++		}
++		writel((reg_read(SDC_CFG) & ~0xfffU) | d->blksz,
++		       (void __iomem *)SDC_CFG);
++	}
++	ret = mt6261_msdc_send(word, c->arg, &status);
++	if (ret) {
++		/* Older SDSC cards can time out on SEND_IF_COND. */
++		if (c->opcode == 8 && ret == -ETIMEDOUT)
++			goto out;
++		goto fault;
++	}
++	if (c->opcode == 2 || c->opcode == 9) {
++		/* SD-001C: both R2 CRCs match only in this order. */
++		for (i = 0; i < 4; i++)
++			c->resp[i] = reg_read(SDC_RESP3 - 4 * i);
++	} else if (word && word != 7) {
++		c->resp[0] = reg_read(SDC_RESP0);
++	}
++	if (c->opcode == 55)
++		slot->app = !!(c->resp[0] & R1_APP_CMD);
++	if (d) {
++		d->error = R1_STATUS(c->resp[0]) ? -EIO : sd_pio(slot, d);
++		if (d->error)
++			goto fault;
++		if (c->opcode == 17)
++			slot->reads++;
++	}
++	goto out;
++
++fault:
++	/* No blind replay after an incomplete transaction. Quarantine this
++	 * fixed slot until a fresh RAM boot reinitializes card and controller.
++	 */
++	slot->failed = true;
++	pr_err("SD-002 CMD%u ret=%d data=%d cmdsta=%08x sta=%08x fifo=%08x\n",
++	       c->opcode, ret, d ? d->error : 0, status,
++	       reg_read(SDC_STA), reg_read(MSDC_STA));
++out:
++	c->error = ret;
++	mmc_request_done(host, mrq);
++}
++
++static int sd_read_only(struct mmc_host *host)
++{
++	return 1;
++}
++
++static void sd_set_ios(struct mmc_host *host, struct mmc_ios *ios)
++{
++	/* Fixed slow divider, fixed supply, one bit. No signal switching. */
++}
++
++static const struct mmc_host_ops sd_ops = {
++	.request = sd_request,
++	.get_ro = sd_read_only,
++	.set_ios = sd_set_ios,
++};
++
++static int __init sd_read_one(struct block_device *bd, sector_t sector,
++			      struct page *page, unsigned int offset)
++{
++	struct bio *bio = bio_alloc(GFP_KERNEL, 1);
++	int ret = -EIO;
++
++	if (!bio)
++		return -ENOMEM;
++	bio->bi_bdev = bd;
++	bio->bi_iter.bi_sector = sector;
++	if (bio_add_page(bio, page, 512, offset) == 512)
++		ret = submit_bio_wait(READ, bio);
++	bio_put(bio);
++	return ret;
++}
++
++/* Single-host acceptance image. Use fresh bios, bypass the page cache,
++ * compare all 512 bytes, and keep sector contents off the console.
++ */
++static void __init sd_check(struct mmc_host *host)
++{
++	struct mt6261_slot *slot = mmc_priv(host);
++	struct block_device *bd;
++	struct page *page;
++	sector_t sectors;
++	unsigned int before = slot->reads;
++	int ret = -ENODEV;
++
++	if (!host->card || slot->failed)
++		goto done;
++	bd = blkdev_get_by_dev(MKDEV(MMC_BLOCK_MAJOR, 0), FMODE_READ, NULL);
++	if (IS_ERR(bd)) {
++		ret = PTR_ERR(bd);
++		goto done;
++	}
++	sectors = get_capacity(bd->bd_disk);
++	pr_info("SD-002 %s ro=%d sectors=%llu logical=%u\n", bd->bd_disk->disk_name,
++		bdev_read_only(bd), (unsigned long long)sectors, bdev_logical_block_size(bd));
++	if (!bdev_read_only(bd) || bdev_logical_block_size(bd) != 512 || sectors < 2)
++		goto put;
++	page = alloc_page(GFP_KERNEL);
++	if (!page) {
++		ret = -ENOMEM;
++		goto put;
++	}
++	ret = sd_read_one(bd, 0, page, 0);
++	if (!ret)
++		ret = sd_read_one(bd, sectors - 1, page, 512);
++	if (!ret)
++		ret = sd_read_one(bd, 0, page, 1024);
++	if (!ret) {
++		u8 *p = page_address(page);
++
++		if (memcmp(p, p + 1024, 512) || slot->reads - before < 3)
++			ret = -EIO;
++		pr_info("SD-002 crc32 LBA0=%08x last=%08x repeat=%08x\n",
++			crc32_le(~0, p, 512) ^ ~0, crc32_le(~0, p + 512, 512) ^ ~0,
++			crc32_le(~0, p + 1024, 512) ^ ~0);
++	}
++	__free_page(page);
++put:
++	blkdev_put(bd, FMODE_READ);
++done:
++	pr_info("SD-002 check=%d CMD17=%u new=%u\n", ret, slot->reads, slot->reads - before);
++}
++
++static int __init mt6261_sd_host(void)
++{
++	struct device *dev;
++	struct mmc_host *host;
++	int ret;
++
++	if (reg_read(CLK_CONDD) & 1)
++		return -ENODEV;
++	dev = root_device_register("mt6261-msdc");
++	if (IS_ERR(dev))
++		return PTR_ERR(dev);
++	host = mmc_alloc_host(sizeof(struct mt6261_slot), dev);
++	if (!host) {
++		ret = -ENOMEM;
++		goto release;
++	}
++	host->ops = &sd_ops;
++	host->ocr_avail = MMC_VDD_32_33 | MMC_VDD_33_34;
++	/* Single identification speed. 100 kHz is a ceiling, not a
++	 * measured clock. No faster divider is requested after selection.
++	 */
++	host->f_min = host->f_max = 100000;
++	host->max_blk_count = 1;
++	host->max_req_size = 512;
++	host->max_seg_size = PAGE_SIZE;
++	host->max_segs = 1;
++	mt6261_msdc_setup();
++	ret = mmc_add_host(host);
++	if (!ret) {
++		flush_delayed_work(&host->detect);
++		sd_check(host);
++		return 0;
++	}
++	mmc_free_host(host);
++release:
++	root_device_unregister(dev);
++	return ret;
++}
++late_initcall(mt6261_sd_host);

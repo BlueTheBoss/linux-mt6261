@@ -69,6 +69,158 @@
   ],
   "registers": [
     {
+      "name": "CLK_CONDD",
+      "address": "0xA001010C",
+      "width_bits": 32,
+      "evidence": "HARDWARE_OBSERVED",
+      "source": "docs/SD_INVESTIGATION.md",
+      "semantics": "RAM boot with MPLL_CON0=2800. Forced bit 0 correlated with reset still set and CMD0 timeout on A. Inherited zero correlated with reset clear and CMD0 completion on B. Clock frequency unknown."
+    },
+    {
+      "name": "MSDC_CFG",
+      "address": "0xA0130000",
+      "width_bits": 32,
+      "evidence": "HARDWARE_OBSERVED",
+      "source": "docs/MSDC_FINDINGS.md; docs/SD_INVESTIGATION.md",
+      "semantics": "0x04000020 before setup, 0x04000023 at reset sample on A vs 0x04000021 on B, final 0x0000ff21 on both. Manual identifies bit 5 as standby and bit 2 as NOCRC."
+    },
+    {
+      "name": "MSDC_STA",
+      "address": "0xA0130004",
+      "width_bits": 32,
+      "evidence": "DOCUMENTATION_CONFIRMED",
+      "source": "docs/MSDC_FINDINGS.md; docs/SD_INVESTIGATION.md",
+      "semantics": "Bit 14 requests FIFO clear, bits 7:4 count, 1 empty, 0 full. Bit 15 polarity unresolved."
+    },
+    {
+      "name": "MSDC_INT",
+      "address": "0xA0130008",
+      "width_bits": 32,
+      "evidence": "DOCUMENTATION_CONFIRMED",
+      "source": "docs/MSDC_FINDINGS.md; docs/SD_INVESTIGATION.md",
+      "semantics": "Read-clear summary including command bit 2 and data bit 3. IRQ delivery unverified."
+    },
+    {
+      "name": "MSDC_DAT",
+      "address": "0xA0130010",
+      "width_bits": 32,
+      "evidence": "HARDWARE_OBSERVED",
+      "source": "docs/MSDC_FINDINGS.md; docs/SD_INVESTIGATION.md",
+      "semantics": "SD-002 single-block PIO read drains 128 words per sector while MSDC_STA bit 1 is clear. FIFO depth and write path unverified."
+    },
+    {
+      "name": "SDC_CFG",
+      "address": "0xA0130020",
+      "width_bits": 32,
+      "evidence": "DOCUMENTATION_CONFIRMED",
+      "source": "docs/MSDC_FINDINGS.md; docs/SD_INVESTIGATION.md",
+      "semantics": "SIEN bit 16, MDLEN bit 17, block length bits 11:0."
+    },
+    {
+      "name": "SDC_CMD",
+      "address": "0xA0130024",
+      "width_bits": 32,
+      "evidence": "DOCUMENTATION_CONFIRMED",
+      "source": "docs/MSDC_FINDINGS.md; docs/SD_INVESTIGATION.md",
+      "semantics": "Write launches command including zero for GO_IDLE_STATE. Response encoding bits 9:7."
+    },
+    {
+      "name": "SDC_ARG",
+      "address": "0xA0130028",
+      "width_bits": 32,
+      "evidence": "FIRMWARE_CONFIRMED",
+      "source": "docs/MSDC_FINDINGS.md; docs/SD_INVESTIGATION.md",
+      "semantics": "Stock writes argument before command at 0x10038088."
+    },
+    {
+      "name": "SDC_STA",
+      "address": "0xA013002C",
+      "width_bits": 32,
+      "evidence": "HARDWARE_OBSERVED",
+      "source": "docs/MSDC_FINDINGS.md; docs/SD_INVESTIGATION.md",
+      "semantics": "SD-001A sampled 0x8000 before CMD0, 0x8003 after launch and at deadline. SD-001B saw 0x800b at CMDRDY. Backend busy bits 1:0, frontend CMD bit 3."
+    },
+    {
+      "name": "SDC_RESP0",
+      "address": "0xA0130030",
+      "width_bits": 32,
+      "evidence": "HARDWARE_OBSERVED",
+      "source": "docs/MSDC_FINDINGS.md; docs/SD_INVESTIGATION.md",
+      "semantics": "SD-001C R2 bits 31:0, Linux resp[3]. Short responses here."
+    },
+    {
+      "name": "SDC_RESP1",
+      "address": "0xA0130034",
+      "width_bits": 32,
+      "evidence": "HARDWARE_OBSERVED",
+      "source": "docs/MSDC_FINDINGS.md; docs/SD_INVESTIGATION.md",
+      "semantics": "SD-001C R2 bits 63:32, Linux resp[2]."
+    },
+    {
+      "name": "SDC_RESP2",
+      "address": "0xA0130038",
+      "width_bits": 32,
+      "evidence": "HARDWARE_OBSERVED",
+      "source": "docs/MSDC_FINDINGS.md; docs/SD_INVESTIGATION.md",
+      "semantics": "SD-001C R2 bits 95:64, Linux resp[1]."
+    },
+    {
+      "name": "SDC_RESP3",
+      "address": "0xA013003C",
+      "width_bits": 32,
+      "evidence": "HARDWARE_OBSERVED",
+      "source": "docs/MSDC_FINDINGS.md; docs/SD_INVESTIGATION.md",
+      "semantics": "SD-001C R2 bits 127:96, Linux resp[0]."
+    },
+    {
+      "name": "SDC_CMDSTA",
+      "address": "0xA0130040",
+      "width_bits": 32,
+      "evidence": "DOCUMENTATION_CONFIRMED",
+      "source": "docs/MSDC_FINDINGS.md; docs/SD_INVESTIGATION.md",
+      "semantics": "Read-clear. Bit 0 completion including CMD0, bit 1 response timeout, bit 2 response CRC."
+    },
+    {
+      "name": "SDC_DATSTA",
+      "address": "0xA0130044",
+      "width_bits": 32,
+      "evidence": "DOCUMENTATION_CONFIRMED",
+      "source": "docs/MSDC_FINDINGS.md; docs/SD_INVESTIGATION.md",
+      "semantics": "Read-clear. Bit 0 block done, bit 1 timeout, bits 9:2 data CRC."
+    },
+    {
+      "name": "GPIO_PULLEN1",
+      "address": "0xA0020110",
+      "width_bits": 32,
+      "evidence": "DOCUMENTATION_CONFIRMED",
+      "source": "docs/MSDC_FINDINGS.md; docs/SD_INVESTIGATION.md",
+      "semantics": "Implemented mask 0x00f01800 excludes GPIO32-36. See PUPD and R0/R1."
+    },
+    {
+      "name": "GPIO_PULLSEL1",
+      "address": "0xA0020510",
+      "width_bits": 32,
+      "evidence": "DOCUMENTATION_CONFIRMED",
+      "source": "docs/MSDC_FINDINGS.md; docs/SD_INVESTIGATION.md",
+      "semantics": "Implemented mask 0x00f01800 excludes GPIO32-36."
+    },
+    {
+      "name": "GPIO_PUPD1",
+      "address": "0xA0020A10",
+      "width_bits": 32,
+      "evidence": "DOCUMENTATION_CONFIRMED",
+      "source": "docs/MSDC_FINDINGS.md; docs/SD_INVESTIGATION.md",
+      "semantics": "Bits 4:0 select GPIO32-36 pull direction. R0/R1 control resistor enables."
+    },
+    {
+      "name": "MPLL_CON0",
+      "address": "0xA0170100",
+      "width_bits": 16,
+      "evidence": "HARDWARE_OBSERVED",
+      "source": "docs/MSDC_FINDINGS.md; docs/SD_INVESTIGATION.md",
+      "semantics": "SD-001A inherited 0x2800. Stock BL1 sets bit 0 using a halfword RMW. No lock evidence."
+    },
+    {
       "name": "EMI_REMAP",
       "address": "0xA0510000",
       "width_bits": 16,

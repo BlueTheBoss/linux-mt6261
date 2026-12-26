@@ -1,0 +1,231 @@
+Subject: [PATCH] arm: mt6261: trace the MSDC clock path and CMD0 completion
+
+Opt in to a single command with deferred logging. Remove the mistaken
+NOCRC pulse and redundant GPIO writes. Report CRC-only events before
+checking for missing ready. See docs/MSDC_FINDINGS.md for provenance.
+
+--- a/arch/arm/Kconfig
++++ b/arch/arm/Kconfig
+@@ -887,6 +887,14 @@
+ 	  decoding the CID or accessing card sectors. No card data writes are issued.
+ 	  Enable only for a dedicated hardware diagnostic image.
+ 
++config MT6261_MSDC_CMD0_TRACE
++	bool "Trace MT6261 MSDC0 clock and reset through CMD0 only"
++	depends on MT6261_MSDC_R2_DIAG
++	help
++	  Capture the inherited clock configuration and command busy state
++	  on physical hardware. Stop after CMD0 even if the command succeeds.
++	  This does not enable or switch the system PLL.
++
+ menu "Multiple platform selection"
+ 	depends on ARCH_MULTIPLATFORM
+ 
+--- a/arch/arm/mach-mt6261/msdc_r2_diag.c
++++ b/arch/arm/mach-mt6261/msdc_r2_diag.c
+@@ -25,14 +25,9 @@
+ #define MSDC_CLOCK_GATE     0xa0010304
+ #define MSDC_CLOCK_GATE_CLR 0xa0010324
+ #define CLK_CONDD           0xa001010c
+-#define GPIO_DIR0           0xa0020000
+-#define GPIO_DIR1           0xa0020010
+-#define GPIO_PULLEN0        0xa0020100
+-#define GPIO_PULLEN1        0xa0020110
+-#define GPIO_PULLSEL0       0xa0020500
+-#define GPIO_PULLSEL1       0xa0020510
+-#define GPIO_PUPDEN0        0xa0020a00
+-#define GPIO_PUPDEN1        0xa0020a10
++#define CLK_CONDA           0xa0010100
++#define CLK_CONDC           0xa0010108
++#define MPLL_CON0           0xa0170100
+ #define GPIO_MODE24         0xa0020c30
+ #define GPIO_MODE32         0xa0020c40
+ #define PMU_VMC_CON0        0xa07001c0
+@@ -41,12 +36,22 @@
+ #define CMDSTA_TIMEOUT (1U << 1)
+ #define CMDSTA_CRCERR (1U << 2)
+ 
+-static int mt6261_msdc_send(u32 command, u32 argument, u32 *result)
++/* Only the physical CMD0 trace reads these clock registers. Stock BL1
++ * 0x10001d30 uses halfword access to MPLL_CON0. Never switch clocks here.
++ */
++static struct {
++	u32 conda, condc, inherited, reset, before, launched, first, done;
++	u16 mpll;
++} trace __initdata;
++
++static int __init mt6261_msdc_send(u32 command, u32 argument, u32 *result)
+ {
+ 	u64 deadline;
+ 	u32 status;
+ 
+ 	deadline = ktime_get_ns() + 250000000ULL;
++	if (IS_ENABLED(CONFIG_MT6261_MSDC_CMD0_TRACE))
++		trace.before = readl((void __iomem *)SDC_STA);
+ 	while (readl((void __iomem *)SDC_STA) & 1) {
+ 		if (ktime_get_ns() >= deadline)
+ 			return -EBUSY;
+@@ -57,25 +62,29 @@
+ 	writel(argument, (void __iomem *)SDC_ARG);
+ 	writel(command, (void __iomem *)SDC_CMD);
+ 
++	/* CMDSTA clears on read. The first sample is part of the poll. */
+ 	deadline = ktime_get_ns() + 100000000ULL;
+-	do {
++	status = readl((void __iomem *)SDC_CMDSTA);
++	if (IS_ENABLED(CONFIG_MT6261_MSDC_CMD0_TRACE)) {
++		trace.first = status;
++		trace.launched = readl((void __iomem *)SDC_STA);
++	}
++	while (!(status & (CMDSTA_READY | CMDSTA_TIMEOUT | CMDSTA_CRCERR)) &&
++	       ktime_get_ns() < deadline)
+ 		status = readl((void __iomem *)SDC_CMDSTA);
+-		if (status & (CMDSTA_READY | CMDSTA_TIMEOUT | CMDSTA_CRCERR))
+-			break;
+-	} while (ktime_get_ns() < deadline);
+ 
+ 	if (result)
+ 		*result = status;
+ 	if (status & CMDSTA_TIMEOUT)
+ 		return -ETIMEDOUT;
++	if ((status & CMDSTA_CRCERR) && command != 0x01a9)
++		return -EILSEQ;
+ 	if (!(status & CMDSTA_READY))
+ 		return -ETIMEDOUT;
+-	if ((status & CMDSTA_CRCERR) && command != 0x01a9)
+-		return -EILSEQ;
+ 	return 0;
+ }
+ 
+-static void mt6261_msdc_setup(void)
++static void __init mt6261_msdc_setup(void)
+ {
+ 	u32 value;
+ 
+@@ -86,25 +95,9 @@
+ 	writew(readw((void __iomem *)PMU_VMC_CON0) | 1U,
+ 	       (void __iomem *)PMU_VMC_CON0);
+ 
+-	/* Stock board-table direction and pull-up fields for GPIO31 (MCCK)
+-	 * and GPIO32-36 (MCCM0, MCDA0-3), masked so unrelated pins stay untouched. */
+-	value = readl((void __iomem *)GPIO_DIR0);
+-	writel((value & ~(1U << 31)) | (1U << 31), (void __iomem *)GPIO_DIR0);
+-	value = readl((void __iomem *)GPIO_DIR1);
+-	writel(value & ~0x1fU, (void __iomem *)GPIO_DIR1);
+-	value = readl((void __iomem *)GPIO_PULLEN0);
+-	writel(value & ~(1U << 31), (void __iomem *)GPIO_PULLEN0);
+-	value = readl((void __iomem *)GPIO_PULLEN1);
+-	writel((value & ~0x1fU) | 0x1fU, (void __iomem *)GPIO_PULLEN1);
+-	value = readl((void __iomem *)GPIO_PULLSEL0);
+-	writel(value & ~(1U << 31), (void __iomem *)GPIO_PULLSEL0);
+-	value = readl((void __iomem *)GPIO_PULLSEL1);
+-	writel((value & ~0x1fU) | 0x1fU, (void __iomem *)GPIO_PULLSEL1);
+-	value = readl((void __iomem *)GPIO_PUPDEN0);
+-	writel((value & ~(1U << 31)) | (1U << 31), (void __iomem *)GPIO_PUPDEN0);
+-	value = readl((void __iomem *)GPIO_PUPDEN1);
+-	writel(value & ~0x1fU, (void __iomem *)GPIO_PUPDEN1);
+-
++	/* GPIO31-36 use PUPD/R0/R1, not generic PULLEN/PULLSEL.
++	 * Leave the board pad policy intact (MT6261D v0.4, GPIO tables).
++	 */
+ 	value = readl((void __iomem *)GPIO_MODE24);
+ 	writel((value & ~(0xfU << 28)) | (1U << 28),
+ 	       (void __iomem *)GPIO_MODE24);
+@@ -114,20 +107,16 @@
+ 	mdelay(5);
+ 
+ 	value = readl((void __iomem *)MSDC_CFG);
++	if (IS_ENABLED(CONFIG_MT6261_MSDC_CMD0_TRACE))
++		trace.inherited = value;
+ 	writel(value | 1U | (1U << 1), (void __iomem *)MSDC_CFG);
+ 	udelay(1000);
+ 	value = readl((void __iomem *)MSDC_CFG);
++	if (IS_ENABLED(CONFIG_MT6261_MSDC_CMD0_TRACE))
++		trace.reset = value;
+ 	writel(value & ~(1U << 1), (void __iomem *)MSDC_CFG);
+ 
+-	writel(readl((void __iomem *)MSDC_CFG) | (1U << 2),
+-	       (void __iomem *)MSDC_CFG);
+-	{
+-		volatile u32 guard;
+-		for (guard = 0; guard < 64; guard++)
+-			;
+-	}
+-	writel(readl((void __iomem *)MSDC_CFG) & ~(1U << 2),
+-	       (void __iomem *)MSDC_CFG);
++	/* CFG[2] is NOCRC. CMD0 needs no FIFO operation. */
+ 	value = readl((void __iomem *)MSDC_CLKACB_CFG);
+ 	writel(value & ~((1U << 7) | (1U << 6)),
+ 	       (void __iomem *)MSDC_CLKACB_CFG);
+@@ -139,7 +128,7 @@
+ 	value = readl((void __iomem *)MSDC_CFG);
+ 	writel(value & ~((0xfU << 24) | (1U << 17) | 0x18U),
+ 	       (void __iomem *)MSDC_CFG);
+-	/* SDC_CFG bit 16 applies the divider update in the legacy sequence. */
++	/* Disable SIEN around the divider update as in stock 0x10011ee8. */
+ 	value = readl((void __iomem *)SDC_CFG);
+ 	writel(value & ~(1U << 16), (void __iomem *)SDC_CFG);
+ 	value = readl((void __iomem *)MSDC_CFG);
+@@ -149,7 +138,7 @@
+ 	       (void __iomem *)SDC_CFG);
+ 	udelay(2000);
+ 
+-	/* Legacy 74-clock startup pulse; remain at the slow initialization rate. */
++	/* Legacy timed SCLKON interval. The number of clocks is unknown. */
+ 	writel(readl((void __iomem *)MSDC_CFG) | 0x80U,
+ 	       (void __iomem *)MSDC_CFG);
+ 	udelay(1000);
+@@ -163,30 +152,34 @@
+ 	u32 response = 0, ocr = 0, tries;
+ 	int ret;
+ 
+-	pr_info("MT6261-MSDC-R2: read-only CID diagnostic starting\n");
++	if (IS_ENABLED(CONFIG_MT6261_MSDC_CMD0_TRACE)) {
++		trace.mpll = readw((void __iomem *)MPLL_CON0);
++		trace.conda = readl((void __iomem *)CLK_CONDA);
++		trace.condc = readl((void __iomem *)CLK_CONDC);
++	} else {
++		pr_info("MT6261-MSDC-R2: read-only CID diagnostic starting\n");
++	}
+ 	mt6261_msdc_setup();
+ 
+ 	ret = mt6261_msdc_send(0x0000, 0, &response); /* CMD0, no response */
++	if (IS_ENABLED(CONFIG_MT6261_MSDC_CMD0_TRACE)) {
++		trace.done = readl((void __iomem *)SDC_STA);
++		pr_info("SD-001A mpll=%04x conda=%08x condc=%08x gate1=%08x condd=%08x\n",
++			trace.mpll, trace.conda, trace.condc,
++			readl((void __iomem *)MSDC_CLOCK_GATE),
++			readl((void __iomem *)CLK_CONDD));
++		pr_info("SD-001A cfg inherited=%08x reset+1ms=%08x final=%08x sdcfg=%08x\n",
++			trace.inherited, trace.reset, readl((void __iomem *)MSDC_CFG),
++			readl((void __iomem *)SDC_CFG));
++		pr_info("SD-001A CMD0 ret=%d first=%08x cmdsta=%08x sta=%08x/%08x/%08x\n",
++			ret, trace.first, response, trace.before, trace.launched,
++			trace.done);
++		return 0;
++	}
+ 	if (ret) {
+-		/* Preserve the poller's first status; SDC_CMDSTA is read-to-clear. */
+-		pr_info("MT6261-MSDC-R2: CMD0 failed ret=%d cmdsta=%08x sdcsta=%08x msdcsta=%08x ps=%08x sdcfg=%08x cfg=%08x clkacb=%08x iocon=%08x pad=%08x clkcond=%08x vmc=%04x mode3=%08x mode4=%08x gate1=%08x dir1=%08x pullen1=%08x pullsel1=%08x pupden1=%08x\n",
++		pr_info("MT6261-MSDC-R2: CMD0 failed ret=%d cmdsta=%08x sdcsta=%08x cfg=%08x\n",
+ 			ret, response, readl((void __iomem *)SDC_STA),
+-			readl((void __iomem *)(MSDC_BASE + 0x04)),
+-			readl((void __iomem *)(MSDC_BASE + 0x0c)),
+-			readl((void __iomem *)SDC_CFG),
+-			readl((void __iomem *)MSDC_CFG),
+-			readl((void __iomem *)MSDC_CLKACB_CFG),
+-			readl((void __iomem *)(MSDC_BASE + 0x14)),
+-			readl((void __iomem *)(MSDC_BASE + 0x18)),
+-			readl((void __iomem *)CLK_CONDD),
+-			readw((void __iomem *)PMU_VMC_CON0),
+-			readl((void __iomem *)GPIO_MODE24),
+-			readl((void __iomem *)GPIO_MODE32),
+-			readl((void __iomem *)MSDC_CLOCK_GATE),
+-			readl((void __iomem *)GPIO_DIR1),
+-			readl((void __iomem *)GPIO_PULLEN1),
+-			readl((void __iomem *)GPIO_PULLSEL1),
+-			readl((void __iomem *)GPIO_PUPDEN1));
++			readl((void __iomem *)MSDC_CFG));
+ 		return 0;
+ 	}
+ 	ret = mt6261_msdc_send(0x0088, 0x1aa, &response); /* CMD8, R7 */

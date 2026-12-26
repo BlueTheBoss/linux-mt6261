@@ -1,0 +1,68 @@
+Subject: [PATCH] arm: mt6261: isolate the inherited MSDC clock selection
+
+SD-001A observed MPLL_CON0=2800 and CLK_CONDC=9010. Stock BL1 enables
+MPLL before the stock OS selects CONDD bit 0. Test the BootROM default
+by omitting that RMW. No replacement clock, PLL or rail write.
+
+--- a/arch/arm/Kconfig
++++ b/arch/arm/Kconfig
+@@ -895,6 +895,13 @@
+ 	  on physical hardware. Stop after CMD0 even if the command succeeds.
+ 	  This does not enable or switch the system PLL.
+ 
++config MT6261_MSDC_KEEP_CONDD
++	bool "Leave the inherited MSDC clock selection untouched"
++	depends on MT6261_MSDC_CMD0_TRACE
++	help
++	  Compare a BootROM RAM handoff against the stock CLK_CONDD bit 0
++	  override. Use only for the SD-001B single-command test.
++
+ menu "Multiple platform selection"
+ 	depends on ARCH_MULTIPLATFORM
+ 
+--- a/arch/arm/mach-mt6261/msdc_r2_diag.c
++++ b/arch/arm/mach-mt6261/msdc_r2_diag.c
+@@ -90,8 +90,10 @@
+ 
+ 	/* Documented clock gate, CLK_CONDD, VMC and board pin setup. */
+ 	writel(1U << 3, (void __iomem *)MSDC_CLOCK_GATE_CLR);
+-	value = readl((void __iomem *)CLK_CONDD);
+-	writel(value | 1U, (void __iomem *)CLK_CONDD);
++	if (!IS_ENABLED(CONFIG_MT6261_MSDC_KEEP_CONDD)) {
++		value = readl((void __iomem *)CLK_CONDD);
++		writel(value | 1U, (void __iomem *)CLK_CONDD);
++	}
+ 	writew(readw((void __iomem *)PMU_VMC_CON0) | 1U,
+ 	       (void __iomem *)PMU_VMC_CON0);
+ 
+@@ -147,6 +149,12 @@
+ 	udelay(1000);
+ }
+ 
++#ifdef CONFIG_MT6261_MSDC_KEEP_CONDD
++#define SD_TEST_ID "SD-001B"
++#else
++#define SD_TEST_ID "SD-001A"
++#endif
++
+ static int __init mt6261_msdc_r2_diag(void)
+ {
+ 	u32 response = 0, ocr = 0, tries;
+@@ -164,14 +172,14 @@
+ 	ret = mt6261_msdc_send(0x0000, 0, &response); /* CMD0, no response */
+ 	if (IS_ENABLED(CONFIG_MT6261_MSDC_CMD0_TRACE)) {
+ 		trace.done = readl((void __iomem *)SDC_STA);
+-		pr_info("SD-001A mpll=%04x conda=%08x condc=%08x gate1=%08x condd=%08x\n",
++		pr_info(SD_TEST_ID " mpll=%04x conda=%08x condc=%08x gate1=%08x condd=%08x\n",
+ 			trace.mpll, trace.conda, trace.condc,
+ 			readl((void __iomem *)MSDC_CLOCK_GATE),
+ 			readl((void __iomem *)CLK_CONDD));
+-		pr_info("SD-001A cfg inherited=%08x reset+1ms=%08x final=%08x sdcfg=%08x\n",
++		pr_info(SD_TEST_ID " cfg inherited=%08x reset+1ms=%08x final=%08x sdcfg=%08x\n",
+ 			trace.inherited, trace.reset, readl((void __iomem *)MSDC_CFG),
+ 			readl((void __iomem *)SDC_CFG));
+-		pr_info("SD-001A CMD0 ret=%d first=%08x cmdsta=%08x sta=%08x/%08x/%08x\n",
++		pr_info(SD_TEST_ID " CMD0 ret=%d first=%08x cmdsta=%08x sta=%08x/%08x/%08x\n",
+ 			ret, trace.first, response, trace.before, trace.launched,
+ 			trace.done);
+ 		return 0;
