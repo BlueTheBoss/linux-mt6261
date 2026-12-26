@@ -143,7 +143,7 @@ class SessionConfig:
     lcd_panel: str = "lcd-002"
     execution_profile: str = "accelerated"
     instructions_per_tick: int = 10000
-    step_quantum: int = 50000
+    step_quantum: int = 250000
     sd_image_path: str = ""
     nor_image_path: str = ""
     nor_overlay_path: str = ""
@@ -168,6 +168,7 @@ class LavEmuWindow(QMainWindow):
         self._stop_event = threading.Event()
         self._worker: threading.Thread | None = None
         self._seen_rx_packets = 0
+        self._last_lcd_state: tuple[bool, int, int] | None = None
         self.running = False
         self.started_at = 0.0
         self.current_pc = IMAGE_BASE
@@ -176,7 +177,7 @@ class LavEmuWindow(QMainWindow):
         self.fault_signal.connect(self._on_worker_fault)
 
         self.timer = QTimer(self)
-        self.timer.setInterval(50)
+        self.timer.setInterval(100)
         self.timer.timeout.connect(self._refresh_ui)
 
         self._build_ui()
@@ -352,6 +353,7 @@ class LavEmuWindow(QMainWindow):
         self.led = next((d for d in self.cpu.mmio.devices
                          if isinstance(d, PmuKeypadLed)), None)
         self._seen_rx_packets = 0
+        self._last_lcd_state = None
         self.cpu.write(IMAGE_BASE, image)
         tags = (5, 0x54410001, 1, 4096, 0,
                 4, 0x54410002, RAM_END, 0,
@@ -482,8 +484,15 @@ class LavEmuWindow(QMainWindow):
 
     def _refresh_screen(self):
         if self.lcd is None:
+            self._last_lcd_state = None
             self.screen.setText("NO GUEST\n128x160")
             return
+        lcd_state = (bool(self.lcd.display_on),
+                     int(self.lcd.command_count),
+                     int(self.lcd.data_byte_count))
+        if lcd_state == self._last_lcd_state:
+            return
+        self._last_lcd_state = lcd_state
         img = rgb565_be_to_qimage(self.lcd.framebuffer)
         scaled = QPixmap.fromImage(img).scaled(
             VirtualLcdPanel.WIDTH * self.DISPLAY_SCALE,
