@@ -73,10 +73,10 @@ def run(image_path: Path, deadline_seconds: float = 90.0):
             if window.led is not None:
                 events = window.led.events
                 writes = [event.get("value") for event in events
-                          if event.get("operation") == "write"]
+                          if event.get("operation") == "write" and "indicator" in event]
                 observed_led = writes[-2:] == [3, 0]
             instructions = window.cpu.instruction_count if window.cpu else 0
-            if instructions >= 19_000_000 and observed_led:
+            if window._seen_rx_packets > 0 and observed_led:
                 break
             if window.last_error:
                 break
@@ -129,6 +129,7 @@ def run(image_path: Path, deadline_seconds: float = 90.0):
             "image_sha256": _sha256(image_path),
             "instruction_count_at_pause": first_progress,
             "keypad_led": led_value,
+            "last_error": window.last_error,
             "serial_output_tail": window.serial_log.toPlainText()[-1000:],
             "screenshot": str(screenshot),
             "checks": checks,

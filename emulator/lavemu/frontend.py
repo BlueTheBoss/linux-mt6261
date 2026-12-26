@@ -143,7 +143,7 @@ class SessionConfig:
     lcd_panel: str = "lcd-002"
     execution_profile: str = "accelerated"
     instructions_per_tick: int = 10000
-    step_quantum: int = 250000
+    step_quantum: int = 100000
     sd_image_path: str = ""
     nor_image_path: str = ""
     nor_overlay_path: str = ""
@@ -179,6 +179,9 @@ class LavEmuWindow(QMainWindow):
         self.timer = QTimer(self)
         self.timer.setInterval(100)
         self.timer.timeout.connect(self._refresh_ui)
+        self._step_timer = QTimer(self)
+        self._step_timer.setInterval(0)
+        self._step_timer.timeout.connect(self._step_guest)
 
         self._build_ui()
         if initial_image:
@@ -336,6 +339,17 @@ class LavEmuWindow(QMainWindow):
             return
 
         nor_path = self.nor_input.text().strip() or None
+        sd_path = self.sd_input.text().strip() or None
+        from .bus import MsdcController
+        from .sdcard import VirtualSdCard
+        from .storage import VirtualSdImage
+        if sd_path is not None:
+            sd_store = VirtualSdImage(sd_path, readonly=True)
+            card = VirtualSdCard(image=sd_store, high_capacity=True, present=True)
+            msdc = MsdcController(card=card, r2_register_order=MsdcController.VERIFIED_A3_R2_ORDER)
+        else:
+            card = VirtualSdCard(image=None, high_capacity=True, present=False)
+            msdc = MsdcController(card=card)
         memory = AddressSpace.mt6261(nor_path)
         self.cpu = ArmCpu(
             memory=memory,
@@ -344,6 +358,7 @@ class LavEmuWindow(QMainWindow):
             usb_host_enumerate=True,
             usb_host_serial=True,
             usb_host_led=True,
+            msdc_controller=msdc,
             lcd_panel=self.panel_box.currentText(),
             execution_profile=self.profile_box.currentText(),
             allow_upll_word_access=True,
@@ -384,13 +399,14 @@ class LavEmuWindow(QMainWindow):
         self.btn_start.setEnabled(False)
         self.btn_pause.setEnabled(True)
         self.state_label.setText("STATE: RUNNING (%s)" % self.cpu.execution_profile.upper())
-        self._worker = threading.Thread(target=self._worker_loop, daemon=True)
-        self._worker.start()
+        self._worker = None
+        self._step_timer.start()
         self.timer.start()
 
     def pause_guest(self):
         self.running = False
         self._stop_event.set()
+        self._step_timer.stop()
         self.timer.stop()
         if self._worker is not None and self._worker.is_alive():
             self._worker.join(timeout=2.0)
@@ -405,18 +421,21 @@ class LavEmuWindow(QMainWindow):
         self.pause_guest()
         self.load_guest()
 
-    def _worker_loop(self):
+    def _step_guest(self):
         from unicorn.arm_const import UC_ARM_REG_PC
-        while not self._stop_event.is_set() and self.cpu is not None:
-            try:
-                with self._cpu_lock:
-                    if self._stop_event.is_set() or self.cpu is None:
-                        break
-                    self.cpu.run(self.current_pc, count=self.config.step_quantum)
-                    self.current_pc = self.cpu.reg(UC_ARM_REG_PC)
-            except CpuFault as exc:
-                self.fault_signal.emit(str(exc))
-                break
+        if not self.running or self._stop_event.is_set() or self.cpu is None:
+            self._step_timer.stop()
+            return
+        try:
+            with self._cpu_lock:
+                self.cpu.run(self.current_pc, count=self.config.step_quantum)
+                self.current_pc = self.cpu.reg(UC_ARM_REG_PC)
+        except CpuFault as exc:
+            self._on_worker_fault(str(exc))
+
+    def _worker_loop(self):
+        # Kept for compatibility; cooperative QTimer stepping avoids Qt/GIL starvation.
+        self._step_guest()
 
     def _on_worker_fault(self, message: str):
         self._set_error(message)
