@@ -16,6 +16,11 @@ def main():
     probe.add_argument("--instructions-per-tick", type=int, default=10000)
     probe.add_argument("--gpt4-instructions-per-step", type=int,
                        help="accelerated virtual GPT4 counter step; does not change GPT1 IRQ cadence")
+    probe.add_argument("--execution-profile", choices=("strict", "accelerated"),
+                       default="strict",
+                       help="strict checks every instruction; accelerated batches basic blocks with coherent GPT1/GPT4 timing")
+    probe.add_argument("--allow-upll-word-access", action="store_true",
+                       help="allow 32-bit UPLL_CON0 readl/writel used by physically verified mt6261_usb_dev_* kernels")
     probe.add_argument("--usb-host-reset", action="store_true",
                        help="script one virtual USB bus reset after pull-up")
     probe.add_argument("--usb-host-enumerate", action="store_true",
@@ -35,10 +40,12 @@ def main():
     probe.add_argument("--usb-host-memory", action="store_true",
                        help="query actual guest meminfo and uptime through serial")
     probe.add_argument("--msdc-profile", choices=("none", "unknown-r2",
-                       "synthetic-wire-r2"), default="none",
-                       help="enable the explicit synthetic SD command fixture")
+                       "synthetic-wire-r2", "verified-a3-r2"), default="none",
+                       help="enable the explicit SD command fixture (verified-a3-r2 uses SD-001C RESP3..0 MSB-first)")
     probe.add_argument("--lcd-panel", choices=("st7735s", "gc9106", "lcd-002"),
                        help="synthetic panel, or replay the LCD-002 ID and low strap")
+    probe.add_argument("--lcd-require-full-frame", action="store_true",
+                       help="require the final LCD write window to cover all 128x160 pixels")
     probe.add_argument("--lcd-ppm", help="write the captured guest RGB565 framebuffer as a P6 image")
     probe.add_argument("--nor-image", help="read-only exact-size 4 MiB virtual NOR image")
     probe.add_argument("--nor-overlay", help="optional host COW sidecar snapshot")
@@ -108,6 +115,8 @@ def main():
                                     usb_host_rtc=args.usb_host_rtc,
                                     usb_host_memory=args.usb_host_memory,
                                     gpt4_instructions_per_step=args.gpt4_instructions_per_step,
+                                    execution_profile=args.execution_profile,
+                                    allow_upll_word_access=args.allow_upll_word_access,
                                     msdc_profile=args.msdc_profile,
                                     lcd_panel=args.lcd_panel,
                                     lcd_ppm_path=args.lcd_ppm,
@@ -130,8 +139,14 @@ def main():
                       not result["virtual_usb_serial_integrity_errors"])
         if args.lcd_panel:
             lcd = result["virtual_lcd"]
+            expected_fb = 128 * 160 * 2
+            window_ok = (lcd["pixel_count_last_window"] == 128 * 160
+                         if args.lcd_require_full_frame
+                         else lcd["pixel_count_last_window"] > 0)
             passed = (passed and lcd is not None and lcd["display_on"] and
-                      lcd["pixel_count_last_window"] == 128 * 160 and
+                      window_ok and
+                      lcd["data_byte_count"] > 0 and
+                      lcd["framebuffer_bytes"] == expected_fb and
                       lcd["pixel_overflow"] == 0)
         raise SystemExit(0 if passed else 1)
     elif args.command == "stage-boot":

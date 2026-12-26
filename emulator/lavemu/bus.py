@@ -543,26 +543,35 @@ class VirtualLcdClock:
 
 
 class UpllCon0:
-    """Single UPLL_CON0 halfword, with an explicit virtual reset value."""
+    """Single UPLL_CON0 register, with an explicit virtual reset value.
+
+    The pinned legacy header declares 16-bit access (default strict mode).
+    Physically verified ``mt6261_usb_dev_*`` kernels use 32-bit
+    ``readl``/``writel`` on ``0xA0170140``, enabled via ``allow_word_access``.
+    """
 
     base = 0xA0170000
     size = 0x1000
     register = base + 0x140
 
-    def __init__(self):
+    def __init__(self, allow_word_access=False):
         # Zero is only the deterministic emulator reset profile, not silicon
         # reset evidence. The modeled Linux path reads then sets bit zero.
         self.value = 0
+        self.allow_word_access = allow_word_access
         self.events = []
 
+    def _width_ok(self, size):
+        return size == 2 or (self.allow_word_access and size == 4)
+
     def read(self, address, size):
-        if address != self.register or size != 2:
+        if address != self.register or not self._width_ok(size):
             raise MmioFault("unmodelled PLL read 0x%08x width=%d" %
                             (address, size))
         return self.value
 
     def write(self, address, size, value):
-        if address != self.register or size != 2 or value not in (0, 1):
+        if address != self.register or not self._width_ok(size) or value not in (0, 1):
             raise MmioFault("unmodelled PLL write 0x%08x width=%d value=0x%x" %
                             (address, size, value))
         self.value = value
@@ -656,6 +665,8 @@ class ScriptedUsbDevice(UsbDeviceControl):
 
     EXPECTED_HELP = (b"Commands: help uname meminfo interrupts uptime dmesg "
                      b"rtc ledon ledoff txprobe keys")
+    EXPECTED_HELP_FB_SUFFIX = (
+        b"\r\nFramebuffer: fbr fbg fbb fbk fbw fbt (full RGB565 frame)")
     SERIAL_COMMANDS = (b"help\n", b"txprobe\n", b"txprobe\n", b"txprobe\n")
     SERIAL_RESPONSES = (EXPECTED_HELP, b"A" * 64 + b"B" * 48,
                         b"A" * 64 + b"B" * 48, b"A" * 64 + b"B" * 48)
@@ -1167,18 +1178,20 @@ class ScriptedUsbDevice(UsbDeviceControl):
             if prompt < 0:
                 return
             # The diagnostic command loop appends one CRLF to the help text,
-            # while txprobe writes its fixed payload without a newline. Allow
-            # only that known terminator; all other bytes are integrity errors.
+            # while txprobe writes its fixed payload without a newline.
+            # Integrated framebuffer kernels also print one exact second line.
             terminator = (b"\r\n" if command in
                           (b"help\n", b"ledon\n", b"ledoff\n") else b"")
-            expected_prompt = position + len(expected) + len(terminator)
-            if (normalized[position + len(expected):prompt] != terminator or
-                    prompt != expected_prompt):
+            trailing = normalized[position + len(expected):prompt]
+            valid_trailers = (terminator,)
+            if command == b"help\n":
+                valid_trailers = (terminator,
+                                  self.EXPECTED_HELP_FB_SUFFIX + terminator)
+            if trailing not in valid_trailers:
                 self.serial_integrity_errors.append({
                     "command": command.decode("ascii", "replace"),
                     "reason": "unexpected bytes between response and prompt",
-                    "extra_bytes_hex": normalized[
-                        position + len(expected):prompt].hex()})
+                    "extra_bytes_hex": trailing.hex()})
                 return
             self.serial_scan_offset = prompt + len(b"lavos> ")
             self.serial_verified_commands += 1
@@ -1370,26 +1383,37 @@ class GptClockGate:
 
 
 class Gpt:
-    """GPT register subset used by the Linux time init sequence.
+    """GPT register subset with a coherent virtual GPT1/GPT4 timeline.
 
-    Time progression is an explicit accelerated virtual profile, not a
-    physical frequency model. GPT1 prescaler/reset begins at assumed zero.
+    By default, ``instructions_per_tick`` guest instructions equal exactly one
+    10 ms virtual tick: ``260,410`` GPT4 ticks (at nominal 26.041 MHz) and one
+    GPT1 IRQ deadline. This keeps Linux's clocksource and clockevent aligned so
+    ``update_wall_time()`` does not enter a catch-up storm. Time progression is
+    still an accelerated virtual profile, not a physical frequency model.
+
+    If ``gpt4_instructions_per_step`` is explicitly supplied, it is treated as
+    a synthetic acceleration override; ``coherent_gpt4`` (default ``True``)
+    still bounds GPT4 progression by keeping GPT1/GPT4 derived from the same
+    instruction clock unless the caller explicitly requests legacy divergence.
     """
 
     base = 0xA00C0000
     size = 0x1000
+    GPT4_TICKS_PER_GPT1_TICK = 260410
 
     def __init__(self, clock_gate, cirq, instructions_per_tick=10000,
                  gpt4_instructions_per_step=None):
         self.clock_gate = clock_gate
         self.cirq = cirq
+        if instructions_per_tick <= 0:
+            raise ValueError("instructions_per_tick must be positive")
         self.instructions_per_tick = instructions_per_tick
-        self.gpt4_instructions_per_step = (instructions_per_tick
-                                           if gpt4_instructions_per_step is None
-                                           else gpt4_instructions_per_step)
-        if self.gpt4_instructions_per_step <= 0:
+        self.gpt4_instructions_per_step = gpt4_instructions_per_step
+        if (gpt4_instructions_per_step is not None and
+                gpt4_instructions_per_step <= 0):
             raise ValueError("GPT4 virtual counter step must be positive")
         self.instruction_remainder = 0
+        self.gpt4_frac_remainder = 0
         self.gpt4_instruction_remainder = 0
         self.gpt1_con = 0
         self.gpt1_dat = 0
@@ -1399,6 +1423,34 @@ class Gpt:
         self.gpt4_dat = 0
         self.events = []
         self.timer_events = 0
+
+    def _advance_gpt4_coherent(self, count=1):
+        # Exact rational step: count * GPT4_TICKS_PER_GPT1_TICK / instructions_per_tick.
+        total = self.gpt4_frac_remainder + count * self.GPT4_TICKS_PER_GPT1_TICK
+        delta, self.gpt4_frac_remainder = divmod(total, self.instructions_per_tick)
+        self.gpt4_dat = (self.gpt4_dat + delta) & 0xffffffff
+
+    def advance_instructions(self, count):
+        """Advance coherent GPT1/GPT4 virtual time by ``count`` instructions."""
+        if count <= 0 or not self.clock_gate.gpt_enabled or not (self.gpt4_con & 1):
+            return
+        self.instruction_remainder += count
+        if self.gpt4_instructions_per_step is None:
+            self._advance_gpt4_coherent(count)
+        else:
+            self.gpt4_instruction_remainder += count
+            steps, self.gpt4_instruction_remainder = divmod(
+                self.gpt4_instruction_remainder, self.gpt4_instructions_per_step)
+            if steps:
+                self.gpt4_dat = (
+                    self.gpt4_dat + steps * self.GPT4_TICKS_PER_GPT1_TICK
+                ) & 0xffffffff
+        ticks, self.instruction_remainder = divmod(
+            self.instruction_remainder, self.instructions_per_tick)
+        if ticks and (self.gpt1_con & 0xc000) == 0xc000 and self.gpt1_dat:
+            self.gpt1_status |= 1
+            self.timer_events += ticks
+            self.cirq.raise_irq(0x17)
 
     def read(self, address, size):
         if size != 4 or not self.clock_gate.gpt_enabled:
@@ -1445,16 +1497,19 @@ class Gpt:
         if not self.clock_gate.gpt_enabled or not self.gpt4_con & 1:
             return
         self.instruction_remainder += 1
+        if self.gpt4_instructions_per_step is None:
+            self._advance_gpt4_coherent()
+        else:
+            self.gpt4_instruction_remainder += 1
+            if self.gpt4_instruction_remainder >= self.gpt4_instructions_per_step:
+                self.gpt4_instruction_remainder = 0
+                self.gpt4_dat = (self.gpt4_dat + self.GPT4_TICKS_PER_GPT1_TICK) & 0xffffffff
         if self.instruction_remainder >= self.instructions_per_tick:
             self.instruction_remainder = 0
             if (self.gpt1_con & 0xc000) == 0xc000 and self.gpt1_dat:
                 self.gpt1_status |= 1
                 self.timer_events += 1
                 self.cirq.raise_irq(0x17)
-        self.gpt4_instruction_remainder += 1
-        if self.gpt4_instruction_remainder >= self.gpt4_instructions_per_step:
-            self.gpt4_instruction_remainder = 0
-            self.gpt4_dat = (self.gpt4_dat + 260410) & 0xffffffff
 
 
 class SfiMacPioFixture:
@@ -1604,29 +1659,36 @@ class SfiMacPioFixture:
 
 
 class MsdcController:
-    """Narrow synthetic MSDC0 command-register profile for the R2 diagnostic.
+    """Narrow MSDC0 command-register model supporting verified A3 R2 ordering.
 
-    Register addresses and access widths follow the pinned legacy source.
-    Status clear behavior and reset values are explicit test assumptions. R2
-    words fail closed unless a synthetic register ordering is selected.
+    Register addresses and access widths follow the pinned legacy source and
+    MT6261D manual. Physical SD-001C verified R2 ordering is
+    ``VERIFIED_A3_R2_ORDER = (3, 2, 1, 0)`` (``RESP3..RESP0``, MSB first).
+    Default ``r2_register_order=None`` remains fail-closed for unknown profiles.
+    ``condd_reset_asserted`` models the physical SD-001A/B observation that
+    ``CLK_CONDD=1`` holds the controller busy/reset so CMD0 times out, while
+    ``CLK_CONDD=0`` allows CMD0 to complete with ``CMDRDY=1``.
     """
 
     base = 0xA0130000
     size = 0x1000
     REGISTERS = {0x00, 0x14, 0x18, 0x20, 0x24, 0x28, 0x2c,
                  0x30, 0x34, 0x38, 0x3c, 0x40, 0x44, 0x80}
+    VERIFIED_A3_R2_ORDER = (3, 2, 1, 0)
     READY = 1 << 0
     TIMEOUT = 1 << 1
     CRCERR = 1 << 2
 
-    def __init__(self, card=None, r2_register_order=None):
+    def __init__(self, card=None, r2_register_order=None,
+                 condd_reset_asserted=False):
         from .sdcard import VirtualSdCard
         self.card = card or VirtualSdCard()
         if r2_register_order is not None and sorted(r2_register_order) != [0, 1, 2, 3]:
             raise ValueError("R2 register order must be a permutation of four CID words")
         self.r2_register_order = r2_register_order
+        self.condd_reset_asserted = bool(condd_reset_asserted)
         self.registers = {offset: 0 for offset in self.REGISTERS}
-        self.registers[0x2c] = 0x8000  # synthetic legacy-observed idle bit profile
+        self.registers[0x2c] = 0x8003 if self.condd_reset_asserted else 0x8000
         self.command_status = 0
         self.responses = {0x30 + i * 4: 0 for i in range(4)}
         self.last_r2 = None
@@ -1687,6 +1749,16 @@ class MsdcController:
     def _command(self, command):
         opcode = command & 0x3f
         argument = self.registers[0x28]
+        if self.condd_reset_asserted:
+            # Mirrors SD-001A physical observation: with CONDD=1, CMD0 enters
+            # busy state with SDC_STA=0x8003 and CMDSTA remains 0 (timeout).
+            self.last_r2 = None
+            self.command_status = 0
+            self.events.append({"action": "command", "opcode": opcode,
+                                "argument": argument, "command_word": command,
+                                "status": 0, "response": None,
+                                "condd_reset_asserted": True})
+            return
         response = self.card.execute(opcode, argument)
         self.last_r2 = None
         if response is None:
@@ -1727,14 +1799,14 @@ class MmioBus:
         for device in self.devices:
             def read_cb(_uc, offset, size, item):
                 try:
-                    return self.read(item.base + offset, size)
+                    return item.read(item.base + offset, size)
                 except MmioFault as exc:
                     on_fault(str(exc))
                     return 0
 
             def write_cb(_uc, offset, size, value, item):
                 try:
-                    self.write(item.base + offset, size, value)
+                    item.write(item.base + offset, size, value)
                 except MmioFault as exc:
                     on_fault(str(exc))
 

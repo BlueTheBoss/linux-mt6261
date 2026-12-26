@@ -297,6 +297,70 @@ class CpuTests(unittest.TestCase):
         self.assertEqual(gpt.read(0xa00c0010, 4), 1)
         self.assertEqual(gpt.read(0xa00c0010, 4), 0)
 
+    def test_gpt4_coherent_timeline_matches_gpt1_tick_rate(self):
+        gate = GptClockGate()
+        cirq = Cirq()
+        gpt = Gpt(gate, cirq, instructions_per_tick=1000)
+        gate.write(0xa0010328, 4, 4)
+        cirq.write(0xa0060040, 4, 1 << 23)
+        gpt.write(0xa00c0004, 4, 160)
+        gpt.write(0xa00c0028, 4, 1)
+        gpt.write(0xa00c0000, 4, 0xc000)
+        for _ in range(500):
+            gpt.advance_instruction()
+        # Halfway through a 10 ms tick: GPT4 advanced exactly 130,205 ticks, no IRQ yet.
+        self.assertEqual(gpt.gpt4_dat, 130205)
+        self.assertEqual(gpt.timer_events, 0)
+        for _ in range(500):
+            gpt.advance_instruction()
+        self.assertEqual(gpt.gpt4_dat, 260410)
+        self.assertEqual(gpt.timer_events, 1)
+        self.assertEqual(cirq.active_source(), 23)
+        # Verify 32-bit wrap-around cleanly preserves delta modulo 2^32.
+        gpt.gpt4_dat = 0xfffffffe
+        gpt.advance_instruction()
+        self.assertLess(gpt.gpt4_dat, 500)
+
+    def test_gpt_advance_instructions_matches_single_step_exactly(self):
+        gate_a, cirq_a = GptClockGate(), Cirq()
+        gate_b, cirq_b = GptClockGate(), Cirq()
+        gate_a.write(0xa0010328, 4, 4)
+        gate_b.write(0xa0010328, 4, 4)
+        cirq_a.write(0xa0060040, 4, 1 << 23)
+        cirq_b.write(0xa0060040, 4, 1 << 23)
+        gpt_a = Gpt(gate_a, cirq_a, instructions_per_tick=10000)
+        gpt_b = Gpt(gate_b, cirq_b, instructions_per_tick=10000)
+        for gpt in (gpt_a, gpt_b):
+            gpt.write(0xa00c0004, 4, 160)
+            gpt.write(0xa00c0028, 4, 1)
+            gpt.write(0xa00c0000, 4, 0xc000)
+        for step in (1, 7, 999, 10000, 12345):
+            for _ in range(step):
+                gpt_a.advance_instruction()
+            gpt_b.advance_instructions(step)
+            self.assertEqual(gpt_a.gpt4_dat, gpt_b.gpt4_dat)
+            self.assertEqual(gpt_a.gpt4_frac_remainder, gpt_b.gpt4_frac_remainder)
+            self.assertEqual(gpt_a.instruction_remainder, gpt_b.instruction_remainder)
+            self.assertEqual(gpt_a.timer_events, gpt_b.timer_events)
+            self.assertEqual(cirq_a.pending, cirq_b.pending)
+
+    def test_accelerated_profile_matches_strict_on_arm_loop(self):
+        code = (
+            struct.pack("<I", 0xE3A00000) +  # mov r0, #0
+            struct.pack("<I", 0xE2800001) +  # add r0, r0, #1
+            struct.pack("<I", 0xE3500032) +  # cmp r0, #50
+            struct.pack("<I", 0x1AFFFFFC)    # bne -4
+        )
+        results = []
+        for profile in ("strict", "accelerated"):
+            cpu = ArmCpu(execution_profile=profile)
+            cpu.write(0x8000, code)
+            regs = cpu.run(0x8000, until=0x8010, count=1000)
+            results.append(regs[UC_ARM_REG_R0])
+        self.assertEqual(results, [50, 50])
+        with self.assertRaises(ValueError):
+            ArmCpu(execution_profile="invalid-profile")
+
     def test_gpt4_acceleration_does_not_change_gpt1_irq_cadence(self):
         gate = GptClockGate()
         cirq = Cirq()
