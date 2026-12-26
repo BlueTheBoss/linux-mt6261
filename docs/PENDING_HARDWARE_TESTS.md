@@ -994,7 +994,8 @@ hash is claimed.
 [Dedicated investigation](SD_INVESTIGATION.md) supersedes the archived
 commands below. B left CONDD=0 and saw CMDRDY. C captured CID/CSD,
 established RESP3 first, obtained RCA aaaa and reached ready TRAN.
-See SD-002 separately for Linux block access.
+SD-002 separately verified native read-only mmcblk0, partition detection
+and three fresh 512-byte reads on the same SDHC card. No mount or writes.
 
 ### Stage 1 archive · do not repeat
 
@@ -1138,7 +1139,7 @@ ready. No persistent installation action is exposed.
 | LED-001 | 7 | Keypad LED class on/off | Integrated `mt6261-usb-dev-led` verified (`ledon`/`ledoff` ×2, `fbt`, `Err: 0`, 12.069 s boot) | `HARDWARE_VERIFIED` (2026-12-26) | No |
 | USER-001 | 5.5 | Minimal BusyBox/bFLT shell and initial console | Acquire/pin/build the candidate ARM no-MMU FLAT toolchain and pass its ABI gates in `docs/userspace/NOMMU_TOOLCHAIN_READINESS.md` | `TODO` | No |
 | XFER-001 | 5.6 | Binary transfer with sequence, length and checksum validation | Portable C parser/dispatcher, host POSIX writer, two-pass bounded Python frame sender, ACK matcher and ARMv4T response vectors are host/component validated. Still needs target NOMMU toolchain, Linux raw TTY/file receiver and a running-image transfer harness. Physical EP1 reliability remains independently unresolved. | `TODO` | No |
-| SD-002 | 6 | Read-only SD block read and MMC-core integration | SD-001 raw response and card-init evidence | `TODO` | No |
+| SD-002 | 6 | Read-only SD block read and MMC-core integration | [Three fresh Linux reads](SD_INVESTIGATION.md), LBAs 0, 62333951, 0 | `HARDWARE_VERIFIED` (one SDHC card) | No |
 | LCD-003 | 7 | Colour patterns and orientation | Patch 0029 | `HARDWARE_VERIFIED` (visible frames; exact orientation/fidelity open) | No |
 | MEM-001 | 8 | Runtime memory profile after shell/storage services | Userspace and diagnostics | `TODO` | No |
 | BOOT-001 | 9 | Persistent cold boot and recovery | Readiness report and separate explicit owner approval | `BLOCKED` | Yes, only if separately authorized |

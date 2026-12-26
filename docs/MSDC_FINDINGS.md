@@ -2,7 +2,8 @@
 
 **SD-001 verified on Lava A3.** Under RAM boot, bypassing the stock
 CONDD override allowed reset to self-clear and CMD0 to complete. SD-001C
-then identified and selected an SDHC card. See the [investigation log](SD_INVESTIGATION.md)
+then identified and selected an SDHC card. SD-002 verified Linux read-only
+mmcblk0 and repeated sector reads. See the [investigation log](SD_INVESTIGATION.md)
 for per-image hashes, actual register samples and private evidence locations.
 
 ## Provenance and confidence
@@ -163,6 +164,17 @@ a full-word write imply every bit exists.
    FIFO empty and SDC_STA[0] clear before copying. Timeout 500 ms for PIO.
    SCR, SD status and function query use 8/64-byte transfers. Disable
    further I/O on transfer failure until fresh RAM boot. No DMA or hotplug.
+
+## Physical PIO result
+
+SD-002 read through Linux mmcblk0 on the SD32G card. Eleven successful
+CMD17 completions include three explicit reads. For each, the only
+successful path through msdc_host.c:80–109,134–214 consumed 128 words,
+observed BLKDONE, found no reported data timeout or CRC error and waited
+for idle. These are inferences from executed code, without a bus trace.
+Different CRC32 values on first and last sector and successful partition
+recognition support the data path. No claim of bit-perfect independent
+media verification, direct event timing, interrupt delivery or write support.
 
 ## Response, interrupt and model handoff
 

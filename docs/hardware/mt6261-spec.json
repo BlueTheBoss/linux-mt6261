@@ -101,6 +101,14 @@
       "semantics": "Read-clear summary including command bit 2 and data bit 3. IRQ delivery unverified."
     },
     {
+      "name": "MSDC_DAT",
+      "address": "0xA0130010",
+      "width_bits": 32,
+      "evidence": "HARDWARE_OBSERVED",
+      "source": "docs/MSDC_FINDINGS.md; docs/SD_INVESTIGATION.md",
+      "semantics": "SD-002 single-block PIO read drains 128 words per sector while MSDC_STA bit 1 is clear. FIFO depth and write path unverified."
+    },
+    {
       "name": "SDC_CFG",
       "address": "0xA0130020",
       "width_bits": 32,
