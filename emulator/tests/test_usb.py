@@ -151,6 +151,104 @@ class ScriptedUsbDeviceTests(unittest.TestCase):
         self.assertEqual(usb.serial_responses[1:],
                          [usb.RTC_RESPONSE, usb.RTC_RESPONSE])
 
+    def test_rootfs_host_profile_requires_process_root_diagnostics(self):
+        usb = ScriptedUsbDevice(host_rootfs=True)
+        usb.host_ep1_out_payloads = list(usb.serial_commands)
+        usb.host_ep1_in_packets = [
+            b"LavOS shell ready. Type help.\r\n"
+            b"lavos# rootfs\r\n" + usb.ROOTFS_RESPONSE + b"\r\nlavos# "]
+
+        usb._check_serial_output()
+
+        self.assertTrue(usb.serial_test_complete)
+        self.assertEqual(usb.serial_verified_commands, 1)
+        self.assertEqual(usb.serial_integrity_errors, [])
+
+    def test_rootfs_app_profile_executes_busybox_echo_symlink(self):
+        from lavemu.regression import guest_result_passes
+        usb = ScriptedUsbDevice(host_rootfs_apps=True)
+        usb.host_ep1_out_payloads = list(usb.serial_commands)
+        usb.host_ep1_in_packets = [
+            b"LavOS shell ready. Type help.\r\nlavos# rootfs\r\n" +
+            usb.ROOTFS_RESPONSE + b"\r\nlavos# "
+        ]
+        usb._check_serial_output()
+        self.assertFalse(usb.serial_test_complete)
+        usb.host_ep1_in_packets.append(
+            b"exec /bin/echo rootfs-applet-ok\r\nrootfs-applet-ok\r\n"
+            b"exec exit=0\r\nlavos# ")
+        usb._check_serial_output()
+        self.assertFalse(usb.serial_test_complete)
+        self.assertEqual(usb.serial_verified_commands, 2)
+        usb.host_ep1_in_packets.append(
+            b"meminfo\r\nMemTotal: 2400 kB\r\nMemFree: 1700 kB\r\n"
+            b"MemAvailable: 1400 kB\r\nSlab: 400 kB\r\n"
+            b"SUnreclaim: 300 kB\r\nKernelStack: 120 kB\r\nlavos# ")
+        usb._check_serial_output()
+        self.assertTrue(usb.serial_test_complete)
+        self.assertEqual(usb.serial_verified_commands, 3)
+        self.assertEqual(usb.serial_integrity_errors, [])
+        result = {
+            "start_kernel_checkpoint_reached": True,
+            "error": None,
+            "virtual_usb_enumeration_complete": True,
+            "virtual_usb_host_rootfs_apps": True,
+            "virtual_usb_serial_complete": True,
+            "virtual_usb_serial_commands_verified": 3,
+            "virtual_usb_serial_integrity_errors": [],
+            "virtual_usb_serial_meminfo": [{
+                "MemTotal": 2400, "MemFree": 1700, "MemAvailable": 1400,
+                "Slab": 400, "SUnreclaim": 300, "KernelStack": 120,
+            }],
+            "virtual_usb_host_ep1_in_packets": [
+                packet.hex() for packet in usb.host_ep1_in_packets],
+        }
+        self.assertTrue(guest_result_passes("rootfs-apps", result))
+
+    def test_rootfs_guest_oracle_rejects_mountpoint_only_claim(self):
+        from lavemu.regression import guest_result_passes
+        usb = ScriptedUsbDevice(host_rootfs=True)
+        common = {
+            "start_kernel_checkpoint_reached": True,
+            "error": None,
+            "virtual_usb_enumeration_complete": True,
+            "virtual_usb_serial_complete": True,
+            "virtual_usb_serial_commands_verified": 1,
+            "virtual_usb_serial_integrity_errors": [],
+            "virtual_usb_host_rootfs": True,
+        }
+        common["virtual_usb_host_ep1_in_packets"] = [
+            (b"root=/dev/mmcblk0p1 on /mnt type romfs (ro)\r\n").hex()]
+        self.assertFalse(guest_result_passes("rootfs", common))
+        common["virtual_usb_host_ep1_in_packets"] = [
+            (usb.ROOTFS_RESPONSE + b"\r\n").hex()]
+        self.assertTrue(guest_result_passes("rootfs", common))
+
+    def test_recovery_host_profile_requires_ram_shell_and_rootfs_identity(self):
+        from lavemu.regression import guest_result_passes
+        usb = ScriptedUsbDevice(host_recovery=True)
+        self.assertTrue(usb.host_serial)
+        self.assertTrue(usb.host_enumerate)
+        self.assertEqual(usb.serial_responses,
+                         [usb.ROOTFS_RECOVERY_RESPONSE])
+        common = {
+            "start_kernel_checkpoint_reached": True,
+            "error": None,
+            "virtual_usb_enumeration_complete": True,
+            "virtual_usb_serial_complete": True,
+            "virtual_usb_serial_commands_verified": 1,
+            "virtual_usb_serial_integrity_errors": [],
+            "virtual_usb_host_recovery": True,
+        }
+        common["virtual_usb_host_ep1_in_packets"] = [
+            (b"LavOS shell ready. Type help.\r\n" +
+             b"root=/ source=unconfirmed f_type=0x858458f6\r\n").hex()]
+        self.assertTrue(guest_result_passes("recovery", common))
+        common["virtual_usb_host_ep1_in_packets"] = [
+            (b"LavOS shell ready. Type help.\r\n" +
+             b"root=/ source=/dev/mmcblk0p1 type=romfs ro=1 f_type=0x7275\r\n").hex()]
+        self.assertFalse(guest_result_passes("recovery", common))
+
     def test_memory_profile_parses_actual_guest_diagnostics(self):
         usb = ScriptedUsbDevice(host_memory=True)
         usb.host_ep1_out_payloads = list(usb.serial_commands)

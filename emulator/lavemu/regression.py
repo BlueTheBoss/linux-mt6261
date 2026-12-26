@@ -64,6 +64,34 @@ def guest_result_passes(profile, result):
                 0 < meminfo[0].get("MemTotal", 0) <= 4096 and
                 meminfo[0].get("MemFree", 4097) <= meminfo[0]["MemTotal"] and
                 uptime[1] >= uptime[0])
+    if profile == "rootfs":
+        packets = result.get("virtual_usb_host_ep1_in_packets", [])
+        output = b"".join(bytes.fromhex(packet) for packet in packets)
+        return (result.get("virtual_usb_host_rootfs") is True and
+                result.get("virtual_usb_serial_complete") is True and
+                result.get("virtual_usb_serial_commands_verified") == 1 and
+                not result.get("virtual_usb_serial_integrity_errors") and
+                b"root=/ source=/dev/mmcblk0p1 type=romfs ro=1 f_type=0x7275" in output)
+    if profile == "rootfs-apps":
+        packets = result.get("virtual_usb_host_ep1_in_packets", [])
+        output = b"".join(bytes.fromhex(packet) for packet in packets)
+        return (result.get("virtual_usb_host_rootfs_apps") is True and
+                result.get("virtual_usb_serial_complete") is True and
+                result.get("virtual_usb_serial_commands_verified") == 3 and
+                not result.get("virtual_usb_serial_integrity_errors") and
+                len(result.get("virtual_usb_serial_meminfo", [])) == 1 and
+                0 < result["virtual_usb_serial_meminfo"][0].get("MemTotal", 0) <= 4096 and
+                b"root=/ source=/dev/mmcblk0p1 type=romfs ro=1 f_type=0x7275" in output and
+                b"rootfs-applet-ok" in output)
+    if profile == "recovery":
+        packets = result.get("virtual_usb_host_ep1_in_packets", [])
+        output = b"".join(bytes.fromhex(packet) for packet in packets)
+        return (result.get("virtual_usb_host_recovery") is True and
+                result.get("virtual_usb_serial_complete") is True and
+                result.get("virtual_usb_serial_commands_verified") == 1 and
+                not result.get("virtual_usb_serial_integrity_errors") and
+                b"LavOS shell ready. Type help." in output and
+                b"root=/ source=unconfirmed f_type=0x858458f6" in output)
     raise ValueError("unknown guest profile %r" % profile)
 
 
@@ -160,7 +188,10 @@ def run_regression(image=None, profile="basic", instructions=1_000_000,
                       "keypad": {"usb_host_keypad": True},
                       "led": {"usb_host_led": True},
                       "rtc": {"usb_host_rtc": True},
-                      "memory": {"usb_host_memory": True}}[profile]
+                      "memory": {"usb_host_memory": True},
+                      "rootfs": {"usb_host_rootfs": True},
+                      "recovery": {"usb_host_recovery": True,
+                                   "msdc_profile": "no-card"}}[profile]
             guest = direct_image_probe(image, instruction_count=instructions, **kwargs)
             records.append({"name": "actual-guest-image", **_guest_summary(profile, guest)})
 

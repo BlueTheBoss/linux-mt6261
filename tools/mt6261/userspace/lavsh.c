@@ -13,6 +13,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <sys/vfs.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -78,18 +79,56 @@ static void cmd_ls(const char *path)
 	closedir(d);
 }
 
+static void cmd_rootfs(void)
+{
+	struct statfs fs;
+	char mounts[4096];
+	char msg[160];
+	ssize_t n;
+	int fd;
+	int sd_root = 0;
+
+	if (statfs("/", &fs) != 0) {
+		out("rootfs: statfs(/) failed\n");
+		return;
+	}
+	fd = open("/proc/mounts", O_RDONLY);
+	if (fd >= 0) {
+		n = read(fd, mounts, sizeof(mounts) - 1);
+		close(fd);
+		if (n > 0) {
+			mounts[n] = '\0';
+			sd_root = strstr(mounts, "/dev/mmcblk0p1 / romfs ro") != NULL;
+		}
+	}
+	if (sd_root && (unsigned long)fs.f_type == 0x7275UL) {
+		snprintf(msg, sizeof(msg),
+			 "root=/ source=/dev/mmcblk0p1 type=romfs ro=1 f_type=0x%lx\n",
+			 (unsigned long)fs.f_type);
+	} else {
+		snprintf(msg, sizeof(msg),
+			 "root=/ source=unconfirmed f_type=0x%lx\n",
+			 (unsigned long)fs.f_type);
+	}
+	out(msg);
+}
+
 static void cmd_exec(char *cmd, char *arg)
 {
 	char *argv[3];
 	char *envp[] = { "PATH=/mnt/bin:/bin", "HOME=/", NULL };
 	pid_t pid;
 	int status = 0;
+	char result[64];
 
 	argv[0] = cmd;
 	argv[1] = (arg && arg[0]) ? arg : NULL;
 	argv[2] = NULL;
 	pid = vfork();
 	if (pid == 0) {
+		if (dup2(tty_fd, STDOUT_FILENO) < 0 ||
+		    dup2(tty_fd, STDERR_FILENO) < 0)
+			_exit(126);
 		execve(cmd, argv, envp);
 		_exit(127);
 	}
@@ -97,7 +136,21 @@ static void cmd_exec(char *cmd, char *arg)
 		out("vfork failed\n");
 		return;
 	}
-	waitpid(pid, &status, 0);
+	if (waitpid(pid, &status, 0) < 0) {
+		out("waitpid failed\n");
+		return;
+	}
+	if (WIFEXITED(status)) {
+		snprintf(result, sizeof(result), "exec exit=%d\n",
+			 WEXITSTATUS(status));
+		out(result);
+	} else if (WIFSIGNALED(status)) {
+		snprintf(result, sizeof(result), "exec signal=%d\n",
+			 WTERMSIG(status));
+		out(result);
+	} else {
+		out("exec child stopped\n");
+	}
 }
 
 static void handle_line(char *line)
@@ -118,7 +171,7 @@ static void handle_line(char *line)
 	}
 
 	if (strcmp(line, "help") == 0) {
-		out("LavOS lavsh: help echo pwd cd ls cat uname meminfo uptime interrupts dmesg ledon ledoff exec exit\n");
+		out("LavOS lavsh: help echo pwd cd ls cat uname rootfs meminfo uptime interrupts dmesg ledon ledoff exec exit\n");
 	} else if (strcmp(line, "echo") == 0) {
 		if (arg)
 			out(arg);
@@ -141,6 +194,8 @@ static void handle_line(char *line)
 			out("usage: cat <path>\n");
 	} else if (strcmp(line, "uname") == 0) {
 		cat_file("/proc/version", 0);
+	} else if (strcmp(line, "rootfs") == 0) {
+		cmd_rootfs();
 	} else if (strcmp(line, "meminfo") == 0) {
 		cat_file("/proc/meminfo", 0);
 	} else if (strcmp(line, "uptime") == 0) {
@@ -188,8 +243,8 @@ int main(int argc, char **argv)
 {
 	char line[128];
 	int tries;
-	(void)argc;
-	(void)argv;
+	if (argc > 1 && strcmp(argv[1], "--validate-exec") == 0)
+		return 0;
 
 	kmsg_fd = open("/dev/kmsg", O_WRONLY);
 	out("<6>LAVSH-3C: ready (started from execve)\n");

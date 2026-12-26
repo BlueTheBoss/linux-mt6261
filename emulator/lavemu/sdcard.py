@@ -74,7 +74,8 @@ class VirtualSdCard:
     def __init__(self, cid=None,
                  rca=0x1234, voltage_window=0x00300000,
                  high_capacity=True, ready_after=2,
-                 fault_profile=None, image=None, csd_sectors=None):
+                 fault_profile=None, image=None, csd_sectors=None,
+                 present=True):
         if cid is None:
             cid = build_synthetic_cid()
         if len(cid) != 16:
@@ -91,6 +92,7 @@ class VirtualSdCard:
         self.fault_profile = fault_profile
         self.image = image
         self.csd_sectors = csd_sectors
+        self.present = bool(present)
         self.state = CardState.IDLE
         self.app_command_pending = False
         self.acmd41_argument = None
@@ -130,6 +132,11 @@ class VirtualSdCard:
         app = self.app_command_pending
         self.app_command_pending = False
         event = {"opcode": opcode, "argument": argument, "state_before": self.state.value}
+
+        if not self.present:
+            event.update({"response": None, "card_present": False})
+            self.events.append(event)
+            return None
 
         if opcode == 0:
             self.state = CardState.IDLE

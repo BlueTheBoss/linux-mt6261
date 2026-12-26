@@ -1,0 +1,16 @@
+--- a/scripts/Makefile.asm-generic
++++ b/scripts/Makefile.asm-generic
+@@ -5,6 +5,13 @@
+ # and for each file listed in this file with generic-y creates
+ # a small wrapper file in $(obj) (arch/$(SRCARCH)/include/generated/asm)
+ 
++# This helper is invoked as a separate makefile from an O= build. Keep the
++# source tree explicit because srctree is not reliably inherited by that
++# nested make on older make versions and clean output directories.
++ifeq ($(srctree),)
++srctree := $(if $(KBUILD_SRC),$(KBUILD_SRC),$(CURDIR))
++endif
++
+ kbuild-file := $(srctree)/arch/$(SRCARCH)/include/$(src)/Kbuild
+ -include $(kbuild-file)
+ 

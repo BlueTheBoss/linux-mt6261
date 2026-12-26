@@ -1,0 +1,52 @@
+{
+  "0": {
+    "file": "stage-0.bin",
+    "size": 556,
+    "sha256": "2efb47bbc62f2abb96b8b22c9c7908c0f77d4d947cd2cfafd5911c1394abe9f3"
+  },
+  "1": {
+    "file": "stage-1.bin",
+    "size": 588,
+    "sha256": "8c5821f333cd804ead1d9035aa937e6e97da8f186128d17a89e72fb973ad8c9b"
+  },
+  "2": {
+    "file": "stage-2.bin",
+    "size": 588,
+    "sha256": "1409e64cf3f1836edda73773ebfc4251f0814a6a49c1efb976da3e77118559cd"
+  },
+  "3": {
+    "file": "stage-3.bin",
+    "size": 100,
+    "sha256": "6da4d1db591c3138144e1c0bef6a762181e42ca01f887bacc253456ceba5f544"
+  },
+  "4": {
+    "file": "stage-4.bin",
+    "size": 176,
+    "sha256": "00fc30a37923c79bc4f2ee78a6fcf46f8fe6bbe5325eebff8fae2891bec98bbf"
+  },
+  "5": {
+    "file": "stage-5.bin",
+    "size": 288,
+    "sha256": "1a6def9a47d4aa2a8fcf66368577ab6f4d5669db78f6c20b2915a7d74c064a1b"
+  },
+  "6": {
+    "file": "stage-6.bin",
+    "size": 392,
+    "sha256": "09fe7be2beb65fb7bf6759e524c87b3ceb9e528214e71cfd8b220c16a08283b7"
+  },
+  "7": {
+    "file": "stage-7.bin",
+    "size": 428,
+    "sha256": "e13464abd56bfc80b0f23d999c15c4416346654e3de1c1aab64bb06899588c4d"
+  },
+  "8": {
+    "file": "stage-8.bin",
+    "size": 476,
+    "sha256": "1529ffa43f2a02020f17054cc41055212265eb0704a92acf6260fd90e395e7af"
+  },
+  "9": {
+    "file": "stage-9.bin",
+    "size": 584,
+    "sha256": "f71c1d200ffd89a12ef5902088782c9258d75251795db2b886263051c6c22ab1"
+  }
+}

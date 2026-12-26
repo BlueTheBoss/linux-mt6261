@@ -1,0 +1,11 @@
+   text	   data	    bss	    dec	    hex	filename
+1491620	 225972	  90904	1808496	 1b9870	build/out/mt6261-stage0-3-native-acceptance/vmlinux
+    556	      0	      0	    556	    22c	build/out/mt6261-stage0-3-native-acceptance/handoff/stage.elf
+Kernel entry: 0x00008000
+start_kernel: 0x00168884
+Kernel resident end: 0x001c2c78
+Kernel linked RAM span: 1813624 bytes
+Image: 1722720 bytes, SHA-256 4c3fc9f98337e1d9404e76ca16c107c67140d0e308e3f098c79acf8e7161ac6f
+stage.bin: 556 bytes, SHA-256 2efb47bbc62f2abb96b8b22c9c7908c0f77d4d947cd2cfafd5911c1394abe9f3
+staged-image.bin: 1722736 bytes, SHA-256 267087f8bfc8a859975f5df5e10de245304f365f12545259bca7f47fa0ea2659
+Staged payload CRC32: a8c9d188

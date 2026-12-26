@@ -2,6 +2,17 @@
 
 Updated: 2026-12-26
 
+## Current Stage 0–3 campaign reconciliation
+
+The following older sections are preserved as dated history. Their “current”,
+“next”, and blocked statements are not authoritative where they conflict with
+the 2026-12-26 evidence and [unified backlog](STAGE0_3_BACKLOG.md). In
+particular, the legacy BusyBox/toolchain blocker and Stage 1 LED/CMD0 queue
+below are superseded: the target build path and selected BusyBox guest probes
+exist, LED-001 and SD-002 have later hash-bound physical evidence, while
+physical BusyBox/hush, filesystem mounting, and broader USB acceptance remain
+open. Exact scope and artifact identity are in the backlog.
+
 ## Dedicated SD follow-up · fix/msdc-sd
 
 [SD-001 and SD-002](SD_INVESTIGATION.md) supersede the Stage 1 CMD0
@@ -505,7 +516,7 @@ at the R2 read and synthetic R2 reached `/init`. Result
   unknown. Raw host capture: ignored
   `build/out/mt6261/hardware/host-usb-state-20261224T134851Z.txt`.
 
-## Current actionable work
+## Historical actionable-work snapshot (superseded by campaign ledger)
 
 The owner restored BootROM communication, RAM-booted USB-007, and completed
 its 100-probe sequential integrity run. The 0026 SD-001 candidate has now

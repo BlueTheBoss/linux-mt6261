@@ -1,0 +1,374 @@
+{
+  "elapsed_seconds_host_only": 98.304463,
+  "guest_image": "/home/armevox/linux-mt6261/build/out/mt6261-stage0-3-native-acceptance/arch/arm/boot/Image",
+  "guest_image_sha256": "4c3fc9f98337e1d9404e76ca16c107c67140d0e308e3f098c79acf8e7161ac6f",
+  "hardware_verified": false,
+  "mode": "emulator",
+  "passed": true,
+  "pending": [],
+  "profile": "rootfs-apps",
+  "records": [
+    {
+      "command": [
+        "/usr/bin/python3",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "emulator/tests",
+        "-q"
+      ],
+      "elapsed_seconds_host_only": 3.060964,
+      "exit_code": 0,
+      "name": "lavemu-unit",
+      "output": "----------------------------------------------------------------------\nRan 131 tests in 2.046s\n\nOK",
+      "passed": true,
+      "state": "HOST_VALIDATED"
+    },
+    {
+      "command": [
+        "/usr/bin/python3",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tools/lavflash",
+        "-t",
+        "tools",
+        "-q"
+      ],
+      "elapsed_seconds_host_only": 2.023315,
+      "exit_code": 0,
+      "name": "lavflash-unit",
+      "output": "----------------------------------------------------------------------\nRan 8 tests in 1.865s\n\nOK",
+      "passed": true,
+      "state": "HOST_VALIDATED"
+    },
+    {
+      "command": [
+        "/usr/bin/python3",
+        "tools/mt6261/test_msdc_host.py"
+      ],
+      "elapsed_seconds_host_only": 0.745688,
+      "exit_code": 0,
+      "name": "msdc-host",
+      "output": "SD-002 CMD17 ret=0 data=-84 cmdsta=00000001 sta=00000000 fifo=00000002\nSD-002 CMD17 ret=0 data=-110 cmdsta=00000001 sta=00000000 fifo=00000002\nSD-002 CMD17 ret=0 data=-110 cmdsta=00000001 sta=00000000 fifo=00000002\nPASS CMD0 polling, write rejection, command filtering, single-block PIO, SDSC length, CRC, timeout, quarantine\nSD-002 CMD17 ret=0 data=-84 cmdsta=00000001 sta=00000000 fifo=00000002\nSD-002 CMD17 ret=0 data=-110 cmdsta=00000001 sta=00000000 fifo=00000002\nSD-002 CMD17 ret=0 data=-110 cmdsta=00000001 sta=00000000 fifo=00000002\nPASS CMD0 polling, write rejection, command filtering, single-block PIO, SDSC length, CRC, timeout, quarantine",
+      "passed": true,
+      "state": "HOST_VALIDATED"
+    },
+    {
+      "command": [
+        "/usr/bin/python3",
+        "-m",
+        "unittest",
+        "tools/mt6261/test_mkromfs.py",
+        "-q"
+      ],
+      "elapsed_seconds_host_only": 0.139714,
+      "exit_code": 0,
+      "name": "mkromfs-unit",
+      "output": "----------------------------------------------------------------------\nRan 2 tests in 0.003s\n\nOK",
+      "passed": true,
+      "state": "HOST_VALIDATED"
+    },
+    {
+      "command": [
+        "/usr/bin/python3",
+        "-m",
+        "unittest",
+        "tools.mt6261.test_build_rootfs",
+        "-q"
+      ],
+      "elapsed_seconds_host_only": 0.157214,
+      "exit_code": 0,
+      "name": "system-rootfs-unit",
+      "output": "----------------------------------------------------------------------\nRan 2 tests in 0.016s\n\nOK",
+      "passed": true,
+      "state": "HOST_VALIDATED"
+    },
+    {
+      "command": [
+        "/usr/bin/python3",
+        "-m",
+        "unittest",
+        "tools.test_firmware_literal_xrefs",
+        "-q"
+      ],
+      "elapsed_seconds_host_only": 0.155769,
+      "exit_code": 0,
+      "name": "firmware-literal-xrefs",
+      "output": "----------------------------------------------------------------------\nRan 4 tests in 0.001s\n\nOK",
+      "passed": true,
+      "state": "HOST_VALIDATED"
+    },
+    {
+      "command": [
+        "/usr/bin/python3",
+        "-m",
+        "unittest",
+        "tools.test_validate_hardware_spec",
+        "-q"
+      ],
+      "elapsed_seconds_host_only": 0.098118,
+      "exit_code": 0,
+      "name": "hardware-spec",
+      "output": "----------------------------------------------------------------------\nRan 8 tests in 0.016s\n\nOK",
+      "passed": true,
+      "state": "HOST_VALIDATED"
+    },
+    {
+      "command": [
+        "/usr/bin/python3",
+        "-m",
+        "unittest",
+        "tools.test_lavos_app_package",
+        "-q"
+      ],
+      "elapsed_seconds_host_only": 0.187944,
+      "exit_code": 0,
+      "name": "application-packages",
+      "output": "----------------------------------------------------------------------\nRan 7 tests in 0.024s\n\nOK",
+      "passed": true,
+      "state": "HOST_VALIDATED"
+    },
+    {
+      "command": [
+        "/usr/bin/python3",
+        "-m",
+        "unittest",
+        "tools.test_lavos_serial_initramfs",
+        "-q"
+      ],
+      "elapsed_seconds_host_only": 0.202367,
+      "exit_code": 0,
+      "name": "serial-initramfs",
+      "output": "----------------------------------------------------------------------\nRan 1 test in 0.112s\n\nOK",
+      "passed": true,
+      "state": "HOST_VALIDATED"
+    },
+    {
+      "command": [
+        "/usr/bin/python3",
+        "tools/mt6261/test_gfh_audit.py",
+        "-q"
+      ],
+      "elapsed_seconds_host_only": 0.092378,
+      "exit_code": 0,
+      "name": "gfh-audit",
+      "output": "----------------------------------------------------------------------\nRan 7 tests in 0.003s\n\nOK",
+      "passed": true,
+      "state": "HOST_VALIDATED"
+    },
+    {
+      "command": [
+        "/usr/bin/python3",
+        "-m",
+        "unittest",
+        "tools.test_gfh_scan",
+        "-q"
+      ],
+      "elapsed_seconds_host_only": 0.098735,
+      "exit_code": 0,
+      "name": "gfh-container-scan",
+      "output": "----------------------------------------------------------------------\nRan 5 tests in 0.009s\n\nOK",
+      "passed": true,
+      "state": "HOST_VALIDATED"
+    },
+    {
+      "command": [
+        "/usr/bin/python3",
+        "tools/mt6261/test_flash_layout_audit.py",
+        "-q"
+      ],
+      "elapsed_seconds_host_only": 0.249128,
+      "exit_code": 0,
+      "name": "flash-layout",
+      "output": "----------------------------------------------------------------------\nRan 9 tests in 0.153s\n\nOK",
+      "passed": true,
+      "state": "HOST_VALIDATED"
+    },
+    {
+      "command": [
+        "/usr/bin/python3",
+        "tools/mt6261/test_virtual_nor_install.py",
+        "-q"
+      ],
+      "elapsed_seconds_host_only": 0.143439,
+      "exit_code": 0,
+      "name": "virtual-nor-install",
+      "output": "----------------------------------------------------------------------\nRan 7 tests in 0.007s\n\nOK",
+      "passed": true,
+      "state": "HOST_VALIDATED"
+    },
+    {
+      "command": [
+        "/usr/bin/python3",
+        "tools/mt6261/test_lavos_xfer_protocol.py",
+        "-q"
+      ],
+      "elapsed_seconds_host_only": 0.082516,
+      "exit_code": 0,
+      "name": "transfer-protocol",
+      "output": "----------------------------------------------------------------------\nRan 19 tests in 0.002s\n\nOK",
+      "passed": true,
+      "state": "HOST_VALIDATED"
+    },
+    {
+      "command": [
+        "/usr/bin/python3",
+        "tools/mt6261/test_usb_serial_regression.py",
+        "-q"
+      ],
+      "elapsed_seconds_host_only": 2.272601,
+      "exit_code": 0,
+      "name": "serial-capture-harness",
+      "output": "----------------------------------------------------------------------\nRan 2 tests in 2.181s\n\nOK\ntxprobe 1/2: prompt returned\ntxprobe 2/2: prompt returned\nsaved USB session evidence under /tmp/tmpqdoacfuw/capture\ntxprobe exact count: auditor exit 0; meminfo headers: 1\ntxprobe 1/2: prompt returned\ntxprobe 2/2: prompt returned\nsaved USB session evidence under /tmp/tmp3iiwpih9/capture\ntxprobe exact count: auditor exit 0; meminfo headers: 1",
+      "passed": true,
+      "state": "HOST_VALIDATED"
+    },
+    {
+      "command": [
+        "/usr/bin/python3",
+        "-m",
+        "unittest",
+        "tools.mt6261.test_lavos_boot_progress",
+        "-q"
+      ],
+      "elapsed_seconds_host_only": 0.167803,
+      "exit_code": 0,
+      "name": "boot-progress",
+      "output": "RAM transfer start bytes=131072\nRAM transfer bytes=65536/131072\nRAM transfer bytes=131072/131072\nRAM transfer verified bytes=131072\n----------------------------------------------------------------------\nRan 1 test in 0.023s\n\nOK",
+      "passed": true,
+      "state": "HOST_VALIDATED"
+    },
+    {
+      "command": [
+        "/usr/bin/python3",
+        "-m",
+        "unittest",
+        "tools.mt6261.test_usb_trace_audit",
+        "-q"
+      ],
+      "elapsed_seconds_host_only": 0.094439,
+      "exit_code": 0,
+      "name": "usb-trace-audit",
+      "output": "----------------------------------------------------------------------\nRan 5 tests in 0.002s\n\nOK",
+      "passed": true,
+      "state": "HOST_VALIDATED"
+    },
+    {
+      "command": [
+        "make",
+        "-C",
+        "userspace/lavxfer",
+        "check",
+        "sanitize",
+        "arm-check"
+      ],
+      "elapsed_seconds_host_only": 2.712705,
+      "exit_code": 0,
+      "name": "lavxfer",
+      "output": "make: Entering directory '/home/armevox/linux-mt6261/userspace/lavxfer'\n./test_lavxfer\nlavxfer: 7 tests passed\n./test_file_txn\nlavxfer transaction: 11 tests passed\n./test_posix_writer\nlavxfer POSIX writer: 3 tests passed\n./test_transfer\nlavxfer wire dispatcher: 6 tests passed\ncc -O2 -g -std=c99 -Wall -Wextra -Werror -pedantic -O1 -fsanitize=address,undefined -fno-omit-frame-pointer \\\n\t-o test_lavxfer-sanitize lavxfer.c test_lavxfer.c\nASAN_OPTIONS=detect_leaks=0 ./test_lavxfer-sanitize\nlavxfer: 7 tests passed\ncc -O2 -g -std=c99 -Wall -Wextra -Werror -pedantic -O1 -fsanitize=address,undefined -fno-omit-frame-pointer \\\n\t-o test_file_txn-sanitize file_txn.c test_file_txn.c\nASAN_OPTIONS=detect_leaks=0 ./test_file_txn-sanitize\nlavxfer transaction: 11 tests passed\ncc -O2 -g -std=c99 -Wall -Wextra -Werror -pedantic -O1 -fsanitize=address,undefined -fno-omit-frame-pointer \\\n\t-o test_posix_writer-sanitize file_txn.c posix_writer.c test_posix_writer.c\nASAN_OPTIONS=detect_leaks=0 ./test_posix_writer-sanitize\nlavxfer POSIX writer: 3 tests passed\ncc -O2 -g -std=c99 -Wall -Wextra -Werror -pedantic -O1 -fsanitize=address,undefined -fno-omit-frame-pointer \\\n\t-o test_transfer-sanitize lavxfer.c file_txn.c transfer.c test_transfer.c\nASAN_OPTIONS=detect_leaks=0 ./test_transfer-sanitize\nlavxfer wire dispatcher: 6 tests passed\narm-none-eabi-gcc -march=armv4t -marm -msoft-float -std=c99 -ffreestanding -fno-builtin -Wall -Wextra -Werror -pedantic -c lavxfer.c -o \"../../build/out/lavxfer-armcheck/lavxfer.o\"\narm-none-eabi-gcc -march=armv4t -marm -msoft-float -std=c99 -ffreestanding -fno-builtin -Wall -Wextra -Werror -pedantic -c file_txn.c -o \"../../build/out/lavxfer-armcheck/file_txn.o\"\narm-none-eabi-gcc -march=armv4t -marm -msoft-float -std=c99 -ffreestanding -fno-builtin -Wall -Wextra -Werror -pedantic -c transfer.c -o \"../../build/out/lavxfer-armcheck/transfer.o\"\nlavxfer: ARMv4T freestanding object checks passed\nmake: Leaving directory '/home/armevox/linux-mt6261/userspace/lavxfer'",
+      "passed": true,
+      "state": "HOST_VALIDATED"
+    },
+    {
+      "command": [
+        "make",
+        "-C",
+        "userspace/lavvm",
+        "check"
+      ],
+      "elapsed_seconds_host_only": 0.005665,
+      "exit_code": 0,
+      "name": "lavvm",
+      "output": "make: Entering directory '/home/armevox/linux-mt6261/userspace/lavvm'\n./test_lavvm\nLavVM host tests passed: bounded allocation accounting, cache, partial reads, eviction, sync, bounds, short-read recovery\nmake: Leaving directory '/home/armevox/linux-mt6261/userspace/lavvm'",
+      "passed": true,
+      "state": "HOST_VALIDATED"
+    },
+    {
+      "checks": {
+        "guest_error_free": true,
+        "linux_entry": true,
+        "profile_oracle": true
+      },
+      "command": [
+        "/usr/bin/python3",
+        "-m",
+        "lavemu",
+        "direct-image",
+        "/home/armevox/linux-mt6261/build/out/mt6261-stage0-3-native-acceptance/arch/arm/boot/Image",
+        "--instructions",
+        "60000000",
+        "--instructions-per-tick",
+        "10000",
+        "--execution-profile",
+        "accelerated",
+        "--allow-upll-word-access",
+        "--lcd-panel",
+        "lcd-002",
+        "--msdc-profile",
+        "verified-a3-r2",
+        "--sd-image",
+        "/home/armevox/linux-mt6261/build/out/lavos-stage0-3-native-acceptance/system-rootfs-sd.img",
+        "--usb-host-rootfs-apps"
+      ],
+      "elapsed_seconds_host_only": 70.731335,
+      "exit_code": 0,
+      "guest_error": null,
+      "guest_image_sha256": "4c3fc9f98337e1d9404e76ca16c107c67140d0e308e3f098c79acf8e7161ac6f",
+      "hardware_verified": false,
+      "instruction_count": 51799220,
+      "name": "lavemu-actual-guest-rootfs-apps",
+      "passed": true,
+      "profile": "rootfs-apps",
+      "serial_transcript": {
+        "guest_packets_hex": [
+          "4c61764f53207368656c6c2072656164792e20547970652068656c702e",
+          "0d0a",
+          "6c61766f732320",
+          "726f6f7466730d0a",
+          "726f6f743d2f20736f757263653d2f6465762f6d6d63626c6b30703120747970653d726f6d667320726f3d3120665f747970653d307837323735",
+          "0d0a",
+          "6c61766f732320",
+          "65786563202f62696e2f6563686f20726f6f7466732d6170706c65742d6f6b0d0a",
+          "726f6f7466732d6170706c65742d6f6b",
+          "0d0a",
+          "6578656320657869743d30",
+          "0d0a",
+          "6c61766f732320"
+        ],
+        "host_commands_hex": [
+          "726f6f7466730a",
+          "65786563202f62696e2f6563686f20726f6f7466732d6170706c65742d6f6b0a"
+        ],
+        "root_identity": "root=/ source=/dev/mmcblk0p1 type=romfs ro=1 f_type=0x7275"
+      },
+      "state": "EMULATOR_VALIDATED",
+      "trace_checkpoint_name": "init execution attempt",
+      "virtual_msdc_command_count": 535,
+      "virtual_usb_serial_commands_verified": 2,
+      "virtual_usb_serial_integrity_errors": []
+    },
+    {
+      "command": [
+        "/usr/bin/python3",
+        "-m",
+        "lavemu",
+        "stage-boot",
+        "/home/armevox/linux-mt6261/build/out/mt6261-stage0-3-native-acceptance",
+        "--selftest",
+        "--stage-budget",
+        "300000000"
+      ],
+      "elapsed_seconds_host_only": 14.882626,
+      "exit_code": 0,
+      "name": "lavemu-stage-selftest",
+      "output": "{\n  \"suite\": \"guest SYSRAM stage acceptance and reject paths\",\n  \"hardware_verified\": false,\n  \"cases\": [\n    {\n      \"profile\": \"none\",\n      \"expected_status\": \"0x00000009\",\n      \"observed_status\": \"0x00000009\",\n      \"raw_kernel_entry_reached\": true,\n      \"kernel_copy_matches_Image\": true,\n      \"passed\": true\n    },\n    {\n      \"profile\": \"bad-remap\",\n      \"expected_status\": \"0x00000101\",\n      \"observed_status\": \"0x00000101\",\n      \"raw_kernel_entry_reached\": false,\n      \"kernel_copy_matches_Image\": false,\n      \"passed\": true\n    },\n    {\n      \"profile\": \"bad-cache\",\n      \"expected_status\": \"0x00000102\",\n      \"observed_status\": \"0x00000102\",\n      \"raw_kernel_entry_reached\": false,\n      \"kernel_copy_matches_Image\": false,\n      \"passed\": true\n    },\n    {\n      \"profile\": \"bad-header\",\n      \"expected_status\": \"0x00000103\",\n      \"observed_status\": \"0x00000103\",\n      \"raw_kernel_entry_reached\": false,\n      \"kernel_copy_matches_Image\": false,\n      \"passed\": true\n    },\n    {\n      \"profile\": \"bad-source-crc\",\n      \"expected_status\": \"0x00000104\",\n      \"observed_status\": \"0x00000104\",\n      \"raw_kernel_entry_reached\": false,\n      \"kernel_copy_matches_Image\": false,\n      \"passed\": true\n    },\n    {\n      \"profile\": \"bad-destination-crc\",\n      \"expected_status\": \"0x00000105\",\n      \"observed_status\": \"0x00000105\",\n      \"raw_kernel_entry_reached\": false,\n      \"kernel_copy_matches_Image\": false,\n      \"passed\": true\n    }\n  ],\n  \"passed\": true\n}",
+      "passed": true,
+      "state": "EMULATOR_VALIDATED"
+    }
+  ],
+  "schema": "lavos-host-acceptance-v2",
+  "source_commit": "4b2b778573012b9215d4ba728f1b26074794c211"
+}

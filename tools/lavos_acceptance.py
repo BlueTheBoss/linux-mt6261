@@ -4,7 +4,7 @@
 Supports four explicit modes:
   quick    - fast host unit tests (no guest emulation, no physical USB)
   emulator - full emulator acceptance including actual Linux guest execution
-  frontend - optional PySide6 offscreen frontend smoke test
+  frontend - visible desktop acceptance with an actual Linux guest
   physical - verifies recorded physical artifact hashes/evidence (no USB access)
 
 This runner never touches physical USB, NOR, SD, or the handset.
@@ -20,6 +20,9 @@ import sys
 import time
 
 ROOT = Path(__file__).resolve().parents[1]
+EMULATOR_ROOT = ROOT / "emulator"
+if str(EMULATOR_ROOT) not in sys.path:
+    sys.path.insert(0, str(EMULATOR_ROOT))
 
 PHYSICAL_VERIFIED_RECORDS = [
     {
@@ -120,6 +123,7 @@ def _quick_checks(env):
         ("lavflash-unit", [py, "-m", "unittest", "discover", "-s", "tools/lavflash", "-t", "tools", "-q"]),
         ("msdc-host", [py, "tools/mt6261/test_msdc_host.py"]),
         ("mkromfs-unit", [py, "-m", "unittest", "tools/mt6261/test_mkromfs.py", "-q"]),
+        ("system-rootfs-unit", [py, "-m", "unittest", "tools.mt6261.test_build_rootfs", "-q"]),
         ("firmware-literal-xrefs", [py, "-m", "unittest", "tools.test_firmware_literal_xrefs", "-q"]),
         ("hardware-spec", [py, "-m", "unittest", "tools.test_validate_hardware_spec", "-q"]),
         ("application-packages", [py, "-m", "unittest", "tools.test_lavos_app_package", "-q"]),
@@ -139,16 +143,51 @@ def _quick_checks(env):
 
 
 def _frontend_check(env, image: Path):
-    fenv = dict(env)
-    fenv["QT_QPA_PLATFORM"] = "offscreen"
-    script = (
-        "import sys; from pathlib import Path; "
-        "from PySide6.QtWidgets import QApplication; "
-        "from lavemu.frontend import LavEmuWindow; "
-        f"app = QApplication([]); w = LavEmuWindow(image_path=Path({str(image)!r}), auto_start=False); "
-        "w.show(); w.close(); print('frontend-smoke-ok')"
-    )
-    return _run("frontend-offscreen-smoke", [sys.executable, "-c", script], fenv, "HOST_VALIDATED", timeout=30)
+    command = [
+        sys.executable, "tools/lavemu_frontend_acceptance.py",
+        "--image", str(image), "--deadline", "90",
+    ]
+    started = time.monotonic()
+    try:
+        result = subprocess.run(
+            command, cwd=ROOT, env=env, text=True,
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+            check=False, timeout=120,
+        )
+        try:
+            details = json.loads(result.stdout)
+        except json.JSONDecodeError:
+            state = "BLOCKED" if result.returncode < 0 else "FAILED"
+            detail = (
+                "Visible Qt desktop backend aborted before the acceptance harness "
+                "could create a window; offscreen smoke is not counted as desktop acceptance."
+                if result.returncode < 0 else "Acceptance harness returned no JSON report."
+            )
+            return {
+                "name": "lavemu-visible-frontend",
+                "state": state, "passed": False,
+                "exit_code": result.returncode,
+                "elapsed_seconds_host_only": round(time.monotonic() - started, 6),
+                "command": command, "error": detail,
+                "output": result.stdout[-4000:],
+            }
+        passed = result.returncode == 0 and details.get("passed") is True
+        return {
+            "name": "lavemu-visible-frontend",
+            "state": details.get("state", "FAILED") if passed else "FAILED",
+            "passed": passed,
+            "exit_code": result.returncode,
+            "elapsed_seconds_host_only": round(time.monotonic() - started, 6),
+            "command": command,
+            "details": details,
+        }
+    except subprocess.TimeoutExpired as exc:
+        return {
+            "name": "lavemu-visible-frontend", "state": "BLOCKED",
+            "passed": False,
+            "elapsed_seconds_host_only": round(time.monotonic() - started, 6),
+            "command": command, "error": f"timeout after {exc.timeout}s",
+        }
 
 
 def _physical_check(image: Path):
@@ -175,6 +214,126 @@ def _physical_check(image: Path):
     }
 
 
+def _emulator_guest_check(env, image: Path, sd_image: Path, profile: str,
+                          instructions: int):
+    """Run an actual Linux Image with a profile-specific independent oracle."""
+    py = sys.executable
+    command = [
+        py, "-m", "lavemu", "direct-image", str(image),
+        "--instructions", str(max(instructions, 60_000_000)),
+        "--instructions-per-tick", "10000",
+        "--execution-profile", "accelerated",
+        "--allow-upll-word-access",
+        "--lcd-panel", "lcd-002",
+    ]
+    if sd_image is not None:
+        command += ["--msdc-profile", "verified-a3-r2", "--sd-image", str(sd_image)]
+    profile_flags = {
+        "basic": ["--usb-host-enumerate"],
+        "enumerate": ["--usb-host-enumerate"],
+        "serial": ["--usb-host-serial"],
+        "keypad": ["--usb-host-keypad"],
+        "led": ["--usb-host-led"],
+        "rtc": ["--usb-host-rtc"],
+        "memory": ["--usb-host-memory"],
+        "rootfs": ["--usb-host-rootfs"],
+        "rootfs-apps": ["--usb-host-rootfs-apps"],
+        "recovery": ["--usb-host-recovery"],
+        "msdc": [],
+    }
+    command += profile_flags[profile]
+    if profile == "recovery" and sd_image is None:
+        command += ["--msdc-profile", "no-card"]
+    started = time.monotonic()
+    try:
+        result = subprocess.run(
+            command, cwd=ROOT, env=env, text=True,
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+            check=False, timeout=300,
+        )
+        elapsed = round(time.monotonic() - started, 6)
+        try:
+            guest = json.loads(result.stdout)
+        except json.JSONDecodeError:
+            return {
+                "name": "lavemu-actual-guest-" + profile,
+                "state": "FAILED", "passed": False,
+                "exit_code": result.returncode,
+                "elapsed_seconds_host_only": elapsed,
+                "command": command,
+                "error": "LavEmu did not return a JSON guest report",
+                "output": result.stdout[-4000:],
+            }
+
+        from lavemu.regression import guest_result_passes
+
+        checks = {
+            "linux_entry": bool(guest.get("start_kernel_checkpoint_reached")),
+            "guest_error_free": guest.get("error") is None,
+        }
+        if profile in ("basic", "enumerate"):
+            checks["usb_ep0_enumeration"] = bool(
+                guest.get("virtual_usb_enumeration_complete"))
+        elif profile == "msdc":
+            opcodes = [item.get("opcode") for item in
+                       guest.get("virtual_msdc_commands", [])]
+            checks["native_mmc_reads"] = 17 in opcodes
+        else:
+            checks["profile_oracle"] = guest_result_passes(profile, guest)
+        passed = all(checks.values()) and result.returncode == 0
+        summary = {
+            "name": "lavemu-actual-guest-" + profile,
+            "state": "EMULATOR_VALIDATED" if passed else "FAILED",
+            "passed": passed,
+            "exit_code": result.returncode,
+            "elapsed_seconds_host_only": elapsed,
+            "command": command,
+            "profile": profile,
+            "checks": checks,
+            "guest_image_sha256": guest.get("image_sha256"),
+            "instruction_count": guest.get("instruction_count"),
+            "trace_checkpoint_name": guest.get("trace_checkpoint_name"),
+            "virtual_msdc_command_count": len(
+                guest.get("virtual_msdc_commands", [])),
+            "virtual_usb_serial_commands_verified": guest.get(
+                "virtual_usb_serial_commands_verified"),
+            "guest_meminfo": guest.get("virtual_usb_serial_meminfo", []),
+            "virtual_usb_serial_integrity_errors": guest.get(
+                "virtual_usb_serial_integrity_errors", []),
+            "guest_error": guest.get("error"),
+            "hardware_verified": False,
+        }
+        if not passed:
+            summary["failed_checks"] = [name for name, ok in checks.items() if not ok]
+        if profile in ("rootfs", "rootfs-apps", "recovery"):
+            summary["serial_transcript"] = {
+                "host_commands_hex": guest.get("virtual_usb_host_ep1_out", []),
+                "guest_packets_hex": guest.get(
+                    "virtual_usb_host_ep1_in_packets", []),
+                "root_identity": (
+                    "root=/ source=/dev/mmcblk0p1 type=romfs ro=1 f_type=0x7275"
+                    if profile in ("rootfs", "rootfs-apps") else
+                    "root=/ source=unconfirmed f_type=0x858458f6"),
+            }
+        return summary
+    except subprocess.TimeoutExpired as exc:
+        return {
+            "name": "lavemu-actual-guest-" + profile,
+            "state": "BLOCKED", "passed": False,
+            "elapsed_seconds_host_only": round(time.monotonic() - started, 6),
+            "command": command,
+            "error": f"timeout after {exc.timeout}s",
+        }
+    except OSError as exc:
+        return {
+            "name": "lavemu-actual-guest-" + profile,
+            "state": "BLOCKED", "passed": False,
+            "elapsed_seconds_host_only": round(time.monotonic() - started, 6),
+            "command": command,
+            "error": str(exc),
+        }
+
+
 def run_acceptance(mode="quick", image=None, profile="basic", instructions=1_000_000,
                    stage_build_dir=None, sd_image=None):
     env = _base_env()
@@ -189,24 +348,15 @@ def run_acceptance(mode="quick", image=None, profile="basic", instructions=1_000
         em_image = Path(image).resolve() if image is not None else (
             ROOT / "build/out/mt6261-usb-dev-sd-native/arch/arm/boot/Image"
         )
-        em_sd = Path(sd_image).resolve() if sd_image is not None else (
-            ROOT / "build/out/synthetic-sd-1024.img"
-        )
-        if em_image.is_file() and em_sd.is_file():
-            guest_cmd = [
-                py, "-m", "lavemu", "direct-image", str(em_image),
-                "--instructions", str(max(instructions, 60_000_000)),
-                "--instructions-per-tick", "10000",
-                "--execution-profile", "accelerated",
-                "--allow-upll-word-access",
-                "--lcd-panel", "lcd-002",
-                "--msdc-profile", "verified-a3-r2",
-                "--sd-image", str(em_sd),
-                "--usb-host-led",
-            ]
-            records.append(_run("lavemu-sd-native-guest", guest_cmd, env, "EMULATOR_VALIDATED", timeout=300))
+        em_sd = (None if profile == "recovery" and sd_image is None else
+                 Path(sd_image).resolve() if sd_image is not None else
+                 ROOT / "build/out/synthetic-sd-1024.img")
+        if em_image.is_file() and (profile == "recovery" or
+                                   (em_sd is not None and em_sd.is_file())):
+            records.append(_emulator_guest_check(
+                env, em_image, em_sd, profile, instructions))
         else:
-            pending.append("lavemu-sd-native-guest (missing Image or synthetic SD fixture)")
+            pending.append("lavemu-actual-guest (missing Image or synthetic SD fixture)")
         if stage_build_dir is not None:
             stage_cmd = [
                 py, "-m", "lavemu", "stage-boot", str(Path(stage_build_dir).resolve()),
@@ -265,7 +415,7 @@ def main(argv=None):
     parser.add_argument("--sd-image", type=Path,
                         help="optional synthetic SD image for emulator mode")
     parser.add_argument("--profile",
-                        choices=("basic", "enumerate", "serial", "keypad", "led", "rtc", "memory", "msdc"),
+                        choices=("basic", "enumerate", "serial", "keypad", "led", "rtc", "memory", "rootfs", "rootfs-apps", "recovery", "msdc"),
                         default="basic")
     parser.add_argument("--instructions", type=int, default=1_000_000)
     parser.add_argument("--stage-build-dir", type=Path)

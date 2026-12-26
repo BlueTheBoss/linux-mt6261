@@ -4,9 +4,33 @@ All commands below use fish syntax. Run them from the repository root,
 `/home/armevox/linux-mt6261`. Keep the battery installed. Tests marked RAM-only
 do not modify persistent storage.
 
+## Stage 0–3 reconciliation note (2026-12-26)
+
+This file retains historical per-test procedures and failures. Current state
+must be read with the later dated evidence in
+[HARDWARE_BRINGUP_LOG.md](HARDWARE_BRINGUP_LOG.md) and the canonical
+[Stage 0–3 backlog](STAGE0_3_BACKLOG.md). Specifically:
+
+- The corrected keypad LED `lavos:keypad` path was physically toggled on the
+  hash-identified `mt6261-usb-dev-led` Image; the older “re-test pending” line
+  in the Stage 3 record is superseded for that behavior.
+- SD-002 later verified read-only SDHC command and sector reads. Earlier
+  SD-001 `CMD0` failures remain historical, but do not describe the later
+  verified card/session.
+- The native uClibc-ng, BusyBox and bFLT build path is now present and
+  emulator-validated for selected commands. `USER-001` below reflects that
+  evidence; physical BusyBox/hush/libc acceptance remains separate.
+- USB-009/010 remain physical pending. Existing USB-007 sequential physical
+  probes do not cover concurrent traffic or cable reconnection.
+- ROMFS mounted at `/mnt`, host virtual CMD24 tests and component LXF1/LavVM
+  guest probes are not primary-root, guest-write, raw-USB-transfer or
+  larger-than-RAM LavVM acceptance respectively.
+
 ## Developer tooling insertion — integrated candidate
 
-These checks precede resuming the original Stage 1 queue at LED-001.
+This section records the original Stage 1 ordering. LED-001 was subsequently
+verified on its identified artifact as documented above; the remaining tests
+must be read against the dated bring-up log and unified backlog.
 
 - **Tests:** TOOL-001/002/003, BOOT-001/002, FB-001/002 and INT-001.
 - **State:** `HARDWARE_VERIFIED` (2026-12-26 physical RAM boot; LCD printk line-wrapping polish remains an open follow-up).
@@ -1137,11 +1161,11 @@ ready. No persistent installation action is exposed.
 | INPUT-001 | 7 | Keypad press/release and debounce validation | All 20 individual mappings have press/release evidence; repeated simultaneous physical 1+2 produced Linux codes 2+4; cause/support unresolved | `HARDWARE_PENDING` (single-key mapping verified) | No |
 | RTC-001 | 7 | RTC read/progression and valid calendar | Stable raw reads and advancing seconds observed; month remains zero and calendar validation returns `-EINVAL` | `HARDWARE_PENDING` (partial read/progression verified) | No |
 | LED-001 | 7 | Keypad LED class on/off | Integrated `mt6261-usb-dev-led` verified (`ledon`/`ledoff` ×2, `fbt`, `Err: 0`, 12.069 s boot) | `HARDWARE_VERIFIED` (2026-12-26) | No |
-| USER-001 | 5.5 | Minimal BusyBox/bFLT shell and initial console | Acquire/pin/build the candidate ARM no-MMU FLAT toolchain and pass its ABI gates in `docs/userspace/NOMMU_TOOLCHAIN_READINESS.md` | `TODO` | No |
+| USER-001 | 5.5 | Minimal BusyBox/bFLT shell and initial console | uClibc-ng 1.0.50/BusyBox 1.36.1 build path and selected actual guest applets are validated; see `docs/userspace/NOMMU_TOOLCHAIN_READINESS.md`. Physical BusyBox, interactive hush and dedicated libc fixture remain pending. | `EMULATOR_VALIDATED` (selected guest applets only) | No |
 | XFER-001 | 5.6 | Binary transfer with sequence, length and checksum validation | Portable C parser/dispatcher, host POSIX writer, two-pass bounded Python frame sender, ACK matcher and ARMv4T response vectors are host/component validated. Still needs target NOMMU toolchain, Linux raw TTY/file receiver and a running-image transfer harness. Physical EP1 reliability remains independently unresolved. | `TODO` | No |
 | SD-002 | 6 | Read-only SD block read and MMC-core integration | [Three fresh Linux reads](SD_INVESTIGATION.md), LBAs 0, 62333951, 0 | `HARDWARE_VERIFIED` (one SDHC card) | No |
 | LCD-003 | 7 | Colour patterns and orientation | Patch 0029 | `HARDWARE_VERIFIED` (visible frames; exact orientation/fidelity open) | No |
-| MEM-001 | 8 | Runtime memory profile after shell/storage services | Userspace and diagnostics | `TODO` | No |
+| MEM-001 | 8 | Runtime memory profile after shell/storage services | Stage 3 physical shell baseline is recorded for Image `b747955092257274c23af52d2b06e5aacdfe4f65121b2f8ab94c65706c0a0754`; complete matched service checkpoints remain in the unified backlog. | `HARDWARE_VERIFIED` (baseline snapshot only) | No |
 | BOOT-001 | 9 | Persistent cold boot and recovery | Readiness report and separate explicit owner approval | `BLOCKED` | Yes, only if separately authorized |
 
 ## USB-008 — Legacy-width UPLL access candidate

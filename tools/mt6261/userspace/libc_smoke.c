@@ -113,6 +113,8 @@ int main(int argc, char **argv, char **envp)
 	}
 
 	klog(errs == 0 ? "<6>LIBC-3B: PASS\n" : "<3>LIBC-3B: FAIL\n");
+	if (argc > 1 && strcmp(argv[1], "--once") == 0)
+		return errs;
 
 	ts.tv_sec = 0;
 	ts.tv_nsec = 200000000L;

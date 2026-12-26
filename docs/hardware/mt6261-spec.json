@@ -36,7 +36,10 @@
       "size": "0x00400000",
       "kind": "ram",
       "evidence": "LEGACY_IMPLEMENTATION",
-      "sources": ["references/re-mt6261/README.md", "docs/MEMORY_FEASIBILITY.md"],
+      "sources": [
+        "references/re-mt6261/README.md",
+        "docs/MEMORY_FEASIBILITY.md"
+      ],
       "notes": "Physical capacity report; bank-zero alias depends on EMI remap."
     },
     {
@@ -45,7 +48,9 @@
       "size": "0x003FB000",
       "kind": "configured_ram_span",
       "evidence": "LEGACY_IMPLEMENTATION",
-      "sources": ["configs/mt6261_minimal_defconfig"],
+      "sources": [
+        "configs/mt6261_minimal_defconfig"
+      ],
       "notes": "Not equal to total reported physical PSRAM."
     },
     {
@@ -54,7 +59,10 @@
       "size": "0x0000B000",
       "kind": "ram",
       "evidence": "LEGACY_IMPLEMENTATION",
-      "sources": ["references/re-mt6261/firmware/boot/ram.ld", "docs/HARDWARE_EVIDENCE.md"],
+      "sources": [
+        "references/re-mt6261/firmware/boot/ram.ld",
+        "docs/HARDWARE_EVIDENCE.md"
+      ],
       "notes": "44 KiB linker window; README's 52 KB ceiling conflicts and remains unresolved."
     },
     {
@@ -63,7 +71,9 @@
       "size": "0x00400000",
       "kind": "nor",
       "evidence": "FIRMWARE_CONFIRMED",
-      "sources": ["references/re-mt6261/docs/STOCK_RE.md"],
+      "sources": [
+        "references/re-mt6261/docs/STOCK_RE.md"
+      ],
       "notes": "Virtual default should be erased; stock dump remains in submodule and is not copied."
     }
   ],
@@ -74,7 +84,42 @@
       "width_bits": 32,
       "evidence": "HARDWARE_OBSERVED",
       "source": "docs/SD_INVESTIGATION.md",
-      "semantics": "RAM boot with MPLL_CON0=2800. Forced bit 0 correlated with reset still set and CMD0 timeout on A. Inherited zero correlated with reset clear and CMD0 completion on B. Clock frequency unknown."
+      "semantics": "RAM boot with MPLL_CON0=2800. Forced bit 0 correlated with reset still set and CMD0 timeout on A. Inherited zero correlated with reset clear and CMD0 completion on B. Clock frequency unknown.",
+      "register_detail": {
+        "access_width_bits": 32,
+        "reset_behavior": {
+          "status": "unknown",
+          "detail": "No reset value is asserted by the cited source/physical evidence."
+        },
+        "bit_definitions": {
+          "status": "partial",
+          "detail": "RAM boot with MPLL_CON0=2800. Forced bit 0 correlated with reset still set and CMD0 timeout on A. Inherited zero correlated with reset clear and CMD0 completion on B. Clock frequency unknown."
+        },
+        "read_semantics": {
+          "status": "unknown",
+          "detail": "No complete read side-effect/return-value contract is established in the current evidence."
+        },
+        "write_semantics": {
+          "status": "unknown",
+          "detail": "No complete write side-effect contract is established in the current evidence."
+        },
+        "source_provenance": [
+          "docs/SD_INVESTIGATION.md"
+        ],
+        "physical_evidence": {
+          "status": "observed",
+          "detail": "RAM boot with MPLL_CON0=2800. Forced bit 0 correlated with reset still set and CMD0 timeout on A. Inherited zero correlated with reset clear and CMD0 completion on B. Clock frequency unknown."
+        },
+        "emulator_assumptions": {
+          "status": "fail_closed",
+          "detail": "No explicit guest model is selected for this register; unmodeled access must fail closed."
+        },
+        "unresolved_semantics": [
+          "See the claim text below for specific unknown or unverified fields.",
+          "Cold-reset behavior is not established.",
+          "Fields and side effects beyond the partial definitions are not established."
+        ]
+      }
     },
     {
       "name": "MSDC_CFG",
@@ -82,7 +127,42 @@
       "width_bits": 32,
       "evidence": "HARDWARE_OBSERVED",
       "source": "docs/MSDC_FINDINGS.md; docs/SD_INVESTIGATION.md",
-      "semantics": "0x04000020 before setup, 0x04000023 at reset sample on A vs 0x04000021 on B, final 0x0000ff21 on both. Manual identifies bit 5 as standby and bit 2 as NOCRC."
+      "semantics": "0x04000020 before setup, 0x04000023 at reset sample on A vs 0x04000021 on B, final 0x0000ff21 on both. Manual identifies bit 5 as standby and bit 2 as NOCRC.",
+      "register_detail": {
+        "access_width_bits": 32,
+        "reset_behavior": {
+          "status": "unknown",
+          "detail": "No reset value is asserted by the cited source/physical evidence."
+        },
+        "bit_definitions": {
+          "status": "partial",
+          "detail": "0x04000020 before setup, 0x04000023 at reset sample on A vs 0x04000021 on B, final 0x0000ff21 on both. Manual identifies bit 5 as standby and bit 2 as NOCRC."
+        },
+        "read_semantics": {
+          "status": "unknown",
+          "detail": "No complete read side-effect/return-value contract is established in the current evidence."
+        },
+        "write_semantics": {
+          "status": "unknown",
+          "detail": "No complete write side-effect contract is established in the current evidence."
+        },
+        "source_provenance": [
+          "docs/MSDC_FINDINGS.md",
+          "docs/SD_INVESTIGATION.md"
+        ],
+        "physical_evidence": {
+          "status": "observed",
+          "detail": "0x04000020 before setup, 0x04000023 at reset sample on A vs 0x04000021 on B, final 0x0000ff21 on both. Manual identifies bit 5 as standby and bit 2 as NOCRC."
+        },
+        "emulator_assumptions": {
+          "status": "partial_model",
+          "detail": "LavEmu has a synthetic SD/MSDC card, verified-A3 R2 profile and bounded CMD17 read path. Physical data is separate; CMD24 Linux guest writes are not validated."
+        },
+        "unresolved_semantics": [
+          "Cold-reset behavior is not established.",
+          "Fields and side effects beyond the partial definitions are not established."
+        ]
+      }
     },
     {
       "name": "MSDC_STA",
@@ -90,7 +170,43 @@
       "width_bits": 32,
       "evidence": "DOCUMENTATION_CONFIRMED",
       "source": "docs/MSDC_FINDINGS.md; docs/SD_INVESTIGATION.md",
-      "semantics": "Bit 14 requests FIFO clear, bits 7:4 count, 1 empty, 0 full. Bit 15 polarity unresolved."
+      "semantics": "Bit 14 requests FIFO clear, bits 7:4 count, 1 empty, 0 full. Bit 15 polarity unresolved.",
+      "register_detail": {
+        "access_width_bits": 32,
+        "reset_behavior": {
+          "status": "unknown",
+          "detail": "No reset value is asserted by the cited source/physical evidence."
+        },
+        "bit_definitions": {
+          "status": "partial",
+          "detail": "Bit 14 requests FIFO clear, bits 7:4 count, 1 empty, 0 full. Bit 15 polarity unresolved."
+        },
+        "read_semantics": {
+          "status": "unknown",
+          "detail": "No complete read side-effect/return-value contract is established in the current evidence."
+        },
+        "write_semantics": {
+          "status": "partial",
+          "detail": "Bit 14 requests FIFO clear; other write effects are not established."
+        },
+        "source_provenance": [
+          "docs/MSDC_FINDINGS.md",
+          "docs/SD_INVESTIGATION.md"
+        ],
+        "physical_evidence": {
+          "status": "not_observed",
+          "detail": "No direct physical observation is recorded for this exact register claim."
+        },
+        "emulator_assumptions": {
+          "status": "partial_model",
+          "detail": "LavEmu has a synthetic SD/MSDC card, verified-A3 R2 profile and bounded CMD17 read path. Physical data is separate; CMD24 Linux guest writes are not validated."
+        },
+        "unresolved_semantics": [
+          "See the claim text below for specific unknown or unverified fields.",
+          "Cold-reset behavior is not established.",
+          "Fields and side effects beyond the partial definitions are not established."
+        ]
+      }
     },
     {
       "name": "MSDC_INT",
@@ -98,7 +214,43 @@
       "width_bits": 32,
       "evidence": "DOCUMENTATION_CONFIRMED",
       "source": "docs/MSDC_FINDINGS.md; docs/SD_INVESTIGATION.md",
-      "semantics": "Read-clear summary including command bit 2 and data bit 3. IRQ delivery unverified."
+      "semantics": "Read-clear summary including command bit 2 and data bit 3. IRQ delivery unverified.",
+      "register_detail": {
+        "access_width_bits": 32,
+        "reset_behavior": {
+          "status": "unknown",
+          "detail": "No reset value is asserted by the cited source/physical evidence."
+        },
+        "bit_definitions": {
+          "status": "partial",
+          "detail": "Read-clear summary including command bit 2 and data bit 3. IRQ delivery unverified."
+        },
+        "read_semantics": {
+          "status": "partial",
+          "detail": "Read-clear summary; command/data source bits are documented, IRQ delivery remains separate."
+        },
+        "write_semantics": {
+          "status": "unknown",
+          "detail": "No complete write side-effect contract is established in the current evidence."
+        },
+        "source_provenance": [
+          "docs/MSDC_FINDINGS.md",
+          "docs/SD_INVESTIGATION.md"
+        ],
+        "physical_evidence": {
+          "status": "not_observed",
+          "detail": "No direct physical observation is recorded for this exact register claim."
+        },
+        "emulator_assumptions": {
+          "status": "partial_model",
+          "detail": "LavEmu has a synthetic SD/MSDC card, verified-A3 R2 profile and bounded CMD17 read path. Physical data is separate; CMD24 Linux guest writes are not validated."
+        },
+        "unresolved_semantics": [
+          "See the claim text below for specific unknown or unverified fields.",
+          "Cold-reset behavior is not established.",
+          "Fields and side effects beyond the partial definitions are not established."
+        ]
+      }
     },
     {
       "name": "MSDC_DAT",
@@ -106,7 +258,43 @@
       "width_bits": 32,
       "evidence": "HARDWARE_OBSERVED",
       "source": "docs/MSDC_FINDINGS.md; docs/SD_INVESTIGATION.md",
-      "semantics": "SD-002 single-block PIO read drains 128 words per sector while MSDC_STA bit 1 is clear. FIFO depth and write path unverified."
+      "semantics": "SD-002 single-block PIO read drains 128 words per sector while MSDC_STA bit 1 is clear. FIFO depth and write path unverified.",
+      "register_detail": {
+        "access_width_bits": 32,
+        "reset_behavior": {
+          "status": "unknown",
+          "detail": "No reset value is asserted by the cited source/physical evidence."
+        },
+        "bit_definitions": {
+          "status": "partial",
+          "detail": "SD-002 single-block PIO read drains 128 words per sector while MSDC_STA bit 1 is clear. FIFO depth and write path unverified."
+        },
+        "read_semantics": {
+          "status": "partial",
+          "detail": "Read consumes one PIO FIFO word when the modeled/physical FIFO contract reports data available; write direction remains unverified."
+        },
+        "write_semantics": {
+          "status": "unknown",
+          "detail": "No complete write side-effect contract is established in the current evidence."
+        },
+        "source_provenance": [
+          "docs/MSDC_FINDINGS.md",
+          "docs/SD_INVESTIGATION.md"
+        ],
+        "physical_evidence": {
+          "status": "observed",
+          "detail": "SD-002 single-block PIO read drains 128 words per sector while MSDC_STA bit 1 is clear. FIFO depth and write path unverified."
+        },
+        "emulator_assumptions": {
+          "status": "partial_model",
+          "detail": "LavEmu has a synthetic SD/MSDC card, verified-A3 R2 profile and bounded CMD17 read path. Physical data is separate; CMD24 Linux guest writes are not validated."
+        },
+        "unresolved_semantics": [
+          "See the claim text below for specific unknown or unverified fields.",
+          "Cold-reset behavior is not established.",
+          "Fields and side effects beyond the partial definitions are not established."
+        ]
+      }
     },
     {
       "name": "SDC_CFG",
@@ -114,7 +302,42 @@
       "width_bits": 32,
       "evidence": "DOCUMENTATION_CONFIRMED",
       "source": "docs/MSDC_FINDINGS.md; docs/SD_INVESTIGATION.md",
-      "semantics": "SIEN bit 16, MDLEN bit 17, block length bits 11:0."
+      "semantics": "SIEN bit 16, MDLEN bit 17, block length bits 11:0.",
+      "register_detail": {
+        "access_width_bits": 32,
+        "reset_behavior": {
+          "status": "unknown",
+          "detail": "No reset value is asserted by the cited source/physical evidence."
+        },
+        "bit_definitions": {
+          "status": "partial",
+          "detail": "SIEN bit 16, MDLEN bit 17, block length bits 11:0."
+        },
+        "read_semantics": {
+          "status": "unknown",
+          "detail": "No complete read side-effect/return-value contract is established in the current evidence."
+        },
+        "write_semantics": {
+          "status": "unknown",
+          "detail": "No complete write side-effect contract is established in the current evidence."
+        },
+        "source_provenance": [
+          "docs/MSDC_FINDINGS.md",
+          "docs/SD_INVESTIGATION.md"
+        ],
+        "physical_evidence": {
+          "status": "not_observed",
+          "detail": "No direct physical observation is recorded for this exact register claim."
+        },
+        "emulator_assumptions": {
+          "status": "partial_model",
+          "detail": "LavEmu has a synthetic SD/MSDC card, verified-A3 R2 profile and bounded CMD17 read path. Physical data is separate; CMD24 Linux guest writes are not validated."
+        },
+        "unresolved_semantics": [
+          "Cold-reset behavior is not established.",
+          "Fields and side effects beyond the partial definitions are not established."
+        ]
+      }
     },
     {
       "name": "SDC_CMD",
@@ -122,7 +345,42 @@
       "width_bits": 32,
       "evidence": "DOCUMENTATION_CONFIRMED",
       "source": "docs/MSDC_FINDINGS.md; docs/SD_INVESTIGATION.md",
-      "semantics": "Write launches command including zero for GO_IDLE_STATE. Response encoding bits 9:7."
+      "semantics": "Write launches command including zero for GO_IDLE_STATE. Response encoding bits 9:7.",
+      "register_detail": {
+        "access_width_bits": 32,
+        "reset_behavior": {
+          "status": "unknown",
+          "detail": "No reset value is asserted by the cited source/physical evidence."
+        },
+        "bit_definitions": {
+          "status": "partial",
+          "detail": "Write launches command including zero for GO_IDLE_STATE. Response encoding bits 9:7."
+        },
+        "read_semantics": {
+          "status": "unknown",
+          "detail": "No complete read side-effect/return-value contract is established in the current evidence."
+        },
+        "write_semantics": {
+          "status": "partial",
+          "detail": "Writing the command word launches the command; response encoding fields are partial."
+        },
+        "source_provenance": [
+          "docs/MSDC_FINDINGS.md",
+          "docs/SD_INVESTIGATION.md"
+        ],
+        "physical_evidence": {
+          "status": "not_observed",
+          "detail": "No direct physical observation is recorded for this exact register claim."
+        },
+        "emulator_assumptions": {
+          "status": "partial_model",
+          "detail": "LavEmu has a synthetic SD/MSDC card, verified-A3 R2 profile and bounded CMD17 read path. Physical data is separate; CMD24 Linux guest writes are not validated."
+        },
+        "unresolved_semantics": [
+          "Cold-reset behavior is not established.",
+          "Fields and side effects beyond the partial definitions are not established."
+        ]
+      }
     },
     {
       "name": "SDC_ARG",
@@ -130,7 +388,42 @@
       "width_bits": 32,
       "evidence": "FIRMWARE_CONFIRMED",
       "source": "docs/MSDC_FINDINGS.md; docs/SD_INVESTIGATION.md",
-      "semantics": "Stock writes argument before command at 0x10038088."
+      "semantics": "Stock writes argument before command at 0x10038088.",
+      "register_detail": {
+        "access_width_bits": 32,
+        "reset_behavior": {
+          "status": "unknown",
+          "detail": "No reset value is asserted by the cited source/physical evidence."
+        },
+        "bit_definitions": {
+          "status": "partial",
+          "detail": "Stock writes argument before command at 0x10038088."
+        },
+        "read_semantics": {
+          "status": "unknown",
+          "detail": "No complete read side-effect/return-value contract is established in the current evidence."
+        },
+        "write_semantics": {
+          "status": "partial",
+          "detail": "Write command argument before the command launch."
+        },
+        "source_provenance": [
+          "docs/MSDC_FINDINGS.md",
+          "docs/SD_INVESTIGATION.md"
+        ],
+        "physical_evidence": {
+          "status": "not_observed",
+          "detail": "No direct physical observation is recorded for this exact register claim."
+        },
+        "emulator_assumptions": {
+          "status": "partial_model",
+          "detail": "LavEmu has a synthetic SD/MSDC card, verified-A3 R2 profile and bounded CMD17 read path. Physical data is separate; CMD24 Linux guest writes are not validated."
+        },
+        "unresolved_semantics": [
+          "Cold-reset behavior is not established.",
+          "Fields and side effects beyond the partial definitions are not established."
+        ]
+      }
     },
     {
       "name": "SDC_STA",
@@ -138,7 +431,42 @@
       "width_bits": 32,
       "evidence": "HARDWARE_OBSERVED",
       "source": "docs/MSDC_FINDINGS.md; docs/SD_INVESTIGATION.md",
-      "semantics": "SD-001A sampled 0x8000 before CMD0, 0x8003 after launch and at deadline. SD-001B saw 0x800b at CMDRDY. Backend busy bits 1:0, frontend CMD bit 3."
+      "semantics": "SD-001A sampled 0x8000 before CMD0, 0x8003 after launch and at deadline. SD-001B saw 0x800b at CMDRDY. Backend busy bits 1:0, frontend CMD bit 3.",
+      "register_detail": {
+        "access_width_bits": 32,
+        "reset_behavior": {
+          "status": "unknown",
+          "detail": "No reset value is asserted by the cited source/physical evidence."
+        },
+        "bit_definitions": {
+          "status": "partial",
+          "detail": "SD-001A sampled 0x8000 before CMD0, 0x8003 after launch and at deadline. SD-001B saw 0x800b at CMDRDY. Backend busy bits 1:0, frontend CMD bit 3."
+        },
+        "read_semantics": {
+          "status": "unknown",
+          "detail": "No complete read side-effect/return-value contract is established in the current evidence."
+        },
+        "write_semantics": {
+          "status": "unknown",
+          "detail": "No complete write side-effect contract is established in the current evidence."
+        },
+        "source_provenance": [
+          "docs/MSDC_FINDINGS.md",
+          "docs/SD_INVESTIGATION.md"
+        ],
+        "physical_evidence": {
+          "status": "observed",
+          "detail": "SD-001A sampled 0x8000 before CMD0, 0x8003 after launch and at deadline. SD-001B saw 0x800b at CMDRDY. Backend busy bits 1:0, frontend CMD bit 3."
+        },
+        "emulator_assumptions": {
+          "status": "partial_model",
+          "detail": "LavEmu has a synthetic SD/MSDC card, verified-A3 R2 profile and bounded CMD17 read path. Physical data is separate; CMD24 Linux guest writes are not validated."
+        },
+        "unresolved_semantics": [
+          "Cold-reset behavior is not established.",
+          "Fields and side effects beyond the partial definitions are not established."
+        ]
+      }
     },
     {
       "name": "SDC_RESP0",
@@ -146,7 +474,42 @@
       "width_bits": 32,
       "evidence": "HARDWARE_OBSERVED",
       "source": "docs/MSDC_FINDINGS.md; docs/SD_INVESTIGATION.md",
-      "semantics": "SD-001C R2 bits 31:0, Linux resp[3]. Short responses here."
+      "semantics": "SD-001C R2 bits 31:0, Linux resp[3]. Short responses here.",
+      "register_detail": {
+        "access_width_bits": 32,
+        "reset_behavior": {
+          "status": "unknown",
+          "detail": "No reset value is asserted by the cited source/physical evidence."
+        },
+        "bit_definitions": {
+          "status": "partial",
+          "detail": "SD-001C R2 bits 31:0, Linux resp[3]. Short responses here."
+        },
+        "read_semantics": {
+          "status": "partial",
+          "detail": "Response word read; R2 ordering is physical evidence from SD-001C."
+        },
+        "write_semantics": {
+          "status": "unknown",
+          "detail": "No complete write side-effect contract is established in the current evidence."
+        },
+        "source_provenance": [
+          "docs/MSDC_FINDINGS.md",
+          "docs/SD_INVESTIGATION.md"
+        ],
+        "physical_evidence": {
+          "status": "observed",
+          "detail": "SD-001C R2 bits 31:0, Linux resp[3]. Short responses here."
+        },
+        "emulator_assumptions": {
+          "status": "partial_model",
+          "detail": "LavEmu has a synthetic SD/MSDC card, verified-A3 R2 profile and bounded CMD17 read path. Physical data is separate; CMD24 Linux guest writes are not validated."
+        },
+        "unresolved_semantics": [
+          "Cold-reset behavior is not established.",
+          "Fields and side effects beyond the partial definitions are not established."
+        ]
+      }
     },
     {
       "name": "SDC_RESP1",
@@ -154,7 +517,42 @@
       "width_bits": 32,
       "evidence": "HARDWARE_OBSERVED",
       "source": "docs/MSDC_FINDINGS.md; docs/SD_INVESTIGATION.md",
-      "semantics": "SD-001C R2 bits 63:32, Linux resp[2]."
+      "semantics": "SD-001C R2 bits 63:32, Linux resp[2].",
+      "register_detail": {
+        "access_width_bits": 32,
+        "reset_behavior": {
+          "status": "unknown",
+          "detail": "No reset value is asserted by the cited source/physical evidence."
+        },
+        "bit_definitions": {
+          "status": "partial",
+          "detail": "SD-001C R2 bits 63:32, Linux resp[2]."
+        },
+        "read_semantics": {
+          "status": "partial",
+          "detail": "Response word read; R2 ordering is physical evidence from SD-001C."
+        },
+        "write_semantics": {
+          "status": "unknown",
+          "detail": "No complete write side-effect contract is established in the current evidence."
+        },
+        "source_provenance": [
+          "docs/MSDC_FINDINGS.md",
+          "docs/SD_INVESTIGATION.md"
+        ],
+        "physical_evidence": {
+          "status": "observed",
+          "detail": "SD-001C R2 bits 63:32, Linux resp[2]."
+        },
+        "emulator_assumptions": {
+          "status": "partial_model",
+          "detail": "LavEmu has a synthetic SD/MSDC card, verified-A3 R2 profile and bounded CMD17 read path. Physical data is separate; CMD24 Linux guest writes are not validated."
+        },
+        "unresolved_semantics": [
+          "Cold-reset behavior is not established.",
+          "Fields and side effects beyond the partial definitions are not established."
+        ]
+      }
     },
     {
       "name": "SDC_RESP2",
@@ -162,7 +560,42 @@
       "width_bits": 32,
       "evidence": "HARDWARE_OBSERVED",
       "source": "docs/MSDC_FINDINGS.md; docs/SD_INVESTIGATION.md",
-      "semantics": "SD-001C R2 bits 95:64, Linux resp[1]."
+      "semantics": "SD-001C R2 bits 95:64, Linux resp[1].",
+      "register_detail": {
+        "access_width_bits": 32,
+        "reset_behavior": {
+          "status": "unknown",
+          "detail": "No reset value is asserted by the cited source/physical evidence."
+        },
+        "bit_definitions": {
+          "status": "partial",
+          "detail": "SD-001C R2 bits 95:64, Linux resp[1]."
+        },
+        "read_semantics": {
+          "status": "partial",
+          "detail": "Response word read; R2 ordering is physical evidence from SD-001C."
+        },
+        "write_semantics": {
+          "status": "unknown",
+          "detail": "No complete write side-effect contract is established in the current evidence."
+        },
+        "source_provenance": [
+          "docs/MSDC_FINDINGS.md",
+          "docs/SD_INVESTIGATION.md"
+        ],
+        "physical_evidence": {
+          "status": "observed",
+          "detail": "SD-001C R2 bits 95:64, Linux resp[1]."
+        },
+        "emulator_assumptions": {
+          "status": "partial_model",
+          "detail": "LavEmu has a synthetic SD/MSDC card, verified-A3 R2 profile and bounded CMD17 read path. Physical data is separate; CMD24 Linux guest writes are not validated."
+        },
+        "unresolved_semantics": [
+          "Cold-reset behavior is not established.",
+          "Fields and side effects beyond the partial definitions are not established."
+        ]
+      }
     },
     {
       "name": "SDC_RESP3",
@@ -170,7 +603,42 @@
       "width_bits": 32,
       "evidence": "HARDWARE_OBSERVED",
       "source": "docs/MSDC_FINDINGS.md; docs/SD_INVESTIGATION.md",
-      "semantics": "SD-001C R2 bits 127:96, Linux resp[0]."
+      "semantics": "SD-001C R2 bits 127:96, Linux resp[0].",
+      "register_detail": {
+        "access_width_bits": 32,
+        "reset_behavior": {
+          "status": "unknown",
+          "detail": "No reset value is asserted by the cited source/physical evidence."
+        },
+        "bit_definitions": {
+          "status": "partial",
+          "detail": "SD-001C R2 bits 127:96, Linux resp[0]."
+        },
+        "read_semantics": {
+          "status": "partial",
+          "detail": "Response word read; R2 ordering is physical evidence from SD-001C."
+        },
+        "write_semantics": {
+          "status": "unknown",
+          "detail": "No complete write side-effect contract is established in the current evidence."
+        },
+        "source_provenance": [
+          "docs/MSDC_FINDINGS.md",
+          "docs/SD_INVESTIGATION.md"
+        ],
+        "physical_evidence": {
+          "status": "observed",
+          "detail": "SD-001C R2 bits 127:96, Linux resp[0]."
+        },
+        "emulator_assumptions": {
+          "status": "partial_model",
+          "detail": "LavEmu has a synthetic SD/MSDC card, verified-A3 R2 profile and bounded CMD17 read path. Physical data is separate; CMD24 Linux guest writes are not validated."
+        },
+        "unresolved_semantics": [
+          "Cold-reset behavior is not established.",
+          "Fields and side effects beyond the partial definitions are not established."
+        ]
+      }
     },
     {
       "name": "SDC_CMDSTA",
@@ -178,7 +646,42 @@
       "width_bits": 32,
       "evidence": "DOCUMENTATION_CONFIRMED",
       "source": "docs/MSDC_FINDINGS.md; docs/SD_INVESTIGATION.md",
-      "semantics": "Read-clear. Bit 0 completion including CMD0, bit 1 response timeout, bit 2 response CRC."
+      "semantics": "Read-clear. Bit 0 completion including CMD0, bit 1 response timeout, bit 2 response CRC.",
+      "register_detail": {
+        "access_width_bits": 32,
+        "reset_behavior": {
+          "status": "unknown",
+          "detail": "No reset value is asserted by the cited source/physical evidence."
+        },
+        "bit_definitions": {
+          "status": "partial",
+          "detail": "Read-clear. Bit 0 completion including CMD0, bit 1 response timeout, bit 2 response CRC."
+        },
+        "read_semantics": {
+          "status": "partial",
+          "detail": "Read-clear completion, response-timeout and response-CRC flags per cited MSDC evidence."
+        },
+        "write_semantics": {
+          "status": "unknown",
+          "detail": "No complete write side-effect contract is established in the current evidence."
+        },
+        "source_provenance": [
+          "docs/MSDC_FINDINGS.md",
+          "docs/SD_INVESTIGATION.md"
+        ],
+        "physical_evidence": {
+          "status": "not_observed",
+          "detail": "No direct physical observation is recorded for this exact register claim."
+        },
+        "emulator_assumptions": {
+          "status": "partial_model",
+          "detail": "LavEmu has a synthetic SD/MSDC card, verified-A3 R2 profile and bounded CMD17 read path. Physical data is separate; CMD24 Linux guest writes are not validated."
+        },
+        "unresolved_semantics": [
+          "Cold-reset behavior is not established.",
+          "Fields and side effects beyond the partial definitions are not established."
+        ]
+      }
     },
     {
       "name": "SDC_DATSTA",
@@ -186,7 +689,42 @@
       "width_bits": 32,
       "evidence": "DOCUMENTATION_CONFIRMED",
       "source": "docs/MSDC_FINDINGS.md; docs/SD_INVESTIGATION.md",
-      "semantics": "Read-clear. Bit 0 block done, bit 1 timeout, bits 9:2 data CRC."
+      "semantics": "Read-clear. Bit 0 block done, bit 1 timeout, bits 9:2 data CRC.",
+      "register_detail": {
+        "access_width_bits": 32,
+        "reset_behavior": {
+          "status": "unknown",
+          "detail": "No reset value is asserted by the cited source/physical evidence."
+        },
+        "bit_definitions": {
+          "status": "partial",
+          "detail": "Read-clear. Bit 0 block done, bit 1 timeout, bits 9:2 data CRC."
+        },
+        "read_semantics": {
+          "status": "partial",
+          "detail": "Read-clear block-done, timeout and data-CRC flags per cited MSDC evidence."
+        },
+        "write_semantics": {
+          "status": "unknown",
+          "detail": "No complete write side-effect contract is established in the current evidence."
+        },
+        "source_provenance": [
+          "docs/MSDC_FINDINGS.md",
+          "docs/SD_INVESTIGATION.md"
+        ],
+        "physical_evidence": {
+          "status": "not_observed",
+          "detail": "No direct physical observation is recorded for this exact register claim."
+        },
+        "emulator_assumptions": {
+          "status": "partial_model",
+          "detail": "LavEmu has a synthetic SD/MSDC card, verified-A3 R2 profile and bounded CMD17 read path. Physical data is separate; CMD24 Linux guest writes are not validated."
+        },
+        "unresolved_semantics": [
+          "Cold-reset behavior is not established.",
+          "Fields and side effects beyond the partial definitions are not established."
+        ]
+      }
     },
     {
       "name": "GPIO_PULLEN1",
@@ -194,7 +732,42 @@
       "width_bits": 32,
       "evidence": "DOCUMENTATION_CONFIRMED",
       "source": "docs/MSDC_FINDINGS.md; docs/SD_INVESTIGATION.md",
-      "semantics": "Implemented mask 0x00f01800 excludes GPIO32-36. See PUPD and R0/R1."
+      "semantics": "Implemented mask 0x00f01800 excludes GPIO32-36. See PUPD and R0/R1.",
+      "register_detail": {
+        "access_width_bits": 32,
+        "reset_behavior": {
+          "status": "unknown",
+          "detail": "No reset value is asserted by the cited source/physical evidence."
+        },
+        "bit_definitions": {
+          "status": "partial",
+          "detail": "Implemented mask 0x00f01800 excludes GPIO32-36. See PUPD and R0/R1."
+        },
+        "read_semantics": {
+          "status": "unknown",
+          "detail": "No complete read side-effect/return-value contract is established in the current evidence."
+        },
+        "write_semantics": {
+          "status": "unknown",
+          "detail": "No complete write side-effect contract is established in the current evidence."
+        },
+        "source_provenance": [
+          "docs/MSDC_FINDINGS.md",
+          "docs/SD_INVESTIGATION.md"
+        ],
+        "physical_evidence": {
+          "status": "not_observed",
+          "detail": "No direct physical observation is recorded for this exact register claim."
+        },
+        "emulator_assumptions": {
+          "status": "fail_closed",
+          "detail": "General GPIO electrical behavior is not inferred from the isolated register claims."
+        },
+        "unresolved_semantics": [
+          "Cold-reset behavior is not established.",
+          "Fields and side effects beyond the partial definitions are not established."
+        ]
+      }
     },
     {
       "name": "GPIO_PULLSEL1",
@@ -202,7 +775,42 @@
       "width_bits": 32,
       "evidence": "DOCUMENTATION_CONFIRMED",
       "source": "docs/MSDC_FINDINGS.md; docs/SD_INVESTIGATION.md",
-      "semantics": "Implemented mask 0x00f01800 excludes GPIO32-36."
+      "semantics": "Implemented mask 0x00f01800 excludes GPIO32-36.",
+      "register_detail": {
+        "access_width_bits": 32,
+        "reset_behavior": {
+          "status": "unknown",
+          "detail": "No reset value is asserted by the cited source/physical evidence."
+        },
+        "bit_definitions": {
+          "status": "partial",
+          "detail": "Implemented mask 0x00f01800 excludes GPIO32-36."
+        },
+        "read_semantics": {
+          "status": "unknown",
+          "detail": "No complete read side-effect/return-value contract is established in the current evidence."
+        },
+        "write_semantics": {
+          "status": "unknown",
+          "detail": "No complete write side-effect contract is established in the current evidence."
+        },
+        "source_provenance": [
+          "docs/MSDC_FINDINGS.md",
+          "docs/SD_INVESTIGATION.md"
+        ],
+        "physical_evidence": {
+          "status": "not_observed",
+          "detail": "No direct physical observation is recorded for this exact register claim."
+        },
+        "emulator_assumptions": {
+          "status": "fail_closed",
+          "detail": "General GPIO electrical behavior is not inferred from the isolated register claims."
+        },
+        "unresolved_semantics": [
+          "Cold-reset behavior is not established.",
+          "Fields and side effects beyond the partial definitions are not established."
+        ]
+      }
     },
     {
       "name": "GPIO_PUPD1",
@@ -210,7 +818,42 @@
       "width_bits": 32,
       "evidence": "DOCUMENTATION_CONFIRMED",
       "source": "docs/MSDC_FINDINGS.md; docs/SD_INVESTIGATION.md",
-      "semantics": "Bits 4:0 select GPIO32-36 pull direction. R0/R1 control resistor enables."
+      "semantics": "Bits 4:0 select GPIO32-36 pull direction. R0/R1 control resistor enables.",
+      "register_detail": {
+        "access_width_bits": 32,
+        "reset_behavior": {
+          "status": "unknown",
+          "detail": "No reset value is asserted by the cited source/physical evidence."
+        },
+        "bit_definitions": {
+          "status": "partial",
+          "detail": "Bits 4:0 select GPIO32-36 pull direction. R0/R1 control resistor enables."
+        },
+        "read_semantics": {
+          "status": "unknown",
+          "detail": "No complete read side-effect/return-value contract is established in the current evidence."
+        },
+        "write_semantics": {
+          "status": "unknown",
+          "detail": "No complete write side-effect contract is established in the current evidence."
+        },
+        "source_provenance": [
+          "docs/MSDC_FINDINGS.md",
+          "docs/SD_INVESTIGATION.md"
+        ],
+        "physical_evidence": {
+          "status": "not_observed",
+          "detail": "No direct physical observation is recorded for this exact register claim."
+        },
+        "emulator_assumptions": {
+          "status": "fail_closed",
+          "detail": "General GPIO electrical behavior is not inferred from the isolated register claims."
+        },
+        "unresolved_semantics": [
+          "Cold-reset behavior is not established.",
+          "Fields and side effects beyond the partial definitions are not established."
+        ]
+      }
     },
     {
       "name": "MPLL_CON0",
@@ -218,7 +861,42 @@
       "width_bits": 16,
       "evidence": "HARDWARE_OBSERVED",
       "source": "docs/MSDC_FINDINGS.md; docs/SD_INVESTIGATION.md",
-      "semantics": "SD-001A inherited 0x2800. Stock BL1 sets bit 0 using a halfword RMW. No lock evidence."
+      "semantics": "SD-001A inherited 0x2800. Stock BL1 sets bit 0 using a halfword RMW. No lock evidence.",
+      "register_detail": {
+        "access_width_bits": 16,
+        "reset_behavior": {
+          "status": "unknown",
+          "detail": "No reset value is asserted by the cited source/physical evidence."
+        },
+        "bit_definitions": {
+          "status": "partial",
+          "detail": "SD-001A inherited 0x2800. Stock BL1 sets bit 0 using a halfword RMW. No lock evidence."
+        },
+        "read_semantics": {
+          "status": "unknown",
+          "detail": "No complete read side-effect/return-value contract is established in the current evidence."
+        },
+        "write_semantics": {
+          "status": "unknown",
+          "detail": "No complete write side-effect contract is established in the current evidence."
+        },
+        "source_provenance": [
+          "docs/MSDC_FINDINGS.md",
+          "docs/SD_INVESTIGATION.md"
+        ],
+        "physical_evidence": {
+          "status": "observed",
+          "detail": "SD-001A inherited 0x2800. Stock BL1 sets bit 0 using a halfword RMW. No lock evidence."
+        },
+        "emulator_assumptions": {
+          "status": "fail_closed",
+          "detail": "No explicit guest model is selected for this register; unmodeled access must fail closed."
+        },
+        "unresolved_semantics": [
+          "Cold-reset behavior is not established.",
+          "Fields and side effects beyond the partial definitions are not established."
+        ]
+      }
     },
     {
       "name": "EMI_REMAP",
@@ -226,7 +904,42 @@
       "width_bits": 16,
       "evidence": "LEGACY_IMPLEMENTATION",
       "source": "references/re-mt6261/firmware/hal/mt6261.h",
-      "semantics": "bank-zero remap; exact cold reset value unknown"
+      "semantics": "bank-zero remap; exact cold reset value unknown",
+      "register_detail": {
+        "access_width_bits": 16,
+        "reset_behavior": {
+          "status": "unknown",
+          "detail": "No reset value is asserted by the cited source/physical evidence."
+        },
+        "bit_definitions": {
+          "status": "partial",
+          "detail": "bank-zero remap; exact cold reset value unknown"
+        },
+        "read_semantics": {
+          "status": "unknown",
+          "detail": "No complete read side-effect/return-value contract is established in the current evidence."
+        },
+        "write_semantics": {
+          "status": "unknown",
+          "detail": "No complete write side-effect contract is established in the current evidence."
+        },
+        "source_provenance": [
+          "references/re-mt6261/firmware/hal/mt6261.h"
+        ],
+        "physical_evidence": {
+          "status": "not_observed",
+          "detail": "No direct physical observation is recorded for this exact register claim."
+        },
+        "emulator_assumptions": {
+          "status": "fail_closed",
+          "detail": "No explicit guest model is selected for this register; unmodeled access must fail closed."
+        },
+        "unresolved_semantics": [
+          "See the claim text below for specific unknown or unverified fields.",
+          "Cold-reset behavior is not established.",
+          "Fields and side effects beyond the partial definitions are not established."
+        ]
+      }
     },
     {
       "name": "CACHE_CON",
@@ -234,7 +947,42 @@
       "width_bits": 16,
       "evidence": "LEGACY_IMPLEMENTATION",
       "source": "references/re-mt6261/firmware/hal/mt6261.h",
-      "semantics": "external AHB cache control; completion/coherency unknown"
+      "semantics": "external AHB cache control; completion/coherency unknown",
+      "register_detail": {
+        "access_width_bits": 16,
+        "reset_behavior": {
+          "status": "unknown",
+          "detail": "No reset value is asserted by the cited source/physical evidence."
+        },
+        "bit_definitions": {
+          "status": "partial",
+          "detail": "external AHB cache control; completion/coherency unknown"
+        },
+        "read_semantics": {
+          "status": "unknown",
+          "detail": "No complete read side-effect/return-value contract is established in the current evidence."
+        },
+        "write_semantics": {
+          "status": "unknown",
+          "detail": "No complete write side-effect contract is established in the current evidence."
+        },
+        "source_provenance": [
+          "references/re-mt6261/firmware/hal/mt6261.h"
+        ],
+        "physical_evidence": {
+          "status": "not_observed",
+          "detail": "No direct physical observation is recorded for this exact register claim."
+        },
+        "emulator_assumptions": {
+          "status": "fail_closed",
+          "detail": "External AHB cache behavior is not mapped; Linux keeps it disabled."
+        },
+        "unresolved_semantics": [
+          "See the claim text below for specific unknown or unverified fields.",
+          "Cold-reset behavior is not established.",
+          "Fields and side effects beyond the partial definitions are not established."
+        ]
+      }
     },
     {
       "name": "CACHE_OP",
@@ -242,7 +990,41 @@
       "width_bits": 32,
       "evidence": "LEGACY_IMPLEMENTATION",
       "source": "references/re-mt6261/firmware/hal/mt6261.h",
-      "semantics": "external AHB cache operation; operation behavior not modeled yet"
+      "semantics": "external AHB cache operation; operation behavior not modeled yet",
+      "register_detail": {
+        "access_width_bits": 32,
+        "reset_behavior": {
+          "status": "unknown",
+          "detail": "No reset value is asserted by the cited source/physical evidence."
+        },
+        "bit_definitions": {
+          "status": "partial",
+          "detail": "external AHB cache operation; operation behavior not modeled yet"
+        },
+        "read_semantics": {
+          "status": "unknown",
+          "detail": "No complete read side-effect/return-value contract is established in the current evidence."
+        },
+        "write_semantics": {
+          "status": "unknown",
+          "detail": "No complete write side-effect contract is established in the current evidence."
+        },
+        "source_provenance": [
+          "references/re-mt6261/firmware/hal/mt6261.h"
+        ],
+        "physical_evidence": {
+          "status": "not_observed",
+          "detail": "No direct physical observation is recorded for this exact register claim."
+        },
+        "emulator_assumptions": {
+          "status": "fail_closed",
+          "detail": "External AHB cache behavior is not mapped; Linux keeps it disabled."
+        },
+        "unresolved_semantics": [
+          "Cold-reset behavior is not established.",
+          "Fields and side effects beyond the partial definitions are not established."
+        ]
+      }
     },
     {
       "name": "SFI_MAC_CTL",
@@ -250,7 +1032,41 @@
       "width_bits": 32,
       "evidence": "FIRMWARE_CONFIRMED",
       "source": "references/re-mt6261/docs/reports/re2-artifacts/bromsfi/sfi_init_sites.csv",
-      "semantics": "stock EXT/BROM MAC command sequences access this register; bit-level timing/status semantics are not modeled"
+      "semantics": "stock EXT/BROM MAC command sequences access this register; bit-level timing/status semantics are not modeled",
+      "register_detail": {
+        "access_width_bits": 32,
+        "reset_behavior": {
+          "status": "unknown",
+          "detail": "No reset value is asserted by the cited source/physical evidence."
+        },
+        "bit_definitions": {
+          "status": "partial",
+          "detail": "stock EXT/BROM MAC command sequences access this register; bit-level timing/status semantics are not modeled"
+        },
+        "read_semantics": {
+          "status": "unknown",
+          "detail": "No complete read side-effect/return-value contract is established in the current evidence."
+        },
+        "write_semantics": {
+          "status": "unknown",
+          "detail": "No complete write side-effect contract is established in the current evidence."
+        },
+        "source_provenance": [
+          "references/re-mt6261/docs/reports/re2-artifacts/bromsfi/sfi_init_sites.csv"
+        ],
+        "physical_evidence": {
+          "status": "not_observed",
+          "detail": "No direct physical observation is recorded for this exact register claim."
+        },
+        "emulator_assumptions": {
+          "status": "host_fixture_only",
+          "detail": "A host-only fixture uses explicit candidate status profiles; the Linux guest and physical controller semantics are not modeled."
+        },
+        "unresolved_semantics": [
+          "Cold-reset behavior is not established.",
+          "Fields and side effects beyond the partial definitions are not established."
+        ]
+      }
     },
     {
       "name": "SFI_DIRECT_CTL",
@@ -258,7 +1074,42 @@
       "width_bits": 32,
       "evidence": "FIRMWARE_CONFIRMED",
       "source": "references/re-mt6261/docs/reports/re2-artifacts/bromsfi/sfi_init_sites.csv",
-      "semantics": "EXT loads selected EF7016 table value 0xEB0B57F0; exact mode fields remain partly unresolved"
+      "semantics": "EXT loads selected EF7016 table value 0xEB0B57F0; exact mode fields remain partly unresolved",
+      "register_detail": {
+        "access_width_bits": 32,
+        "reset_behavior": {
+          "status": "unknown",
+          "detail": "No reset value is asserted by the cited source/physical evidence."
+        },
+        "bit_definitions": {
+          "status": "partial",
+          "detail": "EXT loads selected EF7016 table value 0xEB0B57F0; exact mode fields remain partly unresolved"
+        },
+        "read_semantics": {
+          "status": "unknown",
+          "detail": "No complete read side-effect/return-value contract is established in the current evidence."
+        },
+        "write_semantics": {
+          "status": "unknown",
+          "detail": "No complete write side-effect contract is established in the current evidence."
+        },
+        "source_provenance": [
+          "references/re-mt6261/docs/reports/re2-artifacts/bromsfi/sfi_init_sites.csv"
+        ],
+        "physical_evidence": {
+          "status": "not_observed",
+          "detail": "No direct physical observation is recorded for this exact register claim."
+        },
+        "emulator_assumptions": {
+          "status": "host_fixture_only",
+          "detail": "A host-only fixture uses explicit candidate status profiles; the Linux guest and physical controller semantics are not modeled."
+        },
+        "unresolved_semantics": [
+          "See the claim text below for specific unknown or unverified fields.",
+          "Cold-reset behavior is not established.",
+          "Fields and side effects beyond the partial definitions are not established."
+        ]
+      }
     },
     {
       "name": "SFI_MISC_CTL",
@@ -266,7 +1117,41 @@
       "width_bits": 32,
       "evidence": "FIRMWARE_CONFIRMED",
       "source": "references/re-mt6261/docs/reports/re2-artifacts/bromsfi/sfi_init_sites.csv",
-      "semantics": "stock EXT loads selected EF7016 table value 0x52F80000; no reset value claimed"
+      "semantics": "stock EXT loads selected EF7016 table value 0x52F80000; no reset value claimed",
+      "register_detail": {
+        "access_width_bits": 32,
+        "reset_behavior": {
+          "status": "unknown",
+          "detail": "No reset value is asserted by the cited source/physical evidence."
+        },
+        "bit_definitions": {
+          "status": "partial",
+          "detail": "stock EXT loads selected EF7016 table value 0x52F80000; no reset value claimed"
+        },
+        "read_semantics": {
+          "status": "unknown",
+          "detail": "No complete read side-effect/return-value contract is established in the current evidence."
+        },
+        "write_semantics": {
+          "status": "unknown",
+          "detail": "No complete write side-effect contract is established in the current evidence."
+        },
+        "source_provenance": [
+          "references/re-mt6261/docs/reports/re2-artifacts/bromsfi/sfi_init_sites.csv"
+        ],
+        "physical_evidence": {
+          "status": "not_observed",
+          "detail": "No direct physical observation is recorded for this exact register claim."
+        },
+        "emulator_assumptions": {
+          "status": "host_fixture_only",
+          "detail": "A host-only fixture uses explicit candidate status profiles; the Linux guest and physical controller semantics are not modeled."
+        },
+        "unresolved_semantics": [
+          "Cold-reset behavior is not established.",
+          "Fields and side effects beyond the partial definitions are not established."
+        ]
+      }
     },
     {
       "name": "SFI_MISC_CTL2",
@@ -274,7 +1159,41 @@
       "width_bits": 32,
       "evidence": "FIRMWARE_CONFIRMED",
       "source": "references/re-mt6261/docs/reports/re2-artifacts/bromsfi/sfi_init_sites.csv",
-      "semantics": "stock EXT loads selected EF7016 table value 1"
+      "semantics": "stock EXT loads selected EF7016 table value 1",
+      "register_detail": {
+        "access_width_bits": 32,
+        "reset_behavior": {
+          "status": "unknown",
+          "detail": "No reset value is asserted by the cited source/physical evidence."
+        },
+        "bit_definitions": {
+          "status": "partial",
+          "detail": "stock EXT loads selected EF7016 table value 1"
+        },
+        "read_semantics": {
+          "status": "unknown",
+          "detail": "No complete read side-effect/return-value contract is established in the current evidence."
+        },
+        "write_semantics": {
+          "status": "unknown",
+          "detail": "No complete write side-effect contract is established in the current evidence."
+        },
+        "source_provenance": [
+          "references/re-mt6261/docs/reports/re2-artifacts/bromsfi/sfi_init_sites.csv"
+        ],
+        "physical_evidence": {
+          "status": "not_observed",
+          "detail": "No direct physical observation is recorded for this exact register claim."
+        },
+        "emulator_assumptions": {
+          "status": "host_fixture_only",
+          "detail": "A host-only fixture uses explicit candidate status profiles; the Linux guest and physical controller semantics are not modeled."
+        },
+        "unresolved_semantics": [
+          "Cold-reset behavior is not established.",
+          "Fields and side effects beyond the partial definitions are not established."
+        ]
+      }
     },
     {
       "name": "SFI_MAC_OUTL",
@@ -282,7 +1201,41 @@
       "width_bits": 32,
       "evidence": "FIRMWARE_CONFIRMED",
       "source": "references/re-mt6261/docs/reports/re2-artifacts/bromsfi/sfi_init_sites.csv",
-      "semantics": "stock BROM/EXT command path writes outgoing byte count"
+      "semantics": "stock BROM/EXT command path writes outgoing byte count",
+      "register_detail": {
+        "access_width_bits": 32,
+        "reset_behavior": {
+          "status": "unknown",
+          "detail": "No reset value is asserted by the cited source/physical evidence."
+        },
+        "bit_definitions": {
+          "status": "partial",
+          "detail": "stock BROM/EXT command path writes outgoing byte count"
+        },
+        "read_semantics": {
+          "status": "unknown",
+          "detail": "No complete read side-effect/return-value contract is established in the current evidence."
+        },
+        "write_semantics": {
+          "status": "unknown",
+          "detail": "No complete write side-effect contract is established in the current evidence."
+        },
+        "source_provenance": [
+          "references/re-mt6261/docs/reports/re2-artifacts/bromsfi/sfi_init_sites.csv"
+        ],
+        "physical_evidence": {
+          "status": "not_observed",
+          "detail": "No direct physical observation is recorded for this exact register claim."
+        },
+        "emulator_assumptions": {
+          "status": "host_fixture_only",
+          "detail": "A host-only fixture uses explicit candidate status profiles; the Linux guest and physical controller semantics are not modeled."
+        },
+        "unresolved_semantics": [
+          "Cold-reset behavior is not established.",
+          "Fields and side effects beyond the partial definitions are not established."
+        ]
+      }
     },
     {
       "name": "SFI_MAC_INL",
@@ -290,7 +1243,41 @@
       "width_bits": 32,
       "evidence": "FIRMWARE_CONFIRMED",
       "source": "references/re-mt6261/docs/reports/re2-artifacts/bromsfi/sfi_init_sites.csv",
-      "semantics": "stock BROM/EXT command path writes incoming byte count"
+      "semantics": "stock BROM/EXT command path writes incoming byte count",
+      "register_detail": {
+        "access_width_bits": 32,
+        "reset_behavior": {
+          "status": "unknown",
+          "detail": "No reset value is asserted by the cited source/physical evidence."
+        },
+        "bit_definitions": {
+          "status": "partial",
+          "detail": "stock BROM/EXT command path writes incoming byte count"
+        },
+        "read_semantics": {
+          "status": "unknown",
+          "detail": "No complete read side-effect/return-value contract is established in the current evidence."
+        },
+        "write_semantics": {
+          "status": "unknown",
+          "detail": "No complete write side-effect contract is established in the current evidence."
+        },
+        "source_provenance": [
+          "references/re-mt6261/docs/reports/re2-artifacts/bromsfi/sfi_init_sites.csv"
+        ],
+        "physical_evidence": {
+          "status": "not_observed",
+          "detail": "No direct physical observation is recorded for this exact register claim."
+        },
+        "emulator_assumptions": {
+          "status": "host_fixture_only",
+          "detail": "A host-only fixture uses explicit candidate status profiles; the Linux guest and physical controller semantics are not modeled."
+        },
+        "unresolved_semantics": [
+          "Cold-reset behavior is not established.",
+          "Fields and side effects beyond the partial definitions are not established."
+        ]
+      }
     },
     {
       "name": "SFI_GPRAM",
@@ -298,7 +1285,41 @@
       "width_bits": 32,
       "evidence": "FIRMWARE_CONFIRMED",
       "source": "references/re-mt6261/docs/reports/re2-artifacts/bromsfi/sfi_init_sites.csv",
-      "semantics": "BROM and EXT pack serial command and payload bytes as 32-bit words"
+      "semantics": "BROM and EXT pack serial command and payload bytes as 32-bit words",
+      "register_detail": {
+        "access_width_bits": 32,
+        "reset_behavior": {
+          "status": "unknown",
+          "detail": "No reset value is asserted by the cited source/physical evidence."
+        },
+        "bit_definitions": {
+          "status": "partial",
+          "detail": "BROM and EXT pack serial command and payload bytes as 32-bit words"
+        },
+        "read_semantics": {
+          "status": "unknown",
+          "detail": "No complete read side-effect/return-value contract is established in the current evidence."
+        },
+        "write_semantics": {
+          "status": "unknown",
+          "detail": "No complete write side-effect contract is established in the current evidence."
+        },
+        "source_provenance": [
+          "references/re-mt6261/docs/reports/re2-artifacts/bromsfi/sfi_init_sites.csv"
+        ],
+        "physical_evidence": {
+          "status": "not_observed",
+          "detail": "No direct physical observation is recorded for this exact register claim."
+        },
+        "emulator_assumptions": {
+          "status": "host_fixture_only",
+          "detail": "A host-only fixture uses explicit candidate status profiles; the Linux guest and physical controller semantics are not modeled."
+        },
+        "unresolved_semantics": [
+          "Cold-reset behavior is not established.",
+          "Fields and side effects beyond the partial definitions are not established."
+        ]
+      }
     },
     {
       "name": "CIRQ_MASK_SET0",
@@ -306,7 +1327,44 @@
       "width_bits": 32,
       "evidence": "LEGACY_IMPLEMENTATION",
       "source": "references/re-mt6261/firmware/hal/mt6261.h; references/re-mt6261/firmware/hal/irq.c; patches/0009-arm-add-mt6261-core-irq-and-timer.patch",
-      "semantics": "Linux/legacy write mask operations; reset state unknown"
+      "semantics": "Linux/legacy write mask operations; reset state unknown",
+      "register_detail": {
+        "access_width_bits": 32,
+        "reset_behavior": {
+          "status": "unknown",
+          "detail": "No reset value is asserted by the cited source/physical evidence."
+        },
+        "bit_definitions": {
+          "status": "partial",
+          "detail": "Linux/legacy write mask operations; reset state unknown"
+        },
+        "read_semantics": {
+          "status": "unknown",
+          "detail": "No complete read side-effect/return-value contract is established in the current evidence."
+        },
+        "write_semantics": {
+          "status": "partial",
+          "detail": "Write-one mask operation per legacy/Linux source; reset state is unknown."
+        },
+        "source_provenance": [
+          "references/re-mt6261/firmware/hal/mt6261.h",
+          "references/re-mt6261/firmware/hal/irq.c",
+          "patches/0009-arm-add-mt6261-core-irq-and-timer.patch"
+        ],
+        "physical_evidence": {
+          "status": "not_observed",
+          "detail": "No direct physical observation is recorded for this exact register claim."
+        },
+        "emulator_assumptions": {
+          "status": "partial_model",
+          "detail": "LavEmu models a limited mask/status/EOI subset and scripted GPT IRQ source; priority/trigger behavior remains unknown."
+        },
+        "unresolved_semantics": [
+          "See the claim text below for specific unknown or unverified fields.",
+          "Cold-reset behavior is not established.",
+          "Fields and side effects beyond the partial definitions are not established."
+        ]
+      }
     },
     {
       "name": "CIRQ_MASK_CLR0",
@@ -314,7 +1372,43 @@
       "width_bits": 32,
       "evidence": "LEGACY_IMPLEMENTATION",
       "source": "references/re-mt6261/firmware/hal/mt6261.h; patches/0009-arm-add-mt6261-core-irq-and-timer.patch",
-      "semantics": "Linux/legacy write unmask operation; reset state unknown"
+      "semantics": "Linux/legacy write unmask operation; reset state unknown",
+      "register_detail": {
+        "access_width_bits": 32,
+        "reset_behavior": {
+          "status": "unknown",
+          "detail": "No reset value is asserted by the cited source/physical evidence."
+        },
+        "bit_definitions": {
+          "status": "partial",
+          "detail": "Linux/legacy write unmask operation; reset state unknown"
+        },
+        "read_semantics": {
+          "status": "unknown",
+          "detail": "No complete read side-effect/return-value contract is established in the current evidence."
+        },
+        "write_semantics": {
+          "status": "partial",
+          "detail": "Write-one unmask operation per legacy/Linux source; reset state is unknown."
+        },
+        "source_provenance": [
+          "references/re-mt6261/firmware/hal/mt6261.h",
+          "patches/0009-arm-add-mt6261-core-irq-and-timer.patch"
+        ],
+        "physical_evidence": {
+          "status": "not_observed",
+          "detail": "No direct physical observation is recorded for this exact register claim."
+        },
+        "emulator_assumptions": {
+          "status": "partial_model",
+          "detail": "LavEmu models a limited mask/status/EOI subset and scripted GPT IRQ source; priority/trigger behavior remains unknown."
+        },
+        "unresolved_semantics": [
+          "See the claim text below for specific unknown or unverified fields.",
+          "Cold-reset behavior is not established.",
+          "Fields and side effects beyond the partial definitions are not established."
+        ]
+      }
     },
     {
       "name": "CIRQ_FSEL0",
@@ -322,7 +1416,43 @@
       "width_bits": 32,
       "evidence": "LEGACY_IMPLEMENTATION",
       "source": "references/re-mt6261/firmware/hal/mt6261.h; patches/0009-arm-add-mt6261-core-irq-and-timer.patch",
-      "semantics": "Linux reads/clears GPT source bit; full field semantics unverified"
+      "semantics": "Linux reads/clears GPT source bit; full field semantics unverified",
+      "register_detail": {
+        "access_width_bits": 32,
+        "reset_behavior": {
+          "status": "unknown",
+          "detail": "No reset value is asserted by the cited source/physical evidence."
+        },
+        "bit_definitions": {
+          "status": "partial",
+          "detail": "Linux reads/clears GPT source bit; full field semantics unverified"
+        },
+        "read_semantics": {
+          "status": "unknown",
+          "detail": "No complete read side-effect/return-value contract is established in the current evidence."
+        },
+        "write_semantics": {
+          "status": "partial",
+          "detail": "Linux/legacy writes clear the selected GPT source bit; complete field semantics are unknown."
+        },
+        "source_provenance": [
+          "references/re-mt6261/firmware/hal/mt6261.h",
+          "patches/0009-arm-add-mt6261-core-irq-and-timer.patch"
+        ],
+        "physical_evidence": {
+          "status": "not_observed",
+          "detail": "No direct physical observation is recorded for this exact register claim."
+        },
+        "emulator_assumptions": {
+          "status": "partial_model",
+          "detail": "LavEmu models a limited mask/status/EOI subset and scripted GPT IRQ source; priority/trigger behavior remains unknown."
+        },
+        "unresolved_semantics": [
+          "See the claim text below for specific unknown or unverified fields.",
+          "Cold-reset behavior is not established.",
+          "Fields and side effects beyond the partial definitions are not established."
+        ]
+      }
     },
     {
       "name": "CIRQ_STA2",
@@ -330,7 +1460,41 @@
       "width_bits": 32,
       "evidence": "LEGACY_IMPLEMENTATION",
       "source": "references/re-mt6261/firmware/hal/mt6261.h",
-      "semantics": "status/selected source according to legacy IRQ implementation"
+      "semantics": "status/selected source according to legacy IRQ implementation",
+      "register_detail": {
+        "access_width_bits": 32,
+        "reset_behavior": {
+          "status": "unknown",
+          "detail": "No reset value is asserted by the cited source/physical evidence."
+        },
+        "bit_definitions": {
+          "status": "partial",
+          "detail": "status/selected source according to legacy IRQ implementation"
+        },
+        "read_semantics": {
+          "status": "unknown",
+          "detail": "No complete read side-effect/return-value contract is established in the current evidence."
+        },
+        "write_semantics": {
+          "status": "unknown",
+          "detail": "No complete write side-effect contract is established in the current evidence."
+        },
+        "source_provenance": [
+          "references/re-mt6261/firmware/hal/mt6261.h"
+        ],
+        "physical_evidence": {
+          "status": "not_observed",
+          "detail": "No direct physical observation is recorded for this exact register claim."
+        },
+        "emulator_assumptions": {
+          "status": "partial_model",
+          "detail": "LavEmu models a limited mask/status/EOI subset and scripted GPT IRQ source; priority/trigger behavior remains unknown."
+        },
+        "unresolved_semantics": [
+          "Cold-reset behavior is not established.",
+          "Fields and side effects beyond the partial definitions are not established."
+        ]
+      }
     },
     {
       "name": "CIRQ_EOI2",
@@ -338,7 +1502,41 @@
       "width_bits": 32,
       "evidence": "LEGACY_IMPLEMENTATION",
       "source": "references/re-mt6261/firmware/hal/mt6261.h",
-      "semantics": "legacy writes source number; exact edge/level semantics incomplete"
+      "semantics": "legacy writes source number; exact edge/level semantics incomplete",
+      "register_detail": {
+        "access_width_bits": 32,
+        "reset_behavior": {
+          "status": "unknown",
+          "detail": "No reset value is asserted by the cited source/physical evidence."
+        },
+        "bit_definitions": {
+          "status": "partial",
+          "detail": "legacy writes source number; exact edge/level semantics incomplete"
+        },
+        "read_semantics": {
+          "status": "unknown",
+          "detail": "No complete read side-effect/return-value contract is established in the current evidence."
+        },
+        "write_semantics": {
+          "status": "partial",
+          "detail": "Legacy writes source number for end-of-interrupt; edge/level behavior is unknown."
+        },
+        "source_provenance": [
+          "references/re-mt6261/firmware/hal/mt6261.h"
+        ],
+        "physical_evidence": {
+          "status": "not_observed",
+          "detail": "No direct physical observation is recorded for this exact register claim."
+        },
+        "emulator_assumptions": {
+          "status": "partial_model",
+          "detail": "LavEmu models a limited mask/status/EOI subset and scripted GPT IRQ source; priority/trigger behavior remains unknown."
+        },
+        "unresolved_semantics": [
+          "Cold-reset behavior is not established.",
+          "Fields and side effects beyond the partial definitions are not established."
+        ]
+      }
     },
     {
       "name": "GPT_CLK_ENABLE",
@@ -346,7 +1544,44 @@
       "width_bits": 32,
       "evidence": "LEGACY_IMPLEMENTATION",
       "source": "references/re-mt6261/firmware/hal/mt6261.h; references/re-mt6261/firmware/main.c; patches/0009-arm-add-mt6261-core-irq-and-timer.patch",
-      "semantics": "write bit 2 to CLR enables GPT clock; other gate state is unknown"
+      "semantics": "write bit 2 to CLR enables GPT clock; other gate state is unknown",
+      "register_detail": {
+        "access_width_bits": 32,
+        "reset_behavior": {
+          "status": "unknown",
+          "detail": "No reset value is asserted by the cited source/physical evidence."
+        },
+        "bit_definitions": {
+          "status": "partial",
+          "detail": "write bit 2 to CLR enables GPT clock; other gate state is unknown"
+        },
+        "read_semantics": {
+          "status": "unknown",
+          "detail": "No complete read side-effect/return-value contract is established in the current evidence."
+        },
+        "write_semantics": {
+          "status": "partial",
+          "detail": "Writing bit 2 to the clock-gate CLR alias enables GPT according to legacy source."
+        },
+        "source_provenance": [
+          "references/re-mt6261/firmware/hal/mt6261.h",
+          "references/re-mt6261/firmware/main.c",
+          "patches/0009-arm-add-mt6261-core-irq-and-timer.patch"
+        ],
+        "physical_evidence": {
+          "status": "not_observed",
+          "detail": "No direct physical observation is recorded for this exact register claim."
+        },
+        "emulator_assumptions": {
+          "status": "partial_model",
+          "detail": "LavEmu models selected GPT initialization and instruction-driven synthetic ticks; calibrated physical timing is not assumed."
+        },
+        "unresolved_semantics": [
+          "See the claim text below for specific unknown or unverified fields.",
+          "Cold-reset behavior is not established.",
+          "Fields and side effects beyond the partial definitions are not established."
+        ]
+      }
     },
     {
       "name": "USB_CLK_GATE_CLEAR",
@@ -354,7 +1589,43 @@
       "width_bits": 32,
       "evidence": "LEGACY_IMPLEMENTATION",
       "source": "references/re-mt6261/firmware/hal/mt6261.h; references/re-mt6261/firmware/hal/usb_serial.c:1194; patches/0013-usb-gadget-add-mt6261-ep0-udc.patch",
-      "semantics": "Legacy USB code writes bit 2 to the CTL1 CLR register to enable USB clock; reset state and other bits are not modeled"
+      "semantics": "Legacy USB code writes bit 2 to the CTL1 CLR register to enable USB clock; reset state and other bits are not modeled",
+      "register_detail": {
+        "access_width_bits": 32,
+        "reset_behavior": {
+          "status": "unknown",
+          "detail": "No reset value is asserted by the cited source/physical evidence."
+        },
+        "bit_definitions": {
+          "status": "partial",
+          "detail": "Legacy USB code writes bit 2 to the CTL1 CLR register to enable USB clock; reset state and other bits are not modeled"
+        },
+        "read_semantics": {
+          "status": "unknown",
+          "detail": "No complete read side-effect/return-value contract is established in the current evidence."
+        },
+        "write_semantics": {
+          "status": "partial",
+          "detail": "Writing bit 2 to the CTL1 CLR alias enables USB according to legacy source."
+        },
+        "source_provenance": [
+          "references/re-mt6261/firmware/hal/mt6261.h",
+          "references/re-mt6261/firmware/hal/usb_serial.c:1194",
+          "patches/0013-usb-gadget-add-mt6261-ep0-udc.patch"
+        ],
+        "physical_evidence": {
+          "status": "not_observed",
+          "detail": "No direct physical observation is recorded for this exact register claim."
+        },
+        "emulator_assumptions": {
+          "status": "partial_model",
+          "detail": "LavEmu models selected guest startup, scripted EP0/EP1 and explicit access-width profiles; general silicon timing/endpoint semantics are not modeled."
+        },
+        "unresolved_semantics": [
+          "Cold-reset behavior is not established.",
+          "Fields and side effects beyond the partial definitions are not established."
+        ]
+      }
     },
     {
       "name": "UPLL_CON0",
@@ -363,7 +1634,44 @@
       "evidence": "FIRMWARE_CONFIRMED",
       "source": "references/re-mt6261/firmware/hal/mt6261.h:261; references/re-mt6261/firmware/hal/usb_serial.c:1214",
       "semantics": "Legacy firmware declares a 16-bit register and sets bit 0; neighboring halfword semantics and reset value are unknown",
-      "conflict": "Tracked Linux UDC patch 0013 currently performs 32-bit readl/writel at this address; target acceptance of the wider access is not established by available register evidence"
+      "conflict": "Tracked Linux UDC patch 0013 currently performs 32-bit readl/writel at this address; target acceptance of the wider access is not established by available register evidence",
+      "register_detail": {
+        "access_width_bits": 16,
+        "reset_behavior": {
+          "status": "unknown",
+          "detail": "No reset value is asserted by the cited source/physical evidence."
+        },
+        "bit_definitions": {
+          "status": "partial",
+          "detail": "Legacy firmware declares a 16-bit register and sets bit 0; neighboring halfword semantics and reset value are unknown"
+        },
+        "read_semantics": {
+          "status": "unknown",
+          "detail": "No complete read side-effect/return-value contract is established in the current evidence."
+        },
+        "write_semantics": {
+          "status": "partial",
+          "detail": "Legacy writes bit 0 using a halfword access; Linux uses a conflicting word access in the current UDC."
+        },
+        "source_provenance": [
+          "references/re-mt6261/firmware/hal/mt6261.h:261",
+          "references/re-mt6261/firmware/hal/usb_serial.c:1214"
+        ],
+        "physical_evidence": {
+          "status": "not_observed",
+          "detail": "No direct physical observation is recorded for this exact register claim."
+        },
+        "emulator_assumptions": {
+          "status": "partial_model",
+          "detail": "LavEmu models selected guest startup, scripted EP0/EP1 and explicit access-width profiles; general silicon timing/endpoint semantics are not modeled."
+        },
+        "unresolved_semantics": [
+          "See the claim text below for specific unknown or unverified fields.",
+          "Cold-reset behavior is not established.",
+          "Fields and side effects beyond the partial definitions are not established.",
+          "Legacy 16-bit declaration conflicts with current Linux 32-bit access; physical access-width acceptance is unknown."
+        ]
+      }
     },
     {
       "name": "USB_CTRL_CON",
@@ -371,7 +1679,42 @@
       "width_bits": 32,
       "evidence": "FIRMWARE_CONFIRMED",
       "source": "references/re-mt6261/firmware/hal/mt6261.h:209,237-238; references/re-mt6261/firmware/hal/usb_serial.c:267,1234",
-      "semantics": "Legacy uses bit 0 for D+ pull-up and bit 5 for NULLPKT_FIX; other bits and reset state are not modeled"
+      "semantics": "Legacy uses bit 0 for D+ pull-up and bit 5 for NULLPKT_FIX; other bits and reset state are not modeled",
+      "register_detail": {
+        "access_width_bits": 32,
+        "reset_behavior": {
+          "status": "unknown",
+          "detail": "No reset value is asserted by the cited source/physical evidence."
+        },
+        "bit_definitions": {
+          "status": "partial",
+          "detail": "Legacy uses bit 0 for D+ pull-up and bit 5 for NULLPKT_FIX; other bits and reset state are not modeled"
+        },
+        "read_semantics": {
+          "status": "unknown",
+          "detail": "No complete read side-effect/return-value contract is established in the current evidence."
+        },
+        "write_semantics": {
+          "status": "partial",
+          "detail": "Legacy uses bit 0 for D+ pull-up and bit 5 for NULLPKT_FIX; other writes are not specified."
+        },
+        "source_provenance": [
+          "references/re-mt6261/firmware/hal/mt6261.h:209,237-238",
+          "references/re-mt6261/firmware/hal/usb_serial.c:267,1234"
+        ],
+        "physical_evidence": {
+          "status": "not_observed",
+          "detail": "No direct physical observation is recorded for this exact register claim."
+        },
+        "emulator_assumptions": {
+          "status": "partial_model",
+          "detail": "LavEmu models selected guest startup, scripted EP0/EP1 and explicit access-width profiles; general silicon timing/endpoint semantics are not modeled."
+        },
+        "unresolved_semantics": [
+          "Cold-reset behavior is not established.",
+          "Fields and side effects beyond the partial definitions are not established."
+        ]
+      }
     },
     {
       "name": "USB_PHY_CON0",
@@ -379,7 +1722,43 @@
       "width_bits": 32,
       "evidence": "FIRMWARE_CONFIRMED",
       "source": "references/re-mt6261/firmware/hal/mt6261.h:198; references/re-mt6261/firmware/hal/usb_serial.c:1216",
-      "semantics": "Legacy cold USB init sets bit 11; reset value and other fields unknown"
+      "semantics": "Legacy cold USB init sets bit 11; reset value and other fields unknown",
+      "register_detail": {
+        "access_width_bits": 32,
+        "reset_behavior": {
+          "status": "unknown",
+          "detail": "No reset value is asserted by the cited source/physical evidence."
+        },
+        "bit_definitions": {
+          "status": "partial",
+          "detail": "Legacy cold USB init sets bit 11; reset value and other fields unknown"
+        },
+        "read_semantics": {
+          "status": "unknown",
+          "detail": "No complete read side-effect/return-value contract is established in the current evidence."
+        },
+        "write_semantics": {
+          "status": "partial",
+          "detail": "Legacy cold init sets bit 11; other writes are not specified."
+        },
+        "source_provenance": [
+          "references/re-mt6261/firmware/hal/mt6261.h:198",
+          "references/re-mt6261/firmware/hal/usb_serial.c:1216"
+        ],
+        "physical_evidence": {
+          "status": "not_observed",
+          "detail": "No direct physical observation is recorded for this exact register claim."
+        },
+        "emulator_assumptions": {
+          "status": "partial_model",
+          "detail": "LavEmu models selected guest startup, scripted EP0/EP1 and explicit access-width profiles; general silicon timing/endpoint semantics are not modeled."
+        },
+        "unresolved_semantics": [
+          "See the claim text below for specific unknown or unverified fields.",
+          "Cold-reset behavior is not established.",
+          "Fields and side effects beyond the partial definitions are not established."
+        ]
+      }
     },
     {
       "name": "USB_PHY_CON4",
@@ -387,7 +1766,43 @@
       "width_bits": 32,
       "evidence": "FIRMWARE_CONFIRMED",
       "source": "references/re-mt6261/firmware/hal/mt6261.h:199; references/re-mt6261/firmware/hal/usb_serial.c:1215",
-      "semantics": "Legacy cold USB init clears bit 15; reset value and other fields unknown"
+      "semantics": "Legacy cold USB init clears bit 15; reset value and other fields unknown",
+      "register_detail": {
+        "access_width_bits": 32,
+        "reset_behavior": {
+          "status": "unknown",
+          "detail": "No reset value is asserted by the cited source/physical evidence."
+        },
+        "bit_definitions": {
+          "status": "partial",
+          "detail": "Legacy cold USB init clears bit 15; reset value and other fields unknown"
+        },
+        "read_semantics": {
+          "status": "unknown",
+          "detail": "No complete read side-effect/return-value contract is established in the current evidence."
+        },
+        "write_semantics": {
+          "status": "partial",
+          "detail": "Legacy cold init clears bit 15; other writes are not specified."
+        },
+        "source_provenance": [
+          "references/re-mt6261/firmware/hal/mt6261.h:199",
+          "references/re-mt6261/firmware/hal/usb_serial.c:1215"
+        ],
+        "physical_evidence": {
+          "status": "not_observed",
+          "detail": "No direct physical observation is recorded for this exact register claim."
+        },
+        "emulator_assumptions": {
+          "status": "partial_model",
+          "detail": "LavEmu models selected guest startup, scripted EP0/EP1 and explicit access-width profiles; general silicon timing/endpoint semantics are not modeled."
+        },
+        "unresolved_semantics": [
+          "See the claim text below for specific unknown or unverified fields.",
+          "Cold-reset behavior is not established.",
+          "Fields and side effects beyond the partial definitions are not established."
+        ]
+      }
     },
     {
       "name": "GPT1_CON",
@@ -395,7 +1810,41 @@
       "width_bits": 32,
       "evidence": "LEGACY_IMPLEMENTATION",
       "source": "references/re-mt6261/firmware/hal/mt6261.h",
-      "semantics": "control; mode field and interrupt timing source-reviewed"
+      "semantics": "control; mode field and interrupt timing source-reviewed",
+      "register_detail": {
+        "access_width_bits": 32,
+        "reset_behavior": {
+          "status": "unknown",
+          "detail": "No reset value is asserted by the cited source/physical evidence."
+        },
+        "bit_definitions": {
+          "status": "partial",
+          "detail": "control; mode field and interrupt timing source-reviewed"
+        },
+        "read_semantics": {
+          "status": "unknown",
+          "detail": "No complete read side-effect/return-value contract is established in the current evidence."
+        },
+        "write_semantics": {
+          "status": "unknown",
+          "detail": "No complete write side-effect contract is established in the current evidence."
+        },
+        "source_provenance": [
+          "references/re-mt6261/firmware/hal/mt6261.h"
+        ],
+        "physical_evidence": {
+          "status": "not_observed",
+          "detail": "No direct physical observation is recorded for this exact register claim."
+        },
+        "emulator_assumptions": {
+          "status": "partial_model",
+          "detail": "LavEmu models selected GPT initialization and instruction-driven synthetic ticks; calibrated physical timing is not assumed."
+        },
+        "unresolved_semantics": [
+          "Cold-reset behavior is not established.",
+          "Fields and side effects beyond the partial definitions are not established."
+        ]
+      }
     },
     {
       "name": "GPT1_DAT",
@@ -403,7 +1852,42 @@
       "width_bits": 32,
       "evidence": "LEGACY_IMPLEMENTATION",
       "source": "references/re-mt6261/firmware/hal/mt6261.h",
-      "semantics": "timer data/match; full reset semantics unknown"
+      "semantics": "timer data/match; full reset semantics unknown",
+      "register_detail": {
+        "access_width_bits": 32,
+        "reset_behavior": {
+          "status": "unknown",
+          "detail": "No reset value is asserted by the cited source/physical evidence."
+        },
+        "bit_definitions": {
+          "status": "partial",
+          "detail": "timer data/match; full reset semantics unknown"
+        },
+        "read_semantics": {
+          "status": "unknown",
+          "detail": "No complete read side-effect/return-value contract is established in the current evidence."
+        },
+        "write_semantics": {
+          "status": "unknown",
+          "detail": "No complete write side-effect contract is established in the current evidence."
+        },
+        "source_provenance": [
+          "references/re-mt6261/firmware/hal/mt6261.h"
+        ],
+        "physical_evidence": {
+          "status": "not_observed",
+          "detail": "No direct physical observation is recorded for this exact register claim."
+        },
+        "emulator_assumptions": {
+          "status": "partial_model",
+          "detail": "LavEmu models selected GPT initialization and instruction-driven synthetic ticks; calibrated physical timing is not assumed."
+        },
+        "unresolved_semantics": [
+          "See the claim text below for specific unknown or unverified fields.",
+          "Cold-reset behavior is not established.",
+          "Fields and side effects beyond the partial definitions are not established."
+        ]
+      }
     },
     {
       "name": "GPT4_DAT",
@@ -411,7 +1895,41 @@
       "width_bits": 32,
       "evidence": "HARDWARE_OBSERVED",
       "source": "docs/HARDWARE_BRINGUP_LOG.md",
-      "semantics": "Linux clocksource historically advanced; rate is nominally 26041 ticks/ms in legacy source"
+      "semantics": "Linux clocksource historically advanced; rate is nominally 26041 ticks/ms in legacy source",
+      "register_detail": {
+        "access_width_bits": 32,
+        "reset_behavior": {
+          "status": "unknown",
+          "detail": "No reset value is asserted by the cited source/physical evidence."
+        },
+        "bit_definitions": {
+          "status": "partial",
+          "detail": "Linux clocksource historically advanced; rate is nominally 26041 ticks/ms in legacy source"
+        },
+        "read_semantics": {
+          "status": "partial",
+          "detail": "Counter read; exact source clock and wrap behavior remain uncalibrated."
+        },
+        "write_semantics": {
+          "status": "unknown",
+          "detail": "No complete write side-effect contract is established in the current evidence."
+        },
+        "source_provenance": [
+          "docs/HARDWARE_BRINGUP_LOG.md"
+        ],
+        "physical_evidence": {
+          "status": "observed",
+          "detail": "Linux clocksource historically advanced; rate is nominally 26041 ticks/ms in legacy source"
+        },
+        "emulator_assumptions": {
+          "status": "partial_model",
+          "detail": "LavEmu models selected GPT initialization and instruction-driven synthetic ticks; calibrated physical timing is not assumed."
+        },
+        "unresolved_semantics": [
+          "Cold-reset behavior is not established.",
+          "Fields and side effects beyond the partial definitions are not established."
+        ]
+      }
     },
     {
       "name": "USB_INDEX",
@@ -419,7 +1937,41 @@
       "width_bits": 8,
       "evidence": "LEGACY_IMPLEMENTATION",
       "source": "references/re-mt6261/firmware/hal/mt6261.h",
-      "semantics": "indexed endpoint selection; endpoint register access is byte-wide"
+      "semantics": "indexed endpoint selection; endpoint register access is byte-wide",
+      "register_detail": {
+        "access_width_bits": 8,
+        "reset_behavior": {
+          "status": "unknown",
+          "detail": "No reset value is asserted by the cited source/physical evidence."
+        },
+        "bit_definitions": {
+          "status": "partial",
+          "detail": "indexed endpoint selection; endpoint register access is byte-wide"
+        },
+        "read_semantics": {
+          "status": "unknown",
+          "detail": "No complete read side-effect/return-value contract is established in the current evidence."
+        },
+        "write_semantics": {
+          "status": "partial",
+          "detail": "Write selects the indexed endpoint/register bank."
+        },
+        "source_provenance": [
+          "references/re-mt6261/firmware/hal/mt6261.h"
+        ],
+        "physical_evidence": {
+          "status": "not_observed",
+          "detail": "No direct physical observation is recorded for this exact register claim."
+        },
+        "emulator_assumptions": {
+          "status": "partial_model",
+          "detail": "LavEmu models selected guest startup, scripted EP0/EP1 and explicit access-width profiles; general silicon timing/endpoint semantics are not modeled."
+        },
+        "unresolved_semantics": [
+          "Cold-reset behavior is not established.",
+          "Fields and side effects beyond the partial definitions are not established."
+        ]
+      }
     },
     {
       "name": "USB_EP0_FIFO",
@@ -427,7 +1979,41 @@
       "width_bits": 8,
       "evidence": "LEGACY_IMPLEMENTATION",
       "source": "references/re-mt6261/firmware/hal/mt6261.h",
-      "semantics": "FIFO byte access; packet semantics implemented separately"
+      "semantics": "FIFO byte access; packet semantics implemented separately",
+      "register_detail": {
+        "access_width_bits": 8,
+        "reset_behavior": {
+          "status": "unknown",
+          "detail": "No reset value is asserted by the cited source/physical evidence."
+        },
+        "bit_definitions": {
+          "status": "partial",
+          "detail": "FIFO byte access; packet semantics implemented separately"
+        },
+        "read_semantics": {
+          "status": "partial",
+          "detail": "Byte FIFO read/write behavior is endpoint-direction dependent; full protocol semantics remain partial."
+        },
+        "write_semantics": {
+          "status": "partial",
+          "detail": "Byte FIFO read/write behavior is endpoint-direction dependent; full protocol semantics remain partial."
+        },
+        "source_provenance": [
+          "references/re-mt6261/firmware/hal/mt6261.h"
+        ],
+        "physical_evidence": {
+          "status": "not_observed",
+          "detail": "No direct physical observation is recorded for this exact register claim."
+        },
+        "emulator_assumptions": {
+          "status": "partial_model",
+          "detail": "LavEmu models selected guest startup, scripted EP0/EP1 and explicit access-width profiles; general silicon timing/endpoint semantics are not modeled."
+        },
+        "unresolved_semantics": [
+          "Cold-reset behavior is not established.",
+          "Fields and side effects beyond the partial definitions are not established."
+        ]
+      }
     },
     {
       "name": "USB_EP1_FIFO",
@@ -435,7 +2021,42 @@
       "width_bits": 8,
       "evidence": "HARDWARE_OBSERVED",
       "source": "docs/HARDWARE_BRINGUP_LOG.md",
-      "semantics": "EP1 bulk traffic historically passed basic payload tests; queue race remains unresolved"
+      "semantics": "EP1 bulk traffic historically passed basic payload tests; queue race remains unresolved",
+      "register_detail": {
+        "access_width_bits": 8,
+        "reset_behavior": {
+          "status": "unknown",
+          "detail": "No reset value is asserted by the cited source/physical evidence."
+        },
+        "bit_definitions": {
+          "status": "partial",
+          "detail": "EP1 bulk traffic historically passed basic payload tests; queue race remains unresolved"
+        },
+        "read_semantics": {
+          "status": "partial",
+          "detail": "Byte FIFO read/write behavior is endpoint-direction dependent; queue ownership remains a separate uncertainty."
+        },
+        "write_semantics": {
+          "status": "partial",
+          "detail": "Byte FIFO read/write behavior is endpoint-direction dependent; queue ownership remains a separate uncertainty."
+        },
+        "source_provenance": [
+          "docs/HARDWARE_BRINGUP_LOG.md"
+        ],
+        "physical_evidence": {
+          "status": "observed",
+          "detail": "EP1 bulk traffic historically passed basic payload tests; queue race remains unresolved"
+        },
+        "emulator_assumptions": {
+          "status": "partial_model",
+          "detail": "LavEmu models selected guest startup, scripted EP0/EP1 and explicit access-width profiles; general silicon timing/endpoint semantics are not modeled."
+        },
+        "unresolved_semantics": [
+          "See the claim text below for specific unknown or unverified fields.",
+          "Cold-reset behavior is not established.",
+          "Fields and side effects beyond the partial definitions are not established."
+        ]
+      }
     },
     {
       "name": "KPD_STATUS",
@@ -443,7 +2064,41 @@
       "width_bits": 16,
       "evidence": "LEGACY_IMPLEMENTATION",
       "source": "references/re-mt6261/firmware/hal/mt6261.h",
-      "semantics": "matrix/status register; electrical map must be evidenced independently"
+      "semantics": "matrix/status register; electrical map must be evidenced independently",
+      "register_detail": {
+        "access_width_bits": 16,
+        "reset_behavior": {
+          "status": "unknown",
+          "detail": "No reset value is asserted by the cited source/physical evidence."
+        },
+        "bit_definitions": {
+          "status": "partial",
+          "detail": "matrix/status register; electrical map must be evidenced independently"
+        },
+        "read_semantics": {
+          "status": "partial",
+          "detail": "Matrix/status read; scan and rollover semantics are not fully established."
+        },
+        "write_semantics": {
+          "status": "unknown",
+          "detail": "No complete write side-effect contract is established in the current evidence."
+        },
+        "source_provenance": [
+          "references/re-mt6261/firmware/hal/mt6261.h"
+        ],
+        "physical_evidence": {
+          "status": "not_observed",
+          "detail": "No direct physical observation is recorded for this exact register claim."
+        },
+        "emulator_assumptions": {
+          "status": "partial_model",
+          "detail": "LavEmu models synthetic active-low matrix words and a bounded Linux-driver pinmux subset; no physical electrical behavior is inferred."
+        },
+        "unresolved_semantics": [
+          "Cold-reset behavior is not established.",
+          "Fields and side effects beyond the partial definitions are not established."
+        ]
+      }
     },
     {
       "name": "PMU_KPLED_CON0",
@@ -451,26 +2106,98 @@
       "width_bits": 16,
       "evidence": "HARDWARE_OBSERVED",
       "source": "references/re-mt6261/firmware/hal/mt6261.h; docs/HARDWARE_BRINGUP_LOG.md",
-      "semantics": "writes 0 and 3 were used for off/on diagnostics; reset value and other values are not modeled"
+      "semantics": "writes 0 and 3 were used for off/on diagnostics; reset value and other values are not modeled",
+      "register_detail": {
+        "access_width_bits": 16,
+        "reset_behavior": {
+          "status": "unknown",
+          "detail": "No reset value is asserted by the cited source/physical evidence."
+        },
+        "bit_definitions": {
+          "status": "partial",
+          "detail": "writes 0 and 3 were used for off/on diagnostics; reset value and other values are not modeled"
+        },
+        "read_semantics": {
+          "status": "unknown",
+          "detail": "No complete read side-effect/return-value contract is established in the current evidence."
+        },
+        "write_semantics": {
+          "status": "partial",
+          "detail": "Physical and Linux tests use values 0 and 3 for off/on; behavior of other values is unknown."
+        },
+        "source_provenance": [
+          "references/re-mt6261/firmware/hal/mt6261.h",
+          "docs/HARDWARE_BRINGUP_LOG.md"
+        ],
+        "physical_evidence": {
+          "status": "observed",
+          "detail": "writes 0 and 3 were used for off/on diagnostics; reset value and other values are not modeled"
+        },
+        "emulator_assumptions": {
+          "status": "partial_model",
+          "detail": "LavEmu uses an explicit synthetic reset profile and models the observed 0/3 keypad LED values only."
+        },
+        "unresolved_semantics": [
+          "Cold-reset behavior is not established.",
+          "Fields and side effects beyond the partial definitions are not established."
+        ]
+      }
     }
   ],
   "interrupt_sources": [
-    {"name": "KPD", "number": 21, "evidence": "LEGACY_IMPLEMENTATION"},
-    {"name": "GPT", "number": 23, "evidence": "HARDWARE_OBSERVED"},
-    {"name": "USB", "number": 25, "evidence": "HARDWARE_OBSERVED"},
-    {"name": "MSDC", "number": 26, "evidence": "LEGACY_IMPLEMENTATION"},
-    {"name": "LCD", "number": 28, "evidence": "LEGACY_IMPLEMENTATION"}
+    {
+      "name": "KPD",
+      "number": 21,
+      "evidence": "LEGACY_IMPLEMENTATION"
+    },
+    {
+      "name": "GPT",
+      "number": 23,
+      "evidence": "HARDWARE_OBSERVED"
+    },
+    {
+      "name": "USB",
+      "number": 25,
+      "evidence": "HARDWARE_OBSERVED"
+    },
+    {
+      "name": "MSDC",
+      "number": 26,
+      "evidence": "LEGACY_IMPLEMENTATION"
+    },
+    {
+      "name": "LCD",
+      "number": 28,
+      "evidence": "LEGACY_IMPLEMENTATION"
+    }
   ],
   "peripheral_models": {
     "partial_emulator_models": {
-      "CIRQ": "mask/status/EOI subset; source and priority behavior incomplete",
-      "GPT": "limited init and instruction-driven synthetic tick profile",
-      "USB": "guest startup, EP0 enumeration, scripted EP1/g_serial path; not a general controller model",
-      "KPD": "five active-low matrix words and exact Linux-driver pinmux register subset; synthetic released reset profile",
-      "PMU_KPLED": "single documented 16-bit keypad LED register and values 0/3",
-      "SFI_PIO_fixture": "host-test-only command subset with explicit BROM/legacy-DA status candidates; not guest mapped or hardware selected",
-      "boot_setup": "loader-seeded CACHE_CON and EMI_REMAP halfwords, not silicon reset behavior"
+      "CIRQ": "Mask/status/EOI subset plus scripted GPT source; complete priorities, trigger and edge/level behavior remain unknown.",
+      "GPT": "Selected initialization and instruction-driven synthetic tick profile; no cycle accuracy or calibrated physical frequency claim.",
+      "USB": "Guest startup, constrained EP0 enumeration and scripted EP1/g_serial workloads; not a general host/device controller or physical timing model.",
+      "KPD": "Synthetic five active-low matrix words and selected Linux pinmux subset; individual physical key behavior remains separate evidence.",
+      "PMU_KPLED": "Explicit synthetic reset profile and the observed 16-bit value 0/3 path only.",
+      "MSDC": "Synthetic SDHC card and controller profiles include explicit verified-A3 R2 order, command/read FIFO behavior and CMD17; physical write path and timing are not modeled.",
+      "LCD_SIF": "Synthetic ST7735S-compatible and alternate panel profiles, command/data windows and RGB565 capture; exact physical panel identity and cycle timing remain unknown.",
+      "RTC": "Source-derived read-only register fixture with valid and invalid-month profiles; calendar write and silicon snapshot semantics are not modeled.",
+      "SFI_PIO_fixture": "Host-test-only command subset with explicit BROM/legacy-DA status candidates; not Linux-guest mapped or hardware selected.",
+      "NOR": "Host-side read-only base plus disposable COW overlay and XIP snapshot; guest command programming semantics are not mapped.",
+      "boot_setup": "Loader-seeded CACHE_CON and EMI_REMAP values; these are not silicon cold-reset defaults."
     },
-    "not_modelled": ["full CIRQ priorities and trigger behavior", "physical clock tree and calibrated GPT timing", "general USB host/device traffic and complete endpoint behavior", "MSDC", "LCD/SIF", "analog-die power key", "RTC", "general GPIO electrical behavior", "WDT", "NOR command semantics", "external AHB cache behavior"]
+    "not_modelled": [
+      "full CIRQ priorities and trigger behavior",
+      "physical clock tree and calibrated GPT timing",
+      "general USB host/device traffic and complete endpoint behavior",
+      "MSDC CMD24 write path in an actual Linux guest",
+      "physical LCD identity and cycle-accurate SIF behavior",
+      "analog-die power key and battery/charging behavior",
+      "RTC write behavior and complete physical calendar semantics",
+      "general GPIO electrical behavior",
+      "watchdog reset behavior",
+      "Linux guest NOR command semantics",
+      "external AHB cache/MPU behavior and coherency",
+      "audio DSP and PCM behavior"
+    ]
   }
 }

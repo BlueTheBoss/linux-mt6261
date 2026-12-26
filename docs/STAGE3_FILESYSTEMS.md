@@ -57,3 +57,64 @@ The initial `mkromfs.py` prototype emitted the root directory `.` entry as `ROMF
 ## Physical Status
 
 - `HARDWARE_PENDING`: Physical read-only ROMFS verification requires a read-only ROMFS-formatted SD card or separate fixture; the user's physical SD card was not modified.
+
+## C06 Campaign: Primary Root Transition Candidate
+
+The Stage 3 baseline above only mounted ROMFS at `/mnt`. A separate C06
+acceptance candidate now moves the read-only SD ROMFS mount to `/`, changes the
+PID 1 process root, and executes the SD copy of LavInit. Its RAM initramfs still
+contains LavInit and LavSH for failure recovery. It also tests execution of a
+BusyBox applet symlink from the SD root. These results are LavEmu evidence; the
+image has not been loaded on physical hardware.
+
+- Kernel Image: 1,722,720 bytes, SHA-256
+  `4c3fc9f98337e1d9404e76ca16c107c67140d0e308e3f098c79acf8e7161ac6f`.
+- Kernel linked RAM span: 1,813,624 bytes. The SYSRAM stage is 556 bytes with
+  SHA-256 `2efb47bbc62f2abb96b8b22c9c7908c0f77d4d947cd2cfafd5911c1394abe9f3`.
+- Synthetic SD image: 1,048,576 bytes, SHA-256
+  `1cdb4793a5777e6a1357fb9db071da8c3644b36cb1d0777535baa59508c3a336`.
+- The actual guest changed the process root to
+  `/dev/mmcblk0p1`, ROMFS, read-only, then ran `/bin/echo` through the generated
+  BusyBox symlink. The command returned `exec exit=0`; the guest completed
+  51,799,220 instructions in 70.731335 host seconds with no guest or USB
+  integrity error and 535 virtual MSDC commands.
+- An actual-guest fault matrix covers no card, invalid partition table,
+  invalid ROMFS, missing init, missing shell, and an invalid init executable.
+  Each case must retain the RAM root and return a usable recovery shell. The
+  matrix is run against the exact Image hash above.
+- Kernel/stage package audit: staged image 1,722,736 bytes, SHA-256
+  `267087f8bfc8a859975f5df5e10de245304f365f12545259bca7f47fa0ea2659`;
+  payload CRC32 `a8c9d188`.
+- Reproduction:
+
+  ```sh
+  python3 tools/lavos_acceptance.py --mode emulator --profile rootfs-apps \
+    --image build/out/mt6261-stage0-3-native-acceptance/arch/arm/boot/Image \
+    --sd-image build/out/lavos-stage0-3-native-acceptance/system-rootfs-sd.img \
+    --instructions 60000000 \
+    --stage-build-dir build/out/mt6261-stage0-3-native-acceptance \
+    --result build/out/lavos-stage0-3-c06-rootfs-apps-final.json
+  ```
+
+  Run the actual guest fault matrix with:
+
+  ```sh
+  python3 tools/mt6261/userspace/test_rootfs_recovery_guest.py \
+    --image build/out/mt6261-stage0-3-native-acceptance/arch/arm/boot/Image \
+    --fixture-dir build/out/lavos-stage0-3-native-acceptance/faults \
+    --output-dir build/out/lavos-stage0-3-c06-recovery-matrix-final \
+    --instructions 60000000
+  ```
+
+- Evidence: [guest result](evidence/STAGE0_3/rootfs/emulator-primary-root-guest.json),
+  [native RAM fixture manifest](evidence/STAGE0_3/rootfs/native-acceptance-manifest.json),
+  and [ROMFS manifest](evidence/STAGE0_3/rootfs/system-rootfs-manifest.json).
+- Full evidence: [primary-root guest](evidence/STAGE0_3/rootfs/emulator-primary-root-guest.json),
+  [rootfs acceptance](evidence/STAGE0_3/rootfs/emulator-rootfs-apps-acceptance.json),
+  [fault matrix](evidence/STAGE0_3/rootfs/emulator-root-recovery-matrix.json),
+  [native RAM fixture manifest](evidence/STAGE0_3/rootfs/native-acceptance-manifest.json),
+  [ROMFS manifest](evidence/STAGE0_3/rootfs/system-rootfs-manifest.json), and
+  [fault fixture manifest](evidence/STAGE0_3/rootfs/recovery-fault-fixtures.json).
+- Physical read-only filesystem acceptance remains pending because no
+  compatible existing SD fixture has been established. No physical storage was
+  modified.

@@ -7,6 +7,13 @@ Primary definitions are in pinned legacy `firmware/hal/mt6261.h` at
 `630d5e3652751ba615e855f7d25c2177e86890c7`; the Linux-patched source and
 hardware ledger provide additional context.
 
+`mt6261-spec.json` now gives each listed register an explicit `register_detail`
+record: declared access width, reset-state status, partial bit definitions,
+read/write semantics, source provenance, register-specific physical evidence,
+emulator assumption and unresolved semantics. `unknown` and `not_observed`
+are deliberate classifications. They do not imply a reset value or behavior.
+The validator rejects missing fields and access-width disagreement.
+
 | Block | Base / register | Width | Source meaning / use | Evidence and uncertainty |
 |---|---|---:|---|---|
 | Config clock gates | `0xA0010300`, `+4`, `+8`; SET `+0x10/+0x14/+0x18`; CLR `+0x20/+0x24/+0x28` | 32-bit | Three clock-gate banks; legacy says writing one to CLR enables a peripheral clock. | `LEGACY_IMPLEMENTATION`; reset values and all bit meanings unknown. |

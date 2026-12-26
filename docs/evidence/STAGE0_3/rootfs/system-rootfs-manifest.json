@@ -1,0 +1,502 @@
+{
+  "build_provenance": {
+    "bin/busybox": {
+      "config": "build/toolchain-nommu/busybox-1.36.1/.config",
+      "config_sha256": "79eacaa1424c38adb4b3808a57ab93f5934a6f03b73c6ca51e5758e5b025707f",
+      "source": "tools/mt6261/toolchain/build_busybox_nommu.sh",
+      "source_sha256": "286f6eb5abd42b0ae05844b3e3a4c5947da77195a171f72ab1ff7694fafdfa4c"
+    },
+    "bin/lavinit": {
+      "source_sha256": {
+        "tools/mt6261/userspace/lavinit.c": "d341e96982c07f2b0970d7ad59e2b823e8e242801f8794f85d1e7e2eb7495f07"
+      },
+      "sources": [
+        "tools/mt6261/userspace/lavinit.c"
+      ]
+    },
+    "bin/lavsh": {
+      "source_sha256": {
+        "tools/mt6261/userspace/lavsh.c": "3e70f8a45cdf37f193ea256a3e320ba152474dae1c679fcb6e020868bee3cf41"
+      },
+      "sources": [
+        "tools/mt6261/userspace/lavsh.c"
+      ]
+    },
+    "bin/lavvm_demo": {
+      "source_sha256": {
+        "tools/mt6261/userspace/lavvm_demo.c": "b7a0079cb8ad0e53a97fbbb694e795ad947fce4d9b99579f7b9408cebed80eba",
+        "userspace/lavvm/lavvm.c": "319acd12a0edf1f9c4695afa5762532353ef1010c5578f2c8019ead97fa80e6d"
+      },
+      "sources": [
+        "tools/mt6261/userspace/lavvm_demo.c",
+        "userspace/lavvm/lavvm.c"
+      ]
+    },
+    "bin/libc_smoke": {
+      "source_sha256": {
+        "tools/mt6261/userspace/libc_smoke.c": "01ff3c2fd41cd67ad0c3597b109f956d5eefc4ef97e38df7d2db9237cbfa859e"
+      },
+      "sources": [
+        "tools/mt6261/userspace/libc_smoke.c"
+      ]
+    },
+    "bin/lxf1_probe": {
+      "source_sha256": {
+        "tools/mt6261/userspace/lxf1_guest_probe.c": "c26ef3742cf9a6f6978eb6a7aadb325aa0fc0858720ebe5e28743724111fd749",
+        "userspace/lavxfer/file_txn.c": "220b7d221f1999f91ae2508522ed916de3b24c79aad8edacc3b4fbb8775759d0",
+        "userspace/lavxfer/posix_writer.c": "639f5e2c25fd09a2cea8571aef44e6203ff21cd79be22d5fac7ebb716507e303"
+      },
+      "sources": [
+        "tools/mt6261/userspace/lxf1_guest_probe.c",
+        "userspace/lavxfer/file_txn.c",
+        "userspace/lavxfer/posix_writer.c"
+      ]
+    }
+  },
+  "disk_bytes": 1048576,
+  "disk_sha256": "1cdb4793a5777e6a1357fb9db071da8c3644b36cb1d0777535baa59508c3a336",
+  "files": {
+    "apps": {
+      "executable_format": "directory",
+      "mode": "0755",
+      "provenance": "deterministic rootfs generator",
+      "type": "directory"
+    },
+    "bin": {
+      "executable_format": "directory",
+      "mode": "0755",
+      "provenance": "deterministic rootfs generator",
+      "type": "directory"
+    },
+    "bin/busybox": {
+      "executable_format": "bFLT v4",
+      "mode": "0755",
+      "provenance": {
+        "config": "build/toolchain-nommu/busybox-1.36.1/.config",
+        "config_sha256": "79eacaa1424c38adb4b3808a57ab93f5934a6f03b73c6ca51e5758e5b025707f",
+        "source": "tools/mt6261/toolchain/build_busybox_nommu.sh",
+        "source_sha256": "286f6eb5abd42b0ae05844b3e3a4c5947da77195a171f72ab1ff7694fafdfa4c"
+      },
+      "sha256": "defa9f82abb4907562c75ff24e9f8ab32fc227ca9806aaebff9443499f977b19",
+      "size": 212236,
+      "type": "file"
+    },
+    "bin/cat": {
+      "executable_format": "symlink",
+      "mode": "0777",
+      "target": "busybox",
+      "target_sha256": "9d75f0d7c398df565d7ac04c6819b62d6d8f9560f5eb4672596ecd8f7e96ae91",
+      "type": "symlink"
+    },
+    "bin/clear": {
+      "executable_format": "symlink",
+      "mode": "0777",
+      "target": "busybox",
+      "target_sha256": "9d75f0d7c398df565d7ac04c6819b62d6d8f9560f5eb4672596ecd8f7e96ae91",
+      "type": "symlink"
+    },
+    "bin/cp": {
+      "executable_format": "symlink",
+      "mode": "0777",
+      "target": "busybox",
+      "target_sha256": "9d75f0d7c398df565d7ac04c6819b62d6d8f9560f5eb4672596ecd8f7e96ae91",
+      "type": "symlink"
+    },
+    "bin/date": {
+      "executable_format": "symlink",
+      "mode": "0777",
+      "target": "busybox",
+      "target_sha256": "9d75f0d7c398df565d7ac04c6819b62d6d8f9560f5eb4672596ecd8f7e96ae91",
+      "type": "symlink"
+    },
+    "bin/df": {
+      "executable_format": "symlink",
+      "mode": "0777",
+      "target": "busybox",
+      "target_sha256": "9d75f0d7c398df565d7ac04c6819b62d6d8f9560f5eb4672596ecd8f7e96ae91",
+      "type": "symlink"
+    },
+    "bin/dmesg": {
+      "executable_format": "symlink",
+      "mode": "0777",
+      "target": "busybox",
+      "target_sha256": "9d75f0d7c398df565d7ac04c6819b62d6d8f9560f5eb4672596ecd8f7e96ae91",
+      "type": "symlink"
+    },
+    "bin/echo": {
+      "executable_format": "symlink",
+      "mode": "0777",
+      "target": "busybox",
+      "target_sha256": "9d75f0d7c398df565d7ac04c6819b62d6d8f9560f5eb4672596ecd8f7e96ae91",
+      "type": "symlink"
+    },
+    "bin/env": {
+      "executable_format": "symlink",
+      "mode": "0777",
+      "target": "busybox",
+      "target_sha256": "9d75f0d7c398df565d7ac04c6819b62d6d8f9560f5eb4672596ecd8f7e96ae91",
+      "type": "symlink"
+    },
+    "bin/false": {
+      "executable_format": "symlink",
+      "mode": "0777",
+      "target": "busybox",
+      "target_sha256": "9d75f0d7c398df565d7ac04c6819b62d6d8f9560f5eb4672596ecd8f7e96ae91",
+      "type": "symlink"
+    },
+    "bin/find": {
+      "executable_format": "symlink",
+      "mode": "0777",
+      "target": "busybox",
+      "target_sha256": "9d75f0d7c398df565d7ac04c6819b62d6d8f9560f5eb4672596ecd8f7e96ae91",
+      "type": "symlink"
+    },
+    "bin/grep": {
+      "executable_format": "symlink",
+      "mode": "0777",
+      "target": "busybox",
+      "target_sha256": "9d75f0d7c398df565d7ac04c6819b62d6d8f9560f5eb4672596ecd8f7e96ae91",
+      "type": "symlink"
+    },
+    "bin/head": {
+      "executable_format": "symlink",
+      "mode": "0777",
+      "target": "busybox",
+      "target_sha256": "9d75f0d7c398df565d7ac04c6819b62d6d8f9560f5eb4672596ecd8f7e96ae91",
+      "type": "symlink"
+    },
+    "bin/hexdump": {
+      "executable_format": "symlink",
+      "mode": "0777",
+      "target": "busybox",
+      "target_sha256": "9d75f0d7c398df565d7ac04c6819b62d6d8f9560f5eb4672596ecd8f7e96ae91",
+      "type": "symlink"
+    },
+    "bin/hush": {
+      "executable_format": "symlink",
+      "mode": "0777",
+      "target": "busybox",
+      "target_sha256": "9d75f0d7c398df565d7ac04c6819b62d6d8f9560f5eb4672596ecd8f7e96ae91",
+      "type": "symlink"
+    },
+    "bin/id": {
+      "executable_format": "symlink",
+      "mode": "0777",
+      "target": "busybox",
+      "target_sha256": "9d75f0d7c398df565d7ac04c6819b62d6d8f9560f5eb4672596ecd8f7e96ae91",
+      "type": "symlink"
+    },
+    "bin/init": {
+      "executable_format": "symlink",
+      "mode": "0777",
+      "target": "busybox",
+      "target_sha256": "9d75f0d7c398df565d7ac04c6819b62d6d8f9560f5eb4672596ecd8f7e96ae91",
+      "type": "symlink"
+    },
+    "bin/lavinit": {
+      "executable_format": "bFLT v4",
+      "mode": "0755",
+      "provenance": {
+        "source_sha256": {
+          "tools/mt6261/userspace/lavinit.c": "d341e96982c07f2b0970d7ad59e2b823e8e242801f8794f85d1e7e2eb7495f07"
+        },
+        "sources": [
+          "tools/mt6261/userspace/lavinit.c"
+        ]
+      },
+      "sha256": "5be6d3f9e77c8168588af13409d266a0226da3564664bc21dd7694969254448c",
+      "size": 19584,
+      "type": "file"
+    },
+    "bin/lavsh": {
+      "executable_format": "bFLT v4",
+      "mode": "0755",
+      "provenance": {
+        "source_sha256": {
+          "tools/mt6261/userspace/lavsh.c": "3e70f8a45cdf37f193ea256a3e320ba152474dae1c679fcb6e020868bee3cf41"
+        },
+        "sources": [
+          "tools/mt6261/userspace/lavsh.c"
+        ]
+      },
+      "sha256": "0699f1aca178cd625a272d056534b802b0f51cdf9bf4e8d24134cd31ab5d42d0",
+      "size": 22104,
+      "type": "file"
+    },
+    "bin/lavvm_demo": {
+      "executable_format": "bFLT v4",
+      "mode": "0755",
+      "provenance": {
+        "source_sha256": {
+          "tools/mt6261/userspace/lavvm_demo.c": "b7a0079cb8ad0e53a97fbbb694e795ad947fce4d9b99579f7b9408cebed80eba",
+          "userspace/lavvm/lavvm.c": "319acd12a0edf1f9c4695afa5762532353ef1010c5578f2c8019ead97fa80e6d"
+        },
+        "sources": [
+          "tools/mt6261/userspace/lavvm_demo.c",
+          "userspace/lavvm/lavvm.c"
+        ]
+      },
+      "sha256": "0cd7029eaa51b7dd6a7cb6ed2fa4d89f96a6ce6d198ca8c78f8b8c57e419484a",
+      "size": 21176,
+      "type": "file"
+    },
+    "bin/libc_smoke": {
+      "executable_format": "bFLT v4",
+      "mode": "0755",
+      "provenance": {
+        "source_sha256": {
+          "tools/mt6261/userspace/libc_smoke.c": "01ff3c2fd41cd67ad0c3597b109f956d5eefc4ef97e38df7d2db9237cbfa859e"
+        },
+        "sources": [
+          "tools/mt6261/userspace/libc_smoke.c"
+        ]
+      },
+      "sha256": "a56827e06cbf1d67bfb14a43e6ae1a1b305acbc541a5698867a7e9b44cd29688",
+      "size": 19960,
+      "type": "file"
+    },
+    "bin/ls": {
+      "executable_format": "symlink",
+      "mode": "0777",
+      "target": "busybox",
+      "target_sha256": "9d75f0d7c398df565d7ac04c6819b62d6d8f9560f5eb4672596ecd8f7e96ae91",
+      "type": "symlink"
+    },
+    "bin/lxf1_probe": {
+      "executable_format": "bFLT v4",
+      "mode": "0755",
+      "provenance": {
+        "source_sha256": {
+          "tools/mt6261/userspace/lxf1_guest_probe.c": "c26ef3742cf9a6f6978eb6a7aadb325aa0fc0858720ebe5e28743724111fd749",
+          "userspace/lavxfer/file_txn.c": "220b7d221f1999f91ae2508522ed916de3b24c79aad8edacc3b4fbb8775759d0",
+          "userspace/lavxfer/posix_writer.c": "639f5e2c25fd09a2cea8571aef44e6203ff21cd79be22d5fac7ebb716507e303"
+        },
+        "sources": [
+          "tools/mt6261/userspace/lxf1_guest_probe.c",
+          "userspace/lavxfer/file_txn.c",
+          "userspace/lavxfer/posix_writer.c"
+        ]
+      },
+      "sha256": "6328b7ed6e9735dd3b32a6eb73c0b20c691c1c72f42e10b22ed4077403943641",
+      "size": 14012,
+      "type": "file"
+    },
+    "bin/md5sum": {
+      "executable_format": "symlink",
+      "mode": "0777",
+      "target": "busybox",
+      "target_sha256": "9d75f0d7c398df565d7ac04c6819b62d6d8f9560f5eb4672596ecd8f7e96ae91",
+      "type": "symlink"
+    },
+    "bin/mdev": {
+      "executable_format": "symlink",
+      "mode": "0777",
+      "target": "busybox",
+      "target_sha256": "9d75f0d7c398df565d7ac04c6819b62d6d8f9560f5eb4672596ecd8f7e96ae91",
+      "type": "symlink"
+    },
+    "bin/mkdir": {
+      "executable_format": "symlink",
+      "mode": "0777",
+      "target": "busybox",
+      "target_sha256": "9d75f0d7c398df565d7ac04c6819b62d6d8f9560f5eb4672596ecd8f7e96ae91",
+      "type": "symlink"
+    },
+    "bin/mount": {
+      "executable_format": "symlink",
+      "mode": "0777",
+      "target": "busybox",
+      "target_sha256": "9d75f0d7c398df565d7ac04c6819b62d6d8f9560f5eb4672596ecd8f7e96ae91",
+      "type": "symlink"
+    },
+    "bin/mv": {
+      "executable_format": "symlink",
+      "mode": "0777",
+      "target": "busybox",
+      "target_sha256": "9d75f0d7c398df565d7ac04c6819b62d6d8f9560f5eb4672596ecd8f7e96ae91",
+      "type": "symlink"
+    },
+    "bin/ps": {
+      "executable_format": "symlink",
+      "mode": "0777",
+      "target": "busybox",
+      "target_sha256": "9d75f0d7c398df565d7ac04c6819b62d6d8f9560f5eb4672596ecd8f7e96ae91",
+      "type": "symlink"
+    },
+    "bin/pwd": {
+      "executable_format": "symlink",
+      "mode": "0777",
+      "target": "busybox",
+      "target_sha256": "9d75f0d7c398df565d7ac04c6819b62d6d8f9560f5eb4672596ecd8f7e96ae91",
+      "type": "symlink"
+    },
+    "bin/rm": {
+      "executable_format": "symlink",
+      "mode": "0777",
+      "target": "busybox",
+      "target_sha256": "9d75f0d7c398df565d7ac04c6819b62d6d8f9560f5eb4672596ecd8f7e96ae91",
+      "type": "symlink"
+    },
+    "bin/rmdir": {
+      "executable_format": "symlink",
+      "mode": "0777",
+      "target": "busybox",
+      "target_sha256": "9d75f0d7c398df565d7ac04c6819b62d6d8f9560f5eb4672596ecd8f7e96ae91",
+      "type": "symlink"
+    },
+    "bin/sh": {
+      "executable_format": "symlink",
+      "mode": "0777",
+      "target": "busybox",
+      "target_sha256": "9d75f0d7c398df565d7ac04c6819b62d6d8f9560f5eb4672596ecd8f7e96ae91",
+      "type": "symlink"
+    },
+    "bin/sleep": {
+      "executable_format": "symlink",
+      "mode": "0777",
+      "target": "busybox",
+      "target_sha256": "9d75f0d7c398df565d7ac04c6819b62d6d8f9560f5eb4672596ecd8f7e96ae91",
+      "type": "symlink"
+    },
+    "bin/stat": {
+      "executable_format": "symlink",
+      "mode": "0777",
+      "target": "busybox",
+      "target_sha256": "9d75f0d7c398df565d7ac04c6819b62d6d8f9560f5eb4672596ecd8f7e96ae91",
+      "type": "symlink"
+    },
+    "bin/sync": {
+      "executable_format": "symlink",
+      "mode": "0777",
+      "target": "busybox",
+      "target_sha256": "9d75f0d7c398df565d7ac04c6819b62d6d8f9560f5eb4672596ecd8f7e96ae91",
+      "type": "symlink"
+    },
+    "bin/tail": {
+      "executable_format": "symlink",
+      "mode": "0777",
+      "target": "busybox",
+      "target_sha256": "9d75f0d7c398df565d7ac04c6819b62d6d8f9560f5eb4672596ecd8f7e96ae91",
+      "type": "symlink"
+    },
+    "bin/test": {
+      "executable_format": "symlink",
+      "mode": "0777",
+      "target": "busybox",
+      "target_sha256": "9d75f0d7c398df565d7ac04c6819b62d6d8f9560f5eb4672596ecd8f7e96ae91",
+      "type": "symlink"
+    },
+    "bin/touch": {
+      "executable_format": "symlink",
+      "mode": "0777",
+      "target": "busybox",
+      "target_sha256": "9d75f0d7c398df565d7ac04c6819b62d6d8f9560f5eb4672596ecd8f7e96ae91",
+      "type": "symlink"
+    },
+    "bin/true": {
+      "executable_format": "symlink",
+      "mode": "0777",
+      "target": "busybox",
+      "target_sha256": "9d75f0d7c398df565d7ac04c6819b62d6d8f9560f5eb4672596ecd8f7e96ae91",
+      "type": "symlink"
+    },
+    "bin/umount": {
+      "executable_format": "symlink",
+      "mode": "0777",
+      "target": "busybox",
+      "target_sha256": "9d75f0d7c398df565d7ac04c6819b62d6d8f9560f5eb4672596ecd8f7e96ae91",
+      "type": "symlink"
+    },
+    "bin/uname": {
+      "executable_format": "symlink",
+      "mode": "0777",
+      "target": "busybox",
+      "target_sha256": "9d75f0d7c398df565d7ac04c6819b62d6d8f9560f5eb4672596ecd8f7e96ae91",
+      "type": "symlink"
+    },
+    "bin/wc": {
+      "executable_format": "symlink",
+      "mode": "0777",
+      "target": "busybox",
+      "target_sha256": "9d75f0d7c398df565d7ac04c6819b62d6d8f9560f5eb4672596ecd8f7e96ae91",
+      "type": "symlink"
+    },
+    "data": {
+      "executable_format": "directory",
+      "mode": "0755",
+      "provenance": "deterministic rootfs generator",
+      "type": "directory"
+    },
+    "dev": {
+      "executable_format": "directory",
+      "mode": "0755",
+      "provenance": "deterministic rootfs generator",
+      "type": "directory"
+    },
+    "etc": {
+      "executable_format": "directory",
+      "mode": "0755",
+      "provenance": "deterministic rootfs generator",
+      "type": "directory"
+    },
+    "etc/fstab": {
+      "executable_format": "text",
+      "mode": "0644",
+      "provenance": "deterministic rootfs generator",
+      "sha256": "1f061546d6ff7cf720b871b2424beac7aec2e233c0c1578b6811fcb27ef7d8c7",
+      "size": 158,
+      "type": "file"
+    },
+    "etc/motd": {
+      "executable_format": "text",
+      "mode": "0644",
+      "provenance": "deterministic rootfs generator",
+      "sha256": "96413437edeecd4279e0a6fdfe881743b51be98ba8dac30d7bfa0f41bb475375",
+      "size": 50,
+      "type": "file"
+    },
+    "etc/version": {
+      "executable_format": "text",
+      "mode": "0644",
+      "provenance": "deterministic rootfs generator",
+      "sha256": "3c3a17d15d610d9bedd6c432cef89972f5fd4374b93c62c13ab520741dc09981",
+      "size": 36,
+      "type": "file"
+    },
+    "mnt": {
+      "executable_format": "directory",
+      "mode": "0755",
+      "provenance": "deterministic rootfs generator",
+      "type": "directory"
+    },
+    "proc": {
+      "executable_format": "directory",
+      "mode": "0755",
+      "provenance": "deterministic rootfs generator",
+      "type": "directory"
+    },
+    "sys": {
+      "executable_format": "directory",
+      "mode": "0755",
+      "provenance": "deterministic rootfs generator",
+      "type": "directory"
+    },
+    "tmp": {
+      "executable_format": "directory",
+      "mode": "0755",
+      "provenance": "deterministic rootfs generator",
+      "type": "directory"
+    }
+  },
+  "fs_type": "romfs",
+  "image_path": "/home/armevox/linux-mt6261/build/out/lavos-stage0-3-native-acceptance/system-rootfs-sd.img",
+  "partition_1": {
+    "mbr_type": "0x83",
+    "sectors": 1984,
+    "start_lba": 64
+  },
+  "romfs_bytes": 313344,
+  "schema": "lavos-rootfs-v1",
+  "total_sectors": 2048,
+  "version": "lavos-stage0-3-native-acceptance-v1"
+}

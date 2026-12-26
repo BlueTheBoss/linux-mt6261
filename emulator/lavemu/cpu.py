@@ -47,6 +47,9 @@ class ArmCpu:
                  usb_host_keypad=False, usb_host_led=False,
                  usb_host_rtc=False,
                  usb_host_memory=False,
+                 usb_host_rootfs=False,
+                 usb_host_rootfs_apps=False,
+                 usb_host_recovery=False,
                  stop_on_usb_complete=False,
                  msdc_controller=None, lcd_panel=None,
                  gpt4_instructions_per_step=None,
@@ -68,8 +71,12 @@ class ArmCpu:
                                  host_keypad=usb_host_keypad,
                                  host_led=usb_host_led,
                                  host_rtc=usb_host_rtc,
-                                 host_memory=usb_host_memory)
-               if usb_host_reset or usb_host_enumerate or usb_host_serial or usb_host_serial_race or usb_host_keypad or usb_host_led or usb_host_rtc or usb_host_memory
+                                 host_memory=usb_host_memory,
+                                 host_rootfs=usb_host_rootfs,
+                                 host_rootfs_apps=usb_host_rootfs_apps,
+                                 host_recovery=usb_host_recovery)
+               if usb_host_reset or usb_host_enumerate or usb_host_serial or usb_host_serial_race or usb_host_keypad or usb_host_led or usb_host_rtc or usb_host_memory or usb_host_rootfs
+               or usb_host_rootfs_apps or usb_host_recovery
                else UsbDeviceControl())
         usb.attach_cirq(cirq)
         if isinstance(usb, ScriptedUsbDevice):

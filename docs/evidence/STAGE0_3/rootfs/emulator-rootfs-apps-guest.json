@@ -1,0 +1,64 @@
+{
+  "checks": {
+    "guest_error_free": true,
+    "linux_entry": true,
+    "profile_oracle": true
+  },
+  "command": [
+    "/usr/bin/python3",
+    "-m",
+    "lavemu",
+    "direct-image",
+    "/home/armevox/linux-mt6261/build/out/mt6261-stage0-3-native-acceptance/arch/arm/boot/Image",
+    "--instructions",
+    "60000000",
+    "--instructions-per-tick",
+    "10000",
+    "--execution-profile",
+    "accelerated",
+    "--allow-upll-word-access",
+    "--lcd-panel",
+    "lcd-002",
+    "--msdc-profile",
+    "verified-a3-r2",
+    "--sd-image",
+    "/home/armevox/linux-mt6261/build/out/lavos-stage0-3-native-acceptance/system-rootfs-sd.img",
+    "--usb-host-rootfs-apps"
+  ],
+  "elapsed_seconds_host_only": 70.731335,
+  "exit_code": 0,
+  "guest_error": null,
+  "guest_image_sha256": "4c3fc9f98337e1d9404e76ca16c107c67140d0e308e3f098c79acf8e7161ac6f",
+  "hardware_verified": false,
+  "instruction_count": 51799220,
+  "name": "lavemu-actual-guest-rootfs-apps",
+  "passed": true,
+  "profile": "rootfs-apps",
+  "serial_transcript": {
+    "guest_packets_hex": [
+      "4c61764f53207368656c6c2072656164792e20547970652068656c702e",
+      "0d0a",
+      "6c61766f732320",
+      "726f6f7466730d0a",
+      "726f6f743d2f20736f757263653d2f6465762f6d6d63626c6b30703120747970653d726f6d667320726f3d3120665f747970653d307837323735",
+      "0d0a",
+      "6c61766f732320",
+      "65786563202f62696e2f6563686f20726f6f7466732d6170706c65742d6f6b0d0a",
+      "726f6f7466732d6170706c65742d6f6b",
+      "0d0a",
+      "6578656320657869743d30",
+      "0d0a",
+      "6c61766f732320"
+    ],
+    "host_commands_hex": [
+      "726f6f7466730a",
+      "65786563202f62696e2f6563686f20726f6f7466732d6170706c65742d6f6b0a"
+    ],
+    "root_identity": "root=/ source=/dev/mmcblk0p1 type=romfs ro=1 f_type=0x7275"
+  },
+  "state": "EMULATOR_VALIDATED",
+  "trace_checkpoint_name": "init execution attempt",
+  "virtual_msdc_command_count": 535,
+  "virtual_usb_serial_commands_verified": 2,
+  "virtual_usb_serial_integrity_errors": []
+}

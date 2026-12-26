@@ -112,6 +112,41 @@ def validate(spec, root):
             path = source.split(":", 1)[0]
             if not (root / path).exists():
                 errors.append("%s source does not exist: %s" % (label, path))
+
+        detail = register.get("register_detail")
+        detail_label = label + ".register_detail"
+        if not isinstance(detail, dict):
+            errors.append("%s must be an object with explicit provenance fields" % detail_label)
+            continue
+        if detail.get("access_width_bits") != width:
+            errors.append("%s.access_width_bits must match width_bits" % detail_label)
+        expected_fields = {
+            "reset_behavior": {"known", "unknown", "loader_seeded"},
+            "bit_definitions": {"complete", "partial", "unknown"},
+            "read_semantics": {"complete", "partial", "unknown"},
+            "write_semantics": {"complete", "partial", "unknown"},
+            "physical_evidence": {"observed", "not_observed"},
+            "emulator_assumptions": {
+                "partial_model", "host_fixture_only", "fail_closed", "not_mapped"
+            },
+        }
+        for field, statuses in expected_fields.items():
+            value = detail.get(field)
+            if not isinstance(value, dict):
+                errors.append("%s.%s must be an object" % (detail_label, field))
+                continue
+            if value.get("status") not in statuses:
+                errors.append("%s.%s.status is invalid" % (detail_label, field))
+            if not isinstance(value.get("detail"), str) or not value["detail"].strip():
+                errors.append("%s.%s.detail must be non-empty" % (detail_label, field))
+        provenance = detail.get("source_provenance")
+        if not isinstance(provenance, list) or not provenance or not all(
+                isinstance(item, str) and item for item in provenance):
+            errors.append("%s.source_provenance must be a non-empty string array" % detail_label)
+        unresolved = detail.get("unresolved_semantics")
+        if not isinstance(unresolved, list) or not unresolved or not all(
+                isinstance(item, str) and item.strip() for item in unresolved):
+            errors.append("%s.unresolved_semantics must be a non-empty string array" % detail_label)
     return errors
 
 

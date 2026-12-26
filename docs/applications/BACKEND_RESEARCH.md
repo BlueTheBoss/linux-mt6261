@@ -13,7 +13,7 @@ compatibility. No third-party source is vendored by this document.
 | Calculator expression evaluation | [TinyExpr](https://github.com/codeplea/tinyexpr) | Small C99 parser/evaluator, two source files, no external dependencies, zlib license. Public API evaluates `double` values and can expose standard math functions. | Strong size/portability candidate, but floating-point software cost on ARM7 must be measured. Review parser allocation and bound expression length/depth before adoption. Calculator UI and keypad input remain unimplemented. |
 | MP3 decoding | [minimp3](https://github.com/lieff/minimp3) | Single-header decoder, CC0-1.0. Upstream documents SSE/NEON optimization and a scalar path. Its published benchmarks are from a desktop i7 and are not relevant to MT6261 performance. | Candidate for an optional codec only. Build and disassemble with ARMv5TE flags, ensure SIMD paths are excluded, measure static and scratch memory, and benchmark actual guest execution. The upstream project also points to a distinct older fixed-point implementation; compare it before selecting. Audio hardware/output is a separate unresolved driver dependency. |
 | JPEG decoding | [ChaN TJpgDec](https://elm-chan.org/fsw/tjpgd/) | Plain C99, small-system focus, reentrant API, callback-based input/output, configurable RGB565 output and downscaling. Upstream states a 3.5 KiB work area and 3.5–8.5 KiB code/rodata range. The upstream page grants broad use/modification/redistribution permission under the author's stated terms. | Promising for streaming on the 128×160 display. Verify the exact downloaded release and preserve its license notice. Measure ARMv5 code size, work area and worst-case input/output callback buffering. The published size is upstream guidance, not a LavOS measurement. |
-| Minimal shell and utilities | [BusyBox](https://busybox.net/) | Project is GPL-2.0; source and build configuration obligations apply when distributing a binary. Upstream documents shell no-fork/standalone options. | Keep as the main shell candidate, but prior NOMMU toolchain discovery is still a blocker. Verify executable format and actual `vfork`/no-fork behavior with the pinned target toolchain before integration. |
+| Minimal shell and utilities | [BusyBox](https://busybox.net/) | Project is GPL-2.0; source and build configuration obligations apply when distributing a binary. Upstream documents shell no-fork/standalone options. | BusyBox 1.36.1 is already integrated as a Stage 3 bFLT system utility. Selected applets and `hush -c` passed actual LavEmu guest checks. Interactive hush, physical execution and the complete command matrix remain open; see `docs/userspace/NOMMU_TOOLCHAIN_READINESS.md`. |
 
 ## Selection gates
 
@@ -30,13 +30,11 @@ Before adding any backend source to the repository:
 
 ## Current decision
 
-No backend is approved for integration yet. TinyExpr and TJpgDec are leading
-small-C candidates for calculator and image-viewer work. minimp3 requires a
-target performance comparison against a fixed-point alternative. BusyBox is
-the preferred shell direction, conditional on solving the NOMMU toolchain
-and bFLT build path. The next useful implementation step is to add pinned,
-isolated target-build probes after the cross-toolchain gate is resolved;
-there is no basis yet to report any of these applications as implemented.
+TinyExpr, TJpgDec and minimp3 remain unselected Stage 4+ research. BusyBox is
+not merely a candidate: its Stage 3 binary and selected guest execution are
+documented separately. This file does not authorize or begin application
+implementation; any future backend still needs a pinned source, license
+review, target probe and measured memory/performance evidence.
 
 ## Sources consulted
 

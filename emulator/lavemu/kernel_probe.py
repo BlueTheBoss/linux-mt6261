@@ -47,6 +47,9 @@ def direct_image_probe(image_path, instruction_count=100000,
                        usb_host_keypad=False, usb_host_led=False,
                        usb_host_rtc=False,
                        usb_host_memory=False,
+                       usb_host_rootfs=False,
+                       usb_host_rootfs_apps=False,
+                       usb_host_recovery=False,
                        gpt4_instructions_per_step=None,
                        execution_profile="strict",
                        allow_upll_word_access=False,
@@ -70,8 +73,9 @@ def direct_image_probe(image_path, instruction_count=100000,
         from .storage import VirtualSdImage
         if sd_image_path is not None:
             sd_store = VirtualSdImage(sd_image_path, readonly=True)
-        card = VirtualSdCard(image=sd_store, high_capacity=True)
-        if msdc_profile == "unknown-r2":
+        card = VirtualSdCard(image=sd_store, high_capacity=True,
+                             present=msdc_profile != "no-card")
+        if msdc_profile in ("unknown-r2", "no-card"):
             msdc = MsdcController(card=card)
         elif msdc_profile == "synthetic-wire-r2":
             msdc = MsdcController(card=card, r2_register_order=(0, 1, 2, 3))
@@ -92,8 +96,13 @@ def direct_image_probe(image_path, instruction_count=100000,
                  usb_host_led=usb_host_led,
                  usb_host_rtc=usb_host_rtc,
                  usb_host_memory=usb_host_memory,
+                 usb_host_rootfs=usb_host_rootfs,
+                 usb_host_rootfs_apps=usb_host_rootfs_apps,
+                 usb_host_recovery=usb_host_recovery,
                  stop_on_usb_complete=(usb_host_serial or usb_host_serial_race or usb_host_keypad or usb_host_led or
-                                       usb_host_rtc or usb_host_memory),
+                                       usb_host_rtc or usb_host_memory or usb_host_rootfs or
+                                       usb_host_rootfs_apps or
+                                       usb_host_recovery),
                  msdc_controller=msdc, lcd_panel=lcd_panel,
                  gpt4_instructions_per_step=gpt4_instructions_per_step,
                  execution_profile=execution_profile,
@@ -193,6 +202,9 @@ def direct_image_probe(image_path, instruction_count=100000,
         "virtual_usb_host_led": usb_host_led,
         "virtual_usb_host_rtc": usb_host_rtc,
         "virtual_usb_host_memory": usb_host_memory,
+        "virtual_usb_host_rootfs": usb_host_rootfs,
+        "virtual_usb_host_rootfs_apps": usb_host_rootfs_apps,
+        "virtual_usb_host_recovery": usb_host_recovery,
         "virtual_rtc_events": next(
             (device.events for device in cpu.mmio.devices
              if device.__class__.__name__ == "VirtualRtcRegisters"), []),

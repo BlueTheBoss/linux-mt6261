@@ -678,6 +678,15 @@ class ScriptedUsbDevice(UsbDeviceControl):
                     b"rtc_date\t: 2024-02-29\r\n"
                     b"24hr\t\t: yes\r\n")
     MEMORY_COMMANDS = (b"help\n", b"uptime\n", b"meminfo\n", b"uptime\n")
+    ROOTFS_COMMANDS = (b"rootfs\n",)
+    ROOTFS_RESPONSE = (
+        b"root=/ source=/dev/mmcblk0p1 type=romfs ro=1 f_type=0x7275")
+    ROOTFS_APP_COMMANDS = (
+        b"rootfs\n", b"exec /bin/echo rootfs-applet-ok\n", b"meminfo\n")
+    ROOTFS_APP_RESPONSES = (
+        ROOTFS_RESPONSE, b"rootfs-applet-ok\r\nexec exit=0", None)
+    ROOTFS_RECOVERY_RESPONSE = (
+        b"root=/ source=unconfirmed f_type=0x858458f6")
     KEY_SCAN_PREFIX = b"Key event bytes (16-byte Linux input_event)"
     # Independent virtual stimulus/oracle table based on the pinned legacy
     # keypad bit map and Linux input-event-codes.h values.
@@ -699,10 +708,14 @@ class ScriptedUsbDevice(UsbDeviceControl):
 
     def __init__(self, host_enumerate=False, host_serial=False,
                  host_keypad=False, host_led=False, host_rtc=False,
-                 host_memory=False, host_serial_race=False,
+                 host_memory=False, host_rootfs=False, host_recovery=False,
+                 host_rootfs_apps=False,
+                 host_serial_race=False,
                  ep1_irq_delay=512):
         super().__init__(host_reset=True)
-        self.host_serial = (host_serial or host_led or host_rtc or host_memory or
+        self.host_serial = (host_serial or host_led or host_rtc or host_memory or host_rootfs or
+                            host_rootfs_apps or
+                            host_recovery or
                             host_serial_race)
         self.host_serial_race = host_serial_race
         # Synthetic completion/IRQ separation makes the TXPKTRDY-clear window
@@ -714,7 +727,9 @@ class ScriptedUsbDevice(UsbDeviceControl):
         self.host_keypad = host_keypad
         self.host_led = host_led
         self.host_rtc = host_rtc
-        self.host_memory = host_memory
+        self.host_memory = host_memory or host_rootfs_apps
+        self.host_rootfs = host_rootfs or host_rootfs_apps or host_recovery
+        self.host_recovery = host_recovery
         self.host_enumerate = host_enumerate or self.host_serial
         if host_led:
             commands, responses = self.LED_COMMANDS, self.LED_RESPONSES
@@ -724,6 +739,14 @@ class ScriptedUsbDevice(UsbDeviceControl):
         elif host_memory:
             commands = self.MEMORY_COMMANDS
             responses = (self.EXPECTED_HELP, None, None, None)
+        elif host_rootfs_apps:
+            commands, responses = self.ROOTFS_APP_COMMANDS, self.ROOTFS_APP_RESPONSES
+        elif host_rootfs:
+            commands = self.ROOTFS_COMMANDS
+            responses = (self.ROOTFS_RESPONSE,)
+        elif host_recovery:
+            commands = self.ROOTFS_COMMANDS
+            responses = (self.ROOTFS_RECOVERY_RESPONSE,)
         else:
             commands, responses = self.SERIAL_COMMANDS, self.SERIAL_RESPONSES
         self.serial_commands = list(commands)
@@ -1056,11 +1079,15 @@ class ScriptedUsbDevice(UsbDeviceControl):
         received = b"".join(self.host_ep1_in_packets)
         normalized = received.replace(b"\r\r\n", b"\r\n")
         if self.serial_scan_offset == 0:
-            greeting = normalized.find(b"LavOS Linux serial ready. Type help.")
-            prompt = normalized.find(b"lavos> ", greeting)
+            greeting_text = (b"LavOS shell ready. Type help."
+                             if self.host_rootfs else
+                             b"LavOS Linux serial ready. Type help.")
+            prompt_text = b"lavos# " if self.host_rootfs else b"lavos> "
+            greeting = normalized.find(greeting_text)
+            prompt = normalized.find(prompt_text, greeting)
             if greeting < 0 or prompt < 0:
                 return
-            self.serial_scan_offset = prompt + len(b"lavos> ")
+            self.serial_scan_offset = prompt + len(prompt_text)
         if (not self.host_ep1_out_payloads and self.rx_enable & 2 and
                 self.serial_scan_offset > 0):
             self._schedule("ep1_out", 2048)
@@ -1076,7 +1103,8 @@ class ScriptedUsbDevice(UsbDeviceControl):
                     position = normalized.find(echo, self.serial_scan_offset)
                     if position < 0:
                         return
-                    prompt = normalized.find(b"lavos> ", position + len(echo))
+                    prompt_text = b"lavos# " if self.host_rootfs else b"lavos> "
+                    prompt = normalized.find(prompt_text, position + len(echo))
                     if prompt < 0:
                         return
                     body = normalized[position + len(echo):prompt].strip()
@@ -1121,7 +1149,7 @@ class ScriptedUsbDevice(UsbDeviceControl):
                             "command": command.decode("ascii", "replace"),
                             "reason": "unsupported dynamic response contract"})
                         return
-                    self.serial_scan_offset = prompt + len(b"lavos> ")
+                    self.serial_scan_offset = prompt + len(prompt_text)
                     self.serial_verified_commands += 1
                     continue
                 position = normalized.find(self.KEY_SCAN_PREFIX,
@@ -1166,7 +1194,8 @@ class ScriptedUsbDevice(UsbDeviceControl):
                 self.serial_scan_offset = prompt + len(b"lavos> ")
                 self.serial_verified_commands += 1
                 continue
-            position = normalized.find(expected, self.serial_scan_offset)
+            position = normalized.find(expected,
+                                       self.serial_scan_offset + len(echo))
             if position < 0:
                 return
             if normalized[self.serial_scan_offset:position] != echo:
@@ -1174,14 +1203,16 @@ class ScriptedUsbDevice(UsbDeviceControl):
                     "command": command.decode("ascii", "replace"),
                     "reason": "unexpected bytes before response"})
                 return
-            prompt = normalized.find(b"lavos> ", position + len(expected))
+            prompt_text = b"lavos# " if self.host_rootfs else b"lavos> "
+            prompt = normalized.find(prompt_text, position + len(expected))
             if prompt < 0:
                 return
             # The diagnostic command loop appends one CRLF to the help text,
             # while txprobe writes its fixed payload without a newline.
             # Integrated framebuffer kernels also print one exact second line.
             terminator = (b"\r\n" if command in
-                          (b"help\n", b"ledon\n", b"ledoff\n") else b"")
+                          (b"help\n", b"ledon\n", b"ledoff\n", b"rootfs\n",
+                           b"exec /bin/echo rootfs-applet-ok\n") else b"")
             trailing = normalized[position + len(expected):prompt]
             valid_trailers = (terminator,)
             if command == b"help\n":
@@ -1193,7 +1224,7 @@ class ScriptedUsbDevice(UsbDeviceControl):
                     "reason": "unexpected bytes between response and prompt",
                     "extra_bytes_hex": trailing.hex()})
                 return
-            self.serial_scan_offset = prompt + len(b"lavos> ")
+            self.serial_scan_offset = prompt + len(prompt_text)
             self.serial_verified_commands += 1
 
         self.serial_test_complete = (

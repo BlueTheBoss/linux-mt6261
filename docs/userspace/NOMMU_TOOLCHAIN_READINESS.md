@@ -1,96 +1,102 @@
-# ARM NOMMU userspace toolchain readiness
+# ARM NOMMU userspace toolchain and execution status
 
-Status: `HOST_RESEARCHED`; reproducible target toolchain remains `BLOCKED` by
-unavailable source/toolchain artifacts on this host. This is a build-path
-assessment, not a successful toolchain build.
+Updated: 2026-12-26
 
-## Repository evidence
+Current status: **toolchain and native userspace are built and host-audited; selected native binaries are `EMULATOR_VALIDATED`; physical BusyBox, interactive hush and dedicated libc acceptance remain `HARDWARE_PENDING`.** The earlier toolchain-blocked note below is historical and was superseded by Stage 3 work.
 
-The current kernel/userspace build host has the pinned `arm-none-eabi-gcc`
-16.2 and Binutils 2.47 toolchain used for freestanding kernel and diagnostic
-artifacts. That toolchain does not provide Linux headers, a Linux C library,
-`elf2flt`, or a target BusyBox. The current minimal `/init` is freestanding
-assembly and does not establish a C userspace ABI.
+## Active LavOS build path
 
-The 2026-12-26 host recheck again found no `buildroot`, `elf2flt`, `flthdr`,
-`arm-linux-gnueabi-gcc`, `arm-linux-musleabi-gcc`, or
-`arm-linux-uclinux-uclibcgnueabi-gcc` command. A bounded search under `/usr`,
-`/opt`, and `/var/cache` found no Buildroot, BusyBox, uClibc-ng, or elf2flt
-source archives. Earlier source retrieval was blocked by host DNS. No source
-was fetched and no network restriction was bypassed. The only matching
-compiler command remains `/usr/bin/arm-none-eabi-gcc`; the installed packages
-are `arm-none-eabi-gcc 16.2.0-1` and `arm-none-eabi-binutils 2.47-1`. They do
-not provide Linux target headers or a target libc.
+The Stage 3 userspace path is built with the pinned host ARM bare-metal
+compiler and a target uClibc-ng NOMMU sysroot. The compiler prefix is
+`arm-none-eabi-`; generated Linux userspace is statically linked as bFLT and
+does not use the bare-metal runtime. `tools/mt6261/userspace/lavos_crt0.S`
+implements the verified bFLT process entry contract, and the repository's
+`tools/mt6261/elf2bflt.py` converts the linked ELF to bFLT. This is the active
+path; the separately downloaded Buildroot tree is an optional candidate and
+has not supplied the accepted binaries.
 
-## Evidence-backed candidate route
+| Component | Pinned / measured value | Evidence |
+|---|---|---|
+| Kernel target compiler | GCC `arm-none-eabi-gcc 16.2.0-1`; Binutils `2.47.20260726` | [toolchain pin](../toolchains/README.md), `toolchains/arm-none-eabi.lock` |
+| Target ISA flags | `-march=armv5te -marm -msoft-float -Os`; no PIC/GOT assumption in the startup path | `tools/mt6261/toolchain/lavos-cc`, user build scripts and ARM audits |
+| Linux headers | Installed from `build/prepared/linux-3.18.140` into ignored `build/toolchain-nommu/sysroot` | `tools/mt6261/toolchain/build_nommu_toolchain.sh` |
+| C library | uClibc-ng `1.0.50`, static, ARM EABI, little-endian, no MMU, FLAT, no threads/locale/wchar/FPU | `configs/uclibc_mt6261_nommu_defconfig`; source archive SHA-256 `aed867251f4823a74ea5e3a3993d3a7c123280abe15e38dc206770c3968f21cf` |
+| bFLT converter | LavOS `elf2bflt.py`; `elf2flt-2024.05` is present as research source but is not used by the active builds | `tools/mt6261/elf2bflt.py`, `lavos-cc` |
+| BusyBox | `1.36.1`, static NOMMU, hush selected with interactive support in config | `tools/mt6261/toolchain/build_busybox_nommu.sh`; source archive SHA-256 `b8cc24c9574d809e7279c3be349795c5d5ceb6fdf19ca709f80cde50e47de314` |
+| Optional Buildroot route | Source `2025.02.21` is cached; its defconfig selects GCC 12.x/Binutils 2.42 and an ARM926T profile. This route is not the active ARM7EJ-S artifact provenance and has not been validated as the project target toolchain. | `configs/buildroot_mt6261_nommu_defconfig`, `tools/mt6261/toolchain/build_buildroot_nommu.sh` |
 
-Buildroot is a plausible reproducible integration point for generating a
-cross-toolchain and minimal root filesystem. Its upstream manual supports
-stored Buildroot, BusyBox, uClibc, kernel, and board-specific configurations;
-it also documents `make legal-info` for license/source inventory. The
-upstream Buildroot elf2flt integration change states that selecting the FLAT
-binary format makes the GCC/toolchain build bring in elf2flt, and limits that
-format to architectures elf2flt supports, including ARM. The current elf2flt
-project README lists ARM among supported targets and describes the `.gdb`
-sidecar output. uClibc-ng upstream describes support for ARM Linux systems
-without an MMU. These facts establish a viable candidate path, not proof that
-a particular current release builds or runs correctly with this old kernel.
+The source archives and build trees live under ignored `build/toolchain-nommu/`.
+Build scripts verify the uClibc-ng and BusyBox archive hashes. Do not distribute
+the ignored build tree as a substitute for a source/license manifest.
 
-Candidate configuration goals, to be resolved against an acquired and pinned
-Buildroot release:
+## Current bFLT audit results
 
-1. 32-bit little-endian ARM; no MMU; ARM-state/Thumb support only as required
-   by selected application code; soft-float ABI.
-2. Select a conservative instruction baseline accepted by the existing
-   kernel ABI and verify generated code against ARM7EJ-S/ARMv5TEJ. Do not
-   infer ABI compatibility solely from the processor name.
-3. Select a no-MMU executable format supported by the exact Linux 3.18.140
-   kernel config. FLAT/bFLT is the first candidate because the existing kernel
-   already executes a bFLT init. Verify `CONFIG_BINFMT_FLAT`, relocation
-   modes, endianness, stack and GOT handling before using generated binaries.
-4. Use uClibc-ng with the matching no-MMU/FLAT configuration and statically
-   link BusyBox initially. Do not assume `fork`, shared libraries, `mmap`, or
-   ordinary MMU process semantics.
-5. Start from a minimal BusyBox config and a tiny initramfs. Record the
-   uncompressed and compressed filesystem sizes, executable stack/heap needs,
-   kernel memory delta, bFLT relocation table, and runtime free memory.
-6. Save the Buildroot defconfig, uClibc config, BusyBox config, source hashes,
-   license inventory and exact build command in the repository. Run the
-   resulting ARM executables in LavEmu before queuing a physical RAM boot.
+The following hashes identify the local artifacts audited on 2026-12-26. They
+are build outputs under ignored `build/out/` and are not repository files.
 
-Buildroot documents a default 4 KiB FLAT stack and notes it cannot be enlarged
-at runtime. The BusyBox/init stack size therefore must be selected from actual
-runtime needs and recorded as a build input, not left as an unexamined default.
+| Artifact | Bytes | Stack | Relocations | Estimated RAM | SHA-256 | Audit |
+|---|---:|---:|---:|---:|---|---|
+| BusyBox 1.36.1 | 212,236 | 16,384 | 1,431 | 226,884 | `defa9f82abb4907562c75ff24e9f8ab32fc227ca9806aaebff9443499f977b19` | `audit_bflt.py` PASS |
+| uClibc smoke | 19,856 | 8,192 | 117 | 27,720 | `16da92b83920f03dd5d19ed45faf23ae36b8fdbd461c69345e10e62e66c0d93b` | `audit_bflt.py` PASS |
+| LavInit | 10,528 | 8,192 | 79 | 18,544 | `c8c06d6343aaa637db3ed3ad97eb1345d1eeb0f5da08c08369cfab80df4fedb1` | `audit_bflt.py` PASS |
+| LavSH | 14,520 | 8,192 | 112 | 22,404 | `409b31b12e134cdb2cf94258817eb60afd4f24e10ef547f35f80dbac24940dff` | `audit_bflt.py` PASS |
+| LavVM demo | 21,176 | 8,192 | 104 | 29,092 | `2bd05312ccfbf089d3f194db1635c52321b0e996da31636d998295ed3d876b01` | `audit_bflt.py` PASS |
+| LXF1 target probe | 26,612 | 8,192 | 197 | 36,220 | `c7855e9fbfdd50ffa0077da1c3adcffeb4454f9a5b3980478b3250a41cc23fec` | `audit_bflt.py` PASS |
 
-## Compatibility gates before adoption
+These host audits verify bFLT structure and memory estimates. They do not prove
+execution. Actual guest results remain in [Stage 3 acceptance](../STAGE3_PROGRESS.md)
+and the machine-readable guest reports under `build/out/`.
 
-- Pin exact Buildroot, GCC, Binutils, uClibc-ng, elf2flt and BusyBox revisions.
-- Confirm the selected Buildroot revision still offers ARM no-MMU FLAT and
-  that its bundled elf2flt/Binutils combination builds. Historical Buildroot
-  reports document ARM elf2flt and Binutils-version regressions, so a green
-  generic Buildroot build is not assumed.
-- Inspect `readelf`, `objdump`, FLAT header, relocation records, entry, stack
-  size, GOT/PIC flags and every emitted instruction. Reject unsupported
-  instructions or ABI/relocation modes.
-- Execute a libc syscall smoke test, then BusyBox `sh` and selected applets in
-  LavEmu using the actual target files. Verify `exec`, process model, TTY,
-  procfs and mount behavior against this kernel.
-- Measure memory on the 4 MiB guest limit. Do not use host RAM as a proxy.
-- Keep the current diagnostic `/init` configuration as a separate known-good
-  recovery path until target execution is verified.
+## Execution evidence and remaining gates
 
-## Sources
+- BusyBox 1.36.1 executed in LavEmu from read-only SD ROMFS. The recorded
+  commands covered `echo`, `uname`, `ls`, `hush -c` and a missing applet with
+  expected status `127`. This validates those guest paths, not every applet.
+- The configured hush binary includes `CONFIG_HUSH_INTERACTIVE=y`, but no
+  retained actual guest transcript demonstrates a complete interactive hush
+  session with editing, redirection, pipelines, scripts and repeated children.
+- `libc_smoke.bflt` passed actual guest checks for argc/argv/envp, allocation,
+  errno, procfs, file I/O, clock, `vfork()` and `waitpid()` in
+  `build/out/stage3b-libc-smoke-report.json` (`hardware_verified: false`).
+- The physical `b7479550…` RAM boot verified LavInit/LavSH and native C/uClibc
+  command execution over the Linux USB gadget. It did not execute the separate
+  BusyBox, hush or libc smoke artifacts.
+- `fork()` is not supported by NOMMU. The supported process creation pattern
+  is `vfork()` followed by `execve()`; behavior must be tested against the
+  exact kernel/libc pair.
+- ROMFS was mounted at `/mnt` and files executed from there. This is not an
+  SD-backed primary root transition.
 
-- [Buildroot manual: configuration storage and reproducibility](https://www.buildroot.org/downloads/manual/manual.html#_storing_the_buildroot_configuration)
-- [Buildroot manual: FLAT stack-size variable and legal information](https://www.buildroot.org/downloads/manual/manual.html#_generic_package_reference)
-- [Buildroot upstream elf2flt integration change, July 2022](https://lists.buildroot.org/pipermail/buildroot/2022-July/708614.html)
-- [elf2flt upstream README](https://github.com/uclinux-dev/elf2flt)
-- [uClibc-ng upstream README](https://github.com/wbx-github/uclibc-ng)
-- [Buildroot ARM FLAT configuration source reference](https://gitlab.com/buildroot.org/buildroot/-/blob/2022.02-rc3/arch/Config.in)
-- [Buildroot report on ARM elf2flt/Binutils compatibility history](https://lists.busybox.net/pipermail/buildroot/2020-March/263547.html)
+## Reproduction commands
 
-The upstream references above were rechecked on 2026-12-26. The elf2flt
-upstream README lists ARM among supported targets, and uClibc-ng documents
-MMU-less Linux support. These establish candidate project capability, not a
-locally buildable or kernel-compatible toolchain. They do not substitute for
-pinning and building the selected source revisions locally.
+Commands below use the repository root. The toolchain script only downloads
+archives when its pinned local cache is missing; the BusyBox script likewise
+checks the source archive before building.
+
+```sh
+tools/mt6261/toolchain/build_nommu_toolchain.sh
+tools/mt6261/toolchain/build_busybox_nommu.sh build/out/busybox.bflt
+tools/mt6261/toolchain/lavos-cc -o build/out/libc_smoke.bflt tools/mt6261/userspace/libc_smoke.c
+python3 tools/mt6261/audit_bflt.py build/out/busybox.bflt --max-ram-bytes 524288 --min-stack-bytes 2048
+python3 tools/lavos_acceptance.py --mode emulator --image build/out/mt6261-usb-dev-stage3/arch/arm/boot/Image --sd-image build/out/lavos-rootfs-sd.img --instructions 60000000 --result build/out/lavos-stage0-3-c01-c05-initial-guest.json
+```
+
+The exact guest acceptance command can take minutes and is bounded by the
+runner. It never accesses physical USB, SD or NOR.
+
+## Historical pre-Stage-3 assessment
+
+The earlier version of this document recorded no local uClibc-ng, elf2flt or
+BusyBox source and a DNS failure when source retrieval was attempted. That was
+accurate for that earlier host snapshot. Stage 3 later added the versioned
+sources, build scripts, bFLT outputs and emulator execution evidence above;
+the historical host-search result is not a current blocker.
+
+## License and distribution notes
+
+The active toolchain/source packages have separate upstream licenses. BusyBox
+is GPL-2.0; uClibc-ng is LGPL-2.1; the kernel and repository converter have
+their own notices. Preserve source versions, configs, notices and applicable
+corresponding-source obligations before distributing binaries. The private
+legacy firmware dump and device-specific records are not build inputs for
+these public bFLT artifacts and must not be added to public outputs.

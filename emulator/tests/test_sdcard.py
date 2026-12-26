@@ -32,6 +32,14 @@ class VirtualSdCardTests(unittest.TestCase):
         self.assertEqual((rca.kind, rca.value), ("R6", 0x12340000))
         self.assertEqual(card.state, CardState.STANDBY)
 
+    def test_absent_card_fixture_never_responds_or_advances_state(self):
+        card = VirtualSdCard(present=False)
+        self.assertIsNone(card.execute(0))
+        self.assertIsNone(card.execute(8, 0x1aa))
+        self.assertEqual(card.state, CardState.IDLE)
+        self.assertTrue(all(event.get("card_present") is False
+                            for event in card.events))
+
     def test_application_command_prefix_is_required(self):
         card = VirtualSdCard()
         with self.assertRaisesRegex(SdProtocolError, "requires CMD55"):
@@ -212,6 +220,13 @@ class MsdcControllerFixtureTests(unittest.TestCase):
             controller.write(controller.base + 0x24, 4, 0)
         with self.assertRaisesRegex(MmioFault, "declared 32-bit"):
             controller.read(controller.base + 0x24, 1)
+
+    def test_absent_card_fixture_reports_command_timeouts(self):
+        controller = MsdcController(VirtualSdCard(present=False))
+        controller.write(controller.base, 4, 3)
+        controller.write(controller.base, 4, 1)
+        self.assertEqual(self.send(controller, 0, 0), controller.TIMEOUT)
+        self.assertEqual(self.send(controller, 0x1aa, 0x88), controller.TIMEOUT)
 
     def test_documented_board_setup_register_subset(self):
         gate = GptClockGate()

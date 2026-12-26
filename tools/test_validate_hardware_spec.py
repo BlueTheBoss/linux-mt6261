@@ -44,6 +44,31 @@ class HardwareSpecValidationTests(unittest.TestCase):
         self.assertTrue(any("not aligned" in error for error in errors))
         self.assertTrue(any("source does not exist" in error for error in errors))
 
+    def test_every_register_has_explicit_provenance_and_unknowns(self):
+        for register in self.spec["registers"]:
+            detail = register["register_detail"]
+            self.assertEqual(detail["access_width_bits"], register["width_bits"])
+            self.assertTrue(detail["reset_behavior"]["status"])
+            self.assertTrue(detail["bit_definitions"]["detail"])
+            self.assertTrue(detail["read_semantics"]["detail"])
+            self.assertTrue(detail["write_semantics"]["detail"])
+            self.assertTrue(detail["source_provenance"])
+            self.assertTrue(detail["physical_evidence"]["status"])
+            self.assertTrue(detail["emulator_assumptions"]["detail"])
+            self.assertTrue(detail["unresolved_semantics"])
+
+    def test_register_width_detail_must_match_top_level_width(self):
+        spec = copy.deepcopy(self.spec)
+        spec["registers"][0]["register_detail"]["access_width_bits"] = 16
+        errors = validate(spec, ROOT)
+        self.assertTrue(any("access_width_bits" in error for error in errors))
+
+    def test_missing_emulator_assumption_is_rejected(self):
+        spec = copy.deepcopy(self.spec)
+        del spec["registers"][0]["register_detail"]["emulator_assumptions"]
+        errors = validate(spec, ROOT)
+        self.assertTrue(any("emulator_assumptions" in error for error in errors))
+
 
 if __name__ == "__main__":
     unittest.main()

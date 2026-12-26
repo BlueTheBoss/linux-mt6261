@@ -5,9 +5,13 @@
 The project target is the Lava A3 variant recorded by the legacy project as
 board tag `LAVA61M_2432_11C_HW`; the pinned firmware report also names stock
 build `LAVA_A3_032_024_V3.0_M017_20191107_ENG_IN`. Historical protocol evidence
-identified HW `6261:8000`, SW `CB01:0001`, BROM `05`. The latest remote BootROM
-enumeration did not complete protocol handshake, so those IDs are not a
-current-session measurement.
+identified HW `6261:8000`, SW `CB01:0001`, BROM `05`. A read-only physical
+BootROM identification session on 2026-12-26 independently returned HW
+`6261:8000`, SW `CB01:0001`, BROM `05`; its 16-byte response is recorded at
+`build/out/live-001/bootrom-identification-full.bin` (SHA-256
+`952f4dca3be37deed02ade7b4bdbca5d2eb1b0c260b5dbd9d8e1acb7bfcfefc9`). This
+proves identification only, not RAM loading or Linux execution. The earlier
+session with no completed handshake remains historical evidence.
 
 The pinned legacy source reports an ARM7EJ-S CPU and ARMv5TE compiler target.
 Linux's audited kernel instruction path is ARM-state, soft-float and NOMMU.

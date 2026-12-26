@@ -1,6 +1,7 @@
 ARCH ?= arm
 CONFIG ?= configs/at91x40_minimal_defconfig
 MT6261_BUILD_DIR ?= $(CURDIR)/build/out/mt6261
+MT6261_INITRAMFS_LIST ?=
 CROSS_COMPILE ?= arm-none-eabi-
 JOBS ?= 4
 KERNEL_SRC ?= $(CURDIR)/build/linux-3.18.140
@@ -60,15 +61,21 @@ menuconfig: prepare-kernel
 
 build: reference-config
 	@if grep -qx 'CONFIG_ARCH_MT6261=y' "$(BUILD_DIR)/.config"; then \
-		if grep -qx 'CONFIG_USB_G_SERIAL=y' "$(BUILD_DIR)/.config"; then \
-			python3 tools/mt6261/userspace/build_serial_init.py "$(MT6261_BUILD_DIR)/userspace" \
-				$$(grep -qx 'CONFIG_MT6261_LCD_PATTERN=y' "$(BUILD_DIR)/.config" && echo --lcd-pattern) \
-				$$(grep -qx 'CONFIG_MT6261_LCD_FRAMEBUFFER=y' "$(BUILD_DIR)/.config" && echo --lcd-framebuffer); \
+		if [ -n "$(MT6261_INITRAMFS_LIST)" ]; then \
+			test -r "$(MT6261_INITRAMFS_LIST)" || { echo "Missing custom initramfs list: $(MT6261_INITRAMFS_LIST)"; exit 2; }; \
+			initramfs_list="$(abspath $(MT6261_INITRAMFS_LIST))"; \
 		else \
-			python3 tools/mt6261/userspace/build_init.py "$(MT6261_BUILD_DIR)/userspace"; \
+			if grep -qx 'CONFIG_USB_G_SERIAL=y' "$(BUILD_DIR)/.config"; then \
+				python3 tools/mt6261/userspace/build_serial_init.py "$(MT6261_BUILD_DIR)/userspace" \
+					$$(grep -qx 'CONFIG_MT6261_LCD_PATTERN=y' "$(BUILD_DIR)/.config" && echo --lcd-pattern) \
+					$$(grep -qx 'CONFIG_MT6261_LCD_FRAMEBUFFER=y' "$(BUILD_DIR)/.config" && echo --lcd-framebuffer); \
+			else \
+				python3 tools/mt6261/userspace/build_init.py "$(MT6261_BUILD_DIR)/userspace"; \
+			fi; \
+			initramfs_list="$(abspath $(MT6261_BUILD_DIR)/userspace/initramfs.list)"; \
 		fi; \
 		"$(PREPARED_SRC)/scripts/config" --file "$(BUILD_DIR)/.config" \
-			--enable BLK_DEV_INITRD --set-str INITRAMFS_SOURCE "$(MT6261_BUILD_DIR)/userspace/initramfs.list"; \
+			--enable BLK_DEV_INITRD --set-str INITRAMFS_SOURCE "$$initramfs_list"; \
 		$(KERNEL_MAKE) olddefconfig; \
 		$(KERNEL_MAKE) -j$(JOBS) Image; \
 	else \

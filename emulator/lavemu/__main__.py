@@ -39,7 +39,13 @@ def main():
                        help="read the fixed synthetic RTC fixture through the guest")
     probe.add_argument("--usb-host-memory", action="store_true",
                        help="query actual guest meminfo and uptime through serial")
-    probe.add_argument("--msdc-profile", choices=("none", "unknown-r2",
+    probe.add_argument("--usb-host-rootfs", action="store_true",
+                       help="query the actual guest PID 1 root filesystem through serial")
+    probe.add_argument("--usb-host-rootfs-apps", action="store_true",
+                       help="verify the SD root and run a BusyBox applet symlink")
+    probe.add_argument("--usb-host-recovery", action="store_true",
+                       help="query the RAM recovery shell with no virtual SD root")
+    probe.add_argument("--msdc-profile", choices=("none", "no-card", "unknown-r2",
                        "synthetic-wire-r2", "verified-a3-r2"), default="none",
                        help="enable the explicit SD command fixture (verified-a3-r2 uses SD-001C RESP3..0 MSB-first)")
     probe.add_argument("--sd-image",
@@ -65,7 +71,7 @@ def main():
                        help="run valid and five expected stage rejection profiles")
     regression = sub.add_parser("regression", help="run headless unit and guest checks")
     regression.add_argument("--image", help="raw target Linux Image for real guest execution")
-    regression.add_argument("--profile", choices=("basic", "enumerate", "serial", "keypad", "led", "rtc", "memory", "msdc"),
+    regression.add_argument("--profile", choices=("basic", "enumerate", "serial", "keypad", "led", "rtc", "memory", "rootfs", "recovery", "msdc"),
                             default="basic")
     regression.add_argument("--instructions", type=int, default=1_000_000)
     regression.add_argument("--stage-build-dir", help="also run SYSRAM stage acceptance profiles")
@@ -116,6 +122,9 @@ def main():
                                     usb_host_led=args.usb_host_led,
                                     usb_host_rtc=args.usb_host_rtc,
                                     usb_host_memory=args.usb_host_memory,
+                                    usb_host_rootfs=args.usb_host_rootfs,
+                                    usb_host_rootfs_apps=args.usb_host_rootfs_apps,
+                                    usb_host_recovery=args.usb_host_recovery,
                                     gpt4_instructions_per_step=args.gpt4_instructions_per_step,
                                     execution_profile=args.execution_profile,
                                     allow_upll_word_access=args.allow_upll_word_access,
@@ -133,11 +142,15 @@ def main():
         if (args.usb_host_enumerate or args.usb_host_serial or
                 args.usb_host_serial_race or
                 args.usb_host_keypad or args.usb_host_led or args.usb_host_rtc or
-                args.usb_host_memory):
+                args.usb_host_memory or args.usb_host_rootfs or
+                args.usb_host_rootfs_apps or
+                args.usb_host_recovery):
             passed = passed and result["virtual_usb_enumeration_complete"]
         if (args.usb_host_serial or args.usb_host_serial_race or
                 args.usb_host_keypad or args.usb_host_led or
-                args.usb_host_rtc or args.usb_host_memory):
+                args.usb_host_rtc or args.usb_host_memory or args.usb_host_rootfs or
+                args.usb_host_rootfs_apps or
+                args.usb_host_recovery):
             passed = (passed and result["virtual_usb_serial_complete"] and
                       not result["virtual_usb_serial_integrity_errors"])
         if args.lcd_panel:

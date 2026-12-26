@@ -1,0 +1,6464 @@
+{
+  "mode": "direct-image; skips SYSRAM stage and BootROM protocol",
+  "backend": "Unicorn 2.1.4 ARM926 candidate with LavEmu CP15 guard",
+  "execution_profile": "accelerated",
+  "accelerated_block_hook": true,
+  "image": "build/out/mt6261-stage0-3-native-acceptance/arch/arm/boot/Image",
+  "image_bytes": 1730912,
+  "image_sha256": "b5d770ac44356f4a2cbd18b302322962b3c3cb0ce43cfebf74f245248adde0e0",
+  "virtual_nor_image": null,
+  "virtual_nor_overlay": null,
+  "virtual_nor_sha256": null,
+  "instruction_budget": 60000000,
+  "instruction_count": 45158069,
+  "pc_samples": [
+    {
+      "instruction": 250004,
+      "pc": "0x000b310c",
+      "r0": "0x00000000",
+      "lr": "0x000c14f4",
+      "cpsr": "0x000000d3"
+    },
+    {
+      "instruction": 500001,
+      "pc": "0x0000d004",
+      "r0": "0x000065b9",
+      "lr": "0x001142c0",
+      "cpsr": "0x00000053"
+    },
+    {
+      "instruction": 750003,
+      "pc": "0x0000cff0",
+      "r0": "0x00000016",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x20000053"
+    },
+    {
+      "instruction": 1000002,
+      "pc": "0x0000d484",
+      "r0": "0x00000001",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x20000053"
+    },
+    {
+      "instruction": 1250006,
+      "pc": "0x0000d484",
+      "r0": "0x00000001",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x20000053"
+    },
+    {
+      "instruction": 1500002,
+      "pc": "0x0000d01c",
+      "r0": "0x00000016",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x20000053"
+    },
+    {
+      "instruction": 1750003,
+      "pc": "0x0000d118",
+      "r0": "0x00000001",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x20000053"
+    },
+    {
+      "instruction": 2000000,
+      "pc": "0x0000d484",
+      "r0": "0x00000001",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x20000053"
+    },
+    {
+      "instruction": 2250002,
+      "pc": "0x0000cff0",
+      "r0": "0x00000016",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x20000053"
+    },
+    {
+      "instruction": 2500000,
+      "pc": "0x0000d118",
+      "r0": "0x00000001",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x20000053"
+    },
+    {
+      "instruction": 2750003,
+      "pc": "0x0000d584",
+      "r0": "0x00000001",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x800000d3"
+    },
+    {
+      "instruction": 3000005,
+      "pc": "0x0000d0c8",
+      "r0": "0x00000001",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x200000d3"
+    },
+    {
+      "instruction": 3250000,
+      "pc": "0x0000d5b8",
+      "r0": "0x00000001",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x200000d3"
+    },
+    {
+      "instruction": 3500001,
+      "pc": "0x0000d5d0",
+      "r0": "0x00000001",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x200000d3"
+    },
+    {
+      "instruction": 3750001,
+      "pc": "0x0000d0c8",
+      "r0": "0x00000001",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x200000d3"
+    },
+    {
+      "instruction": 4000006,
+      "pc": "0x0000d0c8",
+      "r0": "0x00000001",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x200000d3"
+    },
+    {
+      "instruction": 4250002,
+      "pc": "0x0000cff0",
+      "r0": "0x00000016",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x200000d3"
+    },
+    {
+      "instruction": 4500005,
+      "pc": "0x0000d01c",
+      "r0": "0x00000016",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x200000d3"
+    },
+    {
+      "instruction": 4750003,
+      "pc": "0x0000d118",
+      "r0": "0x00000001",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x200000d3"
+    },
+    {
+      "instruction": 5000003,
+      "pc": "0x0000cff0",
+      "r0": "0x00000016",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x200000d3"
+    },
+    {
+      "instruction": 5250001,
+      "pc": "0x0000d0c0",
+      "r0": "0x00000001",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x200000d3"
+    },
+    {
+      "instruction": 5500006,
+      "pc": "0x0000d484",
+      "r0": "0x00000001",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x200000d3"
+    },
+    {
+      "instruction": 5750000,
+      "pc": "0x0000d0b0",
+      "r0": "0x00000000",
+      "lr": "0x0000d118",
+      "cpsr": "0x200000d3"
+    },
+    {
+      "instruction": 6000000,
+      "pc": "0x0000d01c",
+      "r0": "0x00000016",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x200000d3"
+    },
+    {
+      "instruction": 6250005,
+      "pc": "0x0000d0c8",
+      "r0": "0x00000001",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x200000d3"
+    },
+    {
+      "instruction": 6500000,
+      "pc": "0x0000d0c8",
+      "r0": "0x00000001",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x200000d3"
+    },
+    {
+      "instruction": 6750003,
+      "pc": "0x0000cff0",
+      "r0": "0x00000016",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x400000d3"
+    },
+    {
+      "instruction": 7000003,
+      "pc": "0x0000d000",
+      "r0": "0x00000016",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x200000d3"
+    },
+    {
+      "instruction": 7250002,
+      "pc": "0x0000cff0",
+      "r0": "0x00000016",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x200000d3"
+    },
+    {
+      "instruction": 7500001,
+      "pc": "0x0000d000",
+      "r0": "0x00000016",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x400000d3"
+    },
+    {
+      "instruction": 7750002,
+      "pc": "0x0000d01c",
+      "r0": "0x00000016",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x200000d3"
+    },
+    {
+      "instruction": 8000002,
+      "pc": "0x0000d000",
+      "r0": "0x00000016",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x400000d3"
+    },
+    {
+      "instruction": 8250003,
+      "pc": "0x0000d01c",
+      "r0": "0x00000016",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x200000d3"
+    },
+    {
+      "instruction": 8500009,
+      "pc": "0x0000d584",
+      "r0": "0x00000001",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x800000d3"
+    },
+    {
+      "instruction": 8750003,
+      "pc": "0x0000d0c8",
+      "r0": "0x00000001",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x200000d3"
+    },
+    {
+      "instruction": 9000002,
+      "pc": "0x0000d118",
+      "r0": "0x00000001",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x200000d3"
+    },
+    {
+      "instruction": 9250009,
+      "pc": "0x0000d584",
+      "r0": "0x00000001",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x800000d3"
+    },
+    {
+      "instruction": 9500001,
+      "pc": "0x0000cff0",
+      "r0": "0x00000016",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x000000d3"
+    },
+    {
+      "instruction": 9750001,
+      "pc": "0x0000d474",
+      "r0": "0x00000001",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x200000d3"
+    },
+    {
+      "instruction": 10000002,
+      "pc": "0x0000d000",
+      "r0": "0x00000016",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x200000d3"
+    },
+    {
+      "instruction": 10250002,
+      "pc": "0x0000d0c8",
+      "r0": "0x00000001",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x200000d3"
+    },
+    {
+      "instruction": 10500000,
+      "pc": "0x0000d484",
+      "r0": "0x00000001",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x200000d3"
+    },
+    {
+      "instruction": 10750003,
+      "pc": "0x0000d000",
+      "r0": "0x00000016",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x200000d3"
+    },
+    {
+      "instruction": 11000003,
+      "pc": "0x0000d0c8",
+      "r0": "0x00000001",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x200000d3"
+    },
+    {
+      "instruction": 11250003,
+      "pc": "0x0000d0b0",
+      "r0": "0x00000000",
+      "lr": "0x0000d118",
+      "cpsr": "0x200000d3"
+    },
+    {
+      "instruction": 11500001,
+      "pc": "0x0000d0c8",
+      "r0": "0x00000001",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x200000d3"
+    },
+    {
+      "instruction": 11750007,
+      "pc": "0x0000d584",
+      "r0": "0x00000001",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x800000d3"
+    },
+    {
+      "instruction": 12000002,
+      "pc": "0x0000d0b0",
+      "r0": "0x00000000",
+      "lr": "0x0000d118",
+      "cpsr": "0x400000d3"
+    },
+    {
+      "instruction": 12250001,
+      "pc": "0x0000cff0",
+      "r0": "0x00000016",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x200000d3"
+    },
+    {
+      "instruction": 12500000,
+      "pc": "0x0000d01c",
+      "r0": "0x00000016",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x200000d3"
+    },
+    {
+      "instruction": 12750001,
+      "pc": "0x0000d0b0",
+      "r0": "0x00000000",
+      "lr": "0x0000d118",
+      "cpsr": "0x400000d3"
+    },
+    {
+      "instruction": 13000006,
+      "pc": "0x0000d0c8",
+      "r0": "0x00000001",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x200000d3"
+    },
+    {
+      "instruction": 13250000,
+      "pc": "0x0000d10c",
+      "r0": "0x00000000",
+      "lr": "0x0000d46c",
+      "cpsr": "0x200000d3"
+    },
+    {
+      "instruction": 13500004,
+      "pc": "0x0000d01c",
+      "r0": "0x00000016",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x200000d3"
+    },
+    {
+      "instruction": 13750002,
+      "pc": "0x0000d118",
+      "r0": "0x00000001",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x200000d3"
+    },
+    {
+      "instruction": 14000002,
+      "pc": "0x0000cff0",
+      "r0": "0x00000016",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x200000d3"
+    },
+    {
+      "instruction": 14250000,
+      "pc": "0x0000d0c0",
+      "r0": "0x00000001",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x200000d3"
+    },
+    {
+      "instruction": 14500005,
+      "pc": "0x0000d484",
+      "r0": "0x00000001",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x200000d3"
+    },
+    {
+      "instruction": 14750003,
+      "pc": "0x0000cff0",
+      "r0": "0x00000016",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x200000d3"
+    },
+    {
+      "instruction": 15000005,
+      "pc": "0x0000d5f8",
+      "r0": "0x00000001",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x600000d3"
+    },
+    {
+      "instruction": 15250002,
+      "pc": "0x0000d000",
+      "r0": "0x00000016",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x200000d3"
+    },
+    {
+      "instruction": 15500017,
+      "pc": "0x0000d568",
+      "r0": "0x00000001",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x200000d3"
+    },
+    {
+      "instruction": 15750002,
+      "pc": "0x0000cff0",
+      "r0": "0x00000016",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x200000d3"
+    },
+    {
+      "instruction": 16000004,
+      "pc": "0x0000d0c8",
+      "r0": "0x00000001",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x200000d3"
+    },
+    {
+      "instruction": 16250000,
+      "pc": "0x0000d118",
+      "r0": "0x00000001",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x200000d3"
+    },
+    {
+      "instruction": 16500003,
+      "pc": "0x0000d01c",
+      "r0": "0x00000016",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x200000d3"
+    },
+    {
+      "instruction": 16750001,
+      "pc": "0x0000d000",
+      "r0": "0x00000016",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x400000d3"
+    },
+    {
+      "instruction": 17000000,
+      "pc": "0x00008c58",
+      "r0": "0x00000000",
+      "lr": "0x00008c78",
+      "cpsr": "0x60000053"
+    },
+    {
+      "instruction": 17250004,
+      "pc": "0x0000d5d0",
+      "r0": "0x00000001",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x200000d3"
+    },
+    {
+      "instruction": 17500006,
+      "pc": "0x0000d0c8",
+      "r0": "0x00000001",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x200000d3"
+    },
+    {
+      "instruction": 17750001,
+      "pc": "0x0000d0c8",
+      "r0": "0x00000001",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x200000d3"
+    },
+    {
+      "instruction": 18000000,
+      "pc": "0x0000cff0",
+      "r0": "0x00000016",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x400000d3"
+    },
+    {
+      "instruction": 18250002,
+      "pc": "0x0000d01c",
+      "r0": "0x00000016",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x200000d3"
+    },
+    {
+      "instruction": 18500003,
+      "pc": "0x0000d584",
+      "r0": "0x00000001",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x800000d3"
+    },
+    {
+      "instruction": 18750001,
+      "pc": "0x0000d464",
+      "r0": "0x00000001",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x200000d3"
+    },
+    {
+      "instruction": 19000002,
+      "pc": "0x0000d000",
+      "r0": "0x00000016",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x200000d3"
+    },
+    {
+      "instruction": 19250002,
+      "pc": "0x0000d0c8",
+      "r0": "0x00000001",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x200000d3"
+    },
+    {
+      "instruction": 19500002,
+      "pc": "0x0000d0b0",
+      "r0": "0x00000000",
+      "lr": "0x0000d118",
+      "cpsr": "0x200000d3"
+    },
+    {
+      "instruction": 19750002,
+      "pc": "0x0000d01c",
+      "r0": "0x00000016",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x200000d3"
+    },
+    {
+      "instruction": 20000000,
+      "pc": "0x0000d118",
+      "r0": "0x00000001",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x200000d3"
+    },
+    {
+      "instruction": 20250003,
+      "pc": "0x0000d0b0",
+      "r0": "0x00000000",
+      "lr": "0x0000d118",
+      "cpsr": "0x200000d3"
+    },
+    {
+      "instruction": 20500007,
+      "pc": "0x0000d584",
+      "r0": "0x00000001",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x800000d3"
+    },
+    {
+      "instruction": 20750005,
+      "pc": "0x0000d01c",
+      "r0": "0x00000016",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x200000d3"
+    },
+    {
+      "instruction": 21000013,
+      "pc": "0x000d4da8",
+      "r0": "0x001ac050",
+      "lr": "0x001c4794",
+      "cpsr": "0x800000d3"
+    },
+    {
+      "instruction": 21250000,
+      "pc": "0x000b3d20",
+      "r0": "0x00234468",
+      "lr": "0x00000000",
+      "cpsr": "0x20000053"
+    },
+    {
+      "instruction": 21500004,
+      "pc": "0x0003c298",
+      "r0": "0x000000f0",
+      "lr": "0x0003c7b4",
+      "cpsr": "0x80000053"
+    },
+    {
+      "instruction": 21750005,
+      "pc": "0x000b9bac",
+      "r0": "0x00000008",
+      "lr": "0x000b9b8c",
+      "cpsr": "0x60000053"
+    },
+    {
+      "instruction": 22000000,
+      "pc": "0x000b31c8",
+      "r0": "0x0020d884",
+      "lr": "0x000b4a68",
+      "cpsr": "0x200000d3"
+    },
+    {
+      "instruction": 22250007,
+      "pc": "0x000b49d4",
+      "r0": "0x00201748",
+      "lr": "0x000b557c",
+      "cpsr": "0x200000d3"
+    },
+    {
+      "instruction": 22500002,
+      "pc": "0x0000d10c",
+      "r0": "0x00000000",
+      "lr": "0x0000d5b8",
+      "cpsr": "0x400000d3"
+    },
+    {
+      "instruction": 22750002,
+      "pc": "0x000b9a30",
+      "r0": "0x00153cf7",
+      "lr": "0x000bb2f8",
+      "cpsr": "0x60000053"
+    },
+    {
+      "instruction": 23000001,
+      "pc": "0x000c3430",
+      "r0": "0x000ba627",
+      "lr": "0x00000011",
+      "cpsr": "0x20000053"
+    },
+    {
+      "instruction": 23250000,
+      "pc": "0x000c3338",
+      "r0": "0x00001f2b",
+      "lr": "0x00267efe",
+      "cpsr": "0x80000053"
+    },
+    {
+      "instruction": 23500004,
+      "pc": "0x000c364c",
+      "r0": "0x000002fc",
+      "lr": "0x00264593",
+      "cpsr": "0x20000053"
+    },
+    {
+      "instruction": 23750006,
+      "pc": "0x000c3690",
+      "r0": "0x00000383",
+      "lr": "0x0026694c",
+      "cpsr": "0x60000053"
+    },
+    {
+      "instruction": 24000010,
+      "pc": "0x000b3284",
+      "r0": "0xffffffff",
+      "lr": "0x00026d94",
+      "cpsr": "0x200000d3"
+    },
+    {
+      "instruction": 24250008,
+      "pc": "0x000c3340",
+      "r0": "0x0000005a",
+      "lr": "0x00267efe",
+      "cpsr": "0x80000053"
+    },
+    {
+      "instruction": 24500007,
+      "pc": "0x000c3400",
+      "r0": "0x00001831",
+      "lr": "0x00000000",
+      "cpsr": "0x20000053"
+    },
+    {
+      "instruction": 24750013,
+      "pc": "0x000c363c",
+      "r0": "0x00000000",
+      "lr": "0x0026478b",
+      "cpsr": "0x20000053"
+    },
+    {
+      "instruction": 25000001,
+      "pc": "0x000c3340",
+      "r0": "0x0000001f",
+      "lr": "0x00267efe",
+      "cpsr": "0x80000053"
+    },
+    {
+      "instruction": 25250005,
+      "pc": "0x000c3360",
+      "r0": "0x0000f679",
+      "lr": "0x00267efe",
+      "cpsr": "0x20000053"
+    },
+    {
+      "instruction": 25500001,
+      "pc": "0x000c3340",
+      "r0": "0x000000b4",
+      "lr": "0x00267efe",
+      "cpsr": "0x80000053"
+    },
+    {
+      "instruction": 25750003,
+      "pc": "0x000c3464",
+      "r0": "0x006d0663",
+      "lr": "0x0000000b",
+      "cpsr": "0x20000053"
+    },
+    {
+      "instruction": 26000002,
+      "pc": "0x000c3360",
+      "r0": "0x0002e94f",
+      "lr": "0x00267efe",
+      "cpsr": "0x20000053"
+    },
+    {
+      "instruction": 26250008,
+      "pc": "0x000c3464",
+      "r0": "0x00002457",
+      "lr": "0x0000000b",
+      "cpsr": "0x20000053"
+    },
+    {
+      "instruction": 26500003,
+      "pc": "0x000c35f8",
+      "r0": "0x00000029",
+      "lr": "0x002641ef",
+      "cpsr": "0x60000053"
+    },
+    {
+      "instruction": 26750007,
+      "pc": "0x000c3340",
+      "r0": "0x0000003c",
+      "lr": "0x00267efe",
+      "cpsr": "0x80000053"
+    },
+    {
+      "instruction": 27000009,
+      "pc": "0x000c3340",
+      "r0": "0x0000005f",
+      "lr": "0x00267efe",
+      "cpsr": "0x80000053"
+    },
+    {
+      "instruction": 27250001,
+      "pc": "0x000c3398",
+      "r0": "0x00000670",
+      "lr": "0x00000001",
+      "cpsr": "0x20000053"
+    },
+    {
+      "instruction": 27500006,
+      "pc": "0x000c3340",
+      "r0": "0x00001a16",
+      "lr": "0x00267efe",
+      "cpsr": "0x60000053"
+    },
+    {
+      "instruction": 27750001,
+      "pc": "0x000c3398",
+      "r0": "0x001160bc",
+      "lr": "0x00000010",
+      "cpsr": "0x20000053"
+    },
+    {
+      "instruction": 28000002,
+      "pc": "0x000c338c",
+      "r0": "0x000000da",
+      "lr": "0x00000000",
+      "cpsr": "0x60000053"
+    },
+    {
+      "instruction": 28250000,
+      "pc": "0x000c338c",
+      "r0": "0x00000348",
+      "lr": "0x00000000",
+      "cpsr": "0x60000053"
+    },
+    {
+      "instruction": 28500003,
+      "pc": "0x000c3464",
+      "r0": "0x000004d3",
+      "lr": "0x0000000a",
+      "cpsr": "0x20000053"
+    },
+    {
+      "instruction": 28750000,
+      "pc": "0x000c363c",
+      "r0": "0x0001f269",
+      "lr": "0x0026768f",
+      "cpsr": "0x20000053"
+    },
+    {
+      "instruction": 29000008,
+      "pc": "0x000c3340",
+      "r0": "0x000001a4",
+      "lr": "0x00267efe",
+      "cpsr": "0x80000053"
+    },
+    {
+      "instruction": 29250014,
+      "pc": "0x000c363c",
+      "r0": "0x0000023e",
+      "lr": "0x00263931",
+      "cpsr": "0x20000053"
+    },
+    {
+      "instruction": 29500006,
+      "pc": "0x000c3340",
+      "r0": "0x0000300a",
+      "lr": "0x00267efe",
+      "cpsr": "0x60000053"
+    },
+    {
+      "instruction": 29750002,
+      "pc": "0x000c4338",
+      "r0": "0x00000017",
+      "lr": "0x00000023",
+      "cpsr": "0x60000053"
+    },
+    {
+      "instruction": 30000000,
+      "pc": "0x000c3340",
+      "r0": "0x00000005",
+      "lr": "0x00267efe",
+      "cpsr": "0x80000053"
+    },
+    {
+      "instruction": 30250015,
+      "pc": "0x000c3340",
+      "r0": "0x0000021f",
+      "lr": "0x00267efe",
+      "cpsr": "0x80000053"
+    },
+    {
+      "instruction": 30500000,
+      "pc": "0x000c4ee0",
+      "r0": "0x0027021a",
+      "lr": "0x000000d7",
+      "cpsr": "0x20000053"
+    },
+    {
+      "instruction": 30750013,
+      "pc": "0x000c3340",
+      "r0": "0x00000003",
+      "lr": "0x00267efe",
+      "cpsr": "0x80000053"
+    },
+    {
+      "instruction": 31000007,
+      "pc": "0x000c3340",
+      "r0": "0x0000001b",
+      "lr": "0x00267efe",
+      "cpsr": "0x80000053"
+    },
+    {
+      "instruction": 31250000,
+      "pc": "0x000c3618",
+      "r0": "0x000013ab",
+      "lr": "0x00260483",
+      "cpsr": "0x40000053"
+    },
+    {
+      "instruction": 31500000,
+      "pc": "0x000c363c",
+      "r0": "0x00002407",
+      "lr": "0x00260b53",
+      "cpsr": "0x20000053"
+    },
+    {
+      "instruction": 31750003,
+      "pc": "0x000c363c",
+      "r0": "0x0001132b",
+      "lr": "0x002612d5",
+      "cpsr": "0x20000053"
+    },
+    {
+      "instruction": 32000015,
+      "pc": "0x00067310",
+      "r0": "0x00217d48",
+      "lr": "0x0005dee8",
+      "cpsr": "0x20000053"
+    },
+    {
+      "instruction": 32250003,
+      "pc": "0x000c1b94",
+      "r0": "0x00221df7",
+      "lr": "0x000bb150",
+      "cpsr": "0x20000053"
+    },
+    {
+      "instruction": 32500005,
+      "pc": "0x00168d3c",
+      "r0": "0x00000000",
+      "lr": "0x00168dd0",
+      "cpsr": "0x80000053"
+    },
+    {
+      "instruction": 32750008,
+      "pc": "0x0000d578",
+      "r0": "0x00000001",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x800000d3"
+    },
+    {
+      "instruction": 33000004,
+      "pc": "0x0000d000",
+      "r0": "0x00000016",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x400000d3"
+    },
+    {
+      "instruction": 33250015,
+      "pc": "0x000b5534",
+      "r0": "0x00201748",
+      "lr": "0x000b58ac",
+      "cpsr": "0x200000d3"
+    },
+    {
+      "instruction": 33500001,
+      "pc": "0x0000d0c0",
+      "r0": "0x00000001",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x200000d3"
+    },
+    {
+      "instruction": 33750001,
+      "pc": "0x0000d000",
+      "r0": "0x00000016",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x400000d3"
+    },
+    {
+      "instruction": 34000002,
+      "pc": "0x0000d01c",
+      "r0": "0x00000016",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x200000d3"
+    },
+    {
+      "instruction": 34250000,
+      "pc": "0x0000d118",
+      "r0": "0x00000001",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x200000d3"
+    },
+    {
+      "instruction": 34500000,
+      "pc": "0x0000cff0",
+      "r0": "0x00000016",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x200000d3"
+    },
+    {
+      "instruction": 34750005,
+      "pc": "0x0000d0c8",
+      "r0": "0x00000001",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x200000d3"
+    },
+    {
+      "instruction": 35000003,
+      "pc": "0x0000d484",
+      "r0": "0x00000001",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x200000d3"
+    },
+    {
+      "instruction": 35250001,
+      "pc": "0x0000cff0",
+      "r0": "0x00000016",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x200000d3"
+    },
+    {
+      "instruction": 35500006,
+      "pc": "0x0000d0c8",
+      "r0": "0x00000001",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x200000d3"
+    },
+    {
+      "instruction": 35750002,
+      "pc": "0x0000cff0",
+      "r0": "0x00000016",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x200000d3"
+    },
+    {
+      "instruction": 36000010,
+      "pc": "0x0000d584",
+      "r0": "0x00000001",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x800000d3"
+    },
+    {
+      "instruction": 36250001,
+      "pc": "0x0000d118",
+      "r0": "0x00000001",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x200000d3"
+    },
+    {
+      "instruction": 36500002,
+      "pc": "0x0000d0c8",
+      "r0": "0x00000001",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x200000d3"
+    },
+    {
+      "instruction": 36750002,
+      "pc": "0x0000d0ec",
+      "r0": "0x0000002a",
+      "lr": "0x0000d148",
+      "cpsr": "0x200000d3"
+    },
+    {
+      "instruction": 37000003,
+      "pc": "0x000b8dcc",
+      "r0": "0x002bcfa0",
+      "lr": "0x000b5a9c",
+      "cpsr": "0x20000053"
+    },
+    {
+      "instruction": 37250003,
+      "pc": "0x0000d0c8",
+      "r0": "0x00000001",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x200000d3"
+    },
+    {
+      "instruction": 37500003,
+      "pc": "0x0000d5f8",
+      "r0": "0x00000001",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x600000d3"
+    },
+    {
+      "instruction": 37750002,
+      "pc": "0x0000d118",
+      "r0": "0x00000001",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x20000093"
+    },
+    {
+      "instruction": 38000005,
+      "pc": "0x0000d5d0",
+      "r0": "0x00000001",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x20000093"
+    },
+    {
+      "instruction": 38250002,
+      "pc": "0x0000d118",
+      "r0": "0x00000001",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x20000093"
+    },
+    {
+      "instruction": 38500001,
+      "pc": "0x0000d10c",
+      "r0": "0x00000000",
+      "lr": "0x0000d46c",
+      "cpsr": "0x20000093"
+    },
+    {
+      "instruction": 38750005,
+      "pc": "0x0000d01c",
+      "r0": "0x00000016",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x20000093"
+    },
+    {
+      "instruction": 39000003,
+      "pc": "0x0000d118",
+      "r0": "0x00000001",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x20000093"
+    },
+    {
+      "instruction": 39250003,
+      "pc": "0x0000cff0",
+      "r0": "0x00000016",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x20000093"
+    },
+    {
+      "instruction": 39500001,
+      "pc": "0x0000d0c0",
+      "r0": "0x00000001",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x20000093"
+    },
+    {
+      "instruction": 39750006,
+      "pc": "0x0000d484",
+      "r0": "0x00000001",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x20000093"
+    },
+    {
+      "instruction": 40000001,
+      "pc": "0x0003212c",
+      "r0": "0x001aa4c8",
+      "lr": "0x0002961c",
+      "cpsr": "0x60000093"
+    },
+    {
+      "instruction": 40250001,
+      "pc": "0x000ba6d0",
+      "r0": "0x00000020",
+      "lr": "0x00000000",
+      "cpsr": "0x60000013"
+    },
+    {
+      "instruction": 40500001,
+      "pc": "0x0000d0b0",
+      "r0": "0x00000000",
+      "lr": "0x0000d118",
+      "cpsr": "0x20000093"
+    },
+    {
+      "instruction": 40750000,
+      "pc": "0x0000d0c0",
+      "r0": "0x00000001",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x20000093"
+    },
+    {
+      "instruction": 41000001,
+      "pc": "0x0000cb7c",
+      "r0": "0xffffffff",
+      "lr": "0x00113720",
+      "cpsr": "0x20000013"
+    },
+    {
+      "instruction": 41250004,
+      "pc": "0x00040b20",
+      "r0": "0x001ae2b0",
+      "lr": "0x00000001",
+      "cpsr": "0x80000093"
+    },
+    {
+      "instruction": 41500002,
+      "pc": "0x0000d118",
+      "r0": "0x00000001",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x20000093"
+    },
+    {
+      "instruction": 41750002,
+      "pc": "0x00016a58",
+      "r0": "0x00000000",
+      "lr": "0x0008b17c",
+      "cpsr": "0x80000013"
+    },
+    {
+      "instruction": 42000001,
+      "pc": "0x000320a4",
+      "r0": "0x0031bda0",
+      "lr": "0x00032180",
+      "cpsr": "0x60000093"
+    },
+    {
+      "instruction": 42250005,
+      "pc": "0x0000d01c",
+      "r0": "0x00000016",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x20000093"
+    },
+    {
+      "instruction": 42500001,
+      "pc": "0x0000d0c0",
+      "r0": "0x00000001",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x20000093"
+    },
+    {
+      "instruction": 42750006,
+      "pc": "0x0000d484",
+      "r0": "0x00000001",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x20000093"
+    },
+    {
+      "instruction": 43000000,
+      "pc": "0x0000d0b0",
+      "r0": "0x00000000",
+      "lr": "0x0000d118",
+      "cpsr": "0x20000093"
+    },
+    {
+      "instruction": 43250000,
+      "pc": "0x0000d01c",
+      "r0": "0x00000016",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x20000093"
+    },
+    {
+      "instruction": 43500000,
+      "pc": "0x0000d46c",
+      "r0": "0x00000001",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x20000093"
+    },
+    {
+      "instruction": 43750003,
+      "pc": "0x0000d000",
+      "r0": "0x00000016",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x20000093"
+    },
+    {
+      "instruction": 44000003,
+      "pc": "0x0000d0c8",
+      "r0": "0x00000001",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x20000093"
+    },
+    {
+      "instruction": 44250000,
+      "pc": "0x0000d0c0",
+      "r0": "0x00000001",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x20000093"
+    },
+    {
+      "instruction": 44500007,
+      "pc": "0x0000d584",
+      "r0": "0x00000001",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x80000093"
+    },
+    {
+      "instruction": 44750001,
+      "pc": "0x0000d5d0",
+      "r0": "0x00000001",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x20000093"
+    },
+    {
+      "instruction": 45000003,
+      "pc": "0x0000d5e8",
+      "r0": "0x00000001",
+      "lr": "0x0000d0c0",
+      "cpsr": "0x60000093"
+    }
+  ],
+  "trace_stage_writes": [
+    {
+      "instruction": 18,
+      "pc": "0x0000801c",
+      "value": 1
+    },
+    {
+      "instruction": 68309,
+      "pc": "0x00168320",
+      "value": 3
+    },
+    {
+      "instruction": 68316,
+      "pc": "0x00168898",
+      "value": 4
+    },
+    {
+      "instruction": 379846,
+      "pc": "0x0016c18c",
+      "value": 6
+    },
+    {
+      "instruction": 643980,
+      "pc": "0x0000ddf0",
+      "value": 7
+    },
+    {
+      "instruction": 893983,
+      "pc": "0x0000de08",
+      "value": 7
+    },
+    {
+      "instruction": 1393980,
+      "pc": "0x0000ddf0",
+      "value": 7
+    },
+    {
+      "instruction": 18442099,
+      "pc": "0x00113d3c",
+      "value": 10
+    },
+    {
+      "instruction": 20596297,
+      "pc": "0x00113d3c",
+      "value": 11
+    },
+    {
+      "instruction": 33756542,
+      "pc": "0x000e38b4",
+      "value": 64
+    },
+    {
+      "instruction": 33766565,
+      "pc": "0x000e3940",
+      "value": 65
+    },
+    {
+      "instruction": 33766583,
+      "pc": "0x000e39a4",
+      "value": 66
+    },
+    {
+      "instruction": 33766583,
+      "pc": "0x000e39bc",
+      "value": 67
+    },
+    {
+      "instruction": 33766868,
+      "pc": "0x000e4128",
+      "value": 68
+    },
+    {
+      "instruction": 33769186,
+      "pc": "0x000e4200",
+      "value": 69
+    },
+    {
+      "instruction": 33771880,
+      "pc": "0x000e4490",
+      "value": 70
+    },
+    {
+      "instruction": 33776992,
+      "pc": "0x000e4200",
+      "value": 69
+    },
+    {
+      "instruction": 33779294,
+      "pc": "0x000e4490",
+      "value": 70
+    },
+    {
+      "instruction": 33781767,
+      "pc": "0x000e4200",
+      "value": 69
+    },
+    {
+      "instruction": 33784769,
+      "pc": "0x000e4490",
+      "value": 70
+    },
+    {
+      "instruction": 33789668,
+      "pc": "0x000e4200",
+      "value": 69
+    },
+    {
+      "instruction": 35895269,
+      "pc": "0x000e4490",
+      "value": 70
+    },
+    {
+      "instruction": 35897746,
+      "pc": "0x000e4200",
+      "value": 69
+    },
+    {
+      "instruction": 35900190,
+      "pc": "0x000e4490",
+      "value": 70
+    },
+    {
+      "instruction": 40674875,
+      "pc": "0x00113d3c",
+      "value": 12
+    },
+    {
+      "instruction": 41484286,
+      "pc": "0x00113d3c",
+      "value": 13
+    }
+  ],
+  "virtual_instructions_per_gpt_tick": 10000,
+  "virtual_gpt4_instructions_per_counter_step": 10000,
+  "virtual_usb_host_reset": false,
+  "virtual_usb_host_enumerate": false,
+  "virtual_usb_host_serial": false,
+  "virtual_usb_host_serial_race": false,
+  "virtual_usb_ep1_irq_delay_instructions": 0,
+  "virtual_usb_host_keypad": false,
+  "virtual_usb_host_led": false,
+  "virtual_usb_host_rtc": false,
+  "virtual_usb_host_memory": false,
+  "virtual_usb_host_rootfs": false,
+  "virtual_usb_host_recovery": true,
+  "virtual_rtc_events": [],
+  "virtual_keypad_led_reset_value": null,
+  "virtual_keypad_led_events": [
+    {
+      "register": 2691697792,
+      "width": 2,
+      "value": 3,
+      "operation": "write",
+      "indicator": "on"
+    },
+    {
+      "register": 2691697792,
+      "width": 2,
+      "value": 0,
+      "operation": "write",
+      "indicator": "off"
+    },
+    {
+      "register": 2691697792,
+      "width": 2,
+      "value": 3,
+      "operation": "write",
+      "indicator": "on"
+    },
+    {
+      "register": 2691697792,
+      "width": 2,
+      "value": 0,
+      "operation": "write",
+      "indicator": "off"
+    },
+    {
+      "register": 2691697792,
+      "width": 2,
+      "value": 3,
+      "operation": "write",
+      "indicator": "on"
+    },
+    {
+      "register": 2691697792,
+      "width": 2,
+      "value": 0,
+      "operation": "write",
+      "indicator": "off"
+    },
+    {
+      "register": 2691697664,
+      "width": 2,
+      "operation": "read",
+      "value": 0
+    },
+    {
+      "register": 2691697664,
+      "width": 2,
+      "operation": "write",
+      "value": 67,
+      "action": "synthetic LCD ISINK state"
+    },
+    {
+      "register": 2691697680,
+      "width": 2,
+      "operation": "read",
+      "value": 0
+    },
+    {
+      "register": 2691697680,
+      "width": 2,
+      "operation": "write",
+      "value": 67,
+      "action": "synthetic LCD ISINK state"
+    },
+    {
+      "register": 2691697696,
+      "width": 2,
+      "operation": "read",
+      "value": 0
+    },
+    {
+      "register": 2691697696,
+      "width": 2,
+      "operation": "write",
+      "value": 67,
+      "action": "synthetic LCD ISINK state"
+    },
+    {
+      "register": 2691697792,
+      "width": 2,
+      "operation": "read",
+      "value": 0
+    },
+    {
+      "register": 2691697792,
+      "width": 2,
+      "operation": "read",
+      "value": 0
+    },
+    {
+      "register": 2691695040,
+      "width": 2,
+      "value": 1,
+      "action": "synthetic VMC state"
+    }
+  ],
+  "virtual_msdc_profile": "no-card",
+  "virtual_msdc_commands": [
+    {
+      "action": "command",
+      "opcode": 0,
+      "argument": 0,
+      "command_word": 0,
+      "status": 2,
+      "response": null
+    }
+  ],
+  "virtual_lcd_capture": null,
+  "virtual_lcd": {
+    "panel_profile": "lcd-002",
+    "panel_id": "0x13c0",
+    "display_on": true,
+    "command_count": 7774,
+    "command_prefix": [
+      4,
+      4,
+      17,
+      177,
+      178,
+      179,
+      180,
+      192,
+      193,
+      194,
+      195,
+      196,
+      197,
+      54,
+      224,
+      225,
+      53,
+      58,
+      42,
+      43,
+      44,
+      41,
+      42,
+      43,
+      44,
+      42,
+      43,
+      44,
+      42,
+      43,
+      44,
+      42,
+      43,
+      44,
+      42,
+      43,
+      44,
+      42,
+      43,
+      44,
+      42,
+      43,
+      44,
+      42,
+      43,
+      44,
+      42,
+      43,
+      44,
+      42,
+      43,
+      44,
+      42,
+      43,
+      44,
+      42,
+      43,
+      44,
+      42,
+      43,
+      44,
+      42,
+      43,
+      44
+    ],
+    "data_byte_count": 662539,
+    "ramwr_start_count": 2585,
+    "pixel_count_last_window": 60,
+    "pixel_overflow": 0,
+    "framebuffer_bytes": 40960,
+    "framebuffer_sha256": "24bc683ee5311afb184d039a1b58686219ad23b9d64de5e112f362e2084c741e",
+    "events": [
+      {
+        "operation": "register-write",
+        "offset": 12,
+        "width": 2,
+        "value": 1
+      },
+      {
+        "operation": "register-write",
+        "offset": 12,
+        "width": 2,
+        "value": 0
+      },
+      {
+        "operation": "register-write",
+        "offset": 4,
+        "width": 2,
+        "value": 0
+      },
+      {
+        "operation": "register-write",
+        "offset": 16,
+        "width": 2,
+        "value": 1
+      },
+      {
+        "operation": "register-write",
+        "offset": 16,
+        "width": 2,
+        "value": 0
+      },
+      {
+        "operation": "register-write",
+        "offset": 16,
+        "width": 2,
+        "value": 1
+      },
+      {
+        "operation": "command",
+        "value": 4
+      },
+      {
+        "operation": "command",
+        "value": 4
+      },
+      {
+        "operation": "command",
+        "value": 17
+      },
+      {
+        "operation": "command",
+        "value": 177
+      },
+      {
+        "operation": "command",
+        "value": 178
+      },
+      {
+        "operation": "command",
+        "value": 179
+      },
+      {
+        "operation": "command",
+        "value": 180
+      },
+      {
+        "operation": "command",
+        "value": 192
+      },
+      {
+        "operation": "command",
+        "value": 193
+      },
+      {
+        "operation": "command",
+        "value": 194
+      },
+      {
+        "operation": "command",
+        "value": 195
+      },
+      {
+        "operation": "command",
+        "value": 196
+      },
+      {
+        "operation": "command",
+        "value": 197
+      },
+      {
+        "operation": "command",
+        "value": 54
+      },
+      {
+        "operation": "command",
+        "value": 224
+      },
+      {
+        "operation": "command",
+        "value": 225
+      },
+      {
+        "operation": "command",
+        "value": 53
+      },
+      {
+        "operation": "command",
+        "value": 58
+      },
+      {
+        "operation": "command",
+        "value": 42
+      },
+      {
+        "operation": "command",
+        "value": 43
+      },
+      {
+        "operation": "command",
+        "value": 44
+      },
+      {
+        "operation": "register-write",
+        "offset": 4,
+        "width": 2,
+        "value": 1
+      },
+      {
+        "operation": "register-write",
+        "offset": 12,
+        "width": 2,
+        "value": 0
+      },
+      {
+        "operation": "register-write",
+        "offset": 12,
+        "width": 2,
+        "value": 32768
+      },
+      {
+        "operation": "command",
+        "value": 41
+      },
+      {
+        "operation": "command",
+        "value": 42
+      },
+      {
+        "operation": "command",
+        "value": 43
+      },
+      {
+        "operation": "command",
+        "value": 44
+      },
+      {
+        "operation": "register-write",
+        "offset": 4,
+        "width": 2,
+        "value": 1
+      },
+      {
+        "operation": "register-write",
+        "offset": 12,
+        "width": 2,
+        "value": 0
+      },
+      {
+        "operation": "register-write",
+        "offset": 12,
+        "width": 2,
+        "value": 32768
+      },
+      {
+        "operation": "command",
+        "value": 42
+      },
+      {
+        "operation": "command",
+        "value": 43
+      },
+      {
+        "operation": "command",
+        "value": 44
+      },
+      {
+        "operation": "register-write",
+        "offset": 4,
+        "width": 2,
+        "value": 1
+      },
+      {
+        "operation": "register-write",
+        "offset": 12,
+        "width": 2,
+        "value": 0
+      },
+      {
+        "operation": "register-write",
+        "offset": 12,
+        "width": 2,
+        "value": 32768
+      },
+      {
+        "operation": "command",
+        "value": 42
+      },
+      {
+        "operation": "command",
+        "value": 43
+      },
+      {
+        "operation": "command",
+        "value": 44
+      },
+      {
+        "operation": "register-write",
+        "offset": 4,
+        "width": 2,
+        "value": 1
+      },
+      {
+        "operation": "register-write",
+        "offset": 12,
+        "width": 2,
+        "value": 0
+      },
+      {
+        "operation": "register-write",
+        "offset": 12,
+        "width": 2,
+        "value": 32768
+      },
+      {
+        "operation": "command",
+        "value": 42
+      },
+      {
+        "operation": "command",
+        "value": 43
+      },
+      {
+        "operation": "command",
+        "value": 44
+      },
+      {
+        "operation": "register-write",
+        "offset": 4,
+        "width": 2,
+        "value": 1
+      },
+      {
+        "operation": "register-write",
+        "offset": 12,
+        "width": 2,
+        "value": 0
+      },
+      {
+        "operation": "register-write",
+        "offset": 12,
+        "width": 2,
+        "value": 32768
+      },
+      {
+        "operation": "command",
+        "value": 42
+      },
+      {
+        "operation": "command",
+        "value": 43
+      },
+      {
+        "operation": "command",
+        "value": 44
+      },
+      {
+        "operation": "register-write",
+        "offset": 4,
+        "width": 2,
+        "value": 1
+      },
+      {
+        "operation": "register-write",
+        "offset": 12,
+        "width": 2,
+        "value": 0
+      },
+      {
+        "operation": "register-write",
+        "offset": 12,
+        "width": 2,
+        "value": 32768
+      },
+      {
+        "operation": "command",
+        "value": 42
+      },
+      {
+        "operation": "command",
+        "value": 43
+      },
+      {
+        "operation": "command",
+        "value": 44
+      },
+      {
+        "operation": "register-write",
+        "offset": 4,
+        "width": 2,
+        "value": 1
+      },
+      {
+        "operation": "register-write",
+        "offset": 12,
+        "width": 2,
+        "value": 0
+      },
+      {
+        "operation": "register-write",
+        "offset": 12,
+        "width": 2,
+        "value": 32768
+      },
+      {
+        "operation": "command",
+        "value": 42
+      },
+      {
+        "operation": "command",
+        "value": 43
+      },
+      {
+        "operation": "command",
+        "value": 44
+      },
+      {
+        "operation": "register-write",
+        "offset": 4,
+        "width": 2,
+        "value": 1
+      },
+      {
+        "operation": "register-write",
+        "offset": 12,
+        "width": 2,
+        "value": 0
+      },
+      {
+        "operation": "register-write",
+        "offset": 12,
+        "width": 2,
+        "value": 32768
+      },
+      {
+        "operation": "command",
+        "value": 42
+      },
+      {
+        "operation": "command",
+        "value": 43
+      },
+      {
+        "operation": "command",
+        "value": 44
+      },
+      {
+        "operation": "register-write",
+        "offset": 4,
+        "width": 2,
+        "value": 1
+      },
+      {
+        "operation": "register-write",
+        "offset": 12,
+        "width": 2,
+        "value": 0
+      },
+      {
+        "operation": "register-write",
+        "offset": 12,
+        "width": 2,
+        "value": 32768
+      },
+      {
+        "operation": "command",
+        "value": 42
+      },
+      {
+        "operation": "command",
+        "value": 43
+      },
+      {
+        "operation": "command",
+        "value": 44
+      },
+      {
+        "operation": "register-write",
+        "offset": 4,
+        "width": 2,
+        "value": 1
+      },
+      {
+        "operation": "register-write",
+        "offset": 12,
+        "width": 2,
+        "value": 0
+      },
+      {
+        "operation": "register-write",
+        "offset": 12,
+        "width": 2,
+        "value": 32768
+      },
+      {
+        "operation": "command",
+        "value": 42
+      },
+      {
+        "operation": "command",
+        "value": 43
+      },
+      {
+        "operation": "command",
+        "value": 44
+      },
+      {
+        "operation": "register-write",
+        "offset": 4,
+        "width": 2,
+        "value": 1
+      },
+      {
+        "operation": "register-write",
+        "offset": 12,
+        "width": 2,
+        "value": 0
+      },
+      {
+        "operation": "register-write",
+        "offset": 12,
+        "width": 2,
+        "value": 32768
+      },
+      {
+        "operation": "command",
+        "value": 42
+      },
+      {
+        "operation": "command",
+        "value": 43
+      },
+      {
+        "operation": "command",
+        "value": 44
+      },
+      {
+        "operation": "register-write",
+        "offset": 4,
+        "width": 2,
+        "value": 1
+      },
+      {
+        "operation": "register-write",
+        "offset": 12,
+        "width": 2,
+        "value": 0
+      },
+      {
+        "operation": "register-write",
+        "offset": 12,
+        "width": 2,
+        "value": 32768
+      },
+      {
+        "operation": "command",
+        "value": 42
+      },
+      {
+        "operation": "command",
+        "value": 43
+      },
+      {
+        "operation": "command",
+        "value": 44
+      },
+      {
+        "operation": "register-write",
+        "offset": 4,
+        "width": 2,
+        "value": 1
+      },
+      {
+        "operation": "register-write",
+        "offset": 12,
+        "width": 2,
+        "value": 0
+      },
+      {
+        "operation": "register-write",
+        "offset": 12,
+        "width": 2,
+        "value": 32768
+      },
+      {
+        "operation": "command",
+        "value": 42
+      },
+      {
+        "operation": "command",
+        "value": 43
+      },
+      {
+        "operation": "command",
+        "value": 44
+      },
+      {
+        "operation": "register-write",
+        "offset": 4,
+        "width": 2,
+        "value": 1
+      },
+      {
+        "operation": "register-write",
+        "offset": 12,
+        "width": 2,
+        "value": 0
+      },
+      {
+        "operation": "register-write",
+        "offset": 12,
+        "width": 2,
+        "value": 32768
+      },
+      {
+        "operation": "command",
+        "value": 42
+      },
+      {
+        "operation": "command",
+        "value": 43
+      },
+      {
+        "operation": "command",
+        "value": 44
+      },
+      {
+        "operation": "register-write",
+        "offset": 4,
+        "width": 2,
+        "value": 1
+      },
+      {
+        "operation": "register-write",
+        "offset": 12,
+        "width": 2,
+        "value": 0
+      },
+      {
+        "operation": "register-write",
+        "offset": 12,
+        "width": 2,
+        "value": 32768
+      },
+      {
+        "operation": "command",
+        "value": 42
+      },
+      {
+        "operation": "command",
+        "value": 43
+      },
+      {
+        "operation": "command",
+        "value": 44
+      },
+      {
+        "operation": "register-write",
+        "offset": 4,
+        "width": 2,
+        "value": 1
+      },
+      {
+        "operation": "register-write",
+        "offset": 12,
+        "width": 2,
+        "value": 0
+      },
+      {
+        "operation": "register-write",
+        "offset": 12,
+        "width": 2,
+        "value": 32768
+      },
+      {
+        "operation": "command",
+        "value": 42
+      },
+      {
+        "operation": "command",
+        "value": 43
+      },
+      {
+        "operation": "command",
+        "value": 44
+      },
+      {
+        "operation": "register-write",
+        "offset": 4,
+        "width": 2,
+        "value": 1
+      },
+      {
+        "operation": "register-write",
+        "offset": 12,
+        "width": 2,
+        "value": 0
+      },
+      {
+        "operation": "register-write",
+        "offset": 12,
+        "width": 2,
+        "value": 32768
+      },
+      {
+        "operation": "command",
+        "value": 42
+      }
+    ]
+  },
+  "virtual_usb_enumeration_complete": true,
+  "virtual_usb_host_responses": [
+    {
+      "step": 0,
+      "request": 6,
+      "setup": "8006000100001200",
+      "data": "12010002ff0000402505a6a4180301020001",
+      "valid": true,
+      "check": "Linux gadget device descriptor identity"
+    },
+    {
+      "step": 1,
+      "request": 5,
+      "setup": "0005010000000000",
+      "data": "",
+      "valid": true,
+      "check": "SET_ADDRESS applied after status IN"
+    },
+    {
+      "step": 2,
+      "request": 6,
+      "setup": "8006000200004000",
+      "data": "09022000010104c0010904000002ff0000000705810240000007050102400000",
+      "valid": true,
+      "check": "configuration descriptor length"
+    },
+    {
+      "step": 3,
+      "request": 9,
+      "setup": "0009010000000000",
+      "data": "",
+      "valid": true,
+      "check": "SET_CONFIGURATION applied after status IN"
+    },
+    {
+      "step": 4,
+      "request": 8,
+      "setup": "8008000000000100",
+      "data": "01",
+      "valid": true,
+      "check": "GET_CONFIGURATION response"
+    }
+  ],
+  "virtual_usb_serial_complete": true,
+  "virtual_usb_serial_commands_verified": 1,
+  "virtual_usb_serial_integrity_errors": [],
+  "virtual_usb_serial_meminfo": [],
+  "virtual_usb_serial_uptime": [],
+  "virtual_keypad_transitions": [],
+  "virtual_usb_host_ep1_out": [
+    "726f6f7466730a"
+  ],
+  "virtual_usb_host_ep1_in_packets": [
+    "4c61764f53207368656c6c2072656164792e20547970652068656c702e",
+    "0d0a",
+    "6c61766f732320",
+    "726f6f7466730d0a",
+    "726f6f743d2f20736f757263653d756e636f6e6669726d656420665f747970653d30783835383435386636",
+    "0d0a",
+    "6c61766f732320"
+  ],
+  "virtual_tick_period": "10 ms per configured event; accelerated, not physical timing",
+  "elapsed_seconds_host_only": 61.11661,
+  "pc_after_run": "0x00032180",
+  "trace_words": [
+    "0x4c415654",
+    "0x00000001",
+    "0x0000000d",
+    "0x00000000",
+    "0x4c415631",
+    "0x00002000",
+    "0x4c415637"
+  ],
+  "initcall_trace": {
+    "sequence": 126,
+    "function_address": "0x000dab50",
+    "completed": true,
+    "result": 0
+  },
+  "trace_checkpoint": 13,
+  "trace_checkpoint_name": "init execution attempt",
+  "start_kernel_checkpoint_reached": true,
+  "irq_exception_deliveries": 1690,
+  "guest_cpu_exceptions": [
+    {
+      "number": 2,
+      "pc": "0x00168788",
+      "instruction_pc": "0x00168784",
+      "cpsr": "0x60000010",
+      "thumb": false,
+      "raw": "000000ef",
+      "instruction": "svc #0",
+      "registers": {
+        "r0": 1491275,
+        "r1": 1491506,
+        "r2": 1491275,
+        "r3": 0,
+        "r4": 0,
+        "r5": 0,
+        "r6": 0,
+        "r7": 21,
+        "r8": 1,
+        "r9": 1493272,
+        "r10": 0,
+        "r11": 1493272,
+        "r12": 791621423
+      },
+      "sp": 1502828,
+      "lr": 1475052,
+      "routed_to_vector": 8
+    },
+    {
+      "number": 2,
+      "pc": "0x00168788",
+      "instruction_pc": "0x00168784",
+      "cpsr": "0x00000010",
+      "thumb": false,
+      "raw": "000000ef",
+      "instruction": "svc #0",
+      "registers": {
+        "r0": 1491514,
+        "r1": 1491513,
+        "r2": 1491514,
+        "r3": 0,
+        "r4": 0,
+        "r5": 0,
+        "r6": 0,
+        "r7": 21,
+        "r8": 1,
+        "r9": 1493272,
+        "r10": 0,
+        "r11": 1493272,
+        "r12": 791621423
+      },
+      "sp": 1502828,
+      "lr": 1475076,
+      "routed_to_vector": 8
+    },
+    {
+      "number": 2,
+      "pc": "0x00168788",
+      "instruction_pc": "0x00168784",
+      "cpsr": "0x00000010",
+      "thumb": false,
+      "raw": "000000ef",
+      "instruction": "svc #0",
+      "registers": {
+        "r0": 1491284,
+        "r1": 1491521,
+        "r2": 1491284,
+        "r3": 0,
+        "r4": 0,
+        "r5": 0,
+        "r6": 0,
+        "r7": 21,
+        "r8": 1,
+        "r9": 1493272,
+        "r10": 0,
+        "r11": 1493272,
+        "r12": 791621423
+      },
+      "sp": 1502828,
+      "lr": 1475100,
+      "routed_to_vector": 8
+    },
+    {
+      "number": 2,
+      "pc": "0x00168854",
+      "instruction_pc": "0x00168850",
+      "cpsr": "0x40000010",
+      "thumb": false,
+      "raw": "000000ef",
+      "instruction": "svc #0",
+      "registers": {
+        "r0": 1491290,
+        "r1": 1,
+        "r2": 0,
+        "r3": 0,
+        "r4": 1502912,
+        "r5": 0,
+        "r6": 0,
+        "r7": 5,
+        "r8": 1,
+        "r9": 1493272,
+        "r10": 0,
+        "r11": 1493272,
+        "r12": 791621423
+      },
+      "sp": 1502808,
+      "lr": 1475112,
+      "routed_to_vector": 8
+    },
+    {
+      "number": 2,
+      "pc": "0x001688e0",
+      "instruction_pc": "0x001688dc",
+      "cpsr": "0xa0000010",
+      "thumb": false,
+      "raw": "000000ef",
+      "instruction": "svc #0",
+      "registers": {
+        "r0": 0,
+        "r1": 2,
+        "r2": 1,
+        "r3": 4294967286,
+        "r4": 1502912,
+        "r5": 0,
+        "r6": 0,
+        "r7": 55,
+        "r8": 1,
+        "r9": 1493272,
+        "r10": 0,
+        "r11": 1493272,
+        "r12": 791621423
+      },
+      "sp": 1502808,
+      "lr": 1476868,
+      "routed_to_vector": 8
+    },
+    {
+      "number": 2,
+      "pc": "0x00168930",
+      "instruction_pc": "0x0016892c",
+      "cpsr": "0x60000010",
+      "thumb": false,
+      "raw": "000000ef",
+      "instruction": "svc #0",
+      "registers": {
+        "r0": 0,
+        "r1": 1491300,
+        "r2": 28,
+        "r3": 0,
+        "r4": 1502912,
+        "r5": 0,
+        "r6": 0,
+        "r7": 4,
+        "r8": 1,
+        "r9": 1493272,
+        "r10": 0,
+        "r11": 1493272,
+        "r12": 791621423
+      },
+      "sp": 1502832,
+      "lr": 1475148,
+      "routed_to_vector": 8
+    },
+    {
+      "number": 2,
+      "pc": "0x00168854",
+      "instruction_pc": "0x00168850",
+      "cpsr": "0x40000010",
+      "thumb": false,
+      "raw": "000000ef",
+      "instruction": "svc #0",
+      "registers": {
+        "r0": 1491329,
+        "r1": 0,
+        "r2": 0,
+        "r3": 100000000,
+        "r4": 1502912,
+        "r5": 20,
+        "r6": 0,
+        "r7": 5,
+        "r8": 1,
+        "r9": 1493272,
+        "r10": 0,
+        "r11": 1493272,
+        "r12": 791621423
+      },
+      "sp": 1502808,
+      "lr": 1475184,
+      "routed_to_vector": 8
+    },
+    {
+      "number": 2,
+      "pc": "0x00169b6c",
+      "instruction_pc": "0x00169b68",
+      "cpsr": "0x80000010",
+      "thumb": false,
+      "raw": "000000ef",
+      "instruction": "svc #0",
+      "registers": {
+        "r0": 0,
+        "r1": 0,
+        "r2": 1502896,
+        "r3": 0,
+        "r4": 1502912,
+        "r5": 20,
+        "r6": 0,
+        "r7": 265,
+        "r8": 1,
+        "r9": 1493272,
+        "r10": 0,
+        "r11": 1493272,
+        "r12": 791621423
+      },
+      "sp": 1502824,
+      "lr": 1476540,
+      "routed_to_vector": 8
+    },
+    {
+      "number": 2,
+      "pc": "0x00168854",
+      "instruction_pc": "0x00168850",
+      "cpsr": "0x60000010",
+      "thumb": false,
+      "raw": "000000ef",
+      "instruction": "svc #0",
+      "registers": {
+        "r0": 1491329,
+        "r1": 0,
+        "r2": 0,
+        "r3": 0,
+        "r4": 1502912,
+        "r5": 19,
+        "r6": 0,
+        "r7": 5,
+        "r8": 1,
+        "r9": 1493272,
+        "r10": 0,
+        "r11": 1493272,
+        "r12": 791621423
+      },
+      "sp": 1502808,
+      "lr": 1475184,
+      "routed_to_vector": 8
+    },
+    {
+      "number": 2,
+      "pc": "0x00169b6c",
+      "instruction_pc": "0x00169b68",
+      "cpsr": "0x80000010",
+      "thumb": false,
+      "raw": "000000ef",
+      "instruction": "svc #0",
+      "registers": {
+        "r0": 0,
+        "r1": 0,
+        "r2": 1502896,
+        "r3": 0,
+        "r4": 1502912,
+        "r5": 19,
+        "r6": 0,
+        "r7": 265,
+        "r8": 1,
+        "r9": 1493272,
+        "r10": 0,
+        "r11": 1493272,
+        "r12": 791621423
+      },
+      "sp": 1502824,
+      "lr": 1476540,
+      "routed_to_vector": 8
+    },
+    {
+      "number": 2,
+      "pc": "0x00168854",
+      "instruction_pc": "0x00168850",
+      "cpsr": "0x60000010",
+      "thumb": false,
+      "raw": "000000ef",
+      "instruction": "svc #0",
+      "registers": {
+        "r0": 1491329,
+        "r1": 0,
+        "r2": 0,
+        "r3": 0,
+        "r4": 1502912,
+        "r5": 18,
+        "r6": 0,
+        "r7": 5,
+        "r8": 1,
+        "r9": 1493272,
+        "r10": 0,
+        "r11": 1493272,
+        "r12": 791621423
+      },
+      "sp": 1502808,
+      "lr": 1475184,
+      "routed_to_vector": 8
+    },
+    {
+      "number": 2,
+      "pc": "0x00169b6c",
+      "instruction_pc": "0x00169b68",
+      "cpsr": "0x80000010",
+      "thumb": false,
+      "raw": "000000ef",
+      "instruction": "svc #0",
+      "registers": {
+        "r0": 0,
+        "r1": 0,
+        "r2": 1502896,
+        "r3": 0,
+        "r4": 1502912,
+        "r5": 18,
+        "r6": 0,
+        "r7": 265,
+        "r8": 1,
+        "r9": 1493272,
+        "r10": 0,
+        "r11": 1493272,
+        "r12": 791621423
+      },
+      "sp": 1502824,
+      "lr": 1476540,
+      "routed_to_vector": 8
+    },
+    {
+      "number": 2,
+      "pc": "0x00168854",
+      "instruction_pc": "0x00168850",
+      "cpsr": "0x60000010",
+      "thumb": false,
+      "raw": "000000ef",
+      "instruction": "svc #0",
+      "registers": {
+        "r0": 1491329,
+        "r1": 0,
+        "r2": 0,
+        "r3": 0,
+        "r4": 1502912,
+        "r5": 17,
+        "r6": 0,
+        "r7": 5,
+        "r8": 1,
+        "r9": 1493272,
+        "r10": 0,
+        "r11": 1493272,
+        "r12": 791621423
+      },
+      "sp": 1502808,
+      "lr": 1475184,
+      "routed_to_vector": 8
+    },
+    {
+      "number": 2,
+      "pc": "0x00169b6c",
+      "instruction_pc": "0x00169b68",
+      "cpsr": "0x80000010",
+      "thumb": false,
+      "raw": "000000ef",
+      "instruction": "svc #0",
+      "registers": {
+        "r0": 0,
+        "r1": 0,
+        "r2": 1502896,
+        "r3": 0,
+        "r4": 1502912,
+        "r5": 17,
+        "r6": 0,
+        "r7": 265,
+        "r8": 1,
+        "r9": 1493272,
+        "r10": 0,
+        "r11": 1493272,
+        "r12": 791621423
+      },
+      "sp": 1502824,
+      "lr": 1476540,
+      "routed_to_vector": 8
+    },
+    {
+      "number": 2,
+      "pc": "0x00168854",
+      "instruction_pc": "0x00168850",
+      "cpsr": "0x60000010",
+      "thumb": false,
+      "raw": "000000ef",
+      "instruction": "svc #0",
+      "registers": {
+        "r0": 1491329,
+        "r1": 0,
+        "r2": 0,
+        "r3": 0,
+        "r4": 1502912,
+        "r5": 16,
+        "r6": 0,
+        "r7": 5,
+        "r8": 1,
+        "r9": 1493272,
+        "r10": 0,
+        "r11": 1493272,
+        "r12": 791621423
+      },
+      "sp": 1502808,
+      "lr": 1475184,
+      "routed_to_vector": 8
+    },
+    {
+      "number": 2,
+      "pc": "0x00169b6c",
+      "instruction_pc": "0x00169b68",
+      "cpsr": "0x80000010",
+      "thumb": false,
+      "raw": "000000ef",
+      "instruction": "svc #0",
+      "registers": {
+        "r0": 0,
+        "r1": 0,
+        "r2": 1502896,
+        "r3": 0,
+        "r4": 1502912,
+        "r5": 16,
+        "r6": 0,
+        "r7": 265,
+        "r8": 1,
+        "r9": 1493272,
+        "r10": 0,
+        "r11": 1493272,
+        "r12": 791621423
+      },
+      "sp": 1502824,
+      "lr": 1476540,
+      "routed_to_vector": 8
+    },
+    {
+      "number": 2,
+      "pc": "0x00168854",
+      "instruction_pc": "0x00168850",
+      "cpsr": "0x60000010",
+      "thumb": false,
+      "raw": "000000ef",
+      "instruction": "svc #0",
+      "registers": {
+        "r0": 1491329,
+        "r1": 0,
+        "r2": 0,
+        "r3": 0,
+        "r4": 1502912,
+        "r5": 15,
+        "r6": 0,
+        "r7": 5,
+        "r8": 1,
+        "r9": 1493272,
+        "r10": 0,
+        "r11": 1493272,
+        "r12": 791621423
+      },
+      "sp": 1502808,
+      "lr": 1475184,
+      "routed_to_vector": 8
+    },
+    {
+      "number": 2,
+      "pc": "0x00169b6c",
+      "instruction_pc": "0x00169b68",
+      "cpsr": "0x80000010",
+      "thumb": false,
+      "raw": "000000ef",
+      "instruction": "svc #0",
+      "registers": {
+        "r0": 0,
+        "r1": 0,
+        "r2": 1502896,
+        "r3": 0,
+        "r4": 1502912,
+        "r5": 15,
+        "r6": 0,
+        "r7": 265,
+        "r8": 1,
+        "r9": 1493272,
+        "r10": 0,
+        "r11": 1493272,
+        "r12": 791621423
+      },
+      "sp": 1502824,
+      "lr": 1476540,
+      "routed_to_vector": 8
+    },
+    {
+      "number": 2,
+      "pc": "0x00168854",
+      "instruction_pc": "0x00168850",
+      "cpsr": "0x60000010",
+      "thumb": false,
+      "raw": "000000ef",
+      "instruction": "svc #0",
+      "registers": {
+        "r0": 1491329,
+        "r1": 0,
+        "r2": 0,
+        "r3": 0,
+        "r4": 1502912,
+        "r5": 14,
+        "r6": 0,
+        "r7": 5,
+        "r8": 1,
+        "r9": 1493272,
+        "r10": 0,
+        "r11": 1493272,
+        "r12": 791621423
+      },
+      "sp": 1502808,
+      "lr": 1475184,
+      "routed_to_vector": 8
+    },
+    {
+      "number": 2,
+      "pc": "0x00169b6c",
+      "instruction_pc": "0x00169b68",
+      "cpsr": "0x80000010",
+      "thumb": false,
+      "raw": "000000ef",
+      "instruction": "svc #0",
+      "registers": {
+        "r0": 0,
+        "r1": 0,
+        "r2": 1502896,
+        "r3": 0,
+        "r4": 1502912,
+        "r5": 14,
+        "r6": 0,
+        "r7": 265,
+        "r8": 1,
+        "r9": 1493272,
+        "r10": 0,
+        "r11": 1493272,
+        "r12": 791621423
+      },
+      "sp": 1502824,
+      "lr": 1476540,
+      "routed_to_vector": 8
+    },
+    {
+      "number": 2,
+      "pc": "0x00168854",
+      "instruction_pc": "0x00168850",
+      "cpsr": "0x60000010",
+      "thumb": false,
+      "raw": "000000ef",
+      "instruction": "svc #0",
+      "registers": {
+        "r0": 1491329,
+        "r1": 0,
+        "r2": 0,
+        "r3": 0,
+        "r4": 1502912,
+        "r5": 13,
+        "r6": 0,
+        "r7": 5,
+        "r8": 1,
+        "r9": 1493272,
+        "r10": 0,
+        "r11": 1493272,
+        "r12": 791621423
+      },
+      "sp": 1502808,
+      "lr": 1475184,
+      "routed_to_vector": 8
+    },
+    {
+      "number": 2,
+      "pc": "0x00169b6c",
+      "instruction_pc": "0x00169b68",
+      "cpsr": "0x80000010",
+      "thumb": false,
+      "raw": "000000ef",
+      "instruction": "svc #0",
+      "registers": {
+        "r0": 0,
+        "r1": 0,
+        "r2": 1502896,
+        "r3": 0,
+        "r4": 1502912,
+        "r5": 13,
+        "r6": 0,
+        "r7": 265,
+        "r8": 1,
+        "r9": 1493272,
+        "r10": 0,
+        "r11": 1493272,
+        "r12": 791621423
+      },
+      "sp": 1502824,
+      "lr": 1476540,
+      "routed_to_vector": 8
+    },
+    {
+      "number": 2,
+      "pc": "0x00168854",
+      "instruction_pc": "0x00168850",
+      "cpsr": "0x60000010",
+      "thumb": false,
+      "raw": "000000ef",
+      "instruction": "svc #0",
+      "registers": {
+        "r0": 1491329,
+        "r1": 0,
+        "r2": 0,
+        "r3": 0,
+        "r4": 1502912,
+        "r5": 12,
+        "r6": 0,
+        "r7": 5,
+        "r8": 1,
+        "r9": 1493272,
+        "r10": 0,
+        "r11": 1493272,
+        "r12": 791621423
+      },
+      "sp": 1502808,
+      "lr": 1475184,
+      "routed_to_vector": 8
+    },
+    {
+      "number": 2,
+      "pc": "0x00169b6c",
+      "instruction_pc": "0x00169b68",
+      "cpsr": "0x80000010",
+      "thumb": false,
+      "raw": "000000ef",
+      "instruction": "svc #0",
+      "registers": {
+        "r0": 0,
+        "r1": 0,
+        "r2": 1502896,
+        "r3": 0,
+        "r4": 1502912,
+        "r5": 12,
+        "r6": 0,
+        "r7": 265,
+        "r8": 1,
+        "r9": 1493272,
+        "r10": 0,
+        "r11": 1493272,
+        "r12": 791621423
+      },
+      "sp": 1502824,
+      "lr": 1476540,
+      "routed_to_vector": 8
+    },
+    {
+      "number": 2,
+      "pc": "0x00168854",
+      "instruction_pc": "0x00168850",
+      "cpsr": "0x60000010",
+      "thumb": false,
+      "raw": "000000ef",
+      "instruction": "svc #0",
+      "registers": {
+        "r0": 1491329,
+        "r1": 0,
+        "r2": 0,
+        "r3": 0,
+        "r4": 1502912,
+        "r5": 11,
+        "r6": 0,
+        "r7": 5,
+        "r8": 1,
+        "r9": 1493272,
+        "r10": 0,
+        "r11": 1493272,
+        "r12": 791621423
+      },
+      "sp": 1502808,
+      "lr": 1475184,
+      "routed_to_vector": 8
+    },
+    {
+      "number": 2,
+      "pc": "0x00169b6c",
+      "instruction_pc": "0x00169b68",
+      "cpsr": "0x80000010",
+      "thumb": false,
+      "raw": "000000ef",
+      "instruction": "svc #0",
+      "registers": {
+        "r0": 0,
+        "r1": 0,
+        "r2": 1502896,
+        "r3": 0,
+        "r4": 1502912,
+        "r5": 11,
+        "r6": 0,
+        "r7": 265,
+        "r8": 1,
+        "r9": 1493272,
+        "r10": 0,
+        "r11": 1493272,
+        "r12": 791621423
+      },
+      "sp": 1502824,
+      "lr": 1476540,
+      "routed_to_vector": 8
+    },
+    {
+      "number": 2,
+      "pc": "0x00168854",
+      "instruction_pc": "0x00168850",
+      "cpsr": "0x60000010",
+      "thumb": false,
+      "raw": "000000ef",
+      "instruction": "svc #0",
+      "registers": {
+        "r0": 1491329,
+        "r1": 0,
+        "r2": 0,
+        "r3": 0,
+        "r4": 1502912,
+        "r5": 10,
+        "r6": 0,
+        "r7": 5,
+        "r8": 1,
+        "r9": 1493272,
+        "r10": 0,
+        "r11": 1493272,
+        "r12": 791621423
+      },
+      "sp": 1502808,
+      "lr": 1475184,
+      "routed_to_vector": 8
+    },
+    {
+      "number": 2,
+      "pc": "0x00169b6c",
+      "instruction_pc": "0x00169b68",
+      "cpsr": "0x80000010",
+      "thumb": false,
+      "raw": "000000ef",
+      "instruction": "svc #0",
+      "registers": {
+        "r0": 0,
+        "r1": 0,
+        "r2": 1502896,
+        "r3": 0,
+        "r4": 1502912,
+        "r5": 10,
+        "r6": 0,
+        "r7": 265,
+        "r8": 1,
+        "r9": 1493272,
+        "r10": 0,
+        "r11": 1493272,
+        "r12": 791621423
+      },
+      "sp": 1502824,
+      "lr": 1476540,
+      "routed_to_vector": 8
+    },
+    {
+      "number": 2,
+      "pc": "0x00168854",
+      "instruction_pc": "0x00168850",
+      "cpsr": "0x60000010",
+      "thumb": false,
+      "raw": "000000ef",
+      "instruction": "svc #0",
+      "registers": {
+        "r0": 1491329,
+        "r1": 0,
+        "r2": 0,
+        "r3": 0,
+        "r4": 1502912,
+        "r5": 9,
+        "r6": 0,
+        "r7": 5,
+        "r8": 1,
+        "r9": 1493272,
+        "r10": 0,
+        "r11": 1493272,
+        "r12": 791621423
+      },
+      "sp": 1502808,
+      "lr": 1475184,
+      "routed_to_vector": 8
+    },
+    {
+      "number": 2,
+      "pc": "0x00169b6c",
+      "instruction_pc": "0x00169b68",
+      "cpsr": "0x80000010",
+      "thumb": false,
+      "raw": "000000ef",
+      "instruction": "svc #0",
+      "registers": {
+        "r0": 0,
+        "r1": 0,
+        "r2": 1502896,
+        "r3": 0,
+        "r4": 1502912,
+        "r5": 9,
+        "r6": 0,
+        "r7": 265,
+        "r8": 1,
+        "r9": 1493272,
+        "r10": 0,
+        "r11": 1493272,
+        "r12": 791621423
+      },
+      "sp": 1502824,
+      "lr": 1476540,
+      "routed_to_vector": 8
+    },
+    {
+      "number": 2,
+      "pc": "0x00168854",
+      "instruction_pc": "0x00168850",
+      "cpsr": "0x60000010",
+      "thumb": false,
+      "raw": "000000ef",
+      "instruction": "svc #0",
+      "registers": {
+        "r0": 1491329,
+        "r1": 0,
+        "r2": 0,
+        "r3": 0,
+        "r4": 1502912,
+        "r5": 8,
+        "r6": 0,
+        "r7": 5,
+        "r8": 1,
+        "r9": 1493272,
+        "r10": 0,
+        "r11": 1493272,
+        "r12": 791621423
+      },
+      "sp": 1502808,
+      "lr": 1475184,
+      "routed_to_vector": 8
+    },
+    {
+      "number": 2,
+      "pc": "0x00169b6c",
+      "instruction_pc": "0x00169b68",
+      "cpsr": "0x80000010",
+      "thumb": false,
+      "raw": "000000ef",
+      "instruction": "svc #0",
+      "registers": {
+        "r0": 0,
+        "r1": 0,
+        "r2": 1502896,
+        "r3": 0,
+        "r4": 1502912,
+        "r5": 8,
+        "r6": 0,
+        "r7": 265,
+        "r8": 1,
+        "r9": 1493272,
+        "r10": 0,
+        "r11": 1493272,
+        "r12": 791621423
+      },
+      "sp": 1502824,
+      "lr": 1476540,
+      "routed_to_vector": 8
+    },
+    {
+      "number": 2,
+      "pc": "0x00168854",
+      "instruction_pc": "0x00168850",
+      "cpsr": "0x60000010",
+      "thumb": false,
+      "raw": "000000ef",
+      "instruction": "svc #0",
+      "registers": {
+        "r0": 1491329,
+        "r1": 0,
+        "r2": 0,
+        "r3": 0,
+        "r4": 1502912,
+        "r5": 7,
+        "r6": 0,
+        "r7": 5,
+        "r8": 1,
+        "r9": 1493272,
+        "r10": 0,
+        "r11": 1493272,
+        "r12": 791621423
+      },
+      "sp": 1502808,
+      "lr": 1475184,
+      "routed_to_vector": 8
+    },
+    {
+      "number": 2,
+      "pc": "0x00169b6c",
+      "instruction_pc": "0x00169b68",
+      "cpsr": "0x80000010",
+      "thumb": false,
+      "raw": "000000ef",
+      "instruction": "svc #0",
+      "registers": {
+        "r0": 0,
+        "r1": 0,
+        "r2": 1502896,
+        "r3": 0,
+        "r4": 1502912,
+        "r5": 7,
+        "r6": 0,
+        "r7": 265,
+        "r8": 1,
+        "r9": 1493272,
+        "r10": 0,
+        "r11": 1493272,
+        "r12": 791621423
+      },
+      "sp": 1502824,
+      "lr": 1476540,
+      "routed_to_vector": 8
+    },
+    {
+      "number": 2,
+      "pc": "0x00168854",
+      "instruction_pc": "0x00168850",
+      "cpsr": "0x60000010",
+      "thumb": false,
+      "raw": "000000ef",
+      "instruction": "svc #0",
+      "registers": {
+        "r0": 1491329,
+        "r1": 0,
+        "r2": 0,
+        "r3": 0,
+        "r4": 1502912,
+        "r5": 6,
+        "r6": 0,
+        "r7": 5,
+        "r8": 1,
+        "r9": 1493272,
+        "r10": 0,
+        "r11": 1493272,
+        "r12": 791621423
+      },
+      "sp": 1502808,
+      "lr": 1475184,
+      "routed_to_vector": 8
+    },
+    {
+      "number": 2,
+      "pc": "0x00169b6c",
+      "instruction_pc": "0x00169b68",
+      "cpsr": "0x80000010",
+      "thumb": false,
+      "raw": "000000ef",
+      "instruction": "svc #0",
+      "registers": {
+        "r0": 0,
+        "r1": 0,
+        "r2": 1502896,
+        "r3": 0,
+        "r4": 1502912,
+        "r5": 6,
+        "r6": 0,
+        "r7": 265,
+        "r8": 1,
+        "r9": 1493272,
+        "r10": 0,
+        "r11": 1493272,
+        "r12": 791621423
+      },
+      "sp": 1502824,
+      "lr": 1476540,
+      "routed_to_vector": 8
+    },
+    {
+      "number": 2,
+      "pc": "0x00168854",
+      "instruction_pc": "0x00168850",
+      "cpsr": "0x60000010",
+      "thumb": false,
+      "raw": "000000ef",
+      "instruction": "svc #0",
+      "registers": {
+        "r0": 1491329,
+        "r1": 0,
+        "r2": 0,
+        "r3": 0,
+        "r4": 1502912,
+        "r5": 5,
+        "r6": 0,
+        "r7": 5,
+        "r8": 1,
+        "r9": 1493272,
+        "r10": 0,
+        "r11": 1493272,
+        "r12": 791621423
+      },
+      "sp": 1502808,
+      "lr": 1475184,
+      "routed_to_vector": 8
+    },
+    {
+      "number": 2,
+      "pc": "0x00169b6c",
+      "instruction_pc": "0x00169b68",
+      "cpsr": "0x80000010",
+      "thumb": false,
+      "raw": "000000ef",
+      "instruction": "svc #0",
+      "registers": {
+        "r0": 0,
+        "r1": 0,
+        "r2": 1502896,
+        "r3": 0,
+        "r4": 1502912,
+        "r5": 5,
+        "r6": 0,
+        "r7": 265,
+        "r8": 1,
+        "r9": 1493272,
+        "r10": 0,
+        "r11": 1493272,
+        "r12": 791621423
+      },
+      "sp": 1502824,
+      "lr": 1476540,
+      "routed_to_vector": 8
+    },
+    {
+      "number": 2,
+      "pc": "0x00168854",
+      "instruction_pc": "0x00168850",
+      "cpsr": "0x60000010",
+      "thumb": false,
+      "raw": "000000ef",
+      "instruction": "svc #0",
+      "registers": {
+        "r0": 1491329,
+        "r1": 0,
+        "r2": 0,
+        "r3": 0,
+        "r4": 1502912,
+        "r5": 4,
+        "r6": 0,
+        "r7": 5,
+        "r8": 1,
+        "r9": 1493272,
+        "r10": 0,
+        "r11": 1493272,
+        "r12": 791621423
+      },
+      "sp": 1502808,
+      "lr": 1475184,
+      "routed_to_vector": 8
+    },
+    {
+      "number": 2,
+      "pc": "0x00169b6c",
+      "instruction_pc": "0x00169b68",
+      "cpsr": "0x80000010",
+      "thumb": false,
+      "raw": "000000ef",
+      "instruction": "svc #0",
+      "registers": {
+        "r0": 0,
+        "r1": 0,
+        "r2": 1502896,
+        "r3": 0,
+        "r4": 1502912,
+        "r5": 4,
+        "r6": 0,
+        "r7": 265,
+        "r8": 1,
+        "r9": 1493272,
+        "r10": 0,
+        "r11": 1493272,
+        "r12": 791621423
+      },
+      "sp": 1502824,
+      "lr": 1476540,
+      "routed_to_vector": 8
+    },
+    {
+      "number": 2,
+      "pc": "0x00168854",
+      "instruction_pc": "0x00168850",
+      "cpsr": "0x60000010",
+      "thumb": false,
+      "raw": "000000ef",
+      "instruction": "svc #0",
+      "registers": {
+        "r0": 1491329,
+        "r1": 0,
+        "r2": 0,
+        "r3": 0,
+        "r4": 1502912,
+        "r5": 3,
+        "r6": 0,
+        "r7": 5,
+        "r8": 1,
+        "r9": 1493272,
+        "r10": 0,
+        "r11": 1493272,
+        "r12": 791621423
+      },
+      "sp": 1502808,
+      "lr": 1475184,
+      "routed_to_vector": 8
+    },
+    {
+      "number": 2,
+      "pc": "0x00169b6c",
+      "instruction_pc": "0x00169b68",
+      "cpsr": "0x80000010",
+      "thumb": false,
+      "raw": "000000ef",
+      "instruction": "svc #0",
+      "registers": {
+        "r0": 0,
+        "r1": 0,
+        "r2": 1502896,
+        "r3": 0,
+        "r4": 1502912,
+        "r5": 3,
+        "r6": 0,
+        "r7": 265,
+        "r8": 1,
+        "r9": 1493272,
+        "r10": 0,
+        "r11": 1493272,
+        "r12": 791621423
+      },
+      "sp": 1502824,
+      "lr": 1476540,
+      "routed_to_vector": 8
+    },
+    {
+      "number": 2,
+      "pc": "0x00168854",
+      "instruction_pc": "0x00168850",
+      "cpsr": "0x60000010",
+      "thumb": false,
+      "raw": "000000ef",
+      "instruction": "svc #0",
+      "registers": {
+        "r0": 1491329,
+        "r1": 0,
+        "r2": 0,
+        "r3": 0,
+        "r4": 1502912,
+        "r5": 2,
+        "r6": 0,
+        "r7": 5,
+        "r8": 1,
+        "r9": 1493272,
+        "r10": 0,
+        "r11": 1493272,
+        "r12": 791621423
+      },
+      "sp": 1502808,
+      "lr": 1475184,
+      "routed_to_vector": 8
+    },
+    {
+      "number": 2,
+      "pc": "0x00169b6c",
+      "instruction_pc": "0x00169b68",
+      "cpsr": "0x80000010",
+      "thumb": false,
+      "raw": "000000ef",
+      "instruction": "svc #0",
+      "registers": {
+        "r0": 0,
+        "r1": 0,
+        "r2": 1502896,
+        "r3": 0,
+        "r4": 1502912,
+        "r5": 2,
+        "r6": 0,
+        "r7": 265,
+        "r8": 1,
+        "r9": 1493272,
+        "r10": 0,
+        "r11": 1493272,
+        "r12": 791621423
+      },
+      "sp": 1502824,
+      "lr": 1476540,
+      "routed_to_vector": 8
+    },
+    {
+      "number": 2,
+      "pc": "0x00168854",
+      "instruction_pc": "0x00168850",
+      "cpsr": "0x60000010",
+      "thumb": false,
+      "raw": "000000ef",
+      "instruction": "svc #0",
+      "registers": {
+        "r0": 1491329,
+        "r1": 0,
+        "r2": 0,
+        "r3": 0,
+        "r4": 1502912,
+        "r5": 1,
+        "r6": 0,
+        "r7": 5,
+        "r8": 1,
+        "r9": 1493272,
+        "r10": 0,
+        "r11": 1493272,
+        "r12": 791621423
+      },
+      "sp": 1502808,
+      "lr": 1475184,
+      "routed_to_vector": 8
+    },
+    {
+      "number": 2,
+      "pc": "0x00169b6c",
+      "instruction_pc": "0x00169b68",
+      "cpsr": "0x80000010",
+      "thumb": false,
+      "raw": "000000ef",
+      "instruction": "svc #0",
+      "registers": {
+        "r0": 0,
+        "r1": 0,
+        "r2": 1502896,
+        "r3": 0,
+        "r4": 1502912,
+        "r5": 1,
+        "r6": 0,
+        "r7": 265,
+        "r8": 1,
+        "r9": 1493272,
+        "r10": 0,
+        "r11": 1493272,
+        "r12": 791621423
+      },
+      "sp": 1502824,
+      "lr": 1476540,
+      "routed_to_vector": 8
+    },
+    {
+      "number": 2,
+      "pc": "0x00168788",
+      "instruction_pc": "0x00168784",
+      "cpsr": "0x60000010",
+      "thumb": false,
+      "raw": "000000ef",
+      "instruction": "svc #0",
+      "registers": {
+        "r0": 1491329,
+        "r1": 1491350,
+        "r2": 1491344,
+        "r3": 1,
+        "r4": 0,
+        "r5": 0,
+        "r6": 0,
+        "r7": 21,
+        "r8": 1,
+        "r9": 1493272,
+        "r10": 0,
+        "r11": 1493272,
+        "r12": 791621423
+      },
+      "sp": 1502828,
+      "lr": 1475224,
+      "routed_to_vector": 8
+    },
+    {
+      "number": 2,
+      "pc": "0x00168930",
+      "instruction_pc": "0x0016892c",
+      "cpsr": "0x40000010",
+      "thumb": false,
+      "raw": "000000ef",
+      "instruction": "svc #0",
+      "registers": {
+        "r0": 0,
+        "r1": 1491983,
+        "r2": 62,
+        "r3": 1,
+        "r4": 1502912,
+        "r5": 0,
+        "r6": 0,
+        "r7": 4,
+        "r8": 1,
+        "r9": 1493272,
+        "r10": 0,
+        "r11": 1493272,
+        "r12": 791621423
+      },
+      "sp": 1502832,
+      "lr": 1475268,
+      "routed_to_vector": 8
+    },
+    {
+      "number": 2,
+      "pc": "0x0016867c",
+      "instruction_pc": "0x00168678",
+      "cpsr": "0x00000010",
+      "thumb": false,
+      "raw": "000000ef",
+      "instruction": "svc #0",
+      "registers": {
+        "r0": 1492165,
+        "r1": 1,
+        "r2": 62,
+        "r3": 1,
+        "r4": 1502912,
+        "r5": 0,
+        "r6": 0,
+        "r7": 33,
+        "r8": 1,
+        "r9": 1493272,
+        "r10": 0,
+        "r11": 1493272,
+        "r12": 791621423
+      },
+      "sp": 1502832,
+      "lr": 1475668,
+      "routed_to_vector": 8
+    },
+    {
+      "number": 2,
+      "pc": "0x00168930",
+      "instruction_pc": "0x0016892c",
+      "cpsr": "0x40000010",
+      "thumb": false,
+      "raw": "000000ef",
+      "instruction": "svc #0",
+      "registers": {
+        "r0": 0,
+        "r1": 1492046,
+        "r2": 44,
+        "r3": 0,
+        "r4": 1502912,
+        "r5": 0,
+        "r6": 0,
+        "r7": 4,
+        "r8": 1,
+        "r9": 1493272,
+        "r10": 0,
+        "r11": 1493272,
+        "r12": 791621423
+      },
+      "sp": 1502832,
+      "lr": 1475684,
+      "routed_to_vector": 8
+    },
+    {
+      "number": 2,
+      "pc": "0x0016863c",
+      "instruction_pc": "0x00168638",
+      "cpsr": "0x00000010",
+      "thumb": false,
+      "raw": "000000ef",
+      "instruction": "svc #0",
+      "registers": {
+        "r0": 1502860,
+        "r1": 1502912,
+        "r2": 44,
+        "r3": 0,
+        "r4": 1502912,
+        "r5": 0,
+        "r6": 0,
+        "r7": 190,
+        "r8": 1,
+        "r9": 1493272,
+        "r10": 0,
+        "r11": 1493272,
+        "r12": 0
+      },
+      "sp": 1502808,
+      "lr": 1474852,
+      "routed_to_vector": 8
+    },
+    {
+      "number": 2,
+      "pc": "0x0016872c",
+      "instruction_pc": "0x00168728",
+      "cpsr": "0x60000010",
+      "thumb": false,
+      "raw": "000000ef",
+      "instruction": "svc #0",
+      "registers": {
+        "r0": 1492165,
+        "r1": 1502860,
+        "r2": 1502912,
+        "r3": 0,
+        "r4": 0,
+        "r5": 0,
+        "r6": 0,
+        "r7": 11,
+        "r8": 1,
+        "r9": 1493272,
+        "r10": 0,
+        "r11": 1493272,
+        "r12": 0
+      },
+      "sp": 1502800,
+      "lr": 1474872,
+      "routed_to_vector": 8
+    },
+    {
+      "number": 2,
+      "pc": "0x00169ccc",
+      "instruction_pc": "0x00169cc8",
+      "cpsr": "0x60000010",
+      "thumb": false,
+      "raw": "000000ef",
+      "instruction": "svc #0",
+      "registers": {
+        "r0": 18,
+        "r1": 1502820,
+        "r2": 0,
+        "r3": 0,
+        "r4": 0,
+        "r5": 1493424,
+        "r6": 0,
+        "r7": 114,
+        "r8": 1,
+        "r9": 1493272,
+        "r10": 0,
+        "r11": 1493272,
+        "r12": 0
+      },
+      "sp": 1502776,
+      "lr": 1474924,
+      "routed_to_vector": 8
+    },
+    {
+      "number": 2,
+      "pc": "0x00190a94",
+      "instruction_pc": "0x00190a90",
+      "cpsr": "0x60000010",
+      "thumb": false,
+      "raw": "000000ef",
+      "instruction": "svc #0",
+      "registers": {
+        "r0": 1658072,
+        "r1": 1,
+        "r2": 0,
+        "r3": 1639232,
+        "r4": 1671076,
+        "r5": 1659772,
+        "r6": 0,
+        "r7": 5,
+        "r8": 1,
+        "r9": 1659612,
+        "r10": 0,
+        "r11": 1659612,
+        "r12": 791621423
+      },
+      "sp": 1670600,
+      "lr": 1639252,
+      "routed_to_vector": 8
+    },
+    {
+      "number": 2,
+      "pc": "0x00190b24",
+      "instruction_pc": "0x00190b20",
+      "cpsr": "0x20000010",
+      "thumb": false,
+      "raw": "000000ef",
+      "instruction": "svc #0",
+      "registers": {
+        "r0": 0,
+        "r1": 1658082,
+        "r2": 41,
+        "r3": 0,
+        "r4": 41,
+        "r5": 1658082,
+        "r6": 0,
+        "r7": 4,
+        "r8": 1,
+        "r9": 1659612,
+        "r10": 0,
+        "r11": 1659612,
+        "r12": 791621423
+      },
+      "sp": 1670608,
+      "lr": 1638568,
+      "routed_to_vector": 8
+    },
+    {
+      "number": 2,
+      "pc": "0x00190a94",
+      "instruction_pc": "0x00190a90",
+      "cpsr": "0x60000010",
+      "thumb": false,
+      "raw": "000000ef",
+      "instruction": "svc #0",
+      "registers": {
+        "r0": 1658124,
+        "r1": 2,
+        "r2": 0,
+        "r3": 0,
+        "r4": 10,
+        "r5": 1659772,
+        "r6": 1659584,
+        "r7": 5,
+        "r8": 1,
+        "r9": 1659612,
+        "r10": 0,
+        "r11": 1659612,
+        "r12": 791621423
+      },
+      "sp": 1670600,
+      "lr": 1639284,
+      "routed_to_vector": 8
+    },
+    {
+      "number": 2,
+      "pc": "0x00190b24",
+      "instruction_pc": "0x00190b20",
+      "cpsr": "0x20000010",
+      "thumb": false,
+      "raw": "000000ef",
+      "instruction": "svc #0",
+      "registers": {
+        "r0": 1,
+        "r1": 1658136,
+        "r2": 30,
+        "r3": 0,
+        "r4": 30,
+        "r5": 1658136,
+        "r6": 1,
+        "r7": 4,
+        "r8": 1,
+        "r9": 1659612,
+        "r10": 0,
+        "r11": 1659612,
+        "r12": 791621423
+      },
+      "sp": 1670608,
+      "lr": 1638568,
+      "routed_to_vector": 8
+    },
+    {
+      "number": 2,
+      "pc": "0x00190b24",
+      "instruction_pc": "0x00190b20",
+      "cpsr": "0x20000010",
+      "thumb": false,
+      "raw": "000000ef",
+      "instruction": "svc #0",
+      "registers": {
+        "r0": 1,
+        "r1": 1658167,
+        "r2": 7,
+        "r3": 0,
+        "r4": 7,
+        "r5": 1658167,
+        "r6": 1,
+        "r7": 4,
+        "r8": 1,
+        "r9": 1659612,
+        "r10": 0,
+        "r11": 1659612,
+        "r12": 791621423
+      },
+      "sp": 1670608,
+      "lr": 1638568,
+      "routed_to_vector": 8
+    },
+    {
+      "number": 2,
+      "pc": "0x00190acc",
+      "instruction_pc": "0x00190ac8",
+      "cpsr": "0x60000010",
+      "thumb": false,
+      "raw": "000000ef",
+      "instruction": "svc #0",
+      "registers": {
+        "r0": 1,
+        "r1": 1670632,
+        "r2": 127,
+        "r3": 0,
+        "r4": 10,
+        "r5": 1659772,
+        "r6": 1659584,
+        "r7": 3,
+        "r8": 1,
+        "r9": 1659612,
+        "r10": 0,
+        "r11": 1659612,
+        "r12": 791621423
+      },
+      "sp": 1670624,
+      "lr": 1639372,
+      "routed_to_vector": 8
+    },
+    {
+      "number": 2,
+      "pc": "0x00190af4",
+      "instruction_pc": "0x00190af0",
+      "cpsr": "0x60000010",
+      "thumb": false,
+      "raw": "000000ef",
+      "instruction": "svc #0",
+      "registers": {
+        "r0": 1658583,
+        "r1": 1666288,
+        "r2": 0,
+        "r3": 0,
+        "r4": 0,
+        "r5": 1659772,
+        "r6": 1659584,
+        "r7": 99,
+        "r8": 1,
+        "r9": 1659612,
+        "r10": 0,
+        "r11": 1659612,
+        "r12": 538976288
+      },
+      "sp": 1666280,
+      "lr": 1638884,
+      "routed_to_vector": 8
+    },
+    {
+      "number": 2,
+      "pc": "0x00190a94",
+      "instruction_pc": "0x00190a90",
+      "cpsr": "0x60000010",
+      "thumb": false,
+      "raw": "000000ef",
+      "instruction": "svc #0",
+      "registers": {
+        "r0": 1657918,
+        "r1": 0,
+        "r2": 0,
+        "r3": 0,
+        "r4": 0,
+        "r5": 0,
+        "r6": 1659584,
+        "r7": 5,
+        "r8": 1,
+        "r9": 1659612,
+        "r10": 0,
+        "r11": 1659612,
+        "r12": 538976288
+      },
+      "sp": 1666256,
+      "lr": 1638908,
+      "routed_to_vector": 8
+    },
+    {
+      "number": 2,
+      "pc": "0x00190acc",
+      "instruction_pc": "0x00190ac8",
+      "cpsr": "0x20000010",
+      "thumb": false,
+      "raw": "000000ef",
+      "instruction": "svc #0",
+      "registers": {
+        "r0": 2,
+        "r1": 1666512,
+        "r2": 4095,
+        "r3": 0,
+        "r4": 1666512,
+        "r5": 0,
+        "r6": 2,
+        "r7": 3,
+        "r8": 1,
+        "r9": 1659612,
+        "r10": 0,
+        "r11": 1659612,
+        "r12": 538976288
+      },
+      "sp": 1666280,
+      "lr": 1638932,
+      "routed_to_vector": 8
+    },
+    {
+      "number": 2,
+      "pc": "0x001908a4",
+      "instruction_pc": "0x001908a0",
+      "cpsr": "0x00000010",
+      "thumb": false,
+      "raw": "000000ef",
+      "instruction": "svc #0",
+      "registers": {
+        "r0": 2,
+        "r1": 1666512,
+        "r2": 4095,
+        "r3": 0,
+        "r4": 1666512,
+        "r5": 0,
+        "r6": 2,
+        "r7": 6,
+        "r8": 1,
+        "r9": 1659612,
+        "r10": 0,
+        "r11": 1659612,
+        "r12": 538976288
+      },
+      "sp": 1666280,
+      "lr": 1638944,
+      "routed_to_vector": 8
+    },
+    {
+      "number": 2,
+      "pc": "0x00190b24",
+      "instruction_pc": "0x00190b20",
+      "cpsr": "0x20000010",
+      "thumb": false,
+      "raw": "000000ef",
+      "instruction": "svc #0",
+      "registers": {
+        "r0": 1,
+        "r1": 1666352,
+        "r2": 44,
+        "r3": 0,
+        "r4": 44,
+        "r5": 1666352,
+        "r6": 1,
+        "r7": 4,
+        "r8": 1,
+        "r9": 1659612,
+        "r10": 0,
+        "r11": 1659612,
+        "r12": 0
+      },
+      "sp": 1666248,
+      "lr": 1638568,
+      "routed_to_vector": 8
+    },
+    {
+      "number": 2,
+      "pc": "0x00190b24",
+      "instruction_pc": "0x00190b20",
+      "cpsr": "0x20000010",
+      "thumb": false,
+      "raw": "000000ef",
+      "instruction": "svc #0",
+      "registers": {
+        "r0": 0,
+        "r1": 1666352,
+        "r2": 44,
+        "r3": 0,
+        "r4": 44,
+        "r5": 1666352,
+        "r6": 0,
+        "r7": 4,
+        "r8": 1,
+        "r9": 1659612,
+        "r10": 0,
+        "r11": 1659612,
+        "r12": 0
+      },
+      "sp": 1666264,
+      "lr": 1638568,
+      "routed_to_vector": 8
+    },
+    {
+      "number": 2,
+      "pc": "0x00190b24",
+      "instruction_pc": "0x00190b20",
+      "cpsr": "0x20000010",
+      "thumb": false,
+      "raw": "000000ef",
+      "instruction": "svc #0",
+      "registers": {
+        "r0": 1,
+        "r1": 1658167,
+        "r2": 7,
+        "r3": 0,
+        "r4": 7,
+        "r5": 1658167,
+        "r6": 1,
+        "r7": 4,
+        "r8": 1,
+        "r9": 1659612,
+        "r10": 0,
+        "r11": 1659612,
+        "r12": 0
+      },
+      "sp": 1670608,
+      "lr": 1638568,
+      "routed_to_vector": 8
+    },
+    {
+      "number": 2,
+      "pc": "0x00190acc",
+      "instruction_pc": "0x00190ac8",
+      "cpsr": "0x60000010",
+      "thumb": false,
+      "raw": "000000ef",
+      "instruction": "svc #0",
+      "registers": {
+        "r0": 1,
+        "r1": 1670632,
+        "r2": 127,
+        "r3": 0,
+        "r4": 0,
+        "r5": 1659772,
+        "r6": 1659584,
+        "r7": 3,
+        "r8": 1,
+        "r9": 1659612,
+        "r10": 0,
+        "r11": 1659612,
+        "r12": 0
+      },
+      "sp": 1670624,
+      "lr": 1639372,
+      "routed_to_vector": 8
+    }
+  ],
+  "gpt_virtual_ticks": 4477,
+  "virtual_gpt4": {
+    "control": "0x00000001",
+    "counter": "0x457f96fd",
+    "instruction_remainder": 5148
+  },
+  "mmio_event_summary": [
+    {
+      "device": "KeypadGpio",
+      "count": 65,
+      "first": [
+        {
+          "operation": "write",
+          "address": 2684485632,
+          "width": 4,
+          "value": 2814380038
+        },
+        {
+          "operation": "write",
+          "address": 2684485648,
+          "width": 4,
+          "value": 257728
+        },
+        {
+          "operation": "write",
+          "address": 2684486144,
+          "width": 4,
+          "value": 0
+        },
+        {
+          "operation": "write",
+          "address": 2684486160,
+          "width": 4,
+          "value": 0
+        },
+        {
+          "operation": "write",
+          "address": 2684486400,
+          "width": 4,
+          "value": 67110912
+        },
+        {
+          "operation": "write",
+          "address": 2684486416,
+          "width": 4,
+          "value": 2048
+        }
+      ],
+      "truncated": 59
+    },
+    {
+      "device": "KeypadMatrix",
+      "count": 5,
+      "first": [
+        {
+          "action": "matrix read",
+          "word": 0,
+          "value": 65535
+        },
+        {
+          "action": "matrix read",
+          "word": 1,
+          "value": 65535
+        },
+        {
+          "action": "matrix read",
+          "word": 2,
+          "value": 65535
+        },
+        {
+          "action": "matrix read",
+          "word": 3,
+          "value": 65535
+        },
+        {
+          "action": "matrix read",
+          "word": 4,
+          "value": 65535
+        }
+      ],
+      "truncated": 0
+    },
+    {
+      "device": "Cirq",
+      "count": 1698,
+      "first": [
+        {
+          "register": 2684747808,
+          "width": 4,
+          "value": 4294967295,
+          "action": "write"
+        },
+        {
+          "register": 2684747812,
+          "width": 4,
+          "value": 4294967295,
+          "action": "write"
+        },
+        {
+          "register": 2684748160,
+          "width": 4,
+          "value": 0,
+          "action": "write"
+        },
+        {
+          "register": 2684747904,
+          "width": 4,
+          "value": 41943040,
+          "action": "write"
+        },
+        {
+          "register": 2684747840,
+          "width": 4,
+          "value": 8388608,
+          "action": "write"
+        },
+        {
+          "register": 2684748200,
+          "width": 4,
+          "value": 23,
+          "action": "eoi"
+        }
+      ],
+      "truncated": 1692
+    },
+    {
+      "device": "GptClockGate",
+      "count": 5,
+      "first": [
+        {
+          "register": 2684420904,
+          "width": 4,
+          "value": 4,
+          "action": "enable GPT clock"
+        },
+        {
+          "register": 2684420896,
+          "width": 4,
+          "value": 129,
+          "action": "synthetic LCD clock gates enabled"
+        },
+        {
+          "register": 2684420380,
+          "width": 4,
+          "value": 80,
+          "action": "synthetic LCD IOCFG timing"
+        },
+        {
+          "register": 2684420900,
+          "width": 4,
+          "value": 4,
+          "action": "enable USB clock (legacy CLR write)"
+        },
+        {
+          "register": 2684420900,
+          "width": 4,
+          "value": 8,
+          "action": "enable MSDC clock (legacy CLR write)"
+        }
+      ],
+      "truncated": 0
+    },
+    {
+      "device": "PmuKeypadLed",
+      "count": 15,
+      "first": [
+        {
+          "register": 2691697792,
+          "width": 2,
+          "value": 3,
+          "operation": "write",
+          "indicator": "on"
+        },
+        {
+          "register": 2691697792,
+          "width": 2,
+          "value": 0,
+          "operation": "write",
+          "indicator": "off"
+        },
+        {
+          "register": 2691697792,
+          "width": 2,
+          "value": 3,
+          "operation": "write",
+          "indicator": "on"
+        },
+        {
+          "register": 2691697792,
+          "width": 2,
+          "value": 0,
+          "operation": "write",
+          "indicator": "off"
+        },
+        {
+          "register": 2691697792,
+          "width": 2,
+          "value": 3,
+          "operation": "write",
+          "indicator": "on"
+        },
+        {
+          "register": 2691697792,
+          "width": 2,
+          "value": 0,
+          "operation": "write",
+          "indicator": "off"
+        }
+      ],
+      "truncated": 9
+    },
+    {
+      "device": "UpllCon0",
+      "count": 1,
+      "first": [
+        {
+          "register": 2685862208,
+          "width": 4,
+          "value": 1,
+          "action": "UPLL_CON0"
+        }
+      ],
+      "truncated": 0
+    },
+    {
+      "device": "ScriptedUsbDevice",
+      "count": 319,
+      "first": [
+        {
+          "register": 2693792320,
+          "width": 4,
+          "value": 0,
+          "pullup": false
+        },
+        {
+          "register": 2693791759,
+          "width": 1,
+          "value": 128,
+          "action": "register write"
+        },
+        {
+          "register": 2693791759,
+          "width": 1,
+          "value": 0,
+          "action": "register write"
+        },
+        {
+          "register": 2693791744,
+          "width": 1,
+          "value": 0,
+          "action": "register write"
+        },
+        {
+          "register": 2693791745,
+          "width": 1,
+          "value": 16,
+          "action": "register write"
+        },
+        {
+          "register": 2693791758,
+          "width": 1,
+          "value": 0,
+          "action": "register write"
+        }
+      ],
+      "truncated": 313
+    },
+    {
+      "device": "UsbPhyInit",
+      "count": 2,
+      "first": [
+        {
+          "register": 2693859524,
+          "width": 4,
+          "value": 0
+        },
+        {
+          "register": 2693859520,
+          "width": 4,
+          "value": 2048
+        }
+      ],
+      "truncated": 0
+    },
+    {
+      "device": "VirtualLcdPanel",
+      "count": 128,
+      "first": [
+        {
+          "operation": "register-write",
+          "offset": 12,
+          "width": 2,
+          "value": 1
+        },
+        {
+          "operation": "register-write",
+          "offset": 12,
+          "width": 2,
+          "value": 0
+        },
+        {
+          "operation": "register-write",
+          "offset": 4,
+          "width": 2,
+          "value": 0
+        },
+        {
+          "operation": "register-write",
+          "offset": 16,
+          "width": 2,
+          "value": 1
+        },
+        {
+          "operation": "register-write",
+          "offset": 16,
+          "width": 2,
+          "value": 0
+        },
+        {
+          "operation": "register-write",
+          "offset": 16,
+          "width": 2,
+          "value": 1
+        }
+      ],
+      "truncated": 122
+    },
+    {
+      "device": "VirtualLcdClock",
+      "count": 2,
+      "first": [
+        {
+          "operation": "read",
+          "address": 2691891216,
+          "width": 2,
+          "value": 0
+        },
+        0
+      ],
+      "truncated": 0
+    },
+    {
+      "device": "MsdcController",
+      "count": 31,
+      "first": [
+        {
+          "action": "read",
+          "register": 2685599744,
+          "width": 4,
+          "value": 0
+        },
+        {
+          "action": "write",
+          "register": 2685599744,
+          "width": 4,
+          "value": 3
+        },
+        {
+          "action": "read",
+          "register": 2685599744,
+          "width": 4,
+          "value": 3
+        },
+        {
+          "action": "write",
+          "register": 2685599744,
+          "width": 4,
+          "value": 1
+        },
+        {
+          "action": "read",
+          "register": 2685599872,
+          "width": 4,
+          "value": 0
+        },
+        {
+          "action": "write",
+          "register": 2685599872,
+          "width": 4,
+          "value": 0
+        }
+      ],
+      "truncated": 25
+    }
+  ],
+  "usb_events": [
+    {
+      "register": 2693792320,
+      "width": 4,
+      "value": 0,
+      "pullup": false
+    },
+    {
+      "register": 2693791759,
+      "width": 1,
+      "value": 128,
+      "action": "register write"
+    },
+    {
+      "register": 2693791759,
+      "width": 1,
+      "value": 0,
+      "action": "register write"
+    },
+    {
+      "register": 2693791744,
+      "width": 1,
+      "value": 0,
+      "action": "register write"
+    },
+    {
+      "register": 2693791745,
+      "width": 1,
+      "value": 16,
+      "action": "register write"
+    },
+    {
+      "register": 2693791758,
+      "width": 1,
+      "value": 0,
+      "action": "register write"
+    },
+    {
+      "register": 2693791760,
+      "width": 1,
+      "value": 64,
+      "action": "register write"
+    },
+    {
+      "register": 2693791751,
+      "width": 1,
+      "value": 3,
+      "action": "register write"
+    },
+    {
+      "register": 2693791753,
+      "width": 1,
+      "value": 2,
+      "action": "register write"
+    },
+    {
+      "register": 2693791755,
+      "width": 1,
+      "value": 4,
+      "action": "register write"
+    },
+    {
+      "register": 2693792320,
+      "width": 4,
+      "value": 1,
+      "pullup": true
+    },
+    {
+      "register": 2693792320,
+      "width": 4,
+      "value": 1,
+      "pullup": true
+    },
+    {
+      "action": "virtual host bus reset",
+      "instruction": 33766648
+    },
+    {
+      "register": 2693791744,
+      "width": 1,
+      "value": 0,
+      "action": "register write"
+    },
+    {
+      "register": 2693791758,
+      "width": 1,
+      "value": 0,
+      "action": "register write"
+    },
+    {
+      "register": 2693791761,
+      "width": 1,
+      "value": 128,
+      "action": "register write"
+    },
+    {
+      "register": 2693791760,
+      "width": 1,
+      "value": 64,
+      "action": "register write"
+    },
+    {
+      "action": "virtual host SETUP",
+      "step": 0,
+      "packet": "8006000100001200",
+      "instruction": 33768906
+    },
+    {
+      "register": 2693791758,
+      "width": 1,
+      "value": 0,
+      "action": "register write"
+    },
+    {
+      "register": 2693791761,
+      "width": 1,
+      "value": 64,
+      "action": "register write"
+    },
+    {
+      "register": 2693791758,
+      "width": 1,
+      "value": 0,
+      "action": "register write"
+    },
+    {
+      "register": 2693791776,
+      "width": 1,
+      "value": 18,
+      "action": "register write"
+    },
+    {
+      "register": 2693791776,
+      "width": 1,
+      "value": 1,
+      "action": "register write"
+    },
+    {
+      "register": 2693791776,
+      "width": 1,
+      "value": 0,
+      "action": "register write"
+    },
+    {
+      "register": 2693791776,
+      "width": 1,
+      "value": 2,
+      "action": "register write"
+    },
+    {
+      "register": 2693791776,
+      "width": 1,
+      "value": 255,
+      "action": "register write"
+    },
+    {
+      "register": 2693791776,
+      "width": 1,
+      "value": 0,
+      "action": "register write"
+    },
+    {
+      "register": 2693791776,
+      "width": 1,
+      "value": 0,
+      "action": "register write"
+    },
+    {
+      "register": 2693791776,
+      "width": 1,
+      "value": 64,
+      "action": "register write"
+    },
+    {
+      "register": 2693791776,
+      "width": 1,
+      "value": 37,
+      "action": "register write"
+    },
+    {
+      "register": 2693791776,
+      "width": 1,
+      "value": 5,
+      "action": "register write"
+    },
+    {
+      "register": 2693791776,
+      "width": 1,
+      "value": 166,
+      "action": "register write"
+    },
+    {
+      "register": 2693791776,
+      "width": 1,
+      "value": 164,
+      "action": "register write"
+    },
+    {
+      "register": 2693791776,
+      "width": 1,
+      "value": 24,
+      "action": "register write"
+    },
+    {
+      "register": 2693791776,
+      "width": 1,
+      "value": 3,
+      "action": "register write"
+    },
+    {
+      "register": 2693791776,
+      "width": 1,
+      "value": 1,
+      "action": "register write"
+    },
+    {
+      "register": 2693791776,
+      "width": 1,
+      "value": 2,
+      "action": "register write"
+    },
+    {
+      "register": 2693791776,
+      "width": 1,
+      "value": 0,
+      "action": "register write"
+    },
+    {
+      "register": 2693791776,
+      "width": 1,
+      "value": 1,
+      "action": "register write"
+    },
+    {
+      "register": 2693791761,
+      "width": 1,
+      "value": 10,
+      "action": "register write"
+    },
+    {
+      "action": "virtual host EP0 IN ACK",
+      "bytes": 18,
+      "final": true,
+      "instruction": 33771632
+    },
+    {
+      "register": 2693791758,
+      "width": 1,
+      "value": 0,
+      "action": "register write"
+    },
+    {
+      "register": 2693791758,
+      "width": 1,
+      "value": 0,
+      "action": "register write"
+    },
+    {
+      "register": 2693791761,
+      "width": 1,
+      "value": 64,
+      "action": "register write"
+    },
+    {
+      "action": "virtual host control result",
+      "step": 0,
+      "request": 6,
+      "setup": "8006000100001200",
+      "data": "12010002ff0000402505a6a4180301020001",
+      "valid": true,
+      "check": "Linux gadget device descriptor identity",
+      "instruction": 33774663
+    },
+    {
+      "action": "virtual host SETUP",
+      "step": 1,
+      "packet": "0005010000000000",
+      "instruction": 33776712
+    },
+    {
+      "register": 2693791758,
+      "width": 1,
+      "value": 0,
+      "action": "register write"
+    },
+    {
+      "register": 2693791761,
+      "width": 1,
+      "value": 64,
+      "action": "register write"
+    },
+    {
+      "register": 2693791761,
+      "width": 1,
+      "value": 10,
+      "action": "register write"
+    },
+    {
+      "action": "virtual host EP0 IN ACK",
+      "bytes": 0,
+      "final": true,
+      "instruction": 33779062
+    },
+    {
+      "register": 2693791758,
+      "width": 1,
+      "value": 0,
+      "action": "register write"
+    },
+    {
+      "register": 2693791744,
+      "width": 1,
+      "value": 1,
+      "action": "register write"
+    },
+    {
+      "action": "virtual host control result",
+      "step": 1,
+      "request": 5,
+      "setup": "0005010000000000",
+      "data": "",
+      "valid": true,
+      "check": "SET_ADDRESS applied after status IN",
+      "instruction": 33779439
+    },
+    {
+      "action": "virtual host SETUP",
+      "step": 2,
+      "packet": "8006000200004000",
+      "instruction": 33781487
+    },
+    {
+      "register": 2693791758,
+      "width": 1,
+      "value": 0,
+      "action": "register write"
+    },
+    {
+      "register": 2693791761,
+      "width": 1,
+      "value": 64,
+      "action": "register write"
+    },
+    {
+      "register": 2693791758,
+      "width": 1,
+      "value": 0,
+      "action": "register write"
+    },
+    {
+      "register": 2693791776,
+      "width": 1,
+      "value": 9,
+      "action": "register write"
+    },
+    {
+      "register": 2693791776,
+      "width": 1,
+      "value": 2,
+      "action": "register write"
+    },
+    {
+      "register": 2693791776,
+      "width": 1,
+      "value": 32,
+      "action": "register write"
+    },
+    {
+      "register": 2693791776,
+      "width": 1,
+      "value": 0,
+      "action": "register write"
+    },
+    {
+      "register": 2693791776,
+      "width": 1,
+      "value": 1,
+      "action": "register write"
+    },
+    {
+      "register": 2693791776,
+      "width": 1,
+      "value": 1,
+      "action": "register write"
+    },
+    {
+      "register": 2693791776,
+      "width": 1,
+      "value": 4,
+      "action": "register write"
+    },
+    {
+      "register": 2693791776,
+      "width": 1,
+      "value": 192,
+      "action": "register write"
+    },
+    {
+      "register": 2693791776,
+      "width": 1,
+      "value": 1,
+      "action": "register write"
+    },
+    {
+      "register": 2693791776,
+      "width": 1,
+      "value": 9,
+      "action": "register write"
+    },
+    {
+      "register": 2693791776,
+      "width": 1,
+      "value": 4,
+      "action": "register write"
+    },
+    {
+      "register": 2693791776,
+      "width": 1,
+      "value": 0,
+      "action": "register write"
+    },
+    {
+      "register": 2693791776,
+      "width": 1,
+      "value": 0,
+      "action": "register write"
+    },
+    {
+      "register": 2693791776,
+      "width": 1,
+      "value": 2,
+      "action": "register write"
+    },
+    {
+      "register": 2693791776,
+      "width": 1,
+      "value": 255,
+      "action": "register write"
+    },
+    {
+      "register": 2693791776,
+      "width": 1,
+      "value": 0,
+      "action": "register write"
+    },
+    {
+      "register": 2693791776,
+      "width": 1,
+      "value": 0,
+      "action": "register write"
+    },
+    {
+      "register": 2693791776,
+      "width": 1,
+      "value": 0,
+      "action": "register write"
+    },
+    {
+      "register": 2693791776,
+      "width": 1,
+      "value": 7,
+      "action": "register write"
+    },
+    {
+      "register": 2693791776,
+      "width": 1,
+      "value": 5,
+      "action": "register write"
+    },
+    {
+      "register": 2693791776,
+      "width": 1,
+      "value": 129,
+      "action": "register write"
+    },
+    {
+      "register": 2693791776,
+      "width": 1,
+      "value": 2,
+      "action": "register write"
+    },
+    {
+      "register": 2693791776,
+      "width": 1,
+      "value": 64,
+      "action": "register write"
+    },
+    {
+      "register": 2693791776,
+      "width": 1,
+      "value": 0,
+      "action": "register write"
+    },
+    {
+      "register": 2693791776,
+      "width": 1,
+      "value": 0,
+      "action": "register write"
+    },
+    {
+      "register": 2693791776,
+      "width": 1,
+      "value": 7,
+      "action": "register write"
+    },
+    {
+      "register": 2693791776,
+      "width": 1,
+      "value": 5,
+      "action": "register write"
+    },
+    {
+      "register": 2693791776,
+      "width": 1,
+      "value": 1,
+      "action": "register write"
+    },
+    {
+      "register": 2693791776,
+      "width": 1,
+      "value": 2,
+      "action": "register write"
+    },
+    {
+      "register": 2693791776,
+      "width": 1,
+      "value": 64,
+      "action": "register write"
+    },
+    {
+      "register": 2693791776,
+      "width": 1,
+      "value": 0,
+      "action": "register write"
+    },
+    {
+      "register": 2693791776,
+      "width": 1,
+      "value": 0,
+      "action": "register write"
+    },
+    {
+      "register": 2693791761,
+      "width": 1,
+      "value": 10,
+      "action": "register write"
+    },
+    {
+      "action": "virtual host EP0 IN ACK",
+      "bytes": 32,
+      "final": true,
+      "instruction": 33784521
+    },
+    {
+      "register": 2693791758,
+      "width": 1,
+      "value": 0,
+      "action": "register write"
+    },
+    {
+      "register": 2693791758,
+      "width": 1,
+      "value": 0,
+      "action": "register write"
+    },
+    {
+      "register": 2693791761,
+      "width": 1,
+      "value": 64,
+      "action": "register write"
+    },
+    {
+      "action": "virtual host control result",
+      "step": 2,
+      "request": 6,
+      "setup": "8006000200004000",
+      "data": "09022000010104c0010904000002ff0000000705810240000007050102400000",
+      "valid": true,
+      "check": "configuration descriptor length",
+      "instruction": 33787333
+    },
+    {
+      "action": "virtual host SETUP",
+      "step": 3,
+      "packet": "0009010000000000",
+      "instruction": 33789388
+    },
+    {
+      "register": 2693791758,
+      "width": 1,
+      "value": 0,
+      "action": "register write"
+    },
+    {
+      "register": 2693791761,
+      "width": 1,
+      "value": 64,
+      "action": "register write"
+    },
+    {
+      "register": 2693791758,
+      "width": 1,
+      "value": 1,
+      "action": "register write"
+    },
+    {
+      "register": 2693791760,
+      "width": 1,
+      "value": 64,
+      "action": "register write"
+    },
+    {
+      "register": 2693791758,
+      "width": 1,
+      "value": 1,
+      "action": "register write"
+    },
+    {
+      "register": 2693791762,
+      "width": 1,
+      "value": 32,
+      "action": "register write"
+    },
+    {
+      "register": 2693791761,
+      "width": 1,
+      "value": 64,
+      "action": "register write"
+    },
+    {
+      "register": 2693791761,
+      "width": 1,
+      "value": 0,
+      "action": "register write"
+    },
+    {
+      "register": 2693791758,
+      "width": 1,
+      "value": 1,
+      "action": "register write"
+    },
+    {
+      "register": 2693791762,
+      "width": 1,
+      "value": 0,
+      "action": "register write"
+    },
+    {
+      "register": 2693791758,
+      "width": 1,
+      "value": 1,
+      "action": "register write"
+    },
+    {
+      "register": 2693791763,
+      "width": 1,
+      "value": 64,
+      "action": "register write"
+    },
+    {
+      "register": 2693791758,
+      "width": 1,
+      "value": 1,
+      "action": "register write"
+    },
+    {
+      "register": 2693791762,
+      "width": 1,
+      "value": 0,
+      "action": "register write"
+    },
+    {
+      "register": 2693791764,
+      "width": 1,
+      "value": 128,
+      "action": "register write"
+    },
+    {
+      "register": 2693791758,
+      "width": 1,
+      "value": 0,
+      "action": "register write"
+    },
+    {
+      "register": 2693791761,
+      "width": 1,
+      "value": 10,
+      "action": "register write"
+    },
+    {
+      "action": "virtual host EP0 IN ACK",
+      "bytes": 0,
+      "final": true,
+      "instruction": 35894761
+    },
+    {
+      "register": 2693791758,
+      "width": 1,
+      "value": 0,
+      "action": "register write"
+    },
+    {
+      "action": "virtual host control result",
+      "step": 3,
+      "request": 9,
+      "setup": "0009010000000000",
+      "data": "",
+      "valid": true,
+      "check": "SET_CONFIGURATION applied after status IN",
+      "instruction": 35895414
+    },
+    {
+      "action": "virtual host SETUP",
+      "step": 4,
+      "packet": "8008000000000100",
+      "instruction": 35897466
+    },
+    {
+      "register": 2693791758,
+      "width": 1,
+      "value": 0,
+      "action": "register write"
+    },
+    {
+      "register": 2693791761,
+      "width": 1,
+      "value": 64,
+      "action": "register write"
+    },
+    {
+      "register": 2693791758,
+      "width": 1,
+      "value": 0,
+      "action": "register write"
+    },
+    {
+      "register": 2693791776,
+      "width": 1,
+      "value": 1,
+      "action": "register write"
+    },
+    {
+      "register": 2693791761,
+      "width": 1,
+      "value": 10,
+      "action": "register write"
+    },
+    {
+      "action": "virtual host EP0 IN ACK",
+      "bytes": 1,
+      "final": true,
+      "instruction": 35899942
+    },
+    {
+      "register": 2693791758,
+      "width": 1,
+      "value": 0,
+      "action": "register write"
+    },
+    {
+      "register": 2693791758,
+      "width": 1,
+      "value": 0,
+      "action": "register write"
+    },
+    {
+      "register": 2693791761,
+      "width": 1,
+      "value": 64,
+      "action": "register write"
+    },
+    {
+      "action": "virtual host control result",
+      "step": 4,
+      "request": 8,
+      "setup": "8008000000000100",
+      "data": "01",
+      "valid": true,
+      "check": "GET_CONFIGURATION response",
+      "instruction": 35902756
+    },
+    {
+      "register": 2693791758,
+      "width": 1,
+      "value": 1,
+      "action": "register write"
+    },
+    {
+      "register": 2693791762,
+      "width": 1,
+      "value": 32,
+      "action": "register write"
+    },
+    {
+      "register": 2693791780,
+      "width": 1,
+      "value": 76,
+      "action": "register write"
+    },
+    {
+      "register": 2693791780,
+      "width": 1,
+      "value": 97,
+      "action": "register write"
+    },
+    {
+      "register": 2693791780,
+      "width": 1,
+      "value": 118,
+      "action": "register write"
+    },
+    {
+      "register": 2693791780,
+      "width": 1,
+      "value": 79,
+      "action": "register write"
+    },
+    {
+      "register": 2693791780,
+      "width": 1,
+      "value": 83,
+      "action": "register write"
+    },
+    {
+      "register": 2693791780,
+      "width": 1,
+      "value": 32,
+      "action": "register write"
+    },
+    {
+      "register": 2693791780,
+      "width": 1,
+      "value": 115,
+      "action": "register write"
+    },
+    {
+      "register": 2693791780,
+      "width": 1,
+      "value": 104,
+      "action": "register write"
+    },
+    {
+      "register": 2693791780,
+      "width": 1,
+      "value": 101,
+      "action": "register write"
+    },
+    {
+      "register": 2693791780,
+      "width": 1,
+      "value": 108,
+      "action": "register write"
+    },
+    {
+      "register": 2693791780,
+      "width": 1,
+      "value": 108,
+      "action": "register write"
+    },
+    {
+      "register": 2693791780,
+      "width": 1,
+      "value": 32,
+      "action": "register write"
+    },
+    {
+      "register": 2693791780,
+      "width": 1,
+      "value": 114,
+      "action": "register write"
+    },
+    {
+      "register": 2693791780,
+      "width": 1,
+      "value": 101,
+      "action": "register write"
+    },
+    {
+      "register": 2693791780,
+      "width": 1,
+      "value": 97,
+      "action": "register write"
+    },
+    {
+      "register": 2693791780,
+      "width": 1,
+      "value": 100,
+      "action": "register write"
+    },
+    {
+      "register": 2693791780,
+      "width": 1,
+      "value": 121,
+      "action": "register write"
+    },
+    {
+      "register": 2693791780,
+      "width": 1,
+      "value": 46,
+      "action": "register write"
+    },
+    {
+      "register": 2693791780,
+      "width": 1,
+      "value": 32,
+      "action": "register write"
+    },
+    {
+      "register": 2693791780,
+      "width": 1,
+      "value": 84,
+      "action": "register write"
+    },
+    {
+      "register": 2693791780,
+      "width": 1,
+      "value": 121,
+      "action": "register write"
+    },
+    {
+      "register": 2693791780,
+      "width": 1,
+      "value": 112,
+      "action": "register write"
+    },
+    {
+      "register": 2693791780,
+      "width": 1,
+      "value": 101,
+      "action": "register write"
+    },
+    {
+      "register": 2693791780,
+      "width": 1,
+      "value": 32,
+      "action": "register write"
+    },
+    {
+      "register": 2693791780,
+      "width": 1,
+      "value": 104,
+      "action": "register write"
+    },
+    {
+      "register": 2693791780,
+      "width": 1,
+      "value": 101,
+      "action": "register write"
+    },
+    {
+      "register": 2693791780,
+      "width": 1,
+      "value": 108,
+      "action": "register write"
+    },
+    {
+      "register": 2693791780,
+      "width": 1,
+      "value": 112,
+      "action": "register write"
+    },
+    {
+      "register": 2693791780,
+      "width": 1,
+      "value": 46,
+      "action": "register write"
+    },
+    {
+      "register": 2693791761,
+      "width": 1,
+      "value": 1,
+      "action": "register write"
+    },
+    {
+      "register": 2693791758,
+      "width": 1,
+      "value": 1,
+      "action": "register write"
+    },
+    {
+      "register": 2693791762,
+      "width": 1,
+      "value": 0,
+      "action": "register write"
+    },
+    {
+      "register": 2693791758,
+      "width": 1,
+      "value": 1,
+      "action": "register write"
+    },
+    {
+      "register": 2693791762,
+      "width": 1,
+      "value": 32,
+      "action": "register write"
+    },
+    {
+      "register": 2693791758,
+      "width": 1,
+      "value": 1,
+      "action": "register write"
+    },
+    {
+      "register": 2693791762,
+      "width": 1,
+      "value": 0,
+      "action": "register write"
+    },
+    {
+      "action": "virtual host EP1 IN ACK",
+      "bytes": 29,
+      "completion_irq_delay": 0,
+      "payload_hex": "4c61764f53207368656c6c2072656164792e20547970652068656c702e",
+      "instruction": 44833242
+    },
+    {
+      "register": 2693791758,
+      "width": 1,
+      "value": 1,
+      "action": "register write"
+    },
+    {
+      "register": 2693791762,
+      "width": 1,
+      "value": 32,
+      "action": "register write"
+    },
+    {
+      "register": 2693791758,
+      "width": 1,
+      "value": 1,
+      "action": "register write"
+    },
+    {
+      "register": 2693791762,
+      "width": 1,
+      "value": 0,
+      "action": "register write"
+    },
+    {
+      "register": 2693791758,
+      "width": 1,
+      "value": 1,
+      "action": "register write"
+    },
+    {
+      "register": 2693791762,
+      "width": 1,
+      "value": 32,
+      "action": "register write"
+    },
+    {
+      "register": 2693791780,
+      "width": 1,
+      "value": 13,
+      "action": "register write"
+    },
+    {
+      "register": 2693791780,
+      "width": 1,
+      "value": 10,
+      "action": "register write"
+    },
+    {
+      "register": 2693791761,
+      "width": 1,
+      "value": 1,
+      "action": "register write"
+    },
+    {
+      "register": 2693791758,
+      "width": 1,
+      "value": 1,
+      "action": "register write"
+    },
+    {
+      "register": 2693791762,
+      "width": 1,
+      "value": 0,
+      "action": "register write"
+    },
+    {
+      "register": 2693791758,
+      "width": 1,
+      "value": 1,
+      "action": "register write"
+    },
+    {
+      "register": 2693791762,
+      "width": 1,
+      "value": 32,
+      "action": "register write"
+    },
+    {
+      "register": 2693791758,
+      "width": 1,
+      "value": 1,
+      "action": "register write"
+    },
+    {
+      "register": 2693791762,
+      "width": 1,
+      "value": 0,
+      "action": "register write"
+    },
+    {
+      "action": "virtual host EP1 IN ACK",
+      "bytes": 2,
+      "completion_irq_delay": 0,
+      "payload_hex": "0d0a",
+      "instruction": 44836780
+    },
+    {
+      "register": 2693791758,
+      "width": 1,
+      "value": 1,
+      "action": "register write"
+    },
+    {
+      "register": 2693791762,
+      "width": 1,
+      "value": 32,
+      "action": "register write"
+    },
+    {
+      "register": 2693791758,
+      "width": 1,
+      "value": 1,
+      "action": "register write"
+    },
+    {
+      "register": 2693791762,
+      "width": 1,
+      "value": 0,
+      "action": "register write"
+    },
+    {
+      "register": 2693791758,
+      "width": 1,
+      "value": 1,
+      "action": "register write"
+    },
+    {
+      "register": 2693791762,
+      "width": 1,
+      "value": 32,
+      "action": "register write"
+    },
+    {
+      "register": 2693791780,
+      "width": 1,
+      "value": 108,
+      "action": "register write"
+    },
+    {
+      "register": 2693791780,
+      "width": 1,
+      "value": 97,
+      "action": "register write"
+    },
+    {
+      "register": 2693791780,
+      "width": 1,
+      "value": 118,
+      "action": "register write"
+    },
+    {
+      "register": 2693791780,
+      "width": 1,
+      "value": 111,
+      "action": "register write"
+    },
+    {
+      "register": 2693791780,
+      "width": 1,
+      "value": 115,
+      "action": "register write"
+    },
+    {
+      "register": 2693791780,
+      "width": 1,
+      "value": 35,
+      "action": "register write"
+    },
+    {
+      "register": 2693791780,
+      "width": 1,
+      "value": 32,
+      "action": "register write"
+    },
+    {
+      "register": 2693791761,
+      "width": 1,
+      "value": 1,
+      "action": "register write"
+    },
+    {
+      "register": 2693791758,
+      "width": 1,
+      "value": 1,
+      "action": "register write"
+    },
+    {
+      "register": 2693791762,
+      "width": 1,
+      "value": 0,
+      "action": "register write"
+    },
+    {
+      "action": "virtual host EP1 IN ACK",
+      "bytes": 7,
+      "completion_irq_delay": 0,
+      "payload_hex": "6c61766f732320",
+      "instruction": 44839550
+    },
+    {
+      "register": 2693791758,
+      "width": 1,
+      "value": 1,
+      "action": "register write"
+    },
+    {
+      "register": 2693791762,
+      "width": 1,
+      "value": 32,
+      "action": "register write"
+    },
+    {
+      "register": 2693791758,
+      "width": 1,
+      "value": 1,
+      "action": "register write"
+    },
+    {
+      "register": 2693791762,
+      "width": 1,
+      "value": 0,
+      "action": "register write"
+    },
+    {
+      "register": 2693791758,
+      "width": 1,
+      "value": 1,
+      "action": "register write"
+    },
+    {
+      "register": 2693791762,
+      "width": 1,
+      "value": 32,
+      "action": "register write"
+    },
+    {
+      "register": 2693791758,
+      "width": 1,
+      "value": 1,
+      "action": "register write"
+    },
+    {
+      "register": 2693791762,
+      "width": 1,
+      "value": 0,
+      "action": "register write"
+    },
+    {
+      "action": "virtual host EP1 OUT",
+      "bytes": 7,
+      "payload_hex": "726f6f7466730a",
+      "instruction": 44841598
+    },
+    {
+      "register": 2693791758,
+      "width": 1,
+      "value": 1,
+      "action": "register write"
+    },
+    {
+      "register": 2693791762,
+      "width": 1,
+      "value": 0,
+      "action": "register write"
+    },
+    {
+      "register": 2693791764,
+      "width": 1,
+      "value": 0,
+      "action": "register write"
+    },
+    {
+      "register": 2693791758,
+      "width": 1,
+      "value": 1,
+      "action": "register write"
+    },
+    {
+      "register": 2693791762,
+      "width": 1,
+      "value": 32,
+      "action": "register write"
+    },
+    {
+      "register": 2693791780,
+      "width": 1,
+      "value": 114,
+      "action": "register write"
+    },
+    {
+      "register": 2693791780,
+      "width": 1,
+      "value": 111,
+      "action": "register write"
+    },
+    {
+      "register": 2693791780,
+      "width": 1,
+      "value": 111,
+      "action": "register write"
+    },
+    {
+      "register": 2693791780,
+      "width": 1,
+      "value": 116,
+      "action": "register write"
+    },
+    {
+      "register": 2693791780,
+      "width": 1,
+      "value": 102,
+      "action": "register write"
+    },
+    {
+      "register": 2693791780,
+      "width": 1,
+      "value": 115,
+      "action": "register write"
+    },
+    {
+      "register": 2693791780,
+      "width": 1,
+      "value": 13,
+      "action": "register write"
+    },
+    {
+      "register": 2693791780,
+      "width": 1,
+      "value": 10,
+      "action": "register write"
+    },
+    {
+      "register": 2693791761,
+      "width": 1,
+      "value": 1,
+      "action": "register write"
+    },
+    {
+      "register": 2693791758,
+      "width": 1,
+      "value": 1,
+      "action": "register write"
+    },
+    {
+      "register": 2693791762,
+      "width": 1,
+      "value": 0,
+      "action": "register write"
+    },
+    {
+      "action": "virtual host EP1 IN ACK",
+      "bytes": 8,
+      "completion_irq_delay": 0,
+      "payload_hex": "726f6f7466730d0a",
+      "instruction": 44850641
+    },
+    {
+      "register": 2693791758,
+      "width": 1,
+      "value": 1,
+      "action": "register write"
+    },
+    {
+      "register": 2693791762,
+      "width": 1,
+      "value": 32,
+      "action": "register write"
+    },
+    {
+      "register": 2693791758,
+      "width": 1,
+      "value": 1,
+      "action": "register write"
+    },
+    {
+      "register": 2693791762,
+      "width": 1,
+      "value": 0,
+      "action": "register write"
+    },
+    {
+      "register": 2693791758,
+      "width": 1,
+      "value": 1,
+      "action": "register write"
+    },
+    {
+      "register": 2693791762,
+      "width": 1,
+      "value": 32,
+      "action": "register write"
+    },
+    {
+      "register": 2693791758,
+      "width": 1,
+      "value": 1,
+      "action": "register write"
+    },
+    {
+      "register": 2693791762,
+      "width": 1,
+      "value": 0,
+      "action": "register write"
+    },
+    {
+      "register": 2693791758,
+      "width": 1,
+      "value": 1,
+      "action": "register write"
+    },
+    {
+      "register": 2693791762,
+      "width": 1,
+      "value": 32,
+      "action": "register write"
+    },
+    {
+      "register": 2693791780,
+      "width": 1,
+      "value": 114,
+      "action": "register write"
+    },
+    {
+      "register": 2693791780,
+      "width": 1,
+      "value": 111,
+      "action": "register write"
+    },
+    {
+      "register": 2693791780,
+      "width": 1,
+      "value": 111,
+      "action": "register write"
+    },
+    {
+      "register": 2693791780,
+      "width": 1,
+      "value": 116,
+      "action": "register write"
+    },
+    {
+      "register": 2693791780,
+      "width": 1,
+      "value": 61,
+      "action": "register write"
+    },
+    {
+      "register": 2693791780,
+      "width": 1,
+      "value": 47,
+      "action": "register write"
+    },
+    {
+      "register": 2693791780,
+      "width": 1,
+      "value": 32,
+      "action": "register write"
+    },
+    {
+      "register": 2693791780,
+      "width": 1,
+      "value": 115,
+      "action": "register write"
+    },
+    {
+      "register": 2693791780,
+      "width": 1,
+      "value": 111,
+      "action": "register write"
+    },
+    {
+      "register": 2693791780,
+      "width": 1,
+      "value": 117,
+      "action": "register write"
+    },
+    {
+      "register": 2693791780,
+      "width": 1,
+      "value": 114,
+      "action": "register write"
+    },
+    {
+      "register": 2693791780,
+      "width": 1,
+      "value": 99,
+      "action": "register write"
+    },
+    {
+      "register": 2693791780,
+      "width": 1,
+      "value": 101,
+      "action": "register write"
+    },
+    {
+      "register": 2693791780,
+      "width": 1,
+      "value": 61,
+      "action": "register write"
+    },
+    {
+      "register": 2693791780,
+      "width": 1,
+      "value": 117,
+      "action": "register write"
+    },
+    {
+      "register": 2693791780,
+      "width": 1,
+      "value": 110,
+      "action": "register write"
+    },
+    {
+      "register": 2693791780,
+      "width": 1,
+      "value": 99,
+      "action": "register write"
+    },
+    {
+      "register": 2693791780,
+      "width": 1,
+      "value": 111,
+      "action": "register write"
+    },
+    {
+      "register": 2693791780,
+      "width": 1,
+      "value": 110,
+      "action": "register write"
+    },
+    {
+      "register": 2693791780,
+      "width": 1,
+      "value": 102,
+      "action": "register write"
+    },
+    {
+      "register": 2693791780,
+      "width": 1,
+      "value": 105,
+      "action": "register write"
+    },
+    {
+      "register": 2693791780,
+      "width": 1,
+      "value": 114,
+      "action": "register write"
+    },
+    {
+      "register": 2693791780,
+      "width": 1,
+      "value": 109,
+      "action": "register write"
+    },
+    {
+      "register": 2693791780,
+      "width": 1,
+      "value": 101,
+      "action": "register write"
+    },
+    {
+      "register": 2693791780,
+      "width": 1,
+      "value": 100,
+      "action": "register write"
+    },
+    {
+      "register": 2693791780,
+      "width": 1,
+      "value": 32,
+      "action": "register write"
+    },
+    {
+      "register": 2693791780,
+      "width": 1,
+      "value": 102,
+      "action": "register write"
+    },
+    {
+      "register": 2693791780,
+      "width": 1,
+      "value": 95,
+      "action": "register write"
+    },
+    {
+      "register": 2693791780,
+      "width": 1,
+      "value": 116,
+      "action": "register write"
+    },
+    {
+      "register": 2693791780,
+      "width": 1,
+      "value": 121,
+      "action": "register write"
+    },
+    {
+      "register": 2693791780,
+      "width": 1,
+      "value": 112,
+      "action": "register write"
+    },
+    {
+      "register": 2693791780,
+      "width": 1,
+      "value": 101,
+      "action": "register write"
+    },
+    {
+      "register": 2693791780,
+      "width": 1,
+      "value": 61,
+      "action": "register write"
+    },
+    {
+      "register": 2693791780,
+      "width": 1,
+      "value": 48,
+      "action": "register write"
+    },
+    {
+      "register": 2693791780,
+      "width": 1,
+      "value": 120,
+      "action": "register write"
+    },
+    {
+      "register": 2693791780,
+      "width": 1,
+      "value": 56,
+      "action": "register write"
+    },
+    {
+      "register": 2693791780,
+      "width": 1,
+      "value": 53,
+      "action": "register write"
+    },
+    {
+      "register": 2693791780,
+      "width": 1,
+      "value": 56,
+      "action": "register write"
+    },
+    {
+      "register": 2693791780,
+      "width": 1,
+      "value": 52,
+      "action": "register write"
+    },
+    {
+      "register": 2693791780,
+      "width": 1,
+      "value": 53,
+      "action": "register write"
+    },
+    {
+      "register": 2693791780,
+      "width": 1,
+      "value": 56,
+      "action": "register write"
+    },
+    {
+      "register": 2693791780,
+      "width": 1,
+      "value": 102,
+      "action": "register write"
+    },
+    {
+      "register": 2693791780,
+      "width": 1,
+      "value": 54,
+      "action": "register write"
+    },
+    {
+      "register": 2693791761,
+      "width": 1,
+      "value": 1,
+      "action": "register write"
+    },
+    {
+      "register": 2693791758,
+      "width": 1,
+      "value": 1,
+      "action": "register write"
+    },
+    {
+      "register": 2693791762,
+      "width": 1,
+      "value": 0,
+      "action": "register write"
+    },
+    {
+      "register": 2693791758,
+      "width": 1,
+      "value": 1,
+      "action": "register write"
+    },
+    {
+      "register": 2693791762,
+      "width": 1,
+      "value": 32,
+      "action": "register write"
+    },
+    {
+      "register": 2693791758,
+      "width": 1,
+      "value": 1,
+      "action": "register write"
+    },
+    {
+      "register": 2693791762,
+      "width": 1,
+      "value": 0,
+      "action": "register write"
+    },
+    {
+      "action": "virtual host EP1 IN ACK",
+      "bytes": 43,
+      "completion_irq_delay": 0,
+      "payload_hex": "726f6f743d2f20736f757263653d756e636f6e6669726d656420665f747970653d30783835383435386636",
+      "instruction": 44880595
+    },
+    {
+      "register": 2693791758,
+      "width": 1,
+      "value": 1,
+      "action": "register write"
+    },
+    {
+      "register": 2693791762,
+      "width": 1,
+      "value": 32,
+      "action": "register write"
+    },
+    {
+      "register": 2693791758,
+      "width": 1,
+      "value": 1,
+      "action": "register write"
+    },
+    {
+      "register": 2693791762,
+      "width": 1,
+      "value": 0,
+      "action": "register write"
+    },
+    {
+      "register": 2693791758,
+      "width": 1,
+      "value": 1,
+      "action": "register write"
+    },
+    {
+      "register": 2693791762,
+      "width": 1,
+      "value": 32,
+      "action": "register write"
+    },
+    {
+      "register": 2693791780,
+      "width": 1,
+      "value": 13,
+      "action": "register write"
+    },
+    {
+      "register": 2693791780,
+      "width": 1,
+      "value": 10,
+      "action": "register write"
+    },
+    {
+      "register": 2693791761,
+      "width": 1,
+      "value": 1,
+      "action": "register write"
+    },
+    {
+      "register": 2693791758,
+      "width": 1,
+      "value": 1,
+      "action": "register write"
+    },
+    {
+      "register": 2693791762,
+      "width": 1,
+      "value": 0,
+      "action": "register write"
+    },
+    {
+      "action": "virtual host EP1 IN ACK",
+      "bytes": 2,
+      "completion_irq_delay": 0,
+      "payload_hex": "0d0a",
+      "instruction": 44883894
+    },
+    {
+      "register": 2693791758,
+      "width": 1,
+      "value": 1,
+      "action": "register write"
+    },
+    {
+      "register": 2693791762,
+      "width": 1,
+      "value": 32,
+      "action": "register write"
+    },
+    {
+      "register": 2693791758,
+      "width": 1,
+      "value": 1,
+      "action": "register write"
+    },
+    {
+      "register": 2693791762,
+      "width": 1,
+      "value": 0,
+      "action": "register write"
+    },
+    {
+      "register": 2693791758,
+      "width": 1,
+      "value": 1,
+      "action": "register write"
+    },
+    {
+      "register": 2693791762,
+      "width": 1,
+      "value": 32,
+      "action": "register write"
+    },
+    {
+      "register": 2693791758,
+      "width": 1,
+      "value": 1,
+      "action": "register write"
+    },
+    {
+      "register": 2693791762,
+      "width": 1,
+      "value": 0,
+      "action": "register write"
+    },
+    {
+      "register": 2693791758,
+      "width": 1,
+      "value": 1,
+      "action": "register write"
+    },
+    {
+      "register": 2693791762,
+      "width": 1,
+      "value": 32,
+      "action": "register write"
+    },
+    {
+      "register": 2693791780,
+      "width": 1,
+      "value": 108,
+      "action": "register write"
+    },
+    {
+      "register": 2693791780,
+      "width": 1,
+      "value": 97,
+      "action": "register write"
+    },
+    {
+      "register": 2693791780,
+      "width": 1,
+      "value": 118,
+      "action": "register write"
+    },
+    {
+      "register": 2693791780,
+      "width": 1,
+      "value": 111,
+      "action": "register write"
+    },
+    {
+      "register": 2693791780,
+      "width": 1,
+      "value": 115,
+      "action": "register write"
+    },
+    {
+      "register": 2693791780,
+      "width": 1,
+      "value": 35,
+      "action": "register write"
+    },
+    {
+      "register": 2693791780,
+      "width": 1,
+      "value": 32,
+      "action": "register write"
+    },
+    {
+      "register": 2693791761,
+      "width": 1,
+      "value": 1,
+      "action": "register write"
+    },
+    {
+      "register": 2693791758,
+      "width": 1,
+      "value": 1,
+      "action": "register write"
+    },
+    {
+      "register": 2693791762,
+      "width": 1,
+      "value": 0,
+      "action": "register write"
+    },
+    {
+      "action": "virtual host EP1 IN ACK",
+      "bytes": 7,
+      "completion_irq_delay": 0,
+      "payload_hex": "6c61766f732320",
+      "instruction": 45158069
+    }
+  ],
+  "error": null,
+  "hardware_verified": false
+}

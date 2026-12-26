@@ -1,0 +1,1338 @@
+{
+  "schema": "lavos-stage0-3-backlog-v1",
+  "snapshot_commit": "4b2b778573012b9215d4ba728f1b26074794c211",
+  "source_branch": "main",
+  "inventory_note": "Deduplicated cross-document and source inventory. The request estimates approximately 200 original overlapping entries; source files do not provide one canonical count.",
+  "states": [
+    "TODO",
+    "IN_PROGRESS",
+    "IMPLEMENTED",
+    "HOST_VALIDATED",
+    "EMULATOR_VALIDATED",
+    "HARDWARE_VERIFIED",
+    "HARDWARE_PENDING",
+    "BLOCKED",
+    "DEFERRED",
+    "SUPERSEDED",
+    "NOT_APPLICABLE"
+  ],
+  "items": [
+    {
+      "id": "S0-01",
+      "description": "Audit repository baseline, preserved worktrees, tags, remote and historical handoff.",
+      "originating_requirement": "Campaign rules; docs/HANDOFF.md; docs/PRE_STAGE3_ACCEPTANCE.md",
+      "state": "HOST_VALIDATED",
+      "priority": "P0",
+      "dependencies": [],
+      "acceptance_criteria": "Record actual HEAD/remote state and confirm prior tags and worktrees remain intact.",
+      "implementation": [
+        "Git main at 4b2b778; fix/msdc-sd and stage2/lavemu worktrees preserved."
+      ],
+      "test_evidence": [
+        "git status, branch/worktree listing, tag listing; docs/HANDOFF.md read before edits."
+      ],
+      "artifact_identity": "Source commit 4b2b778573012b9215d4ba728f1b26074794c211",
+      "remaining_blocker": null,
+      "responsible_campaign": "C12"
+    },
+    {
+      "id": "S0-02",
+      "description": "Reconcile the MT6261 hardware specification and register provenance across stock source, legacy code, Linux drivers and emulator assumptions.",
+      "originating_requirement": "C01 \u00a7\u00a79\u201310; docs/hardware/*; docs/HANDOFF.md",
+      "state": "IN_PROGRESS",
+      "priority": "P0",
+      "dependencies": [
+        "S0-03",
+        "S0-06"
+      ],
+      "acceptance_criteria": "Each register claim states address, width, reset, bit semantics, read/write behavior, provenance, physical evidence, emulator assumption and unresolved semantics without invented values.",
+      "implementation": [
+        "docs/hardware/mt6261-spec.json",
+        "docs/hardware/REGISTER_MAP.md",
+        "tools/validate_hardware_spec.py"
+      ],
+      "test_evidence": [
+        "Expanded 48-register register_detail fields and peripheral model inventory; python3 tools/validate_hardware_spec.py passes; tools.test_validate_hardware_spec plus firmware literal-xref tests pass 12/12. Cross-source semantic reconciliation is still open."
+      ],
+      "artifact_identity": "Updated docs/hardware/mt6261-spec.json; validator result at source worktree; no private firmware dump included.",
+      "remaining_blocker": "Several reset values and access semantics remain unknown or come from non-MT6261 cross-references.",
+      "responsible_campaign": "C01"
+    },
+    {
+      "id": "S0-03",
+      "description": "Resolve memory map, SYSRAM size discrepancy, usable PSRAM boundaries and reservations.",
+      "originating_requirement": "C01 \u00a7\u00a79,11; docs/hardware/MEMORY_MAP.md; docs/HANDOFF.md",
+      "state": "IN_PROGRESS",
+      "priority": "P0",
+      "dependencies": [
+        "S0-02"
+      ],
+      "acceptance_criteria": "Reconcile address span and reported size, identify Linux-visible RAM and reservations from source plus logs, and report measured usable memory.",
+      "implementation": [
+        "docs/hardware/MEMORY_MAP.md",
+        "docs/MEMORY_FEASIBILITY.md",
+        "kernel machine memory setup"
+      ],
+      "test_evidence": [
+        "Physical MemTotal 2400 KiB on b7479550; SYSRAM source reports 44 KiB span versus historical 52 KB ceiling."
+      ],
+      "artifact_identity": "Physical comparison Image SHA-256 b747955092257274c23af52d2b06e5aacdfe4f65121b2f8ab94c65706c0a0754",
+      "remaining_blocker": "SYSRAM historical discrepancy and complete reservation attribution need source-backed resolution.",
+      "responsible_campaign": "C01"
+    },
+    {
+      "id": "S0-04",
+      "description": "Complete ARM7EJ-S/ARMv5TEJ kernel entry, ARM/Thumb, exception, IRQ, SVC, stack and NOMMU compatibility audit.",
+      "originating_requirement": "C01 \u00a711; docs/CPU_COMPATIBILITY.md; docs/CORE_BRINGUP.md",
+      "state": "IN_PROGRESS",
+      "priority": "P0",
+      "dependencies": [
+        "S0-02",
+        "S0-03"
+      ],
+      "acceptance_criteria": "Audit emitted instructions and entry ABI, run bounded ARM execution tests for transitions/exceptions/SVC/stack preservation, and distinguish validated behavior from Unicorn approximation.",
+      "implementation": [
+        "Linux 3.18.140 ARM NOMMU port; tools/mt6261/audit.py; emulator/lavemu/cpu.py"
+      ],
+      "test_evidence": [
+        "PYTHONPATH=emulator python3 -m unittest emulator.tests.test_cpu -v passes 26/26, covering ARM and Thumb snippets, SVC/IRQ, banked registers, strict/accelerated loop equivalence and unsupported CP15/modes. Actual Stage 3 Linux guest also reaches the init execution attempt in LavEmu; this does not prove full ARM7 exception fidelity."
+      ],
+      "artifact_identity": "Actual guest Image SHA-256 b747955092257274c23af52d2b06e5aacdfe4f65121b2f8ab94c65706c0a0754; host CPU test suite at current source changes.",
+      "remaining_blocker": "Complete instruction/exception fidelity and physical edge-case tests have not been demonstrated.",
+      "responsible_campaign": "C01"
+    },
+    {
+      "id": "S0-05",
+      "description": "Validate timer progression, IRQ entry/return, status acknowledgement and wrap behavior against elapsed host time.",
+      "originating_requirement": "C01 \u00a711; docs/CORE_BRINGUP.md; docs/KNOWN_HARDWARE_ISSUES.md",
+      "state": "IN_PROGRESS",
+      "priority": "P1",
+      "dependencies": [
+        "S0-04"
+      ],
+      "acceptance_criteria": "Demonstrate bounded physical and actual-guest timer progress, measured elapsed-time agreement, counter wrap behavior and correct IRQ state preservation.",
+      "implementation": [
+        "MT6261 GPT/CIRQ drivers; emulator timer and CIRQ models"
+      ],
+      "test_evidence": [
+        "GPT unit cases validate IRQ status acknowledgement, exact virtual cadence and 32-bit wrap in emulator/tests/test_cpu.py; all 26 CPU tests pass. Physical uptime/IRQ counts exist, but no matched host-clock measurement or physical wrap test."
+      ],
+      "artifact_identity": "Physical Image SHA-256 b747955092257274c23af52d2b06e5aacdfe4f65121b2f8ab94c65706c0a0754",
+      "remaining_blocker": "No retained matched elapsed-time measurement or wrap test is cited.",
+      "responsible_campaign": "C01"
+    },
+    {
+      "id": "S0-06",
+      "description": "Extend stock firmware static analysis for initialization functions and call relationships across required peripherals.",
+      "originating_requirement": "C01 \u00a710; docs/hardware/FIRMWARE_REVERSE_ENGINEERING.md; docs/LEGACY_INTEGRATION.md",
+      "state": "IN_PROGRESS",
+      "priority": "P1",
+      "dependencies": [
+        "S0-02"
+      ],
+      "acceptance_criteria": "Report source-referenced function boundaries, call edges and literal references for clock, RAM, LCD, USB, MSDC, RTC, keypad, battery, power, audio, NOR and metadata; label references separately from proven accesses.",
+      "implementation": [
+        "tools/firmware_literal_xrefs.py",
+        "tools/test_firmware_literal_xrefs.py",
+        "references/re-mt6261 at 630d5e3652751ba615e855f7d25c2177e86890c7"
+      ],
+      "test_evidence": [
+        "Four synthetic literal-xref tests pass; current evidence only cross-checks selected LCD literals and does not establish dereferences."
+      ],
+      "artifact_identity": "Pinned public source revision 630d5e3652751ba615e855f7d25c2177e86890c7; private dump data must not be copied to public outputs",
+      "remaining_blocker": "Function recovery and systematic cross-peripheral tracing remain incomplete; source licensing must be reviewed before reuse.",
+      "responsible_campaign": "C01"
+    },
+    {
+      "id": "S0-07",
+      "description": "Record reproducible kernel/native toolchain provenance, architecture audits and licensing without bundling private firmware.",
+      "originating_requirement": "C01; C12 \u00a7\u00a756,66; docs/toolchains/README.md",
+      "state": "IN_PROGRESS",
+      "priority": "P1",
+      "dependencies": [
+        "S0-04"
+      ],
+      "acceptance_criteria": "Provide exact tool versions, configs, source hashes, commands, artifact hashes, section sizes, ARM/NOMMU/bFLT audits and license inventory for reproducible outputs.",
+      "implementation": [
+        "tools/mt6261/toolchain/*",
+        "tools/mt6261/audit.py",
+        "tools/mt6261/audit_bflt.py",
+        "tools/mt6261/manifest_stages.py"
+      ],
+      "test_evidence": [
+        "Stage 3 records GCC 16.2.0, uClibc-ng 1.0.50 and BusyBox 1.36.1 artifacts; complete reproducibility and license inventory are not consolidated."
+      ],
+      "artifact_identity": "Stage 3 Image SHA-256 b747955092257274c23af52d2b06e5aacdfe4f65121b2f8ab94c65706c0a0754",
+      "remaining_blocker": "Canonical integrated config/build directory and native source provenance require final audit.",
+      "responsible_campaign": "C12"
+    },
+    {
+      "id": "S1-01",
+      "description": "Preserve and validate the established RAM-only BootROM to SYSRAM stage to Linux handoff path.",
+      "originating_requirement": "C01/C12; P3-001; docs/BOOT_ARCHITECTURE.md",
+      "state": "HARDWARE_VERIFIED",
+      "priority": "P0",
+      "dependencies": [
+        "S0-04"
+      ],
+      "acceptance_criteria": "Artifact validation/readback succeeds and the identified Image reaches Linux userspace on the physical phone without persistent writes.",
+      "implementation": [
+        "tools/mt6261/lavos_boot.py",
+        "tools/mt6261/stage.S",
+        "tools/lavflash.py"
+      ],
+      "test_evidence": [
+        "2026-12-26 integrated physical boot, LavBoot, lavinit/lavsh and USB console are logged in docs/HARDWARE_BRINGUP_LOG.md."
+      ],
+      "artifact_identity": "Image SHA-256 b747955092257274c23af52d2b06e5aacdfe4f65121b2f8ab94c65706c0a0754; stage SHA-256 2efb47bbc62f2abb96b8b22c9c7908c0f77d4d947cd2cfafd5911c1394abe9f3",
+      "remaining_blocker": "This proves RAM boot only, not cold or persistent boot.",
+      "responsible_campaign": "C01"
+    },
+    {
+      "id": "S1-02",
+      "description": "Complete and validate physical USB gadget control and endpoint behavior, including EP0 selection and acknowledgement semantics.",
+      "originating_requirement": "C02 \u00a712; USB-008/009; docs/USB_CONSOLE_ROADMAP.md",
+      "state": "HARDWARE_PENDING",
+      "priority": "P0",
+      "dependencies": [
+        "S1-01"
+      ],
+      "acceptance_criteria": "Physical GET_DESCRIPTOR, SET_ADDRESS, SET_CONFIGURATION, status and endpoint acknowledgement pass with exact traces and bounded timeout recovery.",
+      "implementation": [
+        "drivers/usb/gadget/udc/mt6261_udc.c",
+        "emulator USB guest fixtures"
+      ],
+      "test_evidence": [
+        "EP0 correction has actual Linux guest/emulator evidence; USB-009 physical silicon test remains pending in docs/PENDING_HARDWARE_TESTS.md."
+      ],
+      "artifact_identity": "Isolated USB artifact Image SHA-256 63a6aae9906535d7bfe681a224c4f4721535907193cdc13ceaf3e5814bf69d81; not physically verified",
+      "remaining_blocker": "No physical EP0 test log for the corrected isolated configuration.",
+      "responsible_campaign": "C02"
+    },
+    {
+      "id": "S1-03",
+      "description": "Validate EP1 in-flight ownership, interrupt acknowledgement, queue handling, packet boundaries and sequential serial integrity.",
+      "originating_requirement": "C02 \u00a7\u00a712\u201313; USB-008/010; docs/USB_CONSOLE_ROADMAP.md",
+      "state": "HARDWARE_VERIFIED",
+      "priority": "P0",
+      "dependencies": [
+        "S1-01"
+      ],
+      "acceptance_criteria": "Identified artifact returns exact independent payloads without duplication, truncation or loss over repeated commands and varied response lengths.",
+      "implementation": [
+        "EP1 in-flight guard patch 0021; tools/mt6261/usb_serial_regression.py; tools/mt6261/usb_trace_audit.py"
+      ],
+      "test_evidence": [
+        "USB-007 physical run: 100/100 exact fixed responses plus varied replies; docs/PENDING_HARDWARE_TESTS.md and docs/HARDWARE_BRINGUP_LOG.md."
+      ],
+      "artifact_identity": "USB-007 Image SHA-256 c2e4ed60466d53839bb3f4d895b7e0d6cf883c17e5b2d15cb10133aed8bfa8e2; this evidence is not transferred to other hashes",
+      "remaining_blocker": "Concurrent bidirectional traffic, packet edge cases and physical reconnect are not covered by the sequential run.",
+      "responsible_campaign": "C02"
+    },
+    {
+      "id": "S1-04",
+      "description": "Run deterministic USB stress, concurrent traffic, interruptions, reconnect and bounded stability acceptance.",
+      "originating_requirement": "C02 \u00a713; USB-007/010; docs/USB_CONSOLE_ROADMAP.md",
+      "state": "HARDWARE_PENDING",
+      "priority": "P1",
+      "dependencies": [
+        "S1-03"
+      ],
+      "acceptance_criteria": "Reusable harness detects byte mismatch, duplicate, loss, unexpected reset, stall and memory growth over size/queue sweeps and cable reconnect.",
+      "implementation": [
+        "tools/mt6261/usb_serial_regression.py",
+        "tools/mt6261/usb_trace_audit.py"
+      ],
+      "test_evidence": [
+        "Existing sequential fixed and varied payload evidence is retained; concurrency and cable-reconnect results are explicitly open."
+      ],
+      "artifact_identity": "Current evidence uses USB-007 Image SHA-256 c2e4ed60466d53839bb3f4d895b7e0d6cf883c17e5b2d15cb10133aed8bfa8e2",
+      "remaining_blocker": "Physical reconnect requires an operator session; no concurrent stress transcript exists.",
+      "responsible_campaign": "C02"
+    },
+    {
+      "id": "S1-05",
+      "description": "Integrate the LXF1 receiver with a raw Linux USB TTY, response queue and bounded transfer lifecycle.",
+      "originating_requirement": "C02 \u00a7\u00a714\u201315; USB_TRANSFER_PROTOCOL.md; userspace/lavxfer/*",
+      "state": "TODO",
+      "priority": "P0",
+      "dependencies": [
+        "S1-03",
+        "S3-03",
+        "S3-04"
+      ],
+      "acceptance_criteria": "Target receiver handles BEGIN/DATA/COMMIT, ACK/ERROR, retry/duplicates, timeout, interrupted cleanup, destination validation, bounded memory and integrity on raw TTY.",
+      "implementation": [
+        "userspace/lavxfer parser, transaction core, POSIX writer and host sender",
+        "tools/mt6261/lavos_xfer_protocol.py"
+      ],
+      "test_evidence": [
+        "Component C tests, Python codec tests and ARM instruction probe are separately validated; raw TTY target integration is absent per docs/MASTER_ROADMAP.md."
+      ],
+      "artifact_identity": "No integrated target receiver artifact",
+      "remaining_blocker": "Response queue and running Linux guest integration are not implemented.",
+      "responsible_campaign": "C02"
+    },
+    {
+      "id": "S1-06",
+      "description": "Demonstrate host-to-guest LXF1 transfer and exact physical RAM-backed file acceptance.",
+      "originating_requirement": "C02 \u00a715; XFER-001; P3-006",
+      "state": "TODO",
+      "priority": "P0",
+      "dependencies": [
+        "S1-05",
+        "S1-04"
+      ],
+      "acceptance_criteria": "Independent oracle verifies empty/text/binary/large/chunked data, checksum rejection, retries, interruption cleanup, destination rules and throughput on emulator and physical RAM destination.",
+      "implementation": [
+        "LXF1 components exist; LavFlash currently exposes RAM boot and console workflow"
+      ],
+      "test_evidence": [
+        "No end-to-end USB-to-Linux file transfer evidence found in the current source ledger."
+      ],
+      "artifact_identity": "No end-to-end transfer artifact",
+      "remaining_blocker": "Requires integrated target receiver and actual host transport test.",
+      "responsible_campaign": "C02"
+    },
+    {
+      "id": "S1-07",
+      "description": "Complete LCD/framebuffer behavior, color/orientation/clipping/readback, concurrent activity and lightweight LavBoot readability.",
+      "originating_requirement": "C03 \u00a716; P3-003/004; docs/LCD_EARLY_CONSOLE.md",
+      "state": "IN_PROGRESS",
+      "priority": "P1",
+      "dependencies": [
+        "S1-01"
+      ],
+      "acceptance_criteria": "Physical and guest tests cover RGB565 order, corners, clipping, full/partial updates, framebuffer readback, USB coexistence and bounded performance; boot text wraps and scrolls legibly.",
+      "implementation": [
+        "LavBoot console and MT6261 fbdev driver",
+        "emulator/lcd_probe.py and LavEmu LCD model"
+      ],
+      "test_evidence": [
+        "Physical integrated fb0/fbr/fbg/fbt and visible printk verified; owner reports printk lines are mixed and untidy. No full performance/readback campaign."
+      ],
+      "artifact_identity": "Integrated Image SHA-256 3c0a5c1f79091411007bec47c29ede2921fec678fedc18e1743b05cbde3033c5 and accepted Stage 3 Image b747955092257274c23af52d2b06e5aacdfe4f65121b2f8ab94c65706c0a0754",
+      "remaining_blocker": "Readability polish, full color/readback and measured performance remain open.",
+      "responsible_campaign": "C03"
+    },
+    {
+      "id": "S1-08",
+      "description": "Retain all 20 verified individual keypad mappings and classify simultaneous 1+2 behavior with raw matrix evidence.",
+      "originating_requirement": "C03 \u00a717; INPUT-001; docs/PHASE07_INPUT_AUDIT.md",
+      "state": "IN_PROGRESS",
+      "priority": "P1",
+      "dependencies": [
+        "S1-01"
+      ],
+      "acceptance_criteria": "Compare raw matrix, Linux events, legacy mapping and scan/debounce output; determine physical rollover versus driver/transport artifact without changing verified single-key map absent evidence.",
+      "implementation": [
+        "MT6261 keypad driver; emulator input fixture; tools/mt6261/keypad_audit.py"
+      ],
+      "test_evidence": [
+        "All 20 individual keys were physically verified. Repeated simultaneous 1+2 yielded 2+4 and shares KPD_MEM2 word with 3; cause unresolved."
+      ],
+      "artifact_identity": "Physical individual-key results and repeated rollover samples are retained in docs/HARDWARE_BRINGUP_LOG.md; exact isolated artifact hashes are listed there",
+      "remaining_blocker": "No conclusive raw scan-versus-event trace distinguishes rollover, scan timing and transport corruption.",
+      "responsible_campaign": "C03"
+    },
+    {
+      "id": "S1-09",
+      "description": "Validate corrected native keypad LED sysfs path, error reporting and repeated physical toggles.",
+      "originating_requirement": "C03 \u00a718; LED-001; STAGE3 acceptance",
+      "state": "HARDWARE_VERIFIED",
+      "priority": "P1",
+      "dependencies": [
+        "S1-01"
+      ],
+      "acceptance_criteria": "Open /sys/class/leds/lavos:keypad/brightness, report errno on failure, toggle on/off repeatedly and confirm native LED class behavior without peripheral regression.",
+      "implementation": [
+        "userspace/lavsh.c LED path uses lavos:keypad",
+        "LED class driver"
+      ],
+      "test_evidence": [
+        "Physical repeated ledon/ledoff cycles passed with LCD/fbdev/USB coexistence in docs/HARDWARE_BRINGUP_LOG.md."
+      ],
+      "artifact_identity": "Image SHA-256 5dbaa08b6c6136e521b62c73c23baf7a4a545d0512efb8fda2c668987c735297; later Stage 3 Image b747955092257274c23af52d2b06e5aacdfe4f65121b2f8ab94c65706c0a0754 contains accepted LavSH correction",
+      "remaining_blocker": null,
+      "responsible_campaign": "C03"
+    },
+    {
+      "id": "S1-10",
+      "description": "Interpret RTC fields and validate stable read-only calendar snapshots while preserving invalid hardware values.",
+      "originating_requirement": "C03 \u00a719; RTC-001; docs/PHASE07_RTC_AUDIT.md",
+      "state": "IN_PROGRESS",
+      "priority": "P1",
+      "dependencies": [
+        "S0-02"
+      ],
+      "acceptance_criteria": "Document field widths/masks/encoding, read progression and snapshot consistency; Linux reports invalid month rather than fabricating a date; emulator calendar-setting tests are isolated.",
+      "implementation": [
+        "MT6261 RTC driver; emulator RTC invalid-month fixture"
+      ],
+      "test_evidence": [
+        "Physical seconds progression is recorded; month=0 yields -EINVAL; read masks match pinned legacy source. No physical writes performed."
+      ],
+      "artifact_identity": "Read-only physical session and candidate hashes in docs/HARDWARE_BRINGUP_LOG.md and docs/PHASE07_RTC_AUDIT.md",
+      "remaining_blocker": "Full calendar register semantics and valid date fields are not established; physical setting remains deferred.",
+      "responsible_campaign": "C03"
+    },
+    {
+      "id": "S1-11",
+      "description": "Preserve physical read-only SDHC support and perform filesystem reads only from an existing supported card without writes.",
+      "originating_requirement": "C06 \u00a731; SD-001/002; P3-005",
+      "state": "HARDWARE_VERIFIED",
+      "priority": "P0",
+      "dependencies": [
+        "S0-02"
+      ],
+      "acceptance_criteria": "Read-only card identification, partitions and repeatable CMD17 data pass with independent CRC/oracle and no writes; physical filesystem mount evidence is separate.",
+      "implementation": [
+        "drivers/mmc/host/mt6261-msdc.c; CONFIG_MMC_MT6261_RO",
+        "docs/SD_INVESTIGATION.md"
+      ],
+      "test_evidence": [
+        "SD-001B/C verified CMD0 through CMD13 and 11 repeated CMD17 reads on SD32G; no filesystem mount is claimed."
+      ],
+      "artifact_identity": "SD-002 physical artifact 8bb9e8ed87216df391ab7dd104ac280e16a758463a34aff2c28835d20ec0ef6f; distinct from b7479550 Stage 3 Image",
+      "remaining_blocker": "Physical read-only ROMFS fixture/mount is not available; old CMD0 failures are superseded by later SD-002 evidence and retained historically.",
+      "responsible_campaign": "C06"
+    },
+    {
+      "id": "S1-12",
+      "description": "Research read-only battery/charging status and document backlight/watchdog behavior where supported.",
+      "originating_requirement": "C09 \u00a7\u00a741\u201342; docs/BATTERY_RAM_VALIDATION.md; docs/KNOWN_HARDWARE_ISSUES.md",
+      "state": "TODO",
+      "priority": "P2",
+      "dependencies": [
+        "S0-02",
+        "S0-06"
+      ],
+      "acceptance_criteria": "Use source-backed status decoding and bounded read-only interfaces; document tested behavior and unresolved semantics without power-control or undocumented register writes.",
+      "implementation": [
+        "Existing board PMU and backlight/watchdog source references"
+      ],
+      "test_evidence": [
+        "No current Linux read-only battery status acceptance identified; charging/voltage changes are outside authorization."
+      ],
+      "artifact_identity": "No acceptance artifact",
+      "remaining_blocker": "Supported status interfaces and register provenance need evidence-backed review.",
+      "responsible_campaign": "C09"
+    },
+    {
+      "id": "S1-13",
+      "description": "Establish an evidence-backed audio and microphone architecture or isolate exact missing DSP/hardware dependencies.",
+      "originating_requirement": "C09 \u00a743; docs/HANDOFF.md; legacy audio research",
+      "state": "DEFERRED",
+      "priority": "P2",
+      "dependencies": [
+        "S0-06"
+      ],
+      "acceptance_criteria": "Trace audio init, PCM/DMA/IRQ and microphone paths from licensed source; emulate only supported behavior; make no physical audio claim without device evidence.",
+      "implementation": [
+        "Legacy audio research references; no validated Linux audio path"
+      ],
+      "test_evidence": [
+        "Handoff reports DSP stuck at INIT; no physical Linux PCM playback/capture evidence."
+      ],
+      "artifact_identity": "No Linux audio artifact",
+      "remaining_blocker": "Proprietary DSP initialization dependencies and incomplete public hardware semantics.",
+      "responsible_campaign": "C09"
+    },
+    {
+      "id": "S1-14",
+      "description": "Classify FM, Bluetooth and camera research against Stage 0\u20133 scope and defer later-stage functionality explicitly.",
+      "originating_requirement": "C09 \u00a744; docs/HANDOFF.md; legacy reports",
+      "state": "DEFERRED",
+      "priority": "P3",
+      "dependencies": [
+        "S0-06"
+      ],
+      "acceptance_criteria": "Record source-backed Stage 0\u20133 relevance and known evidence without implementing Stage 6 connectivity or unsupported application functions.",
+      "implementation": [
+        "Legacy reports and docs/hardware/FIRMWARE_REVERSE_ENGINEERING.md"
+      ],
+      "test_evidence": [
+        "FM audio route, Bluetooth ACK/RX and camera sensor identity remain unresolved in historical handoff."
+      ],
+      "artifact_identity": "Pinned legacy source revision 630d5e3652751ba615e855f7d25c2177e86890c7",
+      "remaining_blocker": "Functional work is outside system-foundation scope; evidence consolidation remains limited.",
+      "responsible_campaign": "C09"
+    },
+    {
+      "id": "S2-01",
+      "description": "Enforce ARM7EJ-S execution restrictions in LavEmu and test ARM/Thumb, CPSR, unsupported instructions and exception boundaries.",
+      "originating_requirement": "C04 \u00a720; docs/emulation/ARCHITECTURE.md",
+      "state": "HOST_VALIDATED",
+      "priority": "P0",
+      "dependencies": [
+        "S0-04"
+      ],
+      "acceptance_criteria": "Strict execution rejects unsupported CP15 and unsupported modes while tests cover supported instruction/state transitions and bounded faults; limitations are explicit.",
+      "implementation": [
+        "emulator/lavemu/cpu.py",
+        "emulator/tests/test_cpu.py"
+      ],
+      "test_evidence": [
+        "Focused actual ARM/Thumb tests and CP15/mode rejection are documented; backend is ARM926 Unicorn, not full ARM7EJ-S."
+      ],
+      "artifact_identity": "LavEmu source at snapshot commit 4b2b778",
+      "remaining_blocker": "Full ARM7 exception/abort fidelity and silicon comparison remain incomplete.",
+      "responsible_campaign": "C04"
+    },
+    {
+      "id": "S2-02",
+      "description": "Validate strict versus accelerated equivalence, timer progression and performance using matched guest workloads.",
+      "originating_requirement": "C04 \u00a720; docs/emulation/ARCHITECTURE.md; docs/emulation/KERNEL_BOOT.md",
+      "state": "IN_PROGRESS",
+      "priority": "P1",
+      "dependencies": [
+        "S2-01",
+        "S2-03"
+      ],
+      "acceptance_criteria": "Matched workloads produce equivalent guest results and transparent instruction/timing counters; no instruction skipping is used for speed claims.",
+      "implementation": [
+        "Strict and accelerated LavEmu execution profiles"
+      ],
+      "test_evidence": [
+        "Existing actual guest results and timing notes are available, but reports include unmatched historical workloads and synthetic timer cadence."
+      ],
+      "artifact_identity": "See per-run JSON in build/out and docs/emulation/KERNEL_BOOT.md",
+      "remaining_blocker": "No comprehensive matched equivalence and counter-wrap acceptance suite.",
+      "responsible_campaign": "C04"
+    },
+    {
+      "id": "S2-03",
+      "description": "Complete actual Linux guest IRQ/timer/MMIO handling and bounded guest-visible progression tests.",
+      "originating_requirement": "C04 \u00a7\u00a720,23; docs/emulation/KERNEL_BOOT.md",
+      "state": "EMULATOR_VALIDATED",
+      "priority": "P0",
+      "dependencies": [
+        "S2-01"
+      ],
+      "acceptance_criteria": "Actual guest receives modeled IRQs, advances uptime and services supported device paths; unsupported MMIO fails closed with PC/address/width/direction.",
+      "implementation": [
+        "emulator/lavemu/bus.py",
+        "emulator/lavemu/cpu.py",
+        "emulator/lavemu/kernel_probe.py"
+      ],
+      "test_evidence": [
+        "Full bounded actual Linux guest run reached trace checkpoint \u201cinit execution attempt\u201d at 60,007,352 instructions, completed modeled USB EP0 enumeration, issued 63 virtual MSDC commands, and had no guest error. Machine-readable result: docs/evidence/STAGE0_3/emulator-basic-stage3.json. Hardware remains separate."
+      ],
+      "artifact_identity": "Image SHA-256 b747955092257274c23af52d2b06e5aacdfe4f65121b2f8ab94c65706c0a0754; 60,007,352 guest instructions; 83.271942 host seconds.",
+      "remaining_blocker": "Complete peripheral and exception fault coverage remains open.",
+      "responsible_campaign": "C04"
+    },
+    {
+      "id": "S2-04",
+      "description": "Complete evidence-backed peripheral models for USB, LCD, keypad, RTC, MSDC, NOR/SFI, cache/MPU, battery/power and audio.",
+      "originating_requirement": "C04 \u00a721; docs/emulation/*; docs/hardware/mt6261-spec.json",
+      "state": "IN_PROGRESS",
+      "priority": "P1",
+      "dependencies": [
+        "S0-02",
+        "S0-06"
+      ],
+      "acceptance_criteria": "Model only documented or explicit synthetic fixtures, preserve fail-closed unknown semantics, and distinguish host unit tests from actual guest execution.",
+      "implementation": [
+        "emulator/lavemu/bus.py",
+        "sdcard.py",
+        "nor.py",
+        "storage.py",
+        "LCD and input fixtures"
+      ],
+      "test_evidence": [
+        "Actual guest slices exist for USB, LCD, keypad, LED, RTC and MMC initialization; multiple models remain host-only or synthetic."
+      ],
+      "artifact_identity": "Per-subsystem artifacts in build/out; no single complete peripheral profile",
+      "remaining_blocker": "No evidence-backed complete register/behavior contract for cache, MPU, PMU and audio.",
+      "responsible_campaign": "C04"
+    },
+    {
+      "id": "S2-05",
+      "description": "Complete interactive desktop frontend acceptance with an actual Linux guest and verify lifecycle and user-visible I/O.",
+      "originating_requirement": "C04 \u00a722; docs/emulation/*; PRE_STAGE3_ACCEPTANCE",
+      "state": "BLOCKED",
+      "priority": "P1",
+      "dependencies": [
+        "S2-03",
+        "S2-04"
+      ],
+      "acceptance_criteria": "Launch desktop UI and verify live LCD, keypad/keyboard, serial, LED, pause/resume/reset/shutdown, worker cleanup, error display and responsiveness.",
+      "implementation": [
+        "emulator/lavemu/frontend.py",
+        "emulator/lavemu_gui.py",
+        "emulator/tests/test_frontend.py"
+      ],
+      "test_evidence": [
+        "Offscreen Qt smoke and unit tests exercise live guest worker/lifecycle. Visible xcb and Wayland QApplication probes both terminated with SIGABRT before the acceptance harness could create a window; this is not counted as desktop acceptance."
+      ],
+      "artifact_identity": "Frontend source and Linux Image SHA-256 b747955092257274c23af52d2b06e5aacdfe4f65121b2f8ab94c65706c0a0754; Qt visible-platform probe returned SIGABRT for xcb and Wayland in this environment.",
+      "remaining_blocker": "The current execution environment cannot initialize its visible Qt desktop backend. Re-run the visible guest UI acceptance when a functioning desktop backend is available; offscreen mode does not satisfy the requirement.",
+      "responsible_campaign": "C04"
+    },
+    {
+      "id": "S2-06",
+      "description": "Extend unified acceptance into clearly separated quick, full guest, peripheral, frontend, writable-storage, persistent-boot and physical evidence modes.",
+      "originating_requirement": "C04 \u00a723; C12 \u00a7\u00a757,61",
+      "state": "IN_PROGRESS",
+      "priority": "P0",
+      "dependencies": [
+        "S2-03",
+        "S2-04"
+      ],
+      "acceptance_criteria": "Every mode is bounded, machine-readable, nonzero on mandatory failure and reports pass/fail/skip/blocked without silently promoting unavailable tests.",
+      "implementation": [
+        "tools/lavos_acceptance.py"
+      ],
+      "test_evidence": [
+        "Updated runner passes 18 quick host acceptance records, the 60M-instruction actual Linux guest profile, and all 6 SYSRAM stage self-test cases. Full specialized mode matrix remains incomplete. Machine-readable result: docs/evidence/STAGE0_3/emulator-basic-stage3.json."
+      ],
+      "artifact_identity": "build/out/stage3-final-acceptance-quick.json from pre-campaign baseline",
+      "remaining_blocker": "Full guest and specialized mode integration remains incomplete.",
+      "responsible_campaign": "C04"
+    },
+    {
+      "id": "S2-07",
+      "description": "Preserve and extend virtual NOR/SFI fixtures with read-only base, COW integrity and explicit synthetic profiles.",
+      "originating_requirement": "C10/C11; docs/emulation/NOR_MODEL.md; docs/emulation/SD_MODEL_ASSUMPTIONS.md",
+      "state": "HOST_VALIDATED",
+      "priority": "P1",
+      "dependencies": [
+        "S0-02"
+      ],
+      "acceptance_criteria": "Fault tests cover record integrity, append recovery, bounds, profile distinction and no base mutation; unknown physical semantics remain fail-closed.",
+      "implementation": [
+        "emulator/lavemu/nor.py",
+        "emulator/lavemu/storage.py",
+        "SFI PIO fixture"
+      ],
+      "test_evidence": [
+        "NOR helper, overlay recovery, virtual XIP instruction and explicit SFI-profile host tests are recorded in docs/MASTER_ROADMAP.md."
+      ],
+      "artifact_identity": "Disposable host fixtures only; no physical NOR write evidence",
+      "remaining_blocker": "Linux guest controller integration and proven hardware semantics are absent.",
+      "responsible_campaign": "C04"
+    },
+    {
+      "id": "S2-08",
+      "description": "Implement modeled persistent cold boot through BootROM, metadata, virtual stage, Linux, MMC rootfs and native shell.",
+      "originating_requirement": "C11 \u00a7\u00a749\u201351; docs/STAGE3_PERSISTENT_BOOT_READINESS.md",
+      "state": "TODO",
+      "priority": "P1",
+      "dependencies": [
+        "S2-07",
+        "S3-07",
+        "S3-23"
+      ],
+      "acceptance_criteria": "Actual ARM guest execution follows the complete virtual cold-boot chain and logs every synthetic assumption without direct-image shortcut.",
+      "implementation": [
+        "SYSRAM stage and direct-image LavEmu path exist; no BootROM/GFH loader chain"
+      ],
+      "test_evidence": [
+        "Current actual guest boot is direct Image or RAM-stage handoff; virtual NOR installer tests are host-side."
+      ],
+      "artifact_identity": "No virtual cold-boot artifact",
+      "remaining_blocker": "BootROM model, GFH loading and cold RAM/clock initialization are unimplemented.",
+      "responsible_campaign": "C11"
+    },
+    {
+      "id": "S2-09",
+      "description": "Validate virtual installation, interrupted update, recovery and actual guest boot from disposable NOR overlays.",
+      "originating_requirement": "C11 \u00a7\u00a752\u201353; docs/UPDATE_AND_RECOVERY.md",
+      "state": "IN_PROGRESS",
+      "priority": "P1",
+      "dependencies": [
+        "S2-08"
+      ],
+      "acceptance_criteria": "Reject invalid manifests/layouts, verify exact payload/readback, recover interrupted install and demonstrate restored actual guest boot.",
+      "implementation": [
+        "tools/mt6261/virtual_nor_install.py",
+        "emulator/lavemu/nor.py"
+      ],
+      "test_evidence": [
+        "Host installer covers digest, bounds, interruption and overlay preservation; actual guest boot after install/recovery is not implemented."
+      ],
+      "artifact_identity": "Disposable regular-file fixtures; no physical target",
+      "remaining_blocker": "Depends on actual virtual cold-boot path for guest recovery proof.",
+      "responsible_campaign": "C11"
+    },
+    {
+      "id": "S2-10",
+      "description": "Recover stock initialization function boundaries and call/xref findings for source-backed hardware documentation.",
+      "originating_requirement": "C01 \u00a710; C09; docs/hardware/FIRMWARE_REVERSE_ENGINEERING.md",
+      "state": "IN_PROGRESS",
+      "priority": "P2",
+      "dependencies": [
+        "S0-06"
+      ],
+      "acceptance_criteria": "Report only supported function/call relationships and literal references with provenance; keep private firmware data out of public artifacts.",
+      "implementation": [
+        "tools/firmware_literal_xrefs.py",
+        "pinned legacy source reports"
+      ],
+      "test_evidence": [
+        "Literal xref tooling has four synthetic host tests; systematic function recovery is open."
+      ],
+      "artifact_identity": "Public legacy source pin 630d5e3652751ba615e855f7d25c2177e86890c7",
+      "remaining_blocker": "No complete function boundary/call graph for requested init paths.",
+      "responsible_campaign": "C01"
+    },
+    {
+      "id": "S3-01",
+      "description": "Complete BusyBox 1.36.1 applet dispatch, links, PATH and actual applet execution in NOMMU guest.",
+      "originating_requirement": "C05 \u00a724; Stage 3 GATE 1; docs/STAGE3_PROGRESS.md",
+      "state": "IN_PROGRESS",
+      "priority": "P0",
+      "dependencies": [
+        "S3-03",
+        "S3-06"
+      ],
+      "acceptance_criteria": "Audited bFLT runs configured applets through links or equivalent dispatch with correct PATH, output and exit codes.",
+      "implementation": [
+        "tools/mt6261/toolchain/build_busybox_nommu.sh",
+        "ROMFS rootfs generator"
+      ],
+      "test_evidence": "BusyBox 1.36.1 bFLT (212,236 B, 36 applets, 1,431 relocs) now has 36+1 (/bin/sh) applet symlinks in system-rootfs-sd.img (1cdb4793...). Actual guest on 4c3fc9f9 executed exec /bin/echo rootfs-applet-ok -> rootfs-applet-ok / exec exit=0 with fixed LavSH child stdout/stderr routing.",
+      "artifact_identity": "Build artifact under ignored build/out; exact hash needs campaign manifest capture",
+      "remaining_blocker": "Full multi-applet sweep and physical BusyBox execution remain open.",
+      "responsible_campaign": "C05"
+    },
+    {
+      "id": "S3-02",
+      "description": "Validate interactive BusyBox hush shell behavior, built-ins, redirection, pipelines, scripts, child execution and exit status.",
+      "originating_requirement": "C05 \u00a724; Stage 3 GATE 1",
+      "state": "IMPLEMENTED",
+      "priority": "P0",
+      "dependencies": [
+        "S3-01",
+        "S3-03"
+      ],
+      "acceptance_criteria": "Actual guest maintains interactive hush across repeated commands and demonstrates supported built-ins, I/O redirection, pipelines, scripts, errors and child exit status.",
+      "implementation": [
+        "BusyBox 1.36.1 hush configured in target bFLT"
+      ],
+      "test_evidence": [
+        "Only hush -c is documented as actual guest evidence; interactive hush requirements are not yet demonstrated."
+      ],
+      "artifact_identity": "BusyBox target artifact under build/out; hash not consolidated",
+      "remaining_blocker": "Interactive PTY/TTY behavior and full shell semantics have not passed actual guest acceptance.",
+      "responsible_campaign": "C05"
+    },
+    {
+      "id": "S3-03",
+      "description": "Regression-test native bFLT ABI, uClibc startup, argument/environment layout, relocations, memory, syscalls and child process semantics.",
+      "originating_requirement": "C05 \u00a725; docs/userspace/APPLICATION_ABI.md",
+      "state": "EMULATOR_VALIDATED",
+      "priority": "P0",
+      "dependencies": [
+        "S0-04"
+      ],
+      "acceptance_criteria": "Actual Linux guest validates argc/argv/envp, stack alignment, relocation/data/BSS, allocation, fd/error/exit, signals and vfork/exec repeatedly; physical smoke is separate.",
+      "implementation": [
+        "tools/mt6261/userspace/lavos_crt0.S",
+        "tools/mt6261/audit_bflt.py",
+        "uClibc-ng target builds"
+      ],
+      "test_evidence": [
+        "LIBC-3B actual guest passed argc/argv, envp, malloc/realloc/free, errno, procfs, file I/O, clock_gettime and vfork/waitpid."
+      ],
+      "artifact_identity": "Guest result build/out/stage3b-libc-smoke-report.json (hardware_verified=false); physical Image b747 did not include this dedicated test evidence",
+      "remaining_blocker": "Physical dedicated native libc and repeated process smoke fixture remains pending.",
+      "responsible_campaign": "C05"
+    },
+    {
+      "id": "S3-04",
+      "description": "Complete LavInit PID 1 lifecycle/reaping/recovery and improve LavSH error reporting and existing hardware commands.",
+      "originating_requirement": "C05 \u00a726; docs/userspace/APPLICATION_ABI.md; Stage 3 acceptance",
+      "state": "IN_PROGRESS",
+      "priority": "P0",
+      "dependencies": [
+        "S3-03",
+        "S3-06"
+      ],
+      "acceptance_criteria": "Actual guest covers PID1 child reaping, failed init/exec recovery, mount ordering, errno messages, controlled shutdown where supported and hardware command paths.",
+      "implementation": [
+        "tools/mt6261/userspace/lavinit.c",
+        "tools/mt6261/userspace/lavsh.c"
+      ],
+      "test_evidence": [
+        "Physical b747 session ran lavinit/lavsh and shell commands; detailed child-reaping/recovery/shutdown coverage is not recorded."
+      ],
+      "artifact_identity": "Physical Image SHA-256 b747955092257274c23af52d2b06e5aacdfe4f65121b2f8ab94c65706c0a0754",
+      "remaining_blocker": "Failure injection and full lifecycle acceptance are missing.",
+      "responsible_campaign": "C05"
+    },
+    {
+      "id": "S3-05",
+      "description": "Demonstrate native BusyBox, interactive shell, libc, child processes, RAM file operations and scripts on the actual phone.",
+      "originating_requirement": "C05 \u00a727; C12 \u00a758; P3-001..009",
+      "state": "HARDWARE_PENDING",
+      "priority": "P0",
+      "dependencies": [
+        "S3-01",
+        "S3-02",
+        "S3-03",
+        "S3-04"
+      ],
+      "acceptance_criteria": "A hash-identified RAM-only fixture passes the native userspace sequence without physical SD writes and records memory/runtime.",
+      "implementation": [
+        "Stage 3 physical lavinit/lavsh fixture exists; dedicated BusyBox/libc fixture does not have hardware evidence"
+      ],
+      "test_evidence": [
+        "Physical b747 ran LavInit/LavSH commands; BusyBox and dedicated libc smoke are emulator-validated only."
+      ],
+      "artifact_identity": "Candidate physical baseline Image SHA-256 b747955092257274c23af52d2b06e5aacdfe4f65121b2f8ab94c65706c0a0754; dedicated userspace fixture hash not recorded",
+      "remaining_blocker": "No physical BusyBox/hush/libc fixture acceptance transcript.",
+      "responsible_campaign": "C05"
+    },
+    {
+      "id": "S3-06",
+      "description": "Generate deterministic ROMFS system image with executables, applet dispatch, config, init, recovery, LXF1/LavVM and full manifest.",
+      "originating_requirement": "C06 \u00a7\u00a728,30; docs/STAGE3_FILESYSTEMS.md",
+      "state": "EMULATOR_VALIDATED",
+      "priority": "P0",
+      "dependencies": [
+        "S3-01",
+        "S3-04"
+      ],
+      "acceptance_criteria": "Generated image is deterministic and includes required paths, modes, hashes, executable formats and provenance; guest validates files and execution.",
+      "implementation": [
+        "tools/mt6261/build_rootfs.py",
+        "tools/mt6261/mkromfs.py",
+        "rootfs manifest"
+      ],
+      "test_evidence": "Rootfs/ROMFS host tests pass 4/4. Deterministic system-rootfs-sd.img (1cdb4793...) contains directories, BusyBox, 36+1 applet symlinks, native probes and provenance. Actual guest on 4c3fc9f9 mounted it as /, executed SD LavInit, and executed /bin/echo applet with exit=0.",
+      "artifact_identity": "Image SHA-256 4c3fc9f98337e1d9404e76ca16c107c67140d0e308e3f098c79acf8e7161ac6f; system-rootfs-sd.img SHA-256 1cdb4793a5777e6a1357fb9db071da8c3644b36cb1d0777535baa59508c3a336.",
+      "remaining_blocker": "Full multi-applet and physical read-only fixture acceptance remain separate.",
+      "responsible_campaign": "C06"
+    },
+    {
+      "id": "S3-07",
+      "description": "Provide an actual SD-backed primary root filesystem transition with minimal RAM recovery and actionable failure diagnostics.",
+      "originating_requirement": "C06 \u00a7\u00a728\u201329; Stage 3 root gate",
+      "state": "EMULATOR_VALIDATED",
+      "priority": "P0",
+      "dependencies": [
+        "S3-06",
+        "S1-11"
+      ],
+      "acceptance_criteria": "Actual guest proves root identity/device/type and executes native init from primary SD root; missing/invalid SD, filesystem, init or executable enters useful RAM recovery.",
+      "implementation": [
+        "RAM initramfs LavInit mounts the synthetic SD ROMFS read-only, prepares /dev, /proc, /sys and capped /tmp, moves the root mount, changes process root, and execs the SD LavInit; RAM LavSH remains the fallback."
+      ],
+      "test_evidence": "Actual Linux guest on 4c3fc9f9 passed primary SD ROMFS root transition (root=/ source=/dev/mmcblk0p1 type=romfs ro=1 f_type=0x7275) AND all 6 recovery cases (no-card, invalid-partition-table, invalid-romfs, missing-init, missing-shell, bad-init-executable) stayed on RAM recovery root with zero errors. Evidence: docs/evidence/STAGE0_3/rootfs/emulator-rootfs-apps-meminfo-acceptance.json and emulator-recovery-matrix-4c3fc9f9.json.",
+      "artifact_identity": "Image SHA-256 4c3fc9f98337e1d9404e76ca16c107c67140d0e308e3f098c79acf8e7161ac6f; system-rootfs-sd.img SHA-256 1cdb4793a5777e6a1357fb9db071da8c3644b36cb1d0777535baa59508c3a336; hardware_verified=false.",
+      "remaining_blocker": "Physical SD root acceptance requires a compatible read-only card; no physical storage writes authorized.",
+      "responsible_campaign": "C06"
+    },
+    {
+      "id": "S3-08",
+      "description": "Inspect physical SD layout read-only and validate filesystem access without exposing private card contents.",
+      "originating_requirement": "C06 \u00a731; P3-005",
+      "state": "HARDWARE_PENDING",
+      "priority": "P1",
+      "dependencies": [
+        "S1-11"
+      ],
+      "acceptance_criteria": "Read-only inspection identifies supported partition/filesystem and performs bounded access on a non-sensitive fixture or harmless metadata only.",
+      "implementation": [
+        "Native read-only MMC driver; ROMFS host generator"
+      ],
+      "test_evidence": [
+        "Physical SD is detected/read; no physical ROMFS mount or filesystem read acceptance is documented. Card was not modified."
+      ],
+      "artifact_identity": "Physical SD-002 artifact SHA-256 8bb9e8ed87216df391ab7dd104ac280e16a758463a34aff2c28835d20ec0ef6f",
+      "remaining_blocker": "Existing card filesystem suitability is unknown; do not write or expose user files.",
+      "responsible_campaign": "C06"
+    },
+    {
+      "id": "S3-09",
+      "description": "Implement isolated native virtual MMC guest write path with CMD24, protection, bounds, FIFO, completion and fault handling.",
+      "originating_requirement": "C07 \u00a732; docs/STAGE3_PHYSICAL_SD_WRITE_READINESS.md",
+      "state": "IN_PROGRESS",
+      "priority": "P1",
+      "dependencies": [
+        "S1-11"
+      ],
+      "acceptance_criteria": "Actual Linux guest write config and virtual card cover write protection, CMD24, data FIFO, busy completion, CRC/timeout/interruption/bounds and readback while normal physical config stays RO.",
+      "implementation": [
+        "Virtual SD storage/CMD24 host fixture and experimental configuration work"
+      ],
+      "test_evidence": [
+        "test_virtual_ext2_rw.py is host-validated for the virtual CMD24 model; no actual Linux guest write path or filesystem execution is cited."
+      ],
+      "artifact_identity": "Disposable virtual SD fixture only",
+      "remaining_blocker": "Guest-level CMD24 path and actual filesystem write execution are not demonstrated.",
+      "responsible_campaign": "C07"
+    },
+    {
+      "id": "S3-10",
+      "description": "Measure writable filesystem candidates and select user-data filesystem while retaining ROMFS for immutable system files.",
+      "originating_requirement": "C07 \u00a7\u00a733,35; docs/STAGE3_FILESYSTEMS.md",
+      "state": "IN_PROGRESS",
+      "priority": "P1",
+      "dependencies": [
+        "S3-09"
+      ],
+      "acceptance_criteria": "Compare ext2/FAT or justified candidates by kernel/image size, mount/runtime memory, metadata, semantics, compatibility, performance and recovery using actual guest results.",
+      "implementation": [
+        "ROMFS selected for read-only system; ext2 and VFAT footprint comparisons documented"
+      ],
+      "test_evidence": [
+        "Existing footprint comparisons are documented; workload and persistent guest write results are absent."
+      ],
+      "artifact_identity": "Kernel config comparisons in docs/STAGE3_FILESYSTEMS.md",
+      "remaining_blocker": "No measured actual guest write workload across candidates.",
+      "responsible_campaign": "C07"
+    },
+    {
+      "id": "S3-11",
+      "description": "Demonstrate actual guest filesystem create/edit/rename/delete/sync/unmount/remount and independent host verification on disposable virtual media.",
+      "originating_requirement": "C07 \u00a734",
+      "state": "TODO",
+      "priority": "P1",
+      "dependencies": [
+        "S3-09",
+        "S3-10"
+      ],
+      "acceptance_criteria": "Actual Linux guest persists every operation, survives controlled interruption tests within stated limits, and host oracle verifies contents after remount.",
+      "implementation": [
+        "Host virtual ext2 storage tests"
+      ],
+      "test_evidence": [
+        "Current virtual ext2 tests validate host model only; no actual guest persistent filesystem transcript."
+      ],
+      "artifact_identity": "No guest writable-storage acceptance artifact",
+      "remaining_blocker": "Guest writable block path and bounded interruption validation are missing.",
+      "responsible_campaign": "C07"
+    },
+    {
+      "id": "S3-12",
+      "description": "Define immutable system and writable data partition roles, paths, limits and recovery behavior for future use.",
+      "originating_requirement": "C07 \u00a735",
+      "state": "TODO",
+      "priority": "P2",
+      "dependencies": [
+        "S3-07",
+        "S3-10",
+        "S3-11"
+      ],
+      "acceptance_criteria": "Document system/data partition layout, user files, settings, installed apps, media, LavVM backing, ownership and recovery without implementing Stage 4 apps.",
+      "implementation": [
+        "ROMFS immutable system selection exists"
+      ],
+      "test_evidence": [
+        "No completed system/data architecture decision is cited."
+      ],
+      "artifact_identity": "No selected writable format/layout artifact",
+      "remaining_blocker": "Depends on guest writable filesystem measurements.",
+      "responsible_campaign": "C07"
+    },
+    {
+      "id": "S3-13",
+      "description": "Maintain a physical SD write-readiness assessment with exact technical unknowns and authorization boundary.",
+      "originating_requirement": "C07 \u00a736; docs/STAGE3_PHYSICAL_SD_WRITE_READINESS.md",
+      "state": "DEFERRED",
+      "priority": "P2",
+      "dependencies": [
+        "S3-09",
+        "S3-11"
+      ],
+      "acceptance_criteria": "Document verified and unverified controller semantics, spare-media requirement, integrity/recovery gates and explicitly prohibit execution until separately authorized.",
+      "implementation": [
+        "docs/STAGE3_PHYSICAL_SD_WRITE_READINESS.md; canonical CONFIG_MMC_MT6261_RO"
+      ],
+      "test_evidence": [
+        "Current physical driver is read-only; physical write is unauthorized and has not been attempted."
+      ],
+      "artifact_identity": "No physical write artifact by policy",
+      "remaining_blocker": "Separate owner authorization and complete write-path readiness are required; this is not an implementation failure.",
+      "responsible_campaign": "C07"
+    },
+    {
+      "id": "S3-14",
+      "description": "Measure comparable physical and emulator memory boundaries from boot through userspace, MMC, transfer, LavVM and framebuffer activity.",
+      "originating_requirement": "C08 \u00a7\u00a737\u201338; C12 \u00a760; docs/STAGE3_MEMORY_BUDGET.md",
+      "state": "IN_PROGRESS",
+      "priority": "P0",
+      "dependencies": [
+        "S3-01",
+        "S3-04",
+        "S3-16"
+      ],
+      "acceptance_criteria": "Record MemTotal/Free/Available, buffers/cache/slab classes/kernel stack/process memory, failures and growth at matched checkpoints without double-counting framebuffer.",
+      "implementation": [
+        "meminfo shell command and emulator memory regressions"
+      ],
+      "test_evidence": "Physical b747 baseline 2400/1712/1508 KiB (Slab 456, KernelStack 152); emulator 4c3fc9f9 post-SD-root + BusyBox echo applet 2400/700/1252 KiB (Buffers 256, Cached 720, Shmem 0, Slab 504 [80/424], KernelStack 152, MmapCopy 60). Evidence: docs/evidence/STAGE0_3/rootfs/emulator-rootfs-apps-meminfo-acceptance.json.",
+      "artifact_identity": "Physical Image SHA-256 b747955092257274c23af52d2b06e5aacdfe4f65121b2f8ab94c65706c0a0754; emulator reports in docs/STAGE3_MEMORY_BUDGET.md",
+      "remaining_blocker": "No complete matched workload series or growth/allocation-failure capture.",
+      "responsible_campaign": "C08"
+    },
+    {
+      "id": "S3-15",
+      "description": "Evaluate SLAB/SLOB under matched workload including PTY-enabled SLOB and retain reliable allocator choice.",
+      "originating_requirement": "C08 \u00a738; docs/STAGE3_MEMORY_BUDGET.md",
+      "state": "BLOCKED",
+      "priority": "P2",
+      "dependencies": [
+        "S3-14"
+      ],
+      "acceptance_criteria": "Matched PTY and no-PTY workloads determine memory, boot and reliability; keep SLAB if SLOB does not show a reliable advantage.",
+      "implementation": [
+        "SLAB and no-PTY SLOB configs; canonical config retains SLAB"
+      ],
+      "test_evidence": [
+        "No-PTY physical SLOB gains ~20 KiB MemAvailable; PTY-enabled SLOB stalls at pty_init in emulator profile."
+      ],
+      "artifact_identity": "Matched no-PTY artifacts and reports in docs/MEMORY_PROFILE.md",
+      "remaining_blocker": "PTY-enabled SLOB initialization has not been resolved after targeted investigation; SLAB remains the justified default.",
+      "responsible_campaign": "C08"
+    },
+    {
+      "id": "S3-16",
+      "description": "Extend LavVM actual guest acceptance to a backing dataset larger than available RAM with bounded cache and fault-safe integrity.",
+      "originating_requirement": "C08 \u00a739; userspace/lavvm/README.md",
+      "state": "IN_PROGRESS",
+      "priority": "P1",
+      "dependencies": [
+        "S3-03",
+        "S3-09"
+      ],
+      "acceptance_criteria": "Actual guest demonstrates offset access, hits/misses, eviction, partial reads, dirty writeback, sync, bounds, failed-I/O recovery, independent integrity and measured memory/throughput/cleanup.",
+      "implementation": [
+        "userspace/lavvm/lavvm.c and lavvm_demo.c"
+      ],
+      "test_evidence": [
+        "Actual guest demo uses 16 KiB backing over 1 KiB cache with eviction/writeback; this is not larger than available guest RAM and does not satisfy the large-dataset gate."
+      ],
+      "artifact_identity": "Guest LavVM demo bFLT and result are in docs/STAGE3_MEMORY_BUDGET.md; exact hash needs consolidated manifest",
+      "remaining_blocker": "Need larger-than-RAM workload and complete metrics on disposable virtual writable storage.",
+      "responsible_campaign": "C08"
+    },
+    {
+      "id": "S3-17",
+      "description": "Run a bounded physical LavVM demonstration with read-only backing or verified RAM fixture and no memory exhaustion.",
+      "originating_requirement": "C08 \u00a740; C12 \u00a758",
+      "state": "HARDWARE_PENDING",
+      "priority": "P1",
+      "dependencies": [
+        "S3-16",
+        "S3-05"
+      ],
+      "acceptance_criteria": "Hash-identified native program runs safely, reports bounded cache/memory and exact read integrity without changing persistent media.",
+      "implementation": [
+        "Native LavVM demo exists"
+      ],
+      "test_evidence": [
+        "LavVM actual guest execution is emulator evidence only; no physical demo transcript exists."
+      ],
+      "artifact_identity": "No physical LavVM fixture artifact verified",
+      "remaining_blocker": "Requires native physical fixture and RAM-only backing setup.",
+      "responsible_campaign": "C08"
+    },
+    {
+      "id": "S3-18",
+      "description": "Implement source-backed read-only battery and power-state reporting where supported.",
+      "originating_requirement": "C09 \u00a741",
+      "state": "TODO",
+      "priority": "P2",
+      "dependencies": [
+        "S0-02",
+        "S0-06"
+      ],
+      "acceptance_criteria": "Decode only supported read-only status in actual guest/emulator and perform bounded physical read-only diagnostics where an established interface exists.",
+      "implementation": [
+        "Existing board PMU references; no validated user-visible status path identified"
+      ],
+      "test_evidence": [
+        "No Linux battery status acceptance record found."
+      ],
+      "artifact_identity": "No acceptance artifact",
+      "remaining_blocker": "Need register/source semantics and supported interface evidence.",
+      "responsible_campaign": "C09"
+    },
+    {
+      "id": "S3-19",
+      "description": "Establish external AHB cache and MPU semantics and a Linux-safe coherency contract before any enablement.",
+      "originating_requirement": "C10 \u00a7\u00a745\u201346; docs/CACHE_FEASIBILITY.md",
+      "state": "BLOCKED",
+      "priority": "P2",
+      "dependencies": [
+        "S0-02",
+        "S0-06"
+      ],
+      "acceptance_criteria": "Document configuration, region, maintenance, reset, write policy and peripheral coherency from evidence; test isolated emulator model and preserve disabled physical baseline unless contract is complete.",
+      "implementation": [
+        "docs/CACHE_FEASIBILITY.md; emulator range guards"
+      ],
+      "test_evidence": [
+        "Audit found no verified Linux-safe maintenance/completion/coherency path; physical cache remains disabled."
+      ],
+      "artifact_identity": "No enabled physical artifact; existing tests are host/model only",
+      "remaining_blocker": "Controller semantics and DMA coherency contract cannot be established from current evidence.",
+      "responsible_campaign": "C10"
+    },
+    {
+      "id": "S3-20",
+      "description": "Investigate virtual NOR kernel XIP mapping, linker layout, data/BSS initialization and actual ARM execution feasibility.",
+      "originating_requirement": "C10 \u00a747; docs/XIP_FEASIBILITY.md",
+      "state": "BLOCKED",
+      "priority": "P2",
+      "dependencies": [
+        "S2-07",
+        "S3-22"
+      ],
+      "acceptance_criteria": "Demonstrate correct kernel code mapping/relocation and writable data setup with virtual NOR, or record precise linker/architecture blocker; never write physical NOR.",
+      "implementation": [
+        "Virtual NOR snapshot/XIP instruction tests"
+      ],
+      "test_evidence": [
+        "One ARM instruction executes from virtual XIP; raw kernel Image fails current MT6261 linker assertions."
+      ],
+      "artifact_identity": "Virtual NOR host test only; no XIP kernel artifact",
+      "remaining_blocker": "Linux Image linker/relocation contract is incompatible with current mapping.",
+      "responsible_campaign": "C10"
+    },
+    {
+      "id": "S3-21",
+      "description": "Investigate bFLT userspace XIP/direct mapping and measure actual memory savings if a prototype is possible.",
+      "originating_requirement": "C10 \u00a748; docs/XIP_FEASIBILITY.md; docs/userspace/APPLICATION_ABI.md",
+      "state": "BLOCKED",
+      "priority": "P2",
+      "dependencies": [
+        "S3-03",
+        "S3-06"
+      ],
+      "acceptance_criteria": "Validate bFLT text/data separation, mapping, relocation and read-only resources in actual guest and measure savings; no address-only claim.",
+      "implementation": [
+        "bFLT runtime and ROMFS direct mapping research"
+      ],
+      "test_evidence": [
+        "Current SD block/filesystem direct mappings are not implemented or validated; XIP feasibility audit exists."
+      ],
+      "artifact_identity": "No userspace XIP prototype",
+      "remaining_blocker": "NOMMU direct-map file backend and relocation constraints are unverified.",
+      "responsible_campaign": "C10"
+    },
+    {
+      "id": "S3-22",
+      "description": "Complete read-only NOR layout and boot metadata research with uncertain/private regions explicitly protected.",
+      "originating_requirement": "C11 \u00a749; docs/hardware/FLASH_LAYOUT.md; docs/PERSISTENT_BOOT_READINESS.md",
+      "state": "IN_PROGRESS",
+      "priority": "P1",
+      "dependencies": [
+        "S0-06"
+      ],
+      "acceptance_criteria": "Map only evidence-backed boundaries, GFH records and device metadata; preserve unknown regions and private firmware data; do not infer writable capacity.",
+      "implementation": [
+        "tools/mt6261/gfh_scan.py",
+        "gfh_audit.py",
+        "flash_layout_audit.py"
+      ],
+      "test_evidence": [
+        "Read-only auditors and historical map fixtures exist; actual full device layout is not independently verified."
+      ],
+      "artifact_identity": "No public dump or device-unique data included; historical candidate regions remain reported/unknown",
+      "remaining_blocker": "Complete target read-only region evidence and cold boot records are absent.",
+      "responsible_campaign": "C11"
+    },
+    {
+      "id": "S3-23",
+      "description": "Design the minimum persistent boot architecture from BootROM/GFH through RAM initialization, kernel load, SD root and recovery.",
+      "originating_requirement": "C11 \u00a750; docs/STAGE3_PERSISTENT_BOOT_READINESS.md",
+      "state": "IN_PROGRESS",
+      "priority": "P1",
+      "dependencies": [
+        "S3-07",
+        "S3-22"
+      ],
+      "acceptance_criteria": "Separate physically established BootROM behavior from synthetic assumptions; specify verified backup, staging, initialization, SD root and fallback requirements.",
+      "implementation": [
+        "docs/STAGE3_PERSISTENT_BOOT_READINESS.md; SYSRAM RAM-stage loader"
+      ],
+      "test_evidence": [
+        "RAM-stage path is physically verified; standalone cold RAM/clock initialization and persistent loader are not."
+      ],
+      "artifact_identity": "Physical RAM stage SHA-256 2efb47bbc62f2abb96b8b22c9c7908c0f77d4d947cd2cfafd5911c1394abe9f3",
+      "remaining_blocker": "No proven standalone cold-start initialization or verified physical layout.",
+      "responsible_campaign": "C11"
+    },
+    {
+      "id": "S3-24",
+      "description": "Demonstrate actual modeled virtual persistent cold boot to native shell through disposable NOR overlay and SD rootfs.",
+      "originating_requirement": "C11 \u00a751",
+      "state": "TODO",
+      "priority": "P1",
+      "dependencies": [
+        "S2-08",
+        "S3-23"
+      ],
+      "acceptance_criteria": "Actual ARM execution passes BootROM model, metadata validation, persistent stage, virtual init, kernel, MMC, SD root, init and shell with assumptions logged.",
+      "implementation": [
+        "Direct Image and RAM-stage execution only"
+      ],
+      "test_evidence": [
+        "No complete virtual persistent cold-boot result exists."
+      ],
+      "artifact_identity": "No virtual cold-boot artifact",
+      "remaining_blocker": "Depends on modeled BootROM/GFH boot chain.",
+      "responsible_campaign": "C11"
+    },
+    {
+      "id": "S3-25",
+      "description": "Validate disposable virtual installer/update/interruption/recovery by actual guest boot after each state transition.",
+      "originating_requirement": "C11 \u00a7\u00a752\u201353; docs/UPDATE_AND_RECOVERY.md",
+      "state": "IN_PROGRESS",
+      "priority": "P1",
+      "dependencies": [
+        "S3-24"
+      ],
+      "acceptance_criteria": "Known-good boot, controlled interrupted update, guest recovery, restoration and successful subsequent boot are demonstrated with invalid payload/layout rejection.",
+      "implementation": [
+        "Manifest-driven virtual installer and NOR overlay recovery tests"
+      ],
+      "test_evidence": [
+        "Host installer tests pass integrity, interruption and overlay cases; no actual guest boot after install or recovery is available."
+      ],
+      "artifact_identity": "Disposable virtual NOR fixtures only",
+      "remaining_blocker": "Requires the actual virtual persistent boot path and guest recovery boot.",
+      "responsible_campaign": "C11"
+    },
+    {
+      "id": "S3-26",
+      "description": "Create final integrated Stage 0\u20133 physical config and artifact provenance without exposing experimental configs as normal boot choices.",
+      "originating_requirement": "C12 \u00a7\u00a755\u201356",
+      "state": "IN_PROGRESS",
+      "priority": "P0",
+      "dependencies": [
+        "S0-07",
+        "S1-01",
+        "S1-11",
+        "S3-04"
+      ],
+      "acceptance_criteria": "Derive from latest verified Stage 3; audit exact source/config/toolchain, Image/stage/package/rootfs/native hashes, section/RAM sizes, ARM/NOMMU/bFLT and reproducibility.",
+      "implementation": [
+        "configs/mt6261_usb_dev_stage3_defconfig and existing audit/build scripts"
+      ],
+      "test_evidence": [
+        "Last physically verified Image identity and Stage 3 memory metrics are documented; canonical build directory/provenance set not fully regenerated in this campaign snapshot."
+      ],
+      "artifact_identity": "Last verified Image 1,591,648 bytes, SHA-256 b747955092257274c23af52d2b06e5aacdfe4f65121b2f8ab94c65706c0a0754",
+      "remaining_blocker": "Complete source-to-artifact manifest and reproducibility comparison are needed.",
+      "responsible_campaign": "C12"
+    },
+    {
+      "id": "S3-27",
+      "description": "Run full actual Linux guest integrated acceptance over boot, MMC/rootfs, native userspace, USB/LXF1, LavVM, peripherals, faults and recovery.",
+      "originating_requirement": "C12 \u00a757; C04 \u00a723",
+      "state": "IN_PROGRESS",
+      "priority": "P0",
+      "dependencies": [
+        "S1-05",
+        "S2-06",
+        "S3-07",
+        "S3-11",
+        "S3-16",
+        "S3-24"
+      ],
+      "acceptance_criteria": "All required paths use actual guest execution and bounded budgets; results and transcripts are machine-readable and failures are nonzero.",
+      "implementation": [
+        "tools/lavos_acceptance.py; several actual guest probes"
+      ],
+      "test_evidence": [
+        "Independent guest slices pass for ROMFS, libc, BusyBox, LavVM and peripherals; no single complete integrated guest run includes all requirements."
+      ],
+      "artifact_identity": "Existing stage3-final-acceptance-quick.json is host mode only and hardware_verified=false",
+      "remaining_blocker": "Integrated prerequisites remain open, especially LXF1 TTY and primary root/writable storage.",
+      "responsible_campaign": "C12"
+    },
+    {
+      "id": "S3-28",
+      "description": "Complete applicable physical RAM-only P3 acceptance with exact hashes, dedicated native fixture and no persistent storage changes.",
+      "originating_requirement": "C12 \u00a758; P3-001..009",
+      "state": "IN_PROGRESS",
+      "priority": "P0",
+      "dependencies": [
+        "S3-05",
+        "S1-06",
+        "S3-17",
+        "S1-07",
+        "S1-08",
+        "S1-09"
+      ],
+      "acceptance_criteria": "Hash-identified physical runs cover integrated boot, native BusyBox/libc, read-only SD/filesystem, RAM LXF1, LavVM, LCD/fb, keys, LED, RTC read, USB integrity/reconnect, memory/performance/stability.",
+      "implementation": [
+        "LavFlash RAM-only flow and Stage 3 physical acceptance"
+      ],
+      "test_evidence": [
+        "P3 physical integrated boot, LavBoot/fb/keypad, LED and base shell are verified; BusyBox, LXF1, LavVM and filesystem portions remain pending."
+      ],
+      "artifact_identity": "Stage 3 Image SHA-256 b747955092257274c23af52d2b06e5aacdfe4f65121b2f8ab94c65706c0a0754; subsystem evidence uses separately hashed images",
+      "remaining_blocker": "Several dedicated physical fixtures and operator-observed USB reconnect tests are not complete.",
+      "responsible_campaign": "C12"
+    },
+    {
+      "id": "S3-29",
+      "description": "Measure physical and emulator artifact validation, transfer, handoff, shell startup, SD, USB and framebuffer performance on matched workloads.",
+      "originating_requirement": "C12 \u00a759",
+      "state": "IN_PROGRESS",
+      "priority": "P1",
+      "dependencies": [
+        "S1-04",
+        "S1-07",
+        "S1-11",
+        "S3-27",
+        "S3-28"
+      ],
+      "acceptance_criteria": "Record exact workload, artifact, transfer bytes, durations, rates, readback and comparison scope; label unmatched measurements.",
+      "implementation": [
+        "LavFlash JSONL timing instrumentation and existing hardware logs"
+      ],
+      "test_evidence": [
+        "Physical boot durations and RAM payload throughput exist for integrated candidates; no comprehensive matched benchmark suite."
+      ],
+      "artifact_identity": "Integrated Image SHA-256 3c0a5c1f79091411007bec47c29ede2921fec678fedc18e1743b05cbde3033c5 and other exact hashes in docs/HARDWARE_BRINGUP_LOG.md",
+      "remaining_blocker": "Transfer, native startup, SD and framebuffer benchmark coverage is incomplete.",
+      "responsible_campaign": "C12"
+    },
+    {
+      "id": "S3-30",
+      "description": "Reconcile all Stages 0\u20133 documentation, regression evidence, gate classifications and Stage 4 memory readiness without beginning GUI work.",
+      "originating_requirement": "C12 \u00a7\u00a760\u201369; docs/MASTER_ROADMAP.md; docs/AUTONOMOUS_PROGRESS.md",
+      "state": "IN_PROGRESS",
+      "priority": "P0",
+      "dependencies": [
+        "S0-01",
+        "S3-26",
+        "S3-27",
+        "S3-28"
+      ],
+      "acceptance_criteria": "Every backlog entry has final state/evidence/blocker; stale claims are reconciled but historical failures retained; reports give exact test counts and Stage 4 memory/buffer costs.",
+      "implementation": [
+        "docs/STAGE0_3_BACKLOG.md",
+        "docs/STAGE0_3_BACKLOG.json",
+        "docs/STAGE0_3_CAMPAIGN_PROGRESS.md to be maintained"
+      ],
+      "test_evidence": [
+        "Initial cross-document audit found stale hardware queues and NOMMU toolchain text alongside newer accepted Stage 3 evidence."
+      ],
+      "artifact_identity": "Documentation snapshot begins at 4b2b778573012b9215d4ba728f1b26074794c211",
+      "remaining_blocker": "Campaign is active; later campaign results and exact regression totals must be added.",
+      "responsible_campaign": "C12"
+    }
+  ],
+  "state_counts": {
+    "TODO": 8,
+    "IN_PROGRESS": 30,
+    "IMPLEMENTED": 1,
+    "HOST_VALIDATED": 3,
+    "EMULATOR_VALIDATED": 2,
+    "HARDWARE_VERIFIED": 4,
+    "HARDWARE_PENDING": 5,
+    "BLOCKED": 5,
+    "DEFERRED": 3,
+    "SUPERSEDED": 0,
+    "NOT_APPLICABLE": 0
+  }
+}

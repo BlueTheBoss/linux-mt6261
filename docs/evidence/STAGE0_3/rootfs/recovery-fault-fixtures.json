@@ -1,0 +1,40 @@
+{
+  "cases": {
+    "bad-init-executable": {
+      "bytes": 1048576,
+      "image": "bad-init-executable.img",
+      "manifest": "bad-init-executable.manifest.json",
+      "sha256": "5d4fe2b3ccff1415ba937d393700a3691054b9e4606bc6e8c6e7d88d06eb1f28"
+    },
+    "invalid-partition-table": {
+      "bytes": 1048576,
+      "corruption_bytes": 512,
+      "corruption_offset": 0,
+      "image": "invalid-partition-table.img",
+      "sha256": "3f006c58c702d6a139eb9c053617cba12d73dc957ebdf456d24582cd84f67a86",
+      "source_image_sha256": "1cdb4793a5777e6a1357fb9db071da8c3644b36cb1d0777535baa59508c3a336"
+    },
+    "invalid-romfs": {
+      "bytes": 1048576,
+      "corruption_bytes": 512,
+      "corruption_offset": 32768,
+      "image": "invalid-romfs.img",
+      "sha256": "817726dcee21f1722553ee20811f63d2f77bd1c2cf00c32ab1befe60dfa3de71",
+      "source_image_sha256": "1cdb4793a5777e6a1357fb9db071da8c3644b36cb1d0777535baa59508c3a336"
+    },
+    "missing-init": {
+      "bytes": 1048576,
+      "image": "missing-init.img",
+      "manifest": "missing-init.manifest.json",
+      "sha256": "4f92a15acff4d49b65281ad004c3e800d48985fc9ce39d89315aaae0ae8935ee"
+    },
+    "missing-shell": {
+      "bytes": 1048576,
+      "image": "missing-shell.img",
+      "manifest": "missing-shell.manifest.json",
+      "sha256": "25d5aaf750beb9b68d243c5f81af70d84190dc39581bc517278ef8cdf6e44898"
+    }
+  },
+  "physical_writes": false,
+  "schema": "lavos-root-recovery-fault-fixtures-v1"
+}
