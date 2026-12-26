@@ -1,5 +1,14 @@
 # Physical hardware bring-up log
 
+## 2026-12-26 — SD-001A clock and command trace
+
+[Full evidence and hashes](SD_INVESTIGATION.md). First handshake failed.
+Owner RAM boot reached Linux. MPLL_CON0=2800, CONDC=9010, CONDD=1,
+CFG reset sample 04000023, CMD0 first and terminal CMDSTA zero,
+SDC_STA 8000 → 8003 → 8003, ret=-110. 1888 KiB available, Err 0.
+[Field corrections](MSDC_FINDINGS.md) supersede the earlier FIFO and GPIO
+interpretations below. No card response.
+
 ## 2026-12-26 — SD-001 integrated candidate (attempt 3: GPIO31–36 pull-ups + gate/pull snapshot)
 
 **State:** `BLOCKED` at `CMD0` (3 materially distinct evidence-backed attempts completed).

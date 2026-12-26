@@ -1,0 +1,181 @@
+# SD-001 dedicated investigation · 2026-12-26
+
+Branch `fix/msdc-sd` from 872b8a6. [Controller findings and source
+comparison](MSDC_FINDINGS.md). Only integrated RAM diagnostics. No NOR,
+bootloader or SD storage changes. All SHA-256 values below are local.
+
+## Evidence before the new campaign
+
+Verified the integrated LED Image (1,342,816 bytes,
+`5dbaa08b6c6136e521b62c73c23baf7a4a545d0512efb8fda2c668987c735297`)
+and the SD Image against the primary checkout read-only. LED baseline
+12.069 s handoff to gadget, 26.05 s total, MemAvailable 1888 KiB, Err 0.
+See [physical log](HARDWARE_BRINGUP_LOG.md) for the original measurements.
+
+| Stage 1 test and image SHA-256 | Evidence rechecked | Outcome |
+|---|---|---|
+| SIEN toggle and 1/2 ms reset/settle, 1372ccb37188a9d26141fdf424364d8c19944230c9adf28f74347ced1e2c12d5 | ~/lavos-hardware/sd-001/{terminal.txt,usb-trace.txt}, USB IN 13–16 | CMD0 -110 |
+| 0026 purported FIFO clear, 28a7d2086e3f47dd5091a6f4aff15713a8af0c81564dc9aa554c99d27687d214 | ~/lavos-hardware/sd-001-fifo-clear/terminal-retry.txt | Same. The two terminal files are byte-identical (2b86655f01b39415048b443ed06762e0d7cfad2b69640c5221ce359f4ac5ab2d). Their content alone cannot identify the builds. The bit toggled is NOCRC |
+| 0034 pull writes, 5b8d3e7181e778a18d1be34ce12b4a76d7aec32abeb56a8551e33ecf34e6d611 | ~/.local/state/lavflash/sessions/ram-mt6261-usb-dev-sd-20261226T131348.943679Z/serial-transcript.bin (9f2f8401e96b76a4140ba6bc7214d31cf79828d62fb0f95187a7d988b6625f9c), boot.log, usb-trace.txt and loader timeline 184349 | Same, 1892 KiB available, Err 0 |
+
+Common HW snapshot from terminal files (hex except ret)
+
+```text
+ret=-110 cmdsta=00000000 sdcsta=00008003 msdcsta=00008002 ps=01ff0008
+sdcfg=50010200 cfg=0000ff21 clkacb=00000000 iocon=01280000 pad=00022222
+clkcond=00000001 vmc=8443 mode4=11111111
+```
+
+MODE3 was 10000001 on the isolated builds and **11111111** on integrated
+0034. Only the latter logged gate1=0000dff3 dir1=0003eec0 pullen1=00e01000
+pullsel1=00201000 pupden1=000fe6c0. PS reports high CMD/DAT samples with
+detection disabled, no presence proof. Reading PS can consume PINCHG.
+None of these setups sufficed. Actual FIFO clear was never tested.
+
+## Reproduction
+
+Worktree /home/armevox/linux-mt6261-sd. Locally copied clean kernel source
+into ignored build/linux-3.18.140. The source and archive checks passed
+(v3.18.140 6b1ae527b1fdee86e81da0cb26ced75731c6c0fa, GCC 16.2.0,
+binutils 2.47.20260726). Checked the pinned legacy transport Unlicense,
+kept the local detached reference private. No external code imported.
+Used Capstone 5.0.7 and Thumb disassembly with literal pool resolution.
+Example commands from the worktree in fish
+
+```fish
+cd /home/armevox/linux-mt6261-sd
+set -lx TMPDIR $PWD/build/tmp
+python3 tools/firmware_literal_xrefs.py references/re-mt6261/dump.bin --map-va 0x10000000 --code-va 0x10037fbc --code-size 0xde --mode thumb --mmio-start 0xa0130000 --mmio-end 0xa0130090
+arm-none-eabi-objdump -D -b binary -marm -Mforce-thumb --adjust-vma=0x10000000 --start-address=0x10037fbc --stop-address=0x1003809a references/re-mt6261/dump.bin
+arm-none-eabi-objdump -D -b binary -marm -Mforce-thumb --start-address=0x4b0 --stop-address=0x524 references/re-mt6261/brom.bin
+tools/mt6261/build_mtk_dump_hold.sh
+mkdir -p build/out/mt6261-usb-serial/host-tools
+gcc -pthread -O2 -Wall -Wextra -Werror tools/mt6261/usb_serial_terminal.c -lusb-1.0 -o build/out/mt6261-usb-serial/host-tools/usb_serial_terminal
+set variant clock
+set out $PWD/build/out/mt6261-usb-dev-sd-$variant
+make build CONFIG=configs/mt6261_usb_dev_sd_{$variant}_defconfig BUILD_DIR=$out MT6261_BUILD_DIR=$out
+and make mt6261-stage-diagnostics MT6261_BUILD_DIR=$out
+and python3 tools/mt6261/audit.py $out
+and python3 tools/lavflash.py --list-images
+```
+
+The literal scan finds 10037fe8 and 10038062 loading A0130000. Follow
+the actual accesses in the findings. Local BROM SHA-256
+`7409a962a9e331aa8b5bd4e1d87a2d88cc0f2d0195c7a72f1165d4d1936b8d61`.
+BROM 04be–04d0 enables **UPLL** via halfword RMW A0170140 then uses
+halfword stores 8008 and 9010 to CONDC. This matches the low half of
+SD-001A's reading. It differs from stock BL1's MPLL and word-width setup.
+This does not prove either access width universally safe.
+
+Both trace configs derive from mt6261_usb_dev_led_defconfig. The linked
+initramfs path differs. LCD printk, framebuffer, input, LED, USB serial,
+fast checkpoints remain. MMU, legacy PTYs, diagnostic pulses, MTD, MMC
+and BLOCK are off. Both traces stop unconditionally after CMD0. Build
+logs build/<variant>-build.log retain upstream compiler warnings including
+setup.c array bounds and the RWX segment warning. Check build/<variant>-audit.log
+and each handoff directory. Common 556-byte stage SHA-256
+`2efb47bbc62f2abb96b8b22c9c7908c0f77d4d947cd2cfafd5911c1394abe9f3`.
+
+## SD-001A · physical CMD0 timeout
+
+Hypothesis from stock BL1 10001cf0, legacy hal/lcd.c:228–231 and the
+manual clock table. RAM boot may lack the parent clock despite gate
+clear. Patch 0035 samples clock state, CFG before reset and before
+software deassertion, and SDC_STA before, just after and at exit from
+CMD0. No extra CMDSTA reads, logging only after the wait. Removed the
+unsupported pull RMWs and NOCRC pulse. No causal attribution to either
+cleanup. With -EBUSY the launch and first samples would be unused zeroes.
+
+- Variant `clock`, Image 1342816 bytes
+  `3c743e11ce310710e0e62c67550312f9ee77f0ba846dc3c97a8709ccf7b2d91a`,
+  package 1342832 bytes
+  `c42d2e4a325ee8b9539852cd2dd3878e70acceed9de3b59d4be61b211a9c192f`,
+  CRC32 a80585c9. Audit and LavFlash discovery passed, linked span
+  1432408 bytes. Object offsets 194/198 read stale statuses, 19c/1a0
+  store argument/command, 1c0 reads status and 1c8 samples busy (hex).
+  Local host harness build/check-poll.py exercised the actual send routine
+  with mocked reads, time and writes. Eight cases passed with trace on
+  and off (busy, immediate/delayed ready, zero, timeout, CRC, ready+CRC,
+  all three). This tests software only.
+- First LavFlash launch failed before BROM identification (`unexpected
+  response`, no readbacks). Host driver detach attempted. No kernel
+  result. build/state/lavflash/sessions/ram-mt6261-usb-dev-sd-clock-20261226T132838.848305Z,
+  loader build/out/mt6261-usb-dev-sd-clock/hardware/linux-ram-20261226-185838.
+- Owner boot succeeded. Loader linux-ram-20261226-190130 under the same
+  hardware directory, matching package/stage readbacks, BROM 05,
+  HW 6261:8000 SW CB01:0001. Original ~/.local/state/lavflash/sessions/ram-mt6261-usb-dev-sd-clock-20261226T133130.334670Z.
+  Private snapshot in build/evidence/SD-001A during console use.
+  serial-transcript.bin SHA-256
+  `5e7f015e827ec888fed225310cd4bc06c58cd7c723e4757f9fad579cbca8d066`,
+  usb-trace.txt
+  `b08bbbfa326b886b0f5c0bb1f69aa98381056110a97b8c8f9abc5e0f301d1910`.
+  Reassembled USB IN payloads match owner output including 64 A + 48 B.
+
+```text
+SD-001A mpll=2800 conda=00000010 condc=00009010 gate1=0000dff3 condd=00000001
+SD-001A cfg inherited=04000020 reset+1ms=04000023 final=0000ff21 sdcfg=50010200
+SD-001A CMD0 ret=-110 first=00000000 cmdsta=00000000 sta=00008000/00008003/00008003
+```
+
+High confidence in samples. MPLL bit 0 clear, STDBY already present,
+reset bit 1 still set at the nominal 1 ms sample. Backend entered busy
+and stayed there. No frontend busy at the three sample times. This
+narrows the problem to completion after launch, without proving clock
+loss, reset failure or wire state. Handoff start to detection 12.108 s
+(200467.793914 minus 200455.685893), LavFlash loader 25.538 s.
+MemTotal/Free/Available 2632/2120/1888 KiB, Slab 372, KernelStack 120.
+GPT1 2925, USB 174, Err 0, uptime 34.40 s. Existing initial console
+warning preceded successful userspace USB. No long-duration stability claim.
+
+## SD-001B · inherited clock control
+
+Hypothesis (medium). Stock's CONDD override at 10010656–5e may require the
+earlier BL1 MPLL setup, absent in A. The Ultra700 PLL header identifies
+a selector but does not establish polarity. Patch 0036 **omits** the
+CONDD RMW entirely and changes the trace label. No PLL, replacement
+selector, pad, delay, reset or command change. Preserving the handoff is
+a test of a dependency, not an assertion of a 26 MHz clock.
+
+- Variant `inherit`, only additional config MT6261_MSDC_KEEP_CONDD.
+  Audit and LavFlash discovery passed. Object offset 25c has the CONDD
+  read for reporting with no store. One zero command at offset 194.
+  Linked span 1432408 bytes. Image 1342816 bytes
+  `d422b1437fb4539fb8c9079dc46598cdb1d8ef4511d6a3961974d52c4fc1e965`,
+  package 1342832 bytes
+  `a715d877689dd661134bbc52abb08e83de5a61deb5084f7999e6b2f1435d21c9`,
+  CRC32 11715732.
+- If CONDD remains 1 there is no selector contrast. If different, compare
+  reset readback, busy transitions and CMDSTA to A. Require ret=0 and
+  CMDRDY without errors. No inference of card presence from CMD0.
+
+### Physical procedure for the traces
+
+Use the designated new candidate only. Preserve completed runs. After
+capturing a prior console, Ctrl-C then Q exits LavFlash. For a required
+fresh handoff keep battery and card installed, power off, hold 0 or *
+and connect USB. Run from fish
+
+```fish
+cd /home/armevox/linux-mt6261-sd
+env XDG_STATE_HOME=$PWD/build/state python3 tools/lavflash.py --list-images
+env XDG_STATE_HOME=$PWD/build/state python3 tools/lavflash.py
+```
+
+Press 3 and use j/k to select the exact audited name and SHA above
+(`mt6261-usb-dev-sd-clock` for A or `mt6261-usb-dev-sd-inherit` for B).
+Press B once. Allow up to 300 s for USB. To attach to an already
+running Linux instance use C alone. At lavos> enter these separately
+
+```text
+dmesg
+meminfo
+interrupts
+uptime
+txprobe
+```
+
+Idle limit 250 ms, response limit 100 ms. Save the three trace lines
+and console checks even on timeout. With a missing trace, error,
+unexpected reset, failed audit or transport failure, stop and review.
+No automatic retry. Sessions under build/state/lavflash/sessions and
+build/out/<image-name>/hardware. Preserve raw bytes locally.
