@@ -1,7 +1,25 @@
 # LavEmu Stage 2 — SD Model Assumptions & SD-Agent Integration Checklist
 
-Status: `EMULATOR_VALIDATED` (synthetic command-level profile only) /
-Physical `SD-001` remains `BLOCKED` at `CMD0` timeout (separate agent owns physical MSDC investigation).
+Status: `EMULATOR_VALIDATED` (`verified-a3-r2` profile added from physical SD-001C evidence; `unknown-r2` remains fail-closed for unspecified profiles) /
+Physical `SD-001` and `SD-002` **`HARDWARE_VERIFIED`** on `fix/msdc-sd` (merged into `main` at `169d347`).
+
+## 1. Confirmed physical observations (merged SD-001/SD-002 baseline)
+
+- `CLK_CONDD=1` holds controller reset/busy (`CMDSTA=0`, `SDC_STA=0x8003`, `CMD0` times out `-110`).
+- Preserving inherited `CLK_CONDD=0` allows reset to self-clear and `CMD0` to complete (`CMDSTA=1`).
+- `GPIO32–36` use dedicated `PUPD` and `R0`/`R1` pull configuration; previous zero `PULLEN1`/`PULLSEL1` readbacks match documented register mask `0x00f01800` (not failed writes).
+- `SD-001C` captured unique 1-of-48 CID/CSD CRC7 match: **`RESP3..RESP0`, MSB first (`(3, 2, 1, 0), step=1`)** (`tools/mt6261/check_msdc_r2.py`).
+- Card product `SD32G`, CSD v2 capacity **`62,333,952` sectors of `512` bytes**; card reached transfer-ready status through `CMD13`.
+- `SD-002` (`configs/mt6261_usb_dev_sd_native_defconfig`, `Image` SHA-256 `8bb9e8ed87216df391ab7dd104ac280e16a758463a34aff2c28835d20ec0ef6f`) demonstrated native read-only Linux `/dev/mmcblk0`, partition `mmcblk0p1`, 11 successful `CMD17` reads, identical repeated sector-0 contents, USB enum `12.592 s` after handoff.
+- No write/erase support is claimed or enabled (`CONFIG_MMC_MT6261_RO=y`).
+
+## 2. LavEmu model integration
+
+- Added `MsdcController.VERIFIED_A3_R2_ORDER = (3, 2, 1, 0)` and `--msdc-profile verified-a3-r2`.
+- Kept `unknown-r2` (`r2_register_order=None`) **fail-closed** as the default.
+- Added `condd_reset_asserted=True` option mirroring `SD-001A` (`SDC_STA=0x8003`, `CMDSTA=0`).
+- Synthetic CID fixtures only — never embed real card serial numbers or private sector contents.
+- Unit regression coverage added in `emulator/tests/test_sdcard.py`.
 
 ## Purpose
 
