@@ -56,6 +56,7 @@ def direct_image_probe(image_path, instruction_count=100000,
                        allow_upll_word_access=False,
                        msdc_profile="none",
                        sd_image_path=None,
+                       msdc_allow_cmd24_write=False,
                        lcd_panel=None,
                        lcd_ppm_path=None,
                        nor_image_path=None, nor_overlay_path=None,
@@ -73,16 +74,19 @@ def direct_image_probe(image_path, instruction_count=100000,
         from .sdcard import VirtualSdCard
         from .storage import VirtualSdImage
         if sd_image_path is not None:
-            sd_store = VirtualSdImage(sd_image_path, readonly=True)
+            sd_store = VirtualSdImage(sd_image_path,
+                                      readonly=not msdc_allow_cmd24_write)
         card = VirtualSdCard(image=sd_store, high_capacity=True,
                              present=msdc_profile != "no-card")
         if msdc_profile in ("unknown-r2", "no-card"):
             msdc = MsdcController(card=card)
         elif msdc_profile == "synthetic-wire-r2":
-            msdc = MsdcController(card=card, r2_register_order=(0, 1, 2, 3))
+            msdc = MsdcController(card=card, r2_register_order=(0, 1, 2, 3),
+                                  allow_cmd24_write=msdc_allow_cmd24_write)
         elif msdc_profile == "verified-a3-r2":
             msdc = MsdcController(
-                card=card, r2_register_order=MsdcController.VERIFIED_A3_R2_ORDER)
+                card=card, r2_register_order=MsdcController.VERIFIED_A3_R2_ORDER,
+                allow_cmd24_write=msdc_allow_cmd24_write)
         else:
             raise ValueError("unknown MSDC profile %r" % msdc_profile)
     memory = AddressSpace.mt6261(nor_image_path, nor_overlay_path,

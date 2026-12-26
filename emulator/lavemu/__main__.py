@@ -51,7 +51,9 @@ def main():
                        "synthetic-wire-r2", "verified-a3-r2"), default="none",
                        help="enable the explicit SD command fixture (verified-a3-r2 uses SD-001C RESP3..0 MSB-first)")
     probe.add_argument("--sd-image",
-                       help="read-only disposable synthetic SD disk image for guest CMD17 reads")
+                       help="disposable synthetic SD disk image for guest CMD17 (and opt-in virtual CMD24)")
+    probe.add_argument("--msdc-allow-cmd24-write", action="store_true",
+                       help="VIRTUAL-ONLY opt-in: allow MSDC0 CMD24 single-block writes to --sd-image")
     probe.add_argument("--lcd-panel", choices=("st7735s", "gc9106", "lcd-002"),
                        help="synthetic panel, or replay the LCD-002 ID and low strap")
     probe.add_argument("--lcd-require-full-frame", action="store_true",
@@ -105,6 +107,8 @@ def main():
             parser.error("USB EP1 completion delay must be between 0 and 10000000")
         if args.usb_ep1_completion_delay != 512 and not args.usb_host_serial_race:
             parser.error("--usb-ep1-completion-delay requires --usb-host-serial-race")
+        if args.msdc_allow_cmd24_write and (args.msdc_profile != "verified-a3-r2" or not args.sd_image):
+            parser.error("--msdc-allow-cmd24-write requires --msdc-profile verified-a3-r2 and --sd-image")
         if args.nor_overlay and not args.nor_image:
             parser.error("--nor-overlay requires --nor-image")
         if args.lcd_ppm and not args.lcd_panel:
@@ -133,6 +137,7 @@ def main():
                                     allow_upll_word_access=args.allow_upll_word_access,
                                     msdc_profile=args.msdc_profile,
                                     sd_image_path=args.sd_image,
+                                    msdc_allow_cmd24_write=args.msdc_allow_cmd24_write,
                                     lcd_panel=args.lcd_panel,
                                     lcd_ppm_path=args.lcd_ppm,
                                     nor_image_path=args.nor_image,

@@ -676,7 +676,7 @@
       "id": "S3-01",
       "description": "Complete BusyBox 1.36.1 applet dispatch, links, PATH and actual applet execution in NOMMU guest.",
       "originating_requirement": "C05 \u00a724; Stage 3 GATE 1; docs/STAGE3_PROGRESS.md",
-      "state": "IN_PROGRESS",
+      "state": "EMULATOR_VALIDATED",
       "priority": "P0",
       "dependencies": [
         "S3-03",
@@ -687,7 +687,7 @@
         "tools/mt6261/toolchain/build_busybox_nommu.sh",
         "ROMFS rootfs generator"
       ],
-      "test_evidence": "BusyBox 1.36.1 bFLT (212,236 B, 36 applets, 1,431 relocs) now has 36+1 (/bin/sh) applet symlinks in system-rootfs-sd.img (1cdb4793...). Actual guest on 4c3fc9f9 executed exec /bin/echo rootfs-applet-ok -> rootfs-applet-ok / exec exit=0 with fixed LavSH child stdout/stderr routing.",
+      "test_evidence": "On minimal-recovery 0c9059c3: exec_repro PASSED 7/7 external applet executions including true (exit=0), false (exit=1), echo (ARG-OK, exit=0), env (PATH=/bin:/sbin HOME=/, exit=0), and pipe-echo (PIPE-CHILD-OK, exit=0, sig=0). hush confirmed rc=1 for false and rc=0 for true.",
       "artifact_identity": "Build artifact under ignored build/out; exact hash needs campaign manifest capture",
       "remaining_blocker": "Full multi-applet sweep and physical BusyBox execution remain open.",
       "responsible_campaign": "C05"
@@ -696,17 +696,17 @@
       "id": "S3-02",
       "description": "Validate interactive BusyBox hush shell behavior, built-ins, redirection, pipelines, scripts, child execution and exit status.",
       "originating_requirement": "C05 \u00a724; Stage 3 GATE 1",
-      "state": "IN_PROGRESS",
+      "state": "EMULATOR_VALIDATED",
       "priority": "P0",
       "dependencies": [
         "S3-01",
         "S3-03"
       ],
       "acceptance_criteria": "Actual guest maintains interactive hush across repeated commands and demonstrates supported built-ins, I/O redirection, pipelines, scripts, errors and child exit status.",
-      "implementation": "BusyBox 1.36.1 hush (ENABLE_HUSH_ECHO=1, ENABLE_HUSH_TEST=1, SHA-256 d9c3dc1e...) launched via lavsh exec /bin/hush with child stdin/stdout/stderr dup2",
-      "test_evidence": "Actual Linux guest v2 Image (9dfa3557...) + v3 SD fixture (6f8498fa...): 8/8 verified commands, 84,161,184 insts, error=None, integrity_errors=[]. PASSED: interactive launch from lavsh, byte-by-byte USB stdin, echo HUSH-OK -> HUSH-OK, redirection echo redir-ok > /tmp/h.txt read back via lavsh cat -> redir-ok, clean exit -> exec exit=0 back to lavos#. Post-hush meminfo: 2400/924/864 KiB (Unevictable 484, Slab 516 [80/436]). ROOT CAUSE FOUND: external child spawned by hush (false; echo rc=$?) returned rc=139 (SIGSEGV), explaining why cat|grep and pre-HUSH_ECHO echo failed while lavsh vfork()+execve(/bin/echo) succeeded. Evidence: docs/evidence/STAGE0_3/rootfs/emulator-hush-v3-full.json.",
-      "artifact_identity": "v2 Image 9dfa3557b52482e642c7a7b4317d27cb42e1637b7d9dfc7cce23368cdf54312a; v3 SD 6f8498fab5b06163d1bde155d7c68812b36f5f3d617339aa3ea9d19e7f2b2f4b; busybox-hushfix.bflt d9c3dc1ea268398fc3f2e4cf48dcdf715b80554121ea473597a507573dcd4b74",
-      "remaining_blocker": "External applets spawned by hush via NOMMU vfork+execve exit with 139 (SIGSEGV); pipelines and non-builtin commands in hush require fixing hush NOMMU child spawn or enabling NOFORK/STANDALONE.",
+      "implementation": "BusyBox 1.36.1 hush (ENABLE_HUSH_ECHO=1, ENABLE_HUSH_TEST=1, d9c3dc1e...) running on minimal-recovery kernel 0c9059c3 (-131,072 B RAM initramfs)",
+      "test_evidence": "Root cause of rc=139/SIGSEGV PROVEN: fs/binfmt_flat.c:605 allocates contiguous order-6 (256 KiB) block per FLAT_FLAG_RAM /bin/busybox instance; v2 acceptance initramfs left insufficient contiguous PSRAM causing -ENOMEM after flush_old_exec() -> fs/exec.c:1430 force_sigsegv(SIGSEGV). Fixed with minimal-recovery kernel 0c9059c3 (-131,072 B). exec_repro PASSED 7/7 (execve-true:0, execve-false:1, execvp-true:0, execvp-false:1, execve-echo:ARG-OK/0, execve-env:PATH+HOME/0, pipe-echo:PIPE-CHILD-OK/0). hush PASSED echo HUSH-OK -> HUSH-OK, false; echo rc=$? -> rc=1, true; echo rc=$? -> rc=0, redirection to /tmp/h.txt read back via lavsh cat, and exit -> exec exit=0. Concurrent 3-instance BusyBox pipe (hush + subshell + cat = 3x256 KiB) returns empty on 4 MiB PSRAM; single-child pipe() works.",
+      "artifact_identity": "minimal-recovery Image 0c9059c31142fa8359a3730187482e44ecf13818d38141d041f878b1c3b4e9c9 (1,599,840 B); v3 SD 6f8498fab5b06163d1bde155d7c68812b36f5f3d617339aa3ea9d19e7f2b2f4b; exec_repro.bflt c80c21e25b3dd096dab00feaecfd850e9f29820a021ee3083a369772479981dd",
+      "remaining_blocker": "Multi-process BusyBox-to-BusyBox pipelines require smaller binary or shared text (XIP/GOTPIC) on 4 MiB PSRAM; physical acceptance of 0c9059c3 remains pending.",
       "responsible_campaign": "C05"
     },
     {

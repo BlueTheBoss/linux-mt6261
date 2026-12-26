@@ -1,0 +1,159 @@
+--- a/arch/arm/Kconfig
++++ b/arch/arm/Kconfig
+@@ -912,6 +912,15 @@ config MMC_MT6261_RO
+ 	  For an inserted SD card on the Lava A3 RAM boot path only.
+ 	  Register a one-bit, single-block Linux MMC host. Check repeated
+ 	  reads through the block device. No hotplug or write support.
++
++config MMC_MT6261_VIRT_RW
++	bool "MT6261 VIRTUAL-ONLY CMD24 write support (NEVER FOR PHYSICAL HW)"
++	depends on MMC_MT6261_RO
++	default n
++	help
++	  Strictly for isolated LavEmu disposable virtual SD images.
++	  Enables single-block CMD24 PIO writes (word 0x2898) and marks the
++	  slot writable. NEVER enable for physical Lava A3 hardware.
+ 
+ menu "Multiple platform selection"
+ 	depends on ARCH_MULTIPLATFORM
+--- a/arch/arm/mach-mt6261/msdc_host.c
++++ b/arch/arm/mach-mt6261/msdc_host.c
+@@ -22,6 +22,9 @@ struct mt6261_slot {
+ 	bool ready;
+ 	bool failed;
+ 	unsigned int reads;
++#ifdef CONFIG_MMC_MT6261_VIRT_RW
++	unsigned int writes;
++#endif
+ };
+ 
+ static u32 reg_read(unsigned long addr)
+@@ -45,6 +48,10 @@ static int sd_template(struct mmc_command *c, bool app, unsigned int len)
+ 	if (len) {
+ 		if (c->opcode == 17 && len == 512)
+ 			return 0x0891;
++#ifdef CONFIG_MMC_MT6261_VIRT_RW
++		if (c->opcode == 24 && len == 512)
++			return 0x2898;
++#endif
+ 		/* SD function query only, never SWITCH mode. */
+ 		if (c->opcode == 6 && len == 64 && c->arg == 0x00fffff0)
+ 			return 0x0886;
+@@ -106,12 +113,56 @@ static int sd_pio(struct mt6261_slot *slot, struct mmc_data *d)
+ 	return 0;
+ }
+ 
++#ifdef CONFIG_MMC_MT6261_VIRT_RW
++static int sd_pio_write(struct mt6261_slot *slot, struct mmc_data *d)
++{
++	u64 end = ktime_get_ns() + 500000000ULL;
++	u32 events = 0;
++	unsigned int i, words = d->blksz / 4;
++
++	if (sg_copy_to_buffer(d->sg, d->sg_len, slot->buf, d->blksz) != d->blksz)
++		return -EIO;
++	for (i = 0; i < words; i++) {
++		while (reg_read(MSDC_STA) & BIT(0)) {
++			if (ktime_get_ns() >= end)
++				return -ETIMEDOUT;
++		}
++		writel(slot->buf[i], (void __iomem *)MSDC_DAT);
++	}
++	for (;;) {
++		events |= reg_read(SDC_DATSTA);
++		if (events & BIT(1))
++			return -ETIMEDOUT;
++		if (events & 0x3fc)
++			return -EILSEQ;
++		if ((events & 1) && !(reg_read(SDC_STA) & 1))
++			break;
++		if (ktime_get_ns() >= end)
++			return -ETIMEDOUT;
++	}
++	d->bytes_xfered = d->blksz;
++	return 0;
++}
++#endif
++
+ static int sd_before_read(struct mmc_card *card)
+ {
+ 	u32 r;
+ 	int ret;
+ 
+-	if (!card || !mmc_card_sd(card) || !mmc_card_readonly(card))
++#ifdef CONFIG_MMC_MT6261_VIRT_RW
++	if (!card || !mmc_card_sd(card))
++#else
++	if (!card || !mmc_card_sd(card) || !mmc_card_readonly(card))
++#endif
+ 		return -ENODEV;
+ 	ret = mt6261_msdc_send(0x008d, card->rca << 16, NULL);
+ 	if (ret)
+@@ -141,10 +192,18 @@ static void sd_request(struct mmc_host *host, struct mmc_request *mrq)
+ 	slot->app = false;
+ 	if (mrq->sbc || mrq->stop)
+ 		goto out;
++#ifdef CONFIG_MMC_MT6261_VIRT_RW
++	if (d && (((d->flags & (MMC_DATA_READ | MMC_DATA_WRITE)) != MMC_DATA_READ &&
++		   (d->flags & (MMC_DATA_READ | MMC_DATA_WRITE)) != MMC_DATA_WRITE) ||
++		  d->blocks != 1 || !d->blksz || !d->sg || !d->sg_len)) {
++		ret = -EINVAL;
++		goto out;
++	}
++#else
+ 	if (d && (d->flags != MMC_DATA_READ || d->blocks != 1 ||
+ 		  !d->blksz || !d->sg || !d->sg_len)) {
+ 		ret = -EROFS;
+ 		goto out;
+ 	}
++#endif
+ 	word = sd_template(c, app, d ? d->blksz : 0);
+ 	if (word < 0) {
+ 		ret = word;
+@@ -156,7 +215,11 @@ static void sd_request(struct mmc_host *host, struct mmc_request *mrq)
+ 	}
+ 	if (c->opcode == 0 || c->opcode == 7)
+ 		slot->ready = false;
++#ifdef CONFIG_MMC_MT6261_VIRT_RW
++	if ((c->opcode == 17 || c->opcode == 24) && !slot->ready) {
++#else
+ 	if (c->opcode == 17 && !slot->ready) {
++#endif
+ 		ret = sd_before_read(host->card);
+ 		if (ret)
+ 			goto fault;
+@@ -190,11 +253,20 @@ static void sd_request(struct mmc_host *host, struct mmc_request *mrq)
+ 	if (c->opcode == 55)
+ 		slot->app = !!(c->resp[0] & R1_APP_CMD);
+ 	if (d) {
++#ifdef CONFIG_MMC_MT6261_VIRT_RW
++		if (d->flags & MMC_DATA_WRITE)
++			d->error = R1_STATUS(c->resp[0]) ? -EIO : sd_pio_write(slot, d);
++		else
++			d->error = R1_STATUS(c->resp[0]) ? -EIO : sd_pio(slot, d);
++#else
+ 		d->error = R1_STATUS(c->resp[0]) ? -EIO : sd_pio(slot, d);
++#endif
+ 		if (d->error)
+ 			goto fault;
+ 		if (c->opcode == 17)
+ 			slot->reads++;
++#ifdef CONFIG_MMC_MT6261_VIRT_RW
++		if (c->opcode == 24)
++			slot->writes++;
++#endif
+ 	}
+ 	goto out;
+ 
+@@ -211,7 +283,11 @@ out:
+ 
+ static int sd_read_only(struct mmc_host *host)
+ {
++#ifdef CONFIG_MMC_MT6261_VIRT_RW
++	return 0;
++#else
+ 	return 1;
++#endif
+ }
+ 
+ static void sd_set_ios(struct mmc_host *host, struct mmc_ios *ios)

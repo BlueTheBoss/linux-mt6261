@@ -106,11 +106,21 @@ The initial state counts are recorded in the ledger. Each item includes origin, 
   - **ROOT CAUSE IDENTIFIED:** `false; echo rc=$?` printed **`rc=139` (`SIGSEGV`)** — external applets spawned by `hush` via NOMMU `vfork()`+`execve()` crash with `SIGSEGV`, explaining both the pre-`HUSH_ECHO` empty `echo` and empty `cat | grep` pipeline ([emulator-hush-v3-pipe-finding.json](evidence/STAGE0_3/rootfs/emulator-hush-v3-pipe-finding.json)), whereas `lavsh` `vfork()`+`execve("/bin/echo")` succeeds with `exec exit=0`.
 - **Gate C (`CMD24` virtual MMIO model):** recovered exact `CMD24` word `0x2898` and PIO write flow from pinned `references/re-mt6261/firmware/hal/sd.c`. Added strictly opt-in `allow_cmd24_write=False` to `MsdcController` (`emulator/lavemu/bus.py`, default remains fail-closed read-only). Added `test_cmd24_opt_in_write_and_fault_rejection` to `emulator/tests/test_sdcard.py` (`23/23` PASS).
 
+### 2026-12-26 — Gate A `rc=139` / `SIGSEGV` ROOT CAUSE FIXED + `exec_repro` 7/7 PASS + `hush` `rc=1`/`rc=0` PASS
+
+- **Root cause proven:** Hooked `force_sig_info` in LavEmu during `exec_repro`; captured `lr=0x17e80` (`force_sigsegv`) from **`fs/exec.c:1430`** (`retval < 0 && !bprm->mm` after `flush_old_exec()`). Because `fs/binfmt_flat.c:605` allocates a contiguous `256 KiB` (`order-6`) buddy block per `FLAT_FLAG_RAM` `/bin/busybox` instance, the `v2` embedded acceptance initramfs left insufficient contiguous PSRAM for a second concurrent `busybox` instance, turning `-ENOMEM` into `SIGSEGV` (`139`).
+- **Fix:** Built and audited **`mt6261-stage0-3-minimal-recovery`** (only `lavinit` + `lavsh` + `lavxfer_tty` in RAM initramfs; BusyBox + 36 applets remain on SD ROMFS):
+  - `Image`: **`1,599,840` B** (**`-131,072` B** vs `v2`!), SHA-256 `0c9059c31142fa8359a3730187482e44ecf13818d38141d041f878b1c3b4e9c9` (linked RAM span `1,690,744` B).
+  - `stage.bin`: `556` B — `2efb47bbc62f2abb96b8b22c9c7908c0f77d4d947cd2cfafd5911c1394abe9f3`.
+  - `staged-image.bin`: `1,599,856` B — `ac21614dfb8a4dc0d3473d92a9d5411a793c785f2eb2f645bfe64bed8550f316` (CRC32 `8cb40829`).
+- **`exec_repro` PASSED 7/7** on `0c9059c3…` ([emulator-exec-repro-0c9059c3.json](evidence/STAGE0_3/rootfs/emulator-exec-repro-0c9059c3.json)): `execve-true: exit=0`, `execve-false: exit=1`, `execvp-true: exit=0`, `execvp-false: exit=1`, `execve-echo: ARG-OK / exit=0`, `execve-env: PATH=/bin:/sbin HOME=/ / exit=0`, `pipe-echo: data='PIPE-CHILD-OK' exit=0 sig=0`, `EXEC-REPRO: done`, `exec exit=0`.
+- **Interactive `hush` PASSED** on `0c9059c3…` ([emulator-hush-0c9059c3.json](evidence/STAGE0_3/rootfs/emulator-hush-0c9059c3.json)): `echo HUSH-OK` → `HUSH-OK`, `false; echo rc=$?` → **`rc=1`**, `true; echo rc=$?` → **`rc=0`**. (3-instance concurrent BusyBox pipe `hush + subshell + cat` ≈ 768 KiB contiguous order-6 blocks still exceeds available contiguous PSRAM on 4 MiB NOMMU; single-child `pipe()` works.)
+- **Gate C prepared:** drafted `patches/0040-mmc-mt6261-virtual-only-cmd24.patch` (strictly `default n`, `#ifdef CONFIG_MMC_MT6261_VIRT_RW`), `configs/mt6261_virt_sd_rw_defconfig`, and `tools/mt6261/build_ext2_fixture.py` (generated disposable `build/out/virt-only/ext2-data-4096.img`, `2,097,152` B, `e2fsck -fn` clean).
+
 ### Next actions
 
-1. **Gate A:** diagnose why `hush` child `vfork()`+`execve()` exits with `139` (`SIGSEGV`) on NOMMU (compare `hush.c` `run_pipe`/NOMMU child path vs `lavsh.c`; also evaluate `CONFIG_FEATURE_SH_STANDALONE`/`NOFORK`).
-2. **Gate B:** run actual Linux guest `ttyGS0` `lavxfer_tty` end-to-end file transfer (and physical RAM-backed transfer).
-3. **Gate C:** add isolated virtual-only `CONFIG_MMC_MT6261_VIRT_RW` kernel driver path wired to `allow_cmd24_write=True` and demonstrate Linux guest `ext2` persistence on disposable virtual SD (physical driver stays read-only).
-4. **Gate D:** LavVM larger-than-RAM dataset on disposable virtual writable storage + physical demo.
-5. **Gate E/F/G:** peripheral corrections (LCD printk readability, keypad `1+2` raw matrix, read-only RTC/battery), visible Qt frontend (`S2-05` blocked in headless env), virtual BootROM/GFH persistent cold-boot chain (`S2-08`, `S3-24`).
-6. Mandatory Gates A–H: do NOT create `lavos-stage0-3-final` until all required gates pass.
+1. **Gate C:** apply `patches/0040-mmc-mt6261-virtual-only-cmd24.patch`, build `build/out/virt-only/mt6261-virt-sd-rw`, and run actual Linux guest `ext2` write/sync/umount/remount + host `e2fsck`/`debugfs` verification.
+2. **Gate B:** actual Linux guest `ttyGS0` `lavxfer_tty` end-to-end file transfer.
+3. **Gate D:** LavVM larger-than-RAM dataset on disposable virtual writable storage.
+4. **Physical RAM-only acceptance:** `0c9059c3…` (`minimal-recovery`) + compatible SD or `9dfa3557…` (`v2`).
+5. Mandatory Gates A–H: do NOT create `lavos-stage0-3-final` until all required gates pass.
