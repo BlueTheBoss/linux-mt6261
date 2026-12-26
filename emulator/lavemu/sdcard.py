@@ -22,18 +22,61 @@ class SdResponse:
     value: object
 
 
+def sd_crc7_trailer(payload_15):
+    """Compute SD left-aligned CRC7 + stop bit (1) for a 15-byte R2 payload."""
+    if len(payload_15) != 15:
+        raise ValueError("R2 CRC7 payload must be 15 bytes")
+    crc = 0
+    for value in payload_15:
+        crc ^= value
+        for _ in range(8):
+            crc = ((crc << 1) ^ (0x12 if crc & 128 else 0)) & 255
+    return crc | 1
+
+
+def build_synthetic_cid(product=b"LVEMU", serial=0x01020304):
+    """Build a 16-byte synthetic CID with valid CRC7 (never real card data)."""
+    name = product.ljust(5, b" ")[:5]
+    body = bytes((0x03, ord("L"), ord("V"))) + name + bytes((0x10,)) + serial.to_bytes(4, "big") + bytes((0x01, 0x9a))
+    return body + bytes((sd_crc7_trailer(body),))
+
+
+def build_synthetic_csd_v2(sectors=1024):
+    """Build a 16-byte synthetic CSD v2 with valid CRC7 for ``sectors``."""
+    if sectors < 1024 or sectors % 1024 != 0:
+        raise ValueError("CSD v2 capacity must be a positive multiple of 1024 sectors (512 KiB)")
+    c_size = (sectors // 1024) - 1
+    if c_size > 0x3fffff:
+        raise ValueError("CSD v2 C_SIZE overflow")
+    value = 0
+    value |= 1 << 126          # CSD_STRUCTURE = 1 (v2.0)
+    value |= 0x0e << 112       # TAAC = 1 ms
+    value |= 0x00 << 104       # NSAC = 0
+    value |= 0x32 << 96        # TRAN_SPEED = 25 MHz
+    value |= 0x5b5 << 84       # CCC
+    value |= 9 << 80           # READ_BL_LEN = 512 B
+    value |= 0 << 79           # READ_BL_PARTIAL = 0
+    value |= (c_size & 0x3fffff) << 48
+    value |= 1 << 46           # ERASE_BLK_EN = 1
+    value |= 0x7f << 39        # SECTOR_SIZE = 128 blocks
+    value |= 9 << 22           # WRITE_BL_LEN = 512 B
+    raw15 = (value >> 8).to_bytes(15, "big")
+    return raw15 + bytes((sd_crc7_trailer(raw15),))
+
+
 class VirtualSdCard:
     """Deterministic SD v2 card state fixture for independent host tests.
 
     ``cid`` is the 16-byte CID bitstream as returned by the card protocol.
-    It is intentionally not split into controller RESP registers because the
-    MT6261's R2-to-RESP0..3 ordering has not been established.
+    Default synthetic CID uses valid CRC7 and never embeds a physical serial.
     """
 
-    def __init__(self, cid=bytes.fromhex("03534453443030344780000012345678"),
+    def __init__(self, cid=None,
                  rca=0x1234, voltage_window=0x00300000,
                  high_capacity=True, ready_after=2,
-                 fault_profile=None, image=None):
+                 fault_profile=None, image=None, csd_sectors=None):
+        if cid is None:
+            cid = build_synthetic_cid()
         if len(cid) != 16:
             raise ValueError("CID fixture must contain exactly 16 bytes")
         if not 1 <= rca <= 0xffff:
@@ -47,11 +90,32 @@ class VirtualSdCard:
         self.ready_after = ready_after
         self.fault_profile = fault_profile
         self.image = image
+        self.csd_sectors = csd_sectors
         self.state = CardState.IDLE
         self.app_command_pending = False
         self.acmd41_argument = None
         self.acmd41_count = 0
         self.events = []
+
+    def _r1_status(self, ready_for_data=True):
+        state_code = {
+            CardState.IDLE: 0,
+            CardState.READY: 1,
+            CardState.IDENTIFICATION: 2,
+            CardState.STANDBY: 3,
+            CardState.TRANSFER: 4,
+        }[self.state]
+        return (state_code << 9) | ((1 << 8) if ready_for_data else 0)
+
+    def _build_csd(self):
+        sectors = self.csd_sectors
+        if sectors is None and self.image is not None:
+            raw = getattr(self.image, "sectors", None)
+            if raw is not None and raw >= 1024 and raw % 1024 == 0:
+                sectors = raw
+        if sectors is None:
+            sectors = 1024
+        return build_synthetic_csd_v2(sectors)
 
     def execute(self, opcode, argument=0, data=None):
         """Execute one SD-mode command and return its response or ``None``.
@@ -124,17 +188,41 @@ class VirtualSdCard:
                 raise SdProtocolError("CMD3 requires the identification state")
             self.state = CardState.STANDBY
             response = SdResponse("R6", self.rca << 16)
+        elif opcode == 9:
+            if self.state is not CardState.STANDBY or argument != self.rca << 16:
+                raise SdProtocolError("CMD9 requires the published RCA in standby state")
+            response = SdResponse("R2", self._build_csd())
+        elif opcode == 13 and app:
+            if self.state is not CardState.TRANSFER or argument != 0:
+                raise SdProtocolError("ACMD13 requires transfer state and zero argument")
+            response = SdResponse("R1+DATA", bytes(64))
+        elif opcode == 13:
+            if argument != self.rca << 16:
+                raise SdProtocolError("CMD13 requires the published RCA")
+            response = SdResponse("R1", self._r1_status(ready_for_data=True))
+        elif opcode == 51 and app:
+            if self.state is not CardState.TRANSFER or argument != 0:
+                raise SdProtocolError("ACMD51 requires transfer state and zero argument")
+            # SD v2.0 SCR: SCR_STRUCTURE=0, SD_SPEC=2, SD_BUS_WIDTHS=0x5 (1|4 bit)
+            response = SdResponse("R1+DATA", bytes((0x02, 0x05, 0, 0, 0, 0, 0, 0)))
+        elif opcode == 6:
+            if self.state is not CardState.TRANSFER or argument != 0x00fffff0:
+                raise SdProtocolError("CMD6 supports read-only query 0x00fffff0 only")
+            status = bytearray(64)
+            # Group 1 supported functions: default speed (bit 0).
+            status[13] = 0x01
+            response = SdResponse("R1+DATA", bytes(status))
         elif opcode == 7:
             if self.state is not CardState.STANDBY or argument != self.rca << 16:
                 raise SdProtocolError("CMD7 requires the published RCA in standby state")
             self.state = CardState.TRANSFER
-            response = SdResponse("R1b", 0)
+            response = SdResponse("R1b", self._r1_status(ready_for_data=True))
         elif opcode == 16:
             if self.state is not CardState.TRANSFER:
                 raise SdProtocolError("CMD16 requires selected transfer state")
             if argument != 512:
                 raise SdProtocolError("fixture only models 512-byte CMD16 blocks")
-            response = SdResponse("R1", 0)
+            response = SdResponse("R1", self._r1_status(ready_for_data=True))
         elif opcode in (17, 24):
             if self.state is not CardState.TRANSFER:
                 raise SdProtocolError("single-block I/O requires selected transfer state")

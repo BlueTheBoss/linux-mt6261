@@ -42,6 +42,8 @@ def main():
     probe.add_argument("--msdc-profile", choices=("none", "unknown-r2",
                        "synthetic-wire-r2", "verified-a3-r2"), default="none",
                        help="enable the explicit SD command fixture (verified-a3-r2 uses SD-001C RESP3..0 MSB-first)")
+    probe.add_argument("--sd-image",
+                       help="read-only disposable synthetic SD disk image for guest CMD17 reads")
     probe.add_argument("--lcd-panel", choices=("st7735s", "gc9106", "lcd-002"),
                        help="synthetic panel, or replay the LCD-002 ID and low strap")
     probe.add_argument("--lcd-require-full-frame", action="store_true",
@@ -118,6 +120,7 @@ def main():
                                     execution_profile=args.execution_profile,
                                     allow_upll_word_access=args.allow_upll_word_access,
                                     msdc_profile=args.msdc_profile,
+                                    sd_image_path=args.sd_image,
                                     lcd_panel=args.lcd_panel,
                                     lcd_ppm_path=args.lcd_ppm,
                                     nor_image_path=args.nor_image,

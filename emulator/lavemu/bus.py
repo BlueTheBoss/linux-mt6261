@@ -1672,24 +1672,33 @@ class MsdcController:
 
     base = 0xA0130000
     size = 0x1000
-    REGISTERS = {0x00, 0x14, 0x18, 0x20, 0x24, 0x28, 0x2c,
+    REGISTERS = {0x00, 0x04, 0x10, 0x14, 0x18, 0x20, 0x24, 0x28, 0x2c,
                  0x30, 0x34, 0x38, 0x3c, 0x40, 0x44, 0x80}
     VERIFIED_A3_R2_ORDER = (3, 2, 1, 0)
     READY = 1 << 0
     TIMEOUT = 1 << 1
     CRCERR = 1 << 2
+    FIFO_EMPTY = 1 << 1
+    DAT_BLKDONE = 1 << 0
+    DAT_TIMEOUT = 1 << 1
+    DAT_CRCERR = 1 << 2
 
     def __init__(self, card=None, r2_register_order=None,
-                 condd_reset_asserted=False):
+                 condd_reset_asserted=False, data_fault=None):
         from .sdcard import VirtualSdCard
         self.card = card or VirtualSdCard()
         if r2_register_order is not None and sorted(r2_register_order) != [0, 1, 2, 3]:
             raise ValueError("R2 register order must be a permutation of four CID words")
+        if data_fault not in (None, "timeout", "crc"):
+            raise ValueError("unknown MSDC data fault profile: %r" % (data_fault,))
         self.r2_register_order = r2_register_order
         self.condd_reset_asserted = bool(condd_reset_asserted)
+        self.data_fault = data_fault
         self.registers = {offset: 0 for offset in self.REGISTERS}
         self.registers[0x2c] = 0x8003 if self.condd_reset_asserted else 0x8000
         self.command_status = 0
+        self.data_status = 0
+        self.fifo = []
         self.responses = {0x30 + i * 4: 0 for i in range(4)}
         self.last_r2 = None
         self.enabled = False
@@ -1705,6 +1714,12 @@ class MsdcController:
             # Legacy code drains command status before each command. This
             # read-consumes behavior is a modeled assumption, not silicon proof.
             self.command_status = 0
+        elif offset == 0x04:
+            value = self.FIFO_EMPTY if not self.fifo else 0
+        elif offset == 0x10:
+            if not self.fifo:
+                raise MmioFault("MSDC0 FIFO underflow read at 0x%08x" % address)
+            value = self.fifo.pop(0)
         elif offset in self.responses:
             if self.last_r2 is not None:
                 if self.r2_register_order is None:
@@ -1717,7 +1732,8 @@ class MsdcController:
         elif offset == 0x2c:
             value = self.registers[offset]
         elif offset == 0x44:
-            value = self.registers[offset]
+            value = self.data_status
+            self.data_status = 0
         else:
             value = self.registers[offset]
         self.events.append({"action": "read", "register": address,
@@ -1739,7 +1755,7 @@ class MsdcController:
                 self.enabled = True
             if value & 2:
                 self.enabled = False
-        elif offset in self.responses or offset in (0x2c, 0x40, 0x44):
+        elif offset in self.responses or offset in (0x04, 0x10, 0x2c, 0x40, 0x44):
             raise MmioFault("write to read-only or unmodelled MSDC0 register 0x%08x" % address)
         else:
             self.registers[offset] = value & 0xffffffff
@@ -1767,7 +1783,23 @@ class MsdcController:
             self.last_r2 = response.value
             self.command_status = self.READY
         elif response.kind == "R1+DATA":
-            raise MmioFault("MSDC0 data FIFO path is not implemented")
+            payload = response.value
+            if len(payload) % 4 != 0:
+                raise MmioFault("MSDC0 data payload must be word-aligned")
+            self.command_status = self.READY
+            self.responses[0x30] = self.card._r1_status(ready_for_data=True)
+            if self.data_fault == "timeout":
+                self.fifo = []
+                self.data_status = self.DAT_TIMEOUT
+            elif self.data_fault == "crc":
+                self.fifo = []
+                self.data_status = self.DAT_CRCERR
+            else:
+                self.fifo = [
+                    int.from_bytes(payload[i:i + 4], "little")
+                    for i in range(0, len(payload), 4)
+                ]
+                self.data_status = self.DAT_BLKDONE
         else:
             self.command_status = self.READY
             self.responses[0x30] = (response.value if isinstance(response.value, int)

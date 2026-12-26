@@ -51,6 +51,7 @@ def direct_image_probe(image_path, instruction_count=100000,
                        execution_profile="strict",
                        allow_upll_word_access=False,
                        msdc_profile="none",
+                       sd_image_path=None,
                        lcd_panel=None,
                        lcd_ppm_path=None,
                        nor_image_path=None, nor_overlay_path=None,
@@ -63,14 +64,22 @@ def direct_image_probe(image_path, instruction_count=100000,
         raise ValueError("Image overlaps the established package staging base")
 
     msdc = None
-    if msdc_profile == "unknown-r2":
-        msdc = MsdcController()
-    elif msdc_profile == "synthetic-wire-r2":
-        msdc = MsdcController(r2_register_order=(0, 1, 2, 3))
-    elif msdc_profile == "verified-a3-r2":
-        msdc = MsdcController(r2_register_order=MsdcController.VERIFIED_A3_R2_ORDER)
-    elif msdc_profile != "none":
-        raise ValueError("unknown MSDC profile %r" % msdc_profile)
+    sd_store = None
+    if msdc_profile != "none":
+        from .sdcard import VirtualSdCard
+        from .storage import VirtualSdImage
+        if sd_image_path is not None:
+            sd_store = VirtualSdImage(sd_image_path, readonly=True)
+        card = VirtualSdCard(image=sd_store, high_capacity=True)
+        if msdc_profile == "unknown-r2":
+            msdc = MsdcController(card=card)
+        elif msdc_profile == "synthetic-wire-r2":
+            msdc = MsdcController(card=card, r2_register_order=(0, 1, 2, 3))
+        elif msdc_profile == "verified-a3-r2":
+            msdc = MsdcController(
+                card=card, r2_register_order=MsdcController.VERIFIED_A3_R2_ORDER)
+        else:
+            raise ValueError("unknown MSDC profile %r" % msdc_profile)
     memory = AddressSpace.mt6261(nor_image_path, nor_overlay_path,
                                  nor_erase_size, nor_page_size)
     cpu = ArmCpu(memory=memory, instructions_per_tick=instructions_per_tick,
@@ -106,6 +115,9 @@ def direct_image_probe(image_path, instruction_count=100000,
         cpu.run(IMAGE_BASE, count=instruction_count)
     except CpuFault as exc:
         error = str(exc)
+    finally:
+        if sd_store is not None:
+            sd_store.close()
     elapsed = time.monotonic() - started
     trace = struct.unpack("<7I", cpu.read(TRACE_BASE, 28))
     initcall_trace = decode_initcall_trace(

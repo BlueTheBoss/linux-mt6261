@@ -52,7 +52,7 @@ class VirtualSdCardTests(unittest.TestCase):
         with self.assertRaisesRegex(SdProtocolError, "ready state"):
             card.execute(2)
         with self.assertRaisesRegex(SdProtocolError, "unsupported SD command"):
-            card.execute(13, 0)
+            card.execute(25, 0)
 
     def test_bad_cmd8_echo_and_never_ready_fault_profiles(self):
         card = VirtualSdCard(fault_profile="cmd8-bad-echo")
@@ -99,7 +99,7 @@ class VirtualSdCardTests(unittest.TestCase):
                 card.execute(3)
                 card.execute(7, card.rca << 16)
                 self.assertEqual(card.state, CardState.TRANSFER)
-                self.assertEqual(card.execute(16, 512).value, 0)
+                self.assertEqual(card.execute(16, 512).value, 0x900)
                 payload = bytes(range(256)) * 2
                 self.assertEqual(card.execute(17, 5).value, bytes(512))
                 self.assertEqual(card.execute(24, 5, payload).value, 0)
@@ -261,6 +261,84 @@ class MsdcControllerFixtureTests(unittest.TestCase):
         self.assertEqual(controller.read(controller.base + 0x2c, 4), 0x8003)
         controller.write(controller.base + 0x24, 4, 0)
         self.assertEqual(controller.read(controller.base + 0x40, 4), 0)
+
+    def test_cmd9_cmd13_and_cmd17_fifo_pio_path(self):
+        from lavemu.sdcard import sd_crc7_trailer
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "sd1024.img"
+            with VirtualSdImage.create(path, sectors=1024) as image:
+                pattern = bytes((i * 17 + 3) & 0xff for i in range(512))
+                image.write_sector(0, pattern)
+                image.sync()
+            with VirtualSdImage(path, readonly=True) as image:
+                card = VirtualSdCard(image=image, high_capacity=True, ready_after=1)
+                ctrl = MsdcController(
+                    card=card, r2_register_order=MsdcController.VERIFIED_A3_R2_ORDER)
+                ctrl.write(ctrl.base + 0x00, 4, 1)
+                # CMD0 -> CMD8 -> CMD55 -> ACMD41 -> CMD2 -> CMD3
+                for cmd, arg in ((0, 0), (8, 0x1aa), (55, 0), (41, 0x40300000), (2, 0), (3, 0)):
+                    ctrl.write(ctrl.base + 0x28, 4, arg)
+                    ctrl.write(ctrl.base + 0x24, 4, cmd)
+                    self.assertEqual(ctrl.read(ctrl.base + 0x40, 4), 1)
+                # CMD9 (SEND_CSD) in STANDBY with RCA << 16
+                rca_arg = card.rca << 16
+                ctrl.write(ctrl.base + 0x28, 4, rca_arg)
+                ctrl.write(ctrl.base + 0x24, 4, 9)
+                self.assertEqual(ctrl.read(ctrl.base + 0x40, 4), 1)
+                words = [ctrl.read(ctrl.base + 0x30 + 4 * i, 4) for i in range(4)]
+                csd = b"".join(words[i].to_bytes(4, "big") for i in (3, 2, 1, 0))
+                self.assertEqual(csd[-1], sd_crc7_trailer(csd[:-1]))
+                csd_val = int.from_bytes(csd, "big")
+                self.assertEqual(csd_val >> 126, 1)
+                self.assertEqual((((csd_val >> 48) & 0x3fffff) + 1) * 1024, 1024)
+                # CMD7 (SELECT) -> CMD13 (SEND_STATUS) -> TRANSFER + READY_FOR_DATA
+                ctrl.write(ctrl.base + 0x28, 4, rca_arg)
+                ctrl.write(ctrl.base + 0x24, 4, 7)
+                self.assertEqual(ctrl.read(ctrl.base + 0x40, 4), 1)
+                ctrl.write(ctrl.base + 0x28, 4, rca_arg)
+                ctrl.write(ctrl.base + 0x24, 4, 13)
+                self.assertEqual(ctrl.read(ctrl.base + 0x40, 4), 1)
+                r1 = ctrl.read(ctrl.base + 0x30, 4)
+                self.assertEqual((r1 >> 9) & 0xf, 4)  # R1_STATE_TRAN
+                self.assertTrue(r1 & (1 << 8))        # R1_READY_FOR_DATA
+                # CMD17 single-block PIO read from FIFO
+                ctrl.write(ctrl.base + 0x20, 4, 512)
+                ctrl.write(ctrl.base + 0x28, 4, 0)
+                ctrl.write(ctrl.base + 0x24, 4, 17)
+                self.assertEqual(ctrl.read(ctrl.base + 0x40, 4), 1)
+                self.assertEqual(ctrl.read(ctrl.base + 0x04, 4), 0)  # FIFO non-empty
+                data = b"".join(
+                    ctrl.read(ctrl.base + 0x10, 4).to_bytes(4, "little")
+                    for _ in range(128))
+                self.assertEqual(data, pattern)
+                self.assertEqual(ctrl.read(ctrl.base + 0x04, 4), 2)  # FIFO empty
+                self.assertEqual(ctrl.read(ctrl.base + 0x44, 4), 1)  # BLKDONE
+                self.assertEqual(ctrl.read(ctrl.base + 0x44, 4), 0)  # read-clear
+
+    def test_msdc_data_fault_injection_reports_timeout_and_crc(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "sd1024.img"
+            with VirtualSdImage.create(path, sectors=1024):
+                pass
+            for fault, expected_sta in (("timeout", 2), ("crc", 4)):
+                with VirtualSdImage(path, readonly=True) as image:
+                    card = VirtualSdCard(image=image, high_capacity=True, ready_after=1)
+                    ctrl = MsdcController(
+                        card=card,
+                        r2_register_order=MsdcController.VERIFIED_A3_R2_ORDER,
+                        data_fault=fault)
+                    ctrl.write(ctrl.base + 0x00, 4, 1)
+                    for cmd, arg in ((0, 0), (8, 0x1aa), (55, 0), (41, 0x40300000),
+                                     (2, 0), (3, 0), (7, card.rca << 16)):
+                        ctrl.write(ctrl.base + 0x28, 4, arg)
+                        ctrl.write(ctrl.base + 0x24, 4, cmd)
+                        ctrl.read(ctrl.base + 0x40, 4)
+                    ctrl.write(ctrl.base + 0x20, 4, 512)
+                    ctrl.write(ctrl.base + 0x28, 4, 0)
+                    ctrl.write(ctrl.base + 0x24, 4, 17)
+                    self.assertEqual(ctrl.read(ctrl.base + 0x40, 4), 1)
+                    self.assertEqual(ctrl.read(ctrl.base + 0x04, 4), 2)
+                    self.assertEqual(ctrl.read(ctrl.base + 0x44, 4), expected_sta)
 
 
 if __name__ == "__main__":
