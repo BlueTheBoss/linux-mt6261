@@ -67,6 +67,8 @@ def direct_image_probe(image_path, instruction_count=100000,
         msdc = MsdcController()
     elif msdc_profile == "synthetic-wire-r2":
         msdc = MsdcController(r2_register_order=(0, 1, 2, 3))
+    elif msdc_profile == "verified-a3-r2":
+        msdc = MsdcController(r2_register_order=MsdcController.VERIFIED_A3_R2_ORDER)
     elif msdc_profile != "none":
         raise ValueError("unknown MSDC profile %r" % msdc_profile)
     memory = AddressSpace.mt6261(nor_image_path, nor_overlay_path,

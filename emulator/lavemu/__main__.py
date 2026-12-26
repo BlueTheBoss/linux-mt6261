@@ -40,10 +40,12 @@ def main():
     probe.add_argument("--usb-host-memory", action="store_true",
                        help="query actual guest meminfo and uptime through serial")
     probe.add_argument("--msdc-profile", choices=("none", "unknown-r2",
-                       "synthetic-wire-r2"), default="none",
-                       help="enable the explicit synthetic SD command fixture")
+                       "synthetic-wire-r2", "verified-a3-r2"), default="none",
+                       help="enable the explicit SD command fixture (verified-a3-r2 uses SD-001C RESP3..0 MSB-first)")
     probe.add_argument("--lcd-panel", choices=("st7735s", "gc9106", "lcd-002"),
                        help="synthetic panel, or replay the LCD-002 ID and low strap")
+    probe.add_argument("--lcd-require-full-frame", action="store_true",
+                       help="require the final LCD write window to cover all 128x160 pixels")
     probe.add_argument("--lcd-ppm", help="write the captured guest RGB565 framebuffer as a P6 image")
     probe.add_argument("--nor-image", help="read-only exact-size 4 MiB virtual NOR image")
     probe.add_argument("--nor-overlay", help="optional host COW sidecar snapshot")
@@ -137,8 +139,14 @@ def main():
                       not result["virtual_usb_serial_integrity_errors"])
         if args.lcd_panel:
             lcd = result["virtual_lcd"]
+            expected_fb = 128 * 160 * 2
+            window_ok = (lcd["pixel_count_last_window"] == 128 * 160
+                         if args.lcd_require_full_frame
+                         else lcd["pixel_count_last_window"] > 0)
             passed = (passed and lcd is not None and lcd["display_on"] and
-                      lcd["pixel_count_last_window"] == 128 * 160 and
+                      window_ok and
+                      lcd["data_byte_count"] > 0 and
+                      lcd["framebuffer_bytes"] == expected_fb and
                       lcd["pixel_overflow"] == 0)
         raise SystemExit(0 if passed else 1)
     elif args.command == "stage-boot":

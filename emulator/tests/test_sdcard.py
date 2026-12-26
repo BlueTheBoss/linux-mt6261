@@ -229,6 +229,39 @@ class MsdcControllerFixtureTests(unittest.TestCase):
         pmu.write(pmu.VMC_CON0, 2, 1)
         self.assertEqual(pmu.read(pmu.VMC_CON0, 2), 1)
 
+    def test_verified_a3_r2_order_returns_resp3_to_resp0_msb_first(self):
+        # Synthetic CID only (never a real card serial number).
+        synthetic_cid = bytes.fromhex("03534453443030344780000012345678")
+        card = VirtualSdCard(cid=synthetic_cid, high_capacity=True, ready_after=1)
+        controller = MsdcController(
+            card=card, r2_register_order=MsdcController.VERIFIED_A3_R2_ORDER)
+        controller.write(controller.base + 0x00, 4, 1)
+        controller.write(controller.base + 0x24, 4, 0)
+        self.assertEqual(controller.read(controller.base + 0x40, 4), 1)
+        controller.write(controller.base + 0x28, 4, 0x1aa)
+        controller.write(controller.base + 0x24, 4, 8)
+        self.assertEqual(controller.read(controller.base + 0x40, 4), 1)
+        controller.write(controller.base + 0x28, 4, 0)
+        controller.write(controller.base + 0x24, 4, 55)
+        self.assertEqual(controller.read(controller.base + 0x40, 4), 1)
+        controller.write(controller.base + 0x28, 4, 0x40300000)
+        controller.write(controller.base + 0x24, 4, 41)
+        self.assertEqual(controller.read(controller.base + 0x40, 4), 1)
+        controller.write(controller.base + 0x28, 4, 0)
+        controller.write(controller.base + 0x24, 4, 2)
+        self.assertEqual(controller.read(controller.base + 0x40, 4), 1)
+        # Verified SD-001C physical order: RESP3..RESP0, MSB first.
+        words = [controller.read(controller.base + 0x30 + 4 * i, 4) for i in range(4)]
+        reconstructed = b"".join(words[i].to_bytes(4, "big") for i in (3, 2, 1, 0))
+        self.assertEqual(reconstructed, synthetic_cid)
+
+    def test_condd_reset_asserted_models_physical_cmd0_busy_timeout(self):
+        controller = MsdcController(condd_reset_asserted=True)
+        controller.write(controller.base + 0x00, 4, 1)
+        self.assertEqual(controller.read(controller.base + 0x2c, 4), 0x8003)
+        controller.write(controller.base + 0x24, 4, 0)
+        self.assertEqual(controller.read(controller.base + 0x40, 4), 0)
+
 
 if __name__ == "__main__":
     unittest.main()

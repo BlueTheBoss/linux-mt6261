@@ -1659,29 +1659,36 @@ class SfiMacPioFixture:
 
 
 class MsdcController:
-    """Narrow synthetic MSDC0 command-register profile for the R2 diagnostic.
+    """Narrow MSDC0 command-register model supporting verified A3 R2 ordering.
 
-    Register addresses and access widths follow the pinned legacy source.
-    Status clear behavior and reset values are explicit test assumptions. R2
-    words fail closed unless a synthetic register ordering is selected.
+    Register addresses and access widths follow the pinned legacy source and
+    MT6261D manual. Physical SD-001C verified R2 ordering is
+    ``VERIFIED_A3_R2_ORDER = (3, 2, 1, 0)`` (``RESP3..RESP0``, MSB first).
+    Default ``r2_register_order=None`` remains fail-closed for unknown profiles.
+    ``condd_reset_asserted`` models the physical SD-001A/B observation that
+    ``CLK_CONDD=1`` holds the controller busy/reset so CMD0 times out, while
+    ``CLK_CONDD=0`` allows CMD0 to complete with ``CMDRDY=1``.
     """
 
     base = 0xA0130000
     size = 0x1000
     REGISTERS = {0x00, 0x14, 0x18, 0x20, 0x24, 0x28, 0x2c,
                  0x30, 0x34, 0x38, 0x3c, 0x40, 0x44, 0x80}
+    VERIFIED_A3_R2_ORDER = (3, 2, 1, 0)
     READY = 1 << 0
     TIMEOUT = 1 << 1
     CRCERR = 1 << 2
 
-    def __init__(self, card=None, r2_register_order=None):
+    def __init__(self, card=None, r2_register_order=None,
+                 condd_reset_asserted=False):
         from .sdcard import VirtualSdCard
         self.card = card or VirtualSdCard()
         if r2_register_order is not None and sorted(r2_register_order) != [0, 1, 2, 3]:
             raise ValueError("R2 register order must be a permutation of four CID words")
         self.r2_register_order = r2_register_order
+        self.condd_reset_asserted = bool(condd_reset_asserted)
         self.registers = {offset: 0 for offset in self.REGISTERS}
-        self.registers[0x2c] = 0x8000  # synthetic legacy-observed idle bit profile
+        self.registers[0x2c] = 0x8003 if self.condd_reset_asserted else 0x8000
         self.command_status = 0
         self.responses = {0x30 + i * 4: 0 for i in range(4)}
         self.last_r2 = None
@@ -1742,6 +1749,16 @@ class MsdcController:
     def _command(self, command):
         opcode = command & 0x3f
         argument = self.registers[0x28]
+        if self.condd_reset_asserted:
+            # Mirrors SD-001A physical observation: with CONDD=1, CMD0 enters
+            # busy state with SDC_STA=0x8003 and CMDSTA remains 0 (timeout).
+            self.last_r2 = None
+            self.command_status = 0
+            self.events.append({"action": "command", "opcode": opcode,
+                                "argument": argument, "command_word": command,
+                                "status": 0, "response": None,
+                                "condd_reset_asserted": True})
+            return
         response = self.card.execute(opcode, argument)
         self.last_r2 = None
         if response is None:
