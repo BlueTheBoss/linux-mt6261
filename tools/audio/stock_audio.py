@@ -76,7 +76,7 @@ def scan_thumb(data: bytes, xip_base: int, entry: int, span: int) -> list[tuple[
     return out
 
 
-def check_loader(data):
+def selector_words(data):
     """Execute only the five register operations before the stock STRH."""
     from unicorn import Uc, UC_ARCH_ARM, UC_MODE_THUMB
     from unicorn.arm_const import UC_ARM_REG_R0, UC_ARM_REG_R5, UC_ARM_REG_PC
@@ -92,6 +92,11 @@ def check_loader(data):
             raise ValueError("incomplete stock calculation")
         value = cpu.reg_read(UC_ARM_REG_R0) & 0xffff
         legacy = 0x8000 | (1 << (selector & 15))
+        yield selector, value, legacy
+
+
+def check_loader(data):
+    for selector, value, legacy in selector_words(data):
         print(f"SELECTOR id={selector} stock={value:#06x} legacy={legacy:#06x}")
 
 

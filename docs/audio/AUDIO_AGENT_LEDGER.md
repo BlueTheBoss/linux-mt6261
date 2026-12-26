@@ -40,3 +40,18 @@ regression, stopped-state checks, STOP failure logging and release tracing.
 H (gpt-6-luna) VALIDATED static size comparison against linked ELFs.
 I (gpt-6-luna) reproduced 67,699 instructions including checksum.
 F2 (gpt-6-luna) closed stale checkpoint and timeout cases. Principal added a hard cap on overlong-line draining.
+
+## DSP continuation from af7ac7e
+
+All assignments below use the explicit gpt-6-luna identifier. Three returning
+agents share read-only evidence and write separate /tmp/dsp-{a..f} drafts.
+Principal review and integration take place only on feat/audio-dsp.
+
+| Task | Agent and objective | Review evidence and escalation | Status |
+|---|---|---|---|
+| DSP-A | stock, task factories | Primary table confirmed. Principal traced ALICE factories through secondary descriptors into L1Audio | ASTRA_RESOLVING |
+| DSP-B | legacy, selector arithmetic | Compared 1005B8CC–D8 and legacy audio_pcm.c:704–712, including shift widths | VALIDATED |
+| DSP-C | hardware, C12 and result | Descriptor 1007B590, checked output length independently. Separate legacy errors from stock timeout calls | VALIDATED |
+| DSP-D | legacy, interrupt chain | Trace 1001A148 upstream and into event slots | IN_PROGRESS |
+| DSP-E | stock, offline diagnostics | Correct registration site vs Thumb callback pointer, retest | REVIEW_PENDING |
+| DSP-F | hardware, alternate path and replay review | Evaluate F030390C against the replay boundary | IN_PROGRESS |
