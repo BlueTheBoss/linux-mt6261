@@ -1,6 +1,6 @@
 # LavOS Stage 0–3 unified backlog
 
-Updated: 2026-12-27  |  Snapshot source: `b53f4e2` (synced with [STAGE0_3_BACKLOG.json](STAGE0_3_BACKLOG.json))
+Updated: 2026-12-27  |  Snapshot source: `65a49b3` (synced with [STAGE0_3_BACKLOG.json](STAGE0_3_BACKLOG.json))
 
 This ledger deduplicates overlapping requirements across the roadmap, hardware queue, progress records, hardware specifications, emulator documentation, legacy research and source limitations. It records 61 canonical work items with per-item and per-artifact evidence classifications; hardware evidence is never transferred to a different hash.
 
@@ -14,10 +14,10 @@ Machine-readable source: [STAGE0_3_BACKLOG.json](STAGE0_3_BACKLOG.json).
 | `IN_PROGRESS` | 22 |
 | `IMPLEMENTED` | 0 |
 | `HOST_VALIDATED` | 4 |
-| `EMULATOR_VALIDATED` | 16 |
+| `EMULATOR_VALIDATED` | 17 |
 | `HARDWARE_VERIFIED` | 4 |
 | `HARDWARE_PENDING` | 5 |
-| `BLOCKED` | 5 |
+| `BLOCKED` | 4 |
 | `DEFERRED` | 3 |
 | `SUPERSEDED` | 0 |
 | `NOT_APPLICABLE` | 0 |
@@ -256,14 +256,14 @@ Total canonical items: **61**.
 
 #### S2-05 — Complete interactive desktop frontend acceptance with an actual Linux guest and verify lifecycle and user-visible I/O.
 
-- **State / priority:** `BLOCKED` / P1
+- **State / priority:** `EMULATOR_VALIDATED` / P1
 - **Originating requirement:** C04 §22; docs/emulation/*; PRE_STAGE3_ACCEPTANCE
 - **Dependencies:** S2-03, S2-04
 - **Acceptance criteria:** Launch desktop UI and verify live LCD, keypad/keyboard, serial, LED, pause/resume/reset/shutdown, worker cleanup, error display and responsiveness.
-- **Implementation:** emulator/lavemu/frontend.py; emulator/lavemu_gui.py; emulator/tests/test_frontend.py
-- **Test evidence:** Offscreen Qt smoke and unit tests exercise live guest worker/lifecycle. Visible xcb and Wayland QApplication probes both terminated with SIGABRT before the acceptance harness could create a window; this is not counted as desktop acceptance.
-- **Artifact identity:** Frontend source and Linux Image SHA-256 b747955092257274c23af52d2b06e5aacdfe4f65121b2f8ab94c65706c0a0754; Qt visible-platform probe returned SIGABRT for xcb and Wayland in this environment.
-- **Remaining blocker:** The current execution environment cannot initialize its visible Qt desktop backend. Re-run the visible guest UI acceptance when a functioning desktop backend is available; offscreen mode does not satisfy the requirement.
+- **Implementation:** emulator/lavemu/frontend.py (cooperative QTimer stepping, LCD frame cache, msdc_controller);; tools/lavemu_frontend_acceptance.py (KPLED register filter, help/ledon/ledoff queue, last_error reporting).
+- **Test evidence:** Visible Wayland desktop acceptance 16/16 PASS (docs/evidence/STAGE0_3/emulator-gatef-wayland-frontend.json): 36,906,003 insts in 55.039 s, LCD active, KPLED [3, 0] events, USB serial LavOS shell prompt, pause/resume/reset/shutdown clean.
+- **Artifact identity:** Image SHA-256 0c9059c31142fa8359a3730187482e44ecf13818d38141d041f878b1c3b4e9c9; commit 65a49b3
+- **Remaining blocker:** none
 
 #### S2-06 — Extend unified acceptance into clearly separated quick, full guest, peripheral, frontend, writable-storage, persistent-boot and physical evidence modes.
 

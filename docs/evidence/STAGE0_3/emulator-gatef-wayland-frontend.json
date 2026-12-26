@@ -1,0 +1,33 @@
+{
+  "checks": {
+    "desktop_platform": true,
+    "desktop_screenshot": true,
+    "guest_progress": true,
+    "keypad_and_keyboard_input": true,
+    "lcd_guest_active": true,
+    "led_events_rendered": true,
+    "live_lcd_widget": true,
+    "loaded_actual_guest": true,
+    "pause_and_worker_cleanup": true,
+    "reset": true,
+    "resume": true,
+    "serial_input_queue": true,
+    "serial_output_rendered": true,
+    "shutdown_and_worker_cleanup": true,
+    "visible_window": true,
+    "worker_error_free": true
+  },
+  "elapsed_seconds_host_only": 55.039,
+  "hardware_verified": false,
+  "image": "/home/armevox/linux-mt6261/build/out/mt6261-stage0-3-minimal-recovery/arch/arm/boot/Image",
+  "image_sha256": "0c9059c31142fa8359a3730187482e44ecf13818d38141d041f878b1c3b4e9c9",
+  "instruction_count_at_pause": 36906003,
+  "keypad_led": 0,
+  "last_error": "",
+  "passed": true,
+  "platform": "wayland",
+  "schema": "lavemu-visible-frontend-acceptance-v1",
+  "screenshot": "/home/armevox/linux-mt6261/build/out/lavemu-frontend-live.png",
+  "serial_output_tail": "[loaded] Image (1599840 bytes)\n> help\n> ledon\n> ledoffLavOS shell ready. Type help.\nlavos# \n[loaded] Image (1599840 bytes)",
+  "state": "EMULATOR_VALIDATED"
+}

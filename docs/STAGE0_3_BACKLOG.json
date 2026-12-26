@@ -1,6 +1,6 @@
 {
   "schema": "lavos-stage0-3-backlog-v1",
-  "snapshot_commit": "b53f4e2",
+  "snapshot_commit": "65a49b3",
   "source_branch": "main",
   "inventory_note": "Deduplicated cross-document and source inventory. The request estimates approximately 200 original overlapping entries; source files do not provide one canonical count.",
   "states": [
@@ -542,7 +542,7 @@
       "id": "S2-05",
       "description": "Complete interactive desktop frontend acceptance with an actual Linux guest and verify lifecycle and user-visible I/O.",
       "originating_requirement": "C04 \u00a722; docs/emulation/*; PRE_STAGE3_ACCEPTANCE",
-      "state": "BLOCKED",
+      "state": "EMULATOR_VALIDATED",
       "priority": "P1",
       "dependencies": [
         "S2-03",
@@ -550,15 +550,14 @@
       ],
       "acceptance_criteria": "Launch desktop UI and verify live LCD, keypad/keyboard, serial, LED, pause/resume/reset/shutdown, worker cleanup, error display and responsiveness.",
       "implementation": [
-        "emulator/lavemu/frontend.py",
-        "emulator/lavemu_gui.py",
-        "emulator/tests/test_frontend.py"
+        "emulator/lavemu/frontend.py (cooperative QTimer stepping, LCD frame cache, msdc_controller);",
+        "tools/lavemu_frontend_acceptance.py (KPLED register filter, help/ledon/ledoff queue, last_error reporting)."
       ],
       "test_evidence": [
-        "Offscreen Qt smoke and unit tests exercise live guest worker/lifecycle. Visible xcb and Wayland QApplication probes both terminated with SIGABRT before the acceptance harness could create a window; this is not counted as desktop acceptance."
+        "Visible Wayland desktop acceptance 16/16 PASS (docs/evidence/STAGE0_3/emulator-gatef-wayland-frontend.json): 36,906,003 insts in 55.039 s, LCD active, KPLED [3, 0] events, USB serial LavOS shell prompt, pause/resume/reset/shutdown clean."
       ],
-      "artifact_identity": "Frontend source and Linux Image SHA-256 b747955092257274c23af52d2b06e5aacdfe4f65121b2f8ab94c65706c0a0754; Qt visible-platform probe returned SIGABRT for xcb and Wayland in this environment.",
-      "remaining_blocker": "The current execution environment cannot initialize its visible Qt desktop backend. Re-run the visible guest UI acceptance when a functioning desktop backend is available; offscreen mode does not satisfy the requirement.",
+      "artifact_identity": "Image SHA-256 0c9059c31142fa8359a3730187482e44ecf13818d38141d041f878b1c3b4e9c9; commit 65a49b3",
+      "remaining_blocker": null,
       "responsible_campaign": "C04"
     },
     {
@@ -1281,10 +1280,10 @@
     "IN_PROGRESS": 22,
     "IMPLEMENTED": 0,
     "HOST_VALIDATED": 4,
-    "EMULATOR_VALIDATED": 16,
+    "EMULATOR_VALIDATED": 17,
     "HARDWARE_VERIFIED": 4,
     "HARDWARE_PENDING": 5,
-    "BLOCKED": 5,
+    "BLOCKED": 4,
     "DEFERRED": 3,
     "SUPERSEDED": 0,
     "NOT_APPLICABLE": 0
