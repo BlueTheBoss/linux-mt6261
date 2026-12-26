@@ -113,20 +113,33 @@ static void cmd_rootfs(void)
 	out(msg);
 }
 
-static void cmd_exec(char *cmd, char *arg)
+static void cmd_exec(char *cmd, char *args)
 {
-	char *argv[3];
-	char *envp[] = { "PATH=/mnt/bin:/bin", "HOME=/", NULL };
+	char *argv[16];
+	char *envp[] = { "PATH=/bin:/sbin:/mnt/bin", "HOME=/", "TERM=vt100", NULL };
+	int argc = 0;
 	pid_t pid;
 	int status = 0;
 	char result[64];
 
-	argv[0] = cmd;
-	argv[1] = (arg && arg[0]) ? arg : NULL;
-	argv[2] = NULL;
+	argv[argc++] = cmd;
+	while (args && *args && argc < 15) {
+		while (*args == ' ')
+			args++;
+		if (!*args)
+			break;
+		argv[argc++] = args;
+		while (*args && *args != ' ')
+			args++;
+		if (*args == ' ')
+			*args++ = '\0';
+	}
+	argv[argc] = NULL;
+
 	pid = vfork();
 	if (pid == 0) {
-		if (dup2(tty_fd, STDOUT_FILENO) < 0 ||
+		if (dup2(tty_fd, STDIN_FILENO) < 0 ||
+		    dup2(tty_fd, STDOUT_FILENO) < 0 ||
 		    dup2(tty_fd, STDERR_FILENO) < 0)
 			_exit(126);
 		execve(cmd, argv, envp);

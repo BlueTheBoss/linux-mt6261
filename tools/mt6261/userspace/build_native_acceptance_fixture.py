@@ -130,6 +130,11 @@ def build(out: Path, busybox: Path, busybox_config: Path) -> dict:
         "lxf1_probe": ["tools/mt6261/userspace/lxf1_guest_probe.c",
                        "userspace/lavxfer/file_txn.c",
                        "userspace/lavxfer/posix_writer.c"],
+        "lavxfer_tty": ["tools/mt6261/userspace/lavxfer_tty.c",
+                        "userspace/lavxfer/lavxfer.c",
+                        "userspace/lavxfer/file_txn.c",
+                        "userspace/lavxfer/posix_writer.c",
+                        "userspace/lavxfer/transfer.c"],
     }
     binaries = {"bin/busybox": busybox}
     sources = {}

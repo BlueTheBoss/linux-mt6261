@@ -83,11 +83,21 @@ The initial state counts are recorded in the ledger. Each item includes origin, 
   - Note: Original RAM initramfs pages are NOT claimed freed; `Cached 720 kB` includes retained initramfs + ROMFS page-cache pages.
 - Focused host tests passed: `emulator.tests.test_usb` + `test_sdcard` (`45/45`), `tools.mt6261.test_build_rootfs` (`2/2`), `tools.test_validate_hardware_spec` + `tools.test_firmware_literal_xrefs` (`12/12`), `tools/lavflash` (`8/8` on standalone rerun after one transient timing flake during parallel run).
 
+### 2026-12-26 — C05 `lavsh.c` + C02 `lavxfer_tty.c` + `test_tui.py` flake fix
+
+- Updated `tools/mt6261/userspace/lavsh.c` (`cmd_exec`): routed child `STDIN_FILENO` to `tty_fd` alongside `STDOUT_FILENO`/`STDERR_FILENO`, expanded `argv` to 15 arguments, and set `PATH=/bin:/sbin:/mnt/bin`. Rebuilt & audited `build/out/lavsh.bflt` (`22,244` B, `150` relocs, `29,976` B est. RAM, SHA-256 `c66f247290e2f9dfe83b197db3a446044e896b9f3569e488ae18ea79e21e1baa`).
+- Implemented `tools/mt6261/userspace/lavxfer_tty.c`: raw-`termios` LXF1 file receiver reusing `lavxfer_transfer` + `lavxfer_posix_writer` with ACK/ERROR frames and safe-basename validation. Caught and fixed `ERROR` frame-type reporting (`(COMMIT, 5)` on bad CRC) via new end-to-end host test `tools/mt6261/test_lavxfer_tty.py` (`4/4` PASS). Audited `build/out/lavxfer_tty.bflt` (`15,968` B, `82` relocs, `23,972` B est. RAM, SHA-256 `2f7253e630b01bd4e1ec23d3a05a462f588e43e356a21fd9cbfd9f45aa0ae23b`).
+- Wired `lavxfer-tty` into `tools/lavos_acceptance.py` quick mode (now 20 host suites) and fixed the `tools/lavflash/test_tui.py` timing flake (`deadline = 15s`, `quit_at` anchored after `LAVFLASH` render).
+- Rebuilt deterministic native acceptance fixture (`build/out/lavos-stage0-3-native-acceptance`):
+  - `system-rootfs-sd.img` SHA-256 `db0deaef95628f0e899c944a3863d06592eb85a1d288e185eeadad378dfa50f6`.
+  - `initramfs.list` SHA-256 `d79d21d9d6f09c356f309b9cc44507856bc5e682bdb15004744b983aed676682`.
+- Updated `docs/STAGE3_PERSISTENT_BOOT_READINESS.md` boot flow to reflect C06 `MS_MOVE` SD primary-root transition.
+
 ### Next actions
 
-1. C05: interactive BusyBox `hush` validation (PATH, built-ins, redirection, pipelines, scripts, exit codes, child reaping).
-2. C02: LXF1 raw USB TTY target receiver integration + end-to-end host-to-guest file transfer.
-3. C07: isolated virtual writable MMC (`CMD24`) Linux guest path + ext2 persistence test (physical SD remains read-only).
-4. C08: LavVM larger-than-RAM dataset test on disposable virtual storage.
-5. C11: virtual NOR/GFH cold-boot chain exploration and documentation.
-6. C03/C09/C12: update remaining evidence, prepare physical RAM-only acceptance fixture (BusyBox/hush/libc/LXF1/LavVM) when ready.
+1. Rebuild kernel Image with the updated `initramfs.list` (`db0deaef…` / `d79d21d9…`) and run emulator guest acceptance for interactive `hush` (`exec /bin/hush`) and raw `ttyGS0` `lavxfer_tty` file transfer.
+2. C07: isolated virtual-only writable MMC (`CMD24`) Linux guest `ext2` persistence test (physical SD remains read-only).
+3. C08: LavVM larger-than-RAM dataset test on disposable virtual storage.
+4. C11: virtual NOR/GFH cold-boot chain research and implementation.
+5. C04: re-run visible PySide6 frontend acceptance (`S2-05`, currently `BLOCKED` on Qt `xcb`/`wayland` SIGABRT in this environment) when a functioning desktop backend is available.
+6. Mandatory Gates A–H: do NOT create `lavos-stage0-3-final` until all required gates pass.

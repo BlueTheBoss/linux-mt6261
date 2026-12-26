@@ -11,8 +11,8 @@ MediaTek BootROM (0x00000000 / USB 0E8D:0003 fallback)
   -> PSRAM / EMI remap & clock initialization
   -> Load audited Linux Image (from NOR recovery slot or SD system volume)
   -> Linux 3.18.140 NOMMU start_kernel()
-  -> lavinit (PID 1) mounts devtmpfs/proc/sysfs + SD ROMFS (/dev/mmcblk0p1 -> /mnt)
-  -> execve("/mnt/bin/lavsh")  [fallback: built-in /bin/lavsh recovery shell]
+  -> lavinit (PID 1) mounts devtmpfs/proc/sysfs + SD ROMFS (/dev/mmcblk0p1 -> /mnt), validates & MS_MOVEs to /
+  -> execve("/bin/lavinit", "--sd-root") -> /bin/lavsh  [fallback: RAM recovery /bin/lavsh shell]
 ```
 
 ## Existing Reused Infrastructure (`HOST_VALIDATED`)

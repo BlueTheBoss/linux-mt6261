@@ -254,7 +254,7 @@
       "id": "S1-05",
       "description": "Integrate the LXF1 receiver with a raw Linux USB TTY, response queue and bounded transfer lifecycle.",
       "originating_requirement": "C02 \u00a7\u00a714\u201315; USB_TRANSFER_PROTOCOL.md; userspace/lavxfer/*",
-      "state": "TODO",
+      "state": "HOST_VALIDATED",
       "priority": "P0",
       "dependencies": [
         "S1-03",
@@ -262,15 +262,10 @@
         "S3-04"
       ],
       "acceptance_criteria": "Target receiver handles BEGIN/DATA/COMMIT, ACK/ERROR, retry/duplicates, timeout, interrupted cleanup, destination validation, bounded memory and integrity on raw TTY.",
-      "implementation": [
-        "userspace/lavxfer parser, transaction core, POSIX writer and host sender",
-        "tools/mt6261/lavos_xfer_protocol.py"
-      ],
-      "test_evidence": [
-        "Component C tests, Python codec tests and ARM instruction probe are separately validated; raw TTY target integration is absent per docs/MASTER_ROADMAP.md."
-      ],
-      "artifact_identity": "No integrated target receiver artifact",
-      "remaining_blocker": "Response queue and running Linux guest integration are not implemented.",
+      "implementation": "userspace/lavxfer/*; tools/mt6261/userspace/lavxfer_tty.c (raw termios TTY receiver reusing lavxfer_transfer + lavxfer_posix_writer + ACK/ERROR frames); tools/mt6261/test_lavxfer_tty.py",
+      "test_evidence": "Host end-to-end tests tools.mt6261.test_lavxfer_tty pass 4/4 (empty, 600B binary w/ NULs, bad CRC commit ERROR (COMMIT,5) + cleanup, unsafe basename exit 2). bFLT compiled & audited (15,968 B, 82 relocs, SHA-256 2f7253e630b01bd4e1ec23d3a05a462f588e43e356a21fd9cbfd9f45aa0ae23b).",
+      "artifact_identity": "build/out/lavxfer_tty.bflt SHA-256 2f7253e630b01bd4e1ec23d3a05a462f588e43e356a21fd9cbfd9f45aa0ae23b (packaged in system-rootfs-sd.img db0deaef...)",
+      "remaining_blocker": "Actual Linux guest ttyGS0 end-to-end run and physical RAM-backed USB transfer remain open.",
       "responsible_campaign": "C02"
     },
     {
@@ -751,15 +746,10 @@
         "S3-06"
       ],
       "acceptance_criteria": "Actual guest covers PID1 child reaping, failed init/exec recovery, mount ordering, errno messages, controlled shutdown where supported and hardware command paths.",
-      "implementation": [
-        "tools/mt6261/userspace/lavinit.c",
-        "tools/mt6261/userspace/lavsh.c"
-      ],
-      "test_evidence": [
-        "Physical b747 session ran lavinit/lavsh and shell commands; detailed child-reaping/recovery/shutdown coverage is not recorded."
-      ],
-      "artifact_identity": "Physical Image SHA-256 b747955092257274c23af52d2b06e5aacdfe4f65121b2f8ab94c65706c0a0754",
-      "remaining_blocker": "Failure injection and full lifecycle acceptance are missing.",
+      "implementation": "tools/mt6261/userspace/lavinit.c; tools/mt6261/userspace/lavsh.c (child STDIN/STDOUT/STDERR dup2 to tty_fd, multi-arg argv[16], PATH=/bin:/sbin:/mnt/bin)",
+      "test_evidence": "Physical b747 session ran lavinit/lavsh; emulator 4c3fc9f9 passed primary SD root transition + 6/6 recovery matrix + echo applet. Updated lavsh.bflt (22,244 B, 150 relocs, SHA-256 c66f247290e2f9dfe83b197db3a446044e896b9f3569e488ae18ea79e21e1baa) adds child stdin routing and multi-arg exec for interactive hush.",
+      "artifact_identity": "lavsh.bflt SHA-256 c66f247290e2f9dfe83b197db3a446044e896b9f3569e488ae18ea79e21e1baa; packaged in fixture db0deaef...",
+      "remaining_blocker": "Actual guest and physical interactive hush run with updated lavsh.bflt remains open.",
       "responsible_campaign": "C05"
     },
     {
@@ -801,8 +791,8 @@
         "tools/mt6261/mkromfs.py",
         "rootfs manifest"
       ],
-      "test_evidence": "Rootfs/ROMFS host tests pass 4/4. Deterministic system-rootfs-sd.img (1cdb4793...) contains directories, BusyBox, 36+1 applet symlinks, native probes and provenance. Actual guest on 4c3fc9f9 mounted it as /, executed SD LavInit, and executed /bin/echo applet with exit=0.",
-      "artifact_identity": "Image SHA-256 4c3fc9f98337e1d9404e76ca16c107c67140d0e308e3f098c79acf8e7161ac6f; system-rootfs-sd.img SHA-256 1cdb4793a5777e6a1357fb9db071da8c3644b36cb1d0777535baa59508c3a336.",
+      "test_evidence": "Deterministic system-rootfs-sd.img rebuilt with updated lavsh.bflt (c66f2472...) and new lavxfer_tty.bflt (2f7253e6...), 36+1 BusyBox applet symlinks, and full provenance manifest. Prior fixture 1cdb4793... passed primary SD root and echo applet on guest 4c3fc9f9.",
+      "artifact_identity": "Latest system-rootfs-sd.img SHA-256 db0deaef95628f0e899c944a3863d06592eb85a1d288e185eeadad378dfa50f6; initramfs.list SHA-256 d79d21d9d6f09c356f309b9cc44507856bc5e682bdb15004744b983aed676682",
       "remaining_blocker": "Full multi-applet and physical read-only fixture acceptance remain separate.",
       "responsible_campaign": "C06"
     },

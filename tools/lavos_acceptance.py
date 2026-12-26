@@ -133,6 +133,7 @@ def _quick_checks(env):
         ("flash-layout", [py, "tools/mt6261/test_flash_layout_audit.py", "-q"]),
         ("virtual-nor-install", [py, "tools/mt6261/test_virtual_nor_install.py", "-q"]),
         ("transfer-protocol", [py, "tools/mt6261/test_lavos_xfer_protocol.py", "-q"]),
+        ("lavxfer-tty", [py, "-m", "unittest", "tools.mt6261.test_lavxfer_tty", "-q"]),
         ("serial-capture-harness", [py, "tools/mt6261/test_usb_serial_regression.py", "-q"]),
         ("boot-progress", [py, "-m", "unittest", "tools.mt6261.test_lavos_boot_progress", "-q"]),
         ("usb-trace-audit", [py, "-m", "unittest", "tools.mt6261.test_usb_trace_audit", "-q"]),
