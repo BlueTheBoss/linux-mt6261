@@ -9,6 +9,7 @@
   },
   "error": null,
   "synthetic": true,
+  "profile": "accelerated",
   "inject_xruns": false,
   "passed": true,
   "protocol_error": null,

@@ -130,3 +130,9 @@ python3 -m unittest discover -s tools/audio
 The manifest retains only SELECTOR and TABLE rows. The other stock
 call graphs here are inherited transcriptions. No regenerated secondary
 image was located. Ghidra was unavailable on PATH.
+
+Independent stored-chunk check, HOST_VALIDATED. Parsed only the byte
+literals inside dsp_island_c03_pm24 and dsp_island_c02_pm24 in pinned
+firmware/hal/dsp_patch_data.h:34–35,57–58. Their 207 and 5,073 byte
+digests match both stored input rows exactly. This verifies those two
+source arrays only. It does not prove either was transferred or executed.

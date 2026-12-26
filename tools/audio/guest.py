@@ -71,6 +71,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, default=ROOT / "build/audio/guest")
     parser.add_argument("--instructions", type=int, default=40000000)
+    parser.add_argument("--profile", choices=("strict", "accelerated"), default="accelerated")
     parser.add_argument("--inject-xruns", action="store_true")
     parser.add_argument("--wav", type=Path)
     args = parser.parse_args()
@@ -79,7 +80,8 @@ def main():
     image = args.out / "arch/arm/boot/Image"
     probe = AudioProbe(port_address(args.out / "vmlinux"), args.inject_xruns)
     result = direct_image_probe(image, instruction_count=args.instructions,
-                                execution_profile="accelerated", usb_host_rtc=True, audio_probe=probe)
+                                execution_profile=args.profile, usb_host_rtc=True,
+                                audio_probe=probe)
     pcm = probe.pcm
     expected = struct.pack("<240h", *range(-30000, -30000 + 240 * 257, 257)) * 2
     captured = struct.pack("<80h", *range(-4000, 4080, 101)) * 2
@@ -95,7 +97,8 @@ def main():
                       and wav.readframes(480) == expected)
     report = {key: result[key] for key in (
         "instruction_count", "pc_after_run", "initcall_trace", "error")}
-    report.update(synthetic=True, inject_xruns=args.inject_xruns, passed=passed, protocol_error=probe.error,
+    report.update(synthetic=True, profile=args.profile, inject_xruns=args.inject_xruns,
+                  passed=passed, protocol_error=probe.error,
                   image_sha256=hashlib.sha256(image.read_bytes()).hexdigest(),
                   playback_sha256=hashlib.sha256(pcm.playback).hexdigest(),
                   playback_bytes=len(pcm.playback), capture_bytes=len(pcm.capture),
