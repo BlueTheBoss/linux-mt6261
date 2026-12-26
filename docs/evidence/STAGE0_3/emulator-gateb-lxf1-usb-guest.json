@@ -1,0 +1,47 @@
+{
+  "schema": "lavos-gateb-lxf1-usb-guest-v1",
+  "image": "/home/armevox/linux-mt6261/build/out/mt6261-stage0-3-minimal-recovery/arch/arm/boot/Image",
+  "image_sha256": "0c9059c31142fa8359a3730187482e44ecf13818d38141d041f878b1c3b4e9c9",
+  "sd_image": "/home/armevox/linux-mt6261/build/out/lavos-stage0-3-native-acceptance-v3/system-rootfs-sd.img",
+  "payload_bytes": 300,
+  "expected_md5": "aff9f54d543bf0c7bfe4cb9bf0b32aa9",
+  "frames_sent": 5,
+  "acks_received": 5,
+  "acks": [
+    [
+      3,
+      7,
+      0
+    ],
+    [
+      3,
+      7,
+      0
+    ],
+    [
+      3,
+      7,
+      1
+    ],
+    [
+      3,
+      7,
+      2
+    ],
+    [
+      3,
+      7,
+      2
+    ]
+  ],
+  "exit_ok": true,
+  "md5_ok": true,
+  "phase_reached": "done",
+  "instruction_count": 48428030,
+  "elapsed_seconds_host": 82.366,
+  "guest_error": null,
+  "meminfo_raw": "meminfo\r\nMemTotal:           2400 kB\r\nMemFree:            1072 kB\r\nMemAvailable:       1248 kB\r\nBuffers:             284 kB\r\nCached:              340 kB\r\nSwapCached:            0 kB\r\nActive:              368 kB\r\nInactive:            256 kB\r\nActive(anon):          0 kB\r\nInactive(anon):        0 kB\r\nActive(file):        368 kB\r\nInactive(file):      256 kB\r\nUnevictable:           0 kB\r\nMlocked:               0 kB\r\nMmapCopy:             60 kB\r\nSwapTotal:             0 kB\r\nSwapFree:              0 kB\r\nDirty:                 0 kB\r\nWriteback:             0 kB\r\nAnonPages:             0 kB\r\nMapped:                0 kB\r\nShmem:                 0 kB\r\nSlab:                484 kB\r\nSReclaimable:         64 kB\r\nSUnreclaim:          420 kB\r\nKernelStack:         152 kB\r\nPageTables:            0 kB\r\nNFS_Unstable:          0 kB\r\nBounce:                0 kB\r\nWritebackTmp:          0 kB\r\nCommitLimit:        1200 kB\r\nCommitted_AS:          0 kB\r\nVmallocTotal:          0 kB\r\nVmallocUsed:           0 kB\r\nVmallocChunk:          0 kB\r\nlavos# ",
+  "in_tail_ascii": "      0 kB\r\nWriteback:             0 kB\r\nAnonPages:             0 kB\r\nMapped:                0 kB\r\nShmem:                 0 kB\r\nSlab:                484 kB\r\nSReclaimable:         64 kB\r\nSUnreclaim:          420 kB\r\nKernelStack:         152 kB\r\nPageTables:            0 kB\r\nNFS_Unstable:          0 kB\r\nBounce:                0 kB\r\nWritebackTmp:          0 kB\r\nCommitLimit:        1200 kB\r\nCommitted_AS:          0 kB\r\nVmallocTotal:          0 kB\r\nVmallocUsed:           0 kB\r\nVmallocChunk:          0 kB\r\nlavos# ",
+  "passed": true,
+  "hardware_verified": false
+}

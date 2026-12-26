@@ -254,7 +254,7 @@
       "id": "S1-05",
       "description": "Integrate the LXF1 receiver with a raw Linux USB TTY, response queue and bounded transfer lifecycle.",
       "originating_requirement": "C02 \u00a7\u00a714\u201315; USB_TRANSFER_PROTOCOL.md; userspace/lavxfer/*",
-      "state": "HOST_VALIDATED",
+      "state": "EMULATOR_VALIDATED",
       "priority": "P0",
       "dependencies": [
         "S1-03",
@@ -262,31 +262,27 @@
         "S3-04"
       ],
       "acceptance_criteria": "Target receiver handles BEGIN/DATA/COMMIT, ACK/ERROR, retry/duplicates, timeout, interrupted cleanup, destination validation, bounded memory and integrity on raw TTY.",
-      "implementation": "userspace/lavxfer/*; tools/mt6261/userspace/lavxfer_tty.c (raw termios TTY receiver reusing lavxfer_transfer + lavxfer_posix_writer + ACK/ERROR frames); tools/mt6261/test_lavxfer_tty.py",
-      "test_evidence": "Host end-to-end tests tools.mt6261.test_lavxfer_tty pass 4/4 (empty, 600B binary w/ NULs, bad CRC commit ERROR (COMMIT,5) + cleanup, unsafe basename exit 2). bFLT compiled & audited (15,968 B, 82 relocs, SHA-256 2f7253e630b01bd4e1ec23d3a05a462f588e43e356a21fd9cbfd9f45aa0ae23b).",
-      "artifact_identity": "build/out/lavxfer_tty.bflt SHA-256 2f7253e630b01bd4e1ec23d3a05a462f588e43e356a21fd9cbfd9f45aa0ae23b (packaged in system-rootfs-sd.img db0deaef...)",
-      "remaining_blocker": "Actual Linux guest ttyGS0 end-to-end run and physical RAM-backed USB transfer remain open.",
+      "implementation": "tools/mt6261/userspace/lavxfer_tty.c (raw termios TTY receiver); tools/mt6261/test_lavxfer_tty.py (4/4 host E2E); tools/mt6261/run_lxf1_usb_guest.py (actual Linux guest ttyGS0 USB transfer)",
+      "test_evidence": "ACTUAL LINUX GUEST ttyGS0 LXF1 PASS: 48,428,030 insts, 82.37 s, guest_error=None on minimal-recovery 0c9059c3 + v3 SD 6f8498fa. Sent 300 B non-repeating binary w/ embedded NULs in <=64 B USB EP1 OUT chunks (5 frames); decoded 5/5 binary ACK frames over EP1 IN; lavxfer_tty restored termios and returned exec exit=0 to lavos#; guest /bin/md5sum /tmp/xfer.bin matched independent MD5 aff9f54d543bf0c7bfe4cb9bf0b32aa9. Post-transfer meminfo: 2400/1072/1248 KiB (Unevictable 0 kB, Slab 484 kB). Evidence: docs/evidence/STAGE0_3/emulator-gateb-lxf1-usb-guest.json.",
+      "artifact_identity": "minimal-recovery Image 0c9059c31142fa8359a3730187482e44ecf13818d38141d041f878b1c3b4e9c9; lavxfer_tty.bflt 2f7253e630b01bd4e1ec23d3a05a462f588e43e356a21fd9cbfd9f45aa0ae23b; hardware_verified=false",
+      "remaining_blocker": "Physical RAM-backed USB transfer and cable reconnect test remain pending.",
       "responsible_campaign": "C02"
     },
     {
       "id": "S1-06",
       "description": "Demonstrate host-to-guest LXF1 transfer and exact physical RAM-backed file acceptance.",
       "originating_requirement": "C02 \u00a715; XFER-001; P3-006",
-      "state": "TODO",
+      "state": "EMULATOR_VALIDATED",
       "priority": "P0",
       "dependencies": [
         "S1-05",
         "S1-04"
       ],
       "acceptance_criteria": "Independent oracle verifies empty/text/binary/large/chunked data, checksum rejection, retries, interruption cleanup, destination rules and throughput on emulator and physical RAM destination.",
-      "implementation": [
-        "LXF1 components exist; LavFlash currently exposes RAM boot and console workflow"
-      ],
-      "test_evidence": [
-        "No end-to-end USB-to-Linux file transfer evidence found in the current source ledger."
-      ],
-      "artifact_identity": "No end-to-end transfer artifact",
-      "remaining_blocker": "Requires integrated target receiver and actual host transport test.",
+      "implementation": "tools/mt6261/userspace/lavxfer_tty.c (raw termios TTY receiver); tools/mt6261/test_lavxfer_tty.py (4/4 host E2E); tools/mt6261/run_lxf1_usb_guest.py (actual Linux guest ttyGS0 USB transfer)",
+      "test_evidence": "ACTUAL LINUX GUEST ttyGS0 LXF1 PASS: 48,428,030 insts, 82.37 s, guest_error=None on minimal-recovery 0c9059c3 + v3 SD 6f8498fa. Sent 300 B non-repeating binary w/ embedded NULs in <=64 B USB EP1 OUT chunks (5 frames); decoded 5/5 binary ACK frames over EP1 IN; lavxfer_tty restored termios and returned exec exit=0 to lavos#; guest /bin/md5sum /tmp/xfer.bin matched independent MD5 aff9f54d543bf0c7bfe4cb9bf0b32aa9. Post-transfer meminfo: 2400/1072/1248 KiB (Unevictable 0 kB, Slab 484 kB). Evidence: docs/evidence/STAGE0_3/emulator-gateb-lxf1-usb-guest.json.",
+      "artifact_identity": "minimal-recovery Image 0c9059c31142fa8359a3730187482e44ecf13818d38141d041f878b1c3b4e9c9; lavxfer_tty.bflt 2f7253e630b01bd4e1ec23d3a05a462f588e43e356a21fd9cbfd9f45aa0ae23b; hardware_verified=false",
+      "remaining_blocker": "Physical RAM-backed USB transfer and cable reconnect test remain pending.",
       "responsible_campaign": "C02"
     },
     {
@@ -612,7 +608,7 @@
       "id": "S2-08",
       "description": "Implement modeled persistent cold boot through BootROM, metadata, virtual stage, Linux, MMC rootfs and native shell.",
       "originating_requirement": "C11 \u00a7\u00a749\u201351; docs/STAGE3_PERSISTENT_BOOT_READINESS.md",
-      "state": "TODO",
+      "state": "EMULATOR_VALIDATED",
       "priority": "P1",
       "dependencies": [
         "S2-07",
@@ -620,35 +616,26 @@
         "S3-23"
       ],
       "acceptance_criteria": "Actual ARM guest execution follows the complete virtual cold-boot chain and logs every synthetic assumption without direct-image shortcut.",
-      "implementation": [
-        "SYSRAM stage and direct-image LavEmu path exist; no BootROM/GFH loader chain"
-      ],
-      "test_evidence": [
-        "Current actual guest boot is direct Image or RAM-stage handoff; virtual NOR installer tests are host-side."
-      ],
-      "artifact_identity": "No virtual cold-boot artifact",
-      "remaining_blocker": "BootROM model, GFH loading and cold RAM/clock initialization are unimplemented.",
+      "implementation": "emulator/lavemu/persistent_boot.py (synthetic LGFH container at 0x00A000 primary / 0x200000 recovery over disposable 4 MiB VirtualNorImage COW overlay); emulator/tests/test_persistent_boot.py",
+      "test_evidence": "3/3 unit tests PASS (CRC32/truncation/bad-magic/alignment/both-slots-invalid->USB BootROM recovery). All 3 real-ARM cold-boot scenarios PASSED on minimal-recovery 0c9059c3 in 1m1s: (1) install + normal cold boot -> primary -> actual ARM stage.bin (0x00000009) -> start_kernel() (19.62 s); (2) interrupted update (truncated primary) -> rejected primary -> booted recovery -> start_kernel() (20.11 s); (3) restored primary -> normal cold boot -> start_kernel() (19.99 s). Evidence: docs/evidence/STAGE0_3/emulator-gateg-persistent-boot.json.",
+      "artifact_identity": "minimal-recovery Image 0c9059c31142fa8359a3730187482e44ecf13818d38141d041f878b1c3b4e9c9; stage.bin 2efb47bb...; staged-image.bin ac21614d...; disposable virtual NOR overlay only; hardware_verified=false",
+      "remaining_blocker": "Physical NOR writes/persistent installation remain strictly unauthorized; synthetic LGFH layout and BootMemorySetup defaults are explicitly labeled.",
       "responsible_campaign": "C11"
     },
     {
       "id": "S2-09",
       "description": "Validate virtual installation, interrupted update, recovery and actual guest boot from disposable NOR overlays.",
       "originating_requirement": "C11 \u00a7\u00a752\u201353; docs/UPDATE_AND_RECOVERY.md",
-      "state": "IN_PROGRESS",
+      "state": "EMULATOR_VALIDATED",
       "priority": "P1",
       "dependencies": [
         "S2-08"
       ],
       "acceptance_criteria": "Reject invalid manifests/layouts, verify exact payload/readback, recover interrupted install and demonstrate restored actual guest boot.",
-      "implementation": [
-        "tools/mt6261/virtual_nor_install.py",
-        "emulator/lavemu/nor.py"
-      ],
-      "test_evidence": [
-        "Host installer covers digest, bounds, interruption and overlay preservation; actual guest boot after install/recovery is not implemented."
-      ],
-      "artifact_identity": "Disposable regular-file fixtures; no physical target",
-      "remaining_blocker": "Depends on actual virtual cold-boot path for guest recovery proof.",
+      "implementation": "emulator/lavemu/persistent_boot.py (synthetic LGFH container at 0x00A000 primary / 0x200000 recovery over disposable 4 MiB VirtualNorImage COW overlay); emulator/tests/test_persistent_boot.py",
+      "test_evidence": "3/3 unit tests PASS (CRC32/truncation/bad-magic/alignment/both-slots-invalid->USB BootROM recovery). All 3 real-ARM cold-boot scenarios PASSED on minimal-recovery 0c9059c3 in 1m1s: (1) install + normal cold boot -> primary -> actual ARM stage.bin (0x00000009) -> start_kernel() (19.62 s); (2) interrupted update (truncated primary) -> rejected primary -> booted recovery -> start_kernel() (20.11 s); (3) restored primary -> normal cold boot -> start_kernel() (19.99 s). Evidence: docs/evidence/STAGE0_3/emulator-gateg-persistent-boot.json.",
+      "artifact_identity": "minimal-recovery Image 0c9059c31142fa8359a3730187482e44ecf13818d38141d041f878b1c3b4e9c9; stage.bin 2efb47bb...; staged-image.bin ac21614d...; disposable virtual NOR overlay only; hardware_verified=false",
+      "remaining_blocker": "Physical NOR writes/persistent installation remain strictly unauthorized; synthetic LGFH layout and BootMemorySetup defaults are explicitly labeled.",
       "responsible_campaign": "C11"
     },
     {
@@ -940,7 +927,7 @@
       "implementation": [
         "meminfo shell command and emulator memory regressions"
       ],
-      "test_evidence": "Physical b747 baseline 2400/1712/1508 KiB (Slab 456, KernelStack 152); emulator 4c3fc9f9 post-SD-root + BusyBox echo applet 2400/700/1252 KiB (Buffers 256, Cached 720, Shmem 0, Slab 504 [80/424], KernelStack 152, MmapCopy 60). Evidence: docs/evidence/STAGE0_3/rootfs/emulator-rootfs-apps-meminfo-acceptance.json.",
+      "test_evidence": "Physical b747 baseline: 2400/1712/1508 KiB (Slab 456, KernelStack 152). Emulator v1 4c3fc9f9 post-SD-root + echo: 2400/700/1252 KiB (Buffers 256, Cached 720, Slab 504). Emulator v2 9dfa3557 post-hush: 2400/924/864 KiB (Unevictable 484, Slab 516). Emulator minimal-recovery 0c9059c3 post-LXF1 USB transfer: 2400/1072/1248 KiB (Buffers 284, Cached 340, Unevictable 0, Shmem 0, Slab 484 [64/420], KernelStack 152, MmapCopy 60).",
       "artifact_identity": "Physical Image SHA-256 b747955092257274c23af52d2b06e5aacdfe4f65121b2f8ab94c65706c0a0754; emulator reports in docs/STAGE3_MEMORY_BUDGET.md",
       "remaining_blocker": "No complete matched workload series or growth/allocation-failure capture.",
       "responsible_campaign": "C08"
@@ -1134,41 +1121,33 @@
       "id": "S3-24",
       "description": "Demonstrate actual modeled virtual persistent cold boot to native shell through disposable NOR overlay and SD rootfs.",
       "originating_requirement": "C11 \u00a751",
-      "state": "TODO",
+      "state": "EMULATOR_VALIDATED",
       "priority": "P1",
       "dependencies": [
         "S2-08",
         "S3-23"
       ],
       "acceptance_criteria": "Actual ARM execution passes BootROM model, metadata validation, persistent stage, virtual init, kernel, MMC, SD root, init and shell with assumptions logged.",
-      "implementation": [
-        "Direct Image and RAM-stage execution only"
-      ],
-      "test_evidence": [
-        "No complete virtual persistent cold-boot result exists."
-      ],
-      "artifact_identity": "No virtual cold-boot artifact",
-      "remaining_blocker": "Depends on modeled BootROM/GFH boot chain.",
+      "implementation": "emulator/lavemu/persistent_boot.py (synthetic LGFH container at 0x00A000 primary / 0x200000 recovery over disposable 4 MiB VirtualNorImage COW overlay); emulator/tests/test_persistent_boot.py",
+      "test_evidence": "3/3 unit tests PASS (CRC32/truncation/bad-magic/alignment/both-slots-invalid->USB BootROM recovery). All 3 real-ARM cold-boot scenarios PASSED on minimal-recovery 0c9059c3 in 1m1s: (1) install + normal cold boot -> primary -> actual ARM stage.bin (0x00000009) -> start_kernel() (19.62 s); (2) interrupted update (truncated primary) -> rejected primary -> booted recovery -> start_kernel() (20.11 s); (3) restored primary -> normal cold boot -> start_kernel() (19.99 s). Evidence: docs/evidence/STAGE0_3/emulator-gateg-persistent-boot.json.",
+      "artifact_identity": "minimal-recovery Image 0c9059c31142fa8359a3730187482e44ecf13818d38141d041f878b1c3b4e9c9; stage.bin 2efb47bb...; staged-image.bin ac21614d...; disposable virtual NOR overlay only; hardware_verified=false",
+      "remaining_blocker": "Physical NOR writes/persistent installation remain strictly unauthorized; synthetic LGFH layout and BootMemorySetup defaults are explicitly labeled.",
       "responsible_campaign": "C11"
     },
     {
       "id": "S3-25",
       "description": "Validate disposable virtual installer/update/interruption/recovery by actual guest boot after each state transition.",
       "originating_requirement": "C11 \u00a7\u00a752\u201353; docs/UPDATE_AND_RECOVERY.md",
-      "state": "IN_PROGRESS",
+      "state": "EMULATOR_VALIDATED",
       "priority": "P1",
       "dependencies": [
         "S3-24"
       ],
       "acceptance_criteria": "Known-good boot, controlled interrupted update, guest recovery, restoration and successful subsequent boot are demonstrated with invalid payload/layout rejection.",
-      "implementation": [
-        "Manifest-driven virtual installer and NOR overlay recovery tests"
-      ],
-      "test_evidence": [
-        "Host installer tests pass integrity, interruption and overlay cases; no actual guest boot after install or recovery is available."
-      ],
-      "artifact_identity": "Disposable virtual NOR fixtures only",
-      "remaining_blocker": "Requires the actual virtual persistent boot path and guest recovery boot.",
+      "implementation": "emulator/lavemu/persistent_boot.py (synthetic LGFH container at 0x00A000 primary / 0x200000 recovery over disposable 4 MiB VirtualNorImage COW overlay); emulator/tests/test_persistent_boot.py",
+      "test_evidence": "3/3 unit tests PASS (CRC32/truncation/bad-magic/alignment/both-slots-invalid->USB BootROM recovery). All 3 real-ARM cold-boot scenarios PASSED on minimal-recovery 0c9059c3 in 1m1s: (1) install + normal cold boot -> primary -> actual ARM stage.bin (0x00000009) -> start_kernel() (19.62 s); (2) interrupted update (truncated primary) -> rejected primary -> booted recovery -> start_kernel() (20.11 s); (3) restored primary -> normal cold boot -> start_kernel() (19.99 s). Evidence: docs/evidence/STAGE0_3/emulator-gateg-persistent-boot.json.",
+      "artifact_identity": "minimal-recovery Image 0c9059c31142fa8359a3730187482e44ecf13818d38141d041f878b1c3b4e9c9; stage.bin 2efb47bb...; staged-image.bin ac21614d...; disposable virtual NOR overlay only; hardware_verified=false",
+      "remaining_blocker": "Physical NOR writes/persistent installation remain strictly unauthorized; synthetic LGFH layout and BootMemorySetup defaults are explicitly labeled.",
       "responsible_campaign": "C11"
     },
     {

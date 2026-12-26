@@ -133,15 +133,35 @@ The initial state counts are recorded in the ledger. Each item includes origin, 
   - Counters: `evict=4`, `wb=10`, `rd=12`, `wr=10`; out-of-bounds read rejected; reverse-order byte-for-byte readback across `0 .. 8 MiB - 512` verified.
 - **Independent host oracle:** `e2fsck -fn` **0 errors**; `debugfs` confirmed `/lavvm_8m.bin` `Size: 8388608`.
 
+### 2026-12-27 — Gate G ALL 3 VIRTUAL PERSISTENT COLD BOOT SCENARIOS PASS
+
+- Implemented `emulator/lavemu/persistent_boot.py` and `emulator/tests/test_persistent_boot.py` (`3/3` unit tests PASS).
+- **All 3 real-ARM cold-boot scenarios PASSED** on `minimal-recovery` (`0c9059c3…`) over disposable 4 MiB `VirtualNorImage` COW overlay ([emulator-gateg-persistent-boot.json](evidence/STAGE0_3/emulator-gateg-persistent-boot.json)):
+  1. Install + normal cold boot → `primary` (`0x00A000`) → actual ARM `stage.bin` (`0x00000009`) → `start_kernel()` (`trace_checkpoint=7`, `19.619 s`).
+  2. Interrupted update (full container-span erase + 64 KiB truncated write) → rejected `primary` → booted `recovery` (`0x200000`) → `start_kernel()` (`20.106 s`).
+  3. Restored valid `primary` → normal cold boot → `start_kernel()` (`19.989 s`).
+- Drafted [STAGE4_READINESS.md](STAGE4_READINESS.md) (handoff only — no Stage 4 / LVGL code written).
+- Physical NOR writes remain strictly unauthorized; synthetic LGFH/BootMemorySetup assumptions are explicitly labeled in the JSON report.
+
+### 2026-12-27 — Gate B ACTUAL LINUX GUEST `ttyGS0` LXF1 USB TRANSFER PASS
+
+- Implemented `tools/mt6261/run_lxf1_usb_guest.py` running `lavxfer_tty` (`2f7253e6…`) inside the real Linux 3.18.140 NOMMU guest on `minimal-recovery` (`0c9059c3…`) + `v3` SD (`6f8498fa…`).
+- **Result** ([emulator-gateb-lxf1-usb-guest.json](evidence/STAGE0_3/emulator-gateb-lxf1-usb-guest.json)): **`passed: true`**, `48,428,030` insts, `82.366 s`, `guest_error: null`.
+  - Sent `300` B non-repeating binary payload with embedded `0x00` bytes in `<= 64 B` Full-Speed USB `EP1 OUT` chunks (`5` frames).
+  - Decoded **`5/5` binary `ACK` frames** returned over `EP1 IN` (`[3,7,0], [3,7,0], [3,7,1], [3,7,2], [3,7,2]`).
+  - `lavxfer_tty` restored termios and returned **`exec exit=0`** to `lavos# `.
+  - Guest `/bin/md5sum /tmp/xfer.bin` matched independent host MD5 **`aff9f54d543bf0c7bfe4cb9bf0b32aa9`**.
+  - Post-transfer `/proc/meminfo` on `minimal-recovery`: `MemTotal 2,400 kB`, **`MemFree 1,072 kB`**, **`MemAvailable 1,248 kB`**, `Buffers 284 kB`, `Cached 340 kB`, **`Unevictable 0 kB`**, `Shmem 0 kB`, `Slab 484 kB` (`64`/`420`), `KernelStack 152 kB`, `MmapCopy 60 kB`.
+
 ### Final Gate A–H snapshot (no `lavos-stage0-3-final` tag created)
 
 | Gate | Status | Evidence / Remaining blocker |
 |---|---|---|
-| A — Native userspace | `EMULATOR_VALIDATED` / `HARDWARE_PENDING` | `exec_repro` 7/7 PASS, `hush` `echo`/`rc=1`/`rc=0`/redir PASS on `0c9059c3…` (`rc=139` root cause fixed). Pending: physical RAM-only acceptance of `0c9059c3…`; 3-instance concurrent BusyBox pipe exceeds 4 MiB contiguous PSRAM. |
-| B — USB & LXF1 | `HOST_VALIDATED` / `HARDWARE_PENDING` | `lavxfer_tty.c` 4/4 host E2E PASS (`2f7253e6…`), physical sequential USB-007 100/100 verified. Pending: guest `ttyGS0` end-to-end transfer, physical RAM-backed transfer & reconnect. |
-| C — Storage | `EMULATOR_VALIDATED` / `DEFERRED` (phys RW) | Real Linux guest `ext2` RW (`EXT2-RW-3D: PASS`, `cmd17=46`, `cmd24=38`, `e2fsck -fn` clean, `debugfs` verified on `14ad3f81…`). Physical SD remains read-only (SD-002 verified); physical writes unauthorized. |
-| D — Memory & LavVM | `EMULATOR_VALIDATED` / `HARDWARE_PENDING` | Real Linux guest 8 MiB LavVM (`LAVVM-8M-3E: PASS`, `4,096` B cache, `4,384` B alloc, `e2fsck` clean on `9f65187d…`). Physical `MemAvailable 1,508 KiB` (`b7479550…`); `minimal-recovery` saves `131,072` B. Pending: physical LavVM demo; PTY-SLOB `BLOCKED` (`S3-15`). |
-| E — Existing peripherals | `IN_PROGRESS` / `HARDWARE_VERIFIED` (LED) | LED verified (`5dbaa08b…`), 20 individual keys verified, LCD/fb0 verified. Open: printk readability, keypad `1+2` raw matrix, RTC calendar semantics (RO), read-only battery/PMU, audio DSP `DEFERRED`. |
-| F — Emulator | `EMULATOR_VALIDATED` / `BLOCKED` (GUI) | 132/132 LavEmu unit tests, 6/6 recovery matrix, 23/23 SD tests incl. opt-in `CMD24`. Visible Qt frontend (`S2-05`) `BLOCKED` in tool env (`DISPLAY=:0 WAYLAND_DISPLAY=wayland-1` present on host for user-side check). |
-| G — Virtual persistent boot | `HOST_VALIDATED` / `TODO` (guest cold boot) | Host GFH/NOR/installer tests pass; modeled BootROM/GFH cold-boot chain (`S2-08`/`S3-24`) not yet implemented; physical NOR writes unauthorized. |
-| H — Repository & evidence | `HOST_VALIDATED` | `20/20` quick acceptance suites PASS, clean git history, preserved tags (`lavos-pre-stage3`, `lavos-stage3`, `lavos-stage3-accepted`) and worktrees (`fix/msdc-sd`, `stage2/lavemu`). |
+| A — Native userspace | `EMULATOR_VALIDATED` / `HARDWARE_PENDING` | `exec_repro` 7/7 PASS, `hush` `echo`/`rc=1`/`rc=0`/redir PASS on `0c9059c3…` (`rc=139` root cause fixed). Pending: physical RAM-only acceptance of `0c9059c3…`. |
+| B — USB & LXF1 | `EMULATOR_VALIDATED` / `HARDWARE_PENDING` | **Actual guest `ttyGS0` LXF1 PASS** (`5/5` ACKs, `md5_ok`, `exec exit=0` on `0c9059c3…`), `lavxfer_tty` 4/4 host E2E, physical sequential USB-007 100/100. Pending: physical RAM-backed transfer & reconnect. |
+| C — Storage | `EMULATOR_VALIDATED` / `DEFERRED` (phys RW) | Real Linux guest `ext2` RW (`EXT2-RW-3D: PASS`, `cmd17=46`, `cmd24=38`, `e2fsck -fn` clean, `debugfs` verified on `14ad3f81…`). Physical SD remains read-only (`SD-002` verified). |
+| D — Memory & LavVM | `EMULATOR_VALIDATED` / `HARDWARE_PENDING` | Real Linux guest 8 MiB LavVM (`LAVVM-8M-3E: PASS`, `4,096` B cache, `4,384` B alloc, `e2fsck` clean on `9f65187d…`). `minimal-recovery` post-LXF1 `MemAvailable 1,248 kB`, `Unevictable 0 kB`. Pending: physical LavVM demo; PTY-SLOB `BLOCKED` (`S3-15`). |
+| E — Existing peripherals | `IN_PROGRESS` / `HARDWARE_VERIFIED` (LED) | LED verified (`5dbaa08b…`), 20 individual keys verified, LCD/fb0 verified. Open: printk readability, keypad `1+2` raw matrix, RTC calendar semantics (RO), battery/PMU RO, audio DSP `DEFERRED` (Astra). |
+| F — Emulator | `EMULATOR_VALIDATED` / `BLOCKED` (GUI) | **135/135** LavEmu unit tests, 6/6 recovery matrix, 23/23 SD tests, 3/3 persistent boot tests. Visible Qt frontend (`S2-05`) `BLOCKED` in tool env (`DISPLAY=:0 WAYLAND_DISPLAY=wayland-1` present on host). |
+| G — Virtual persistent boot | `EMULATOR_VALIDATED` | **All 3 real-ARM cold-boot scenarios PASS** (install+primary, interrupted update→recovery, restore→primary) on `0c9059c3…` in `1m1s`. Physical NOR writes unauthorized. |
+| H — Repository & evidence | `HOST_VALIDATED` | `20/20` quick acceptance suites PASS, clean git history, preserved tags and worktrees (incl. Astra's `feat/audio-dsp`). |

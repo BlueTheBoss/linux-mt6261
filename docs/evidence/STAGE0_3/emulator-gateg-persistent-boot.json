@@ -1,0 +1,105 @@
+{
+  "schema": "lavos-gateg-virtual-persistent-boot-v1",
+  "hardware_verified": false,
+  "scenarios": {
+    "install_and_normal_cold_boot": {
+      "mode": "virtual-persistent-cold-boot",
+      "selected_slot": "primary",
+      "slot_meta": {
+        "slot_offset": 40960,
+        "stage_bytes": 556,
+        "package_bytes": 1599856,
+        "stage_addr": "0x70008800",
+        "package_addr": "0x200000",
+        "crc32": "02b4282c",
+        "total_bytes": 1600448
+      },
+      "slot_errors": {},
+      "bootrom_usb_recovery_entered": false,
+      "image_sha256": "0c9059c31142fa8359a3730187482e44ecf13818d38141d041f878b1c3b4e9c9",
+      "expected_image_sha256_match": true,
+      "stage_status": "0x00000009",
+      "raw_kernel_entry_reached": true,
+      "kernel_copy_matches_Image": true,
+      "start_kernel_checkpoint_reached": true,
+      "trace_checkpoint": 7,
+      "error": null,
+      "passed": true,
+      "elapsed_seconds_host": 19.619,
+      "hardware_verified": false,
+      "physical_nor_touched": false,
+      "synthetic_assumptions": [
+        "LGFH synthetic container header at 0x00A000 (primary) and 0x200000 (recovery)",
+        "Cold-start EMI_REMAP/CACHE_CON defaults from BootMemorySetup (not full stock PLL/EMI init)",
+        "Real ARM stage.bin and Linux kernel Image execute after BootROM loads from virtual NOR"
+      ]
+    },
+    "interrupted_update_recovery_boot": {
+      "mode": "virtual-persistent-cold-boot",
+      "selected_slot": "recovery",
+      "slot_meta": {
+        "slot_offset": 2097152,
+        "stage_bytes": 556,
+        "package_bytes": 1599856,
+        "stage_addr": "0x70008800",
+        "package_addr": "0x200000",
+        "crc32": "02b4282c",
+        "total_bytes": 1600448
+      },
+      "slot_errors": {
+        "primary": "GFH CRC32 mismatch: expected 02b4282c, got 573e7ba4"
+      },
+      "bootrom_usb_recovery_entered": false,
+      "image_sha256": "0c9059c31142fa8359a3730187482e44ecf13818d38141d041f878b1c3b4e9c9",
+      "expected_image_sha256_match": true,
+      "stage_status": "0x00000009",
+      "raw_kernel_entry_reached": true,
+      "kernel_copy_matches_Image": true,
+      "start_kernel_checkpoint_reached": true,
+      "trace_checkpoint": 7,
+      "error": null,
+      "passed": true,
+      "elapsed_seconds_host": 20.106,
+      "hardware_verified": false,
+      "physical_nor_touched": false,
+      "synthetic_assumptions": [
+        "LGFH synthetic container header at 0x00A000 (primary) and 0x200000 (recovery)",
+        "Cold-start EMI_REMAP/CACHE_CON defaults from BootMemorySetup (not full stock PLL/EMI init)",
+        "Real ARM stage.bin and Linux kernel Image execute after BootROM loads from virtual NOR"
+      ]
+    },
+    "restore_and_normal_boot": {
+      "mode": "virtual-persistent-cold-boot",
+      "selected_slot": "primary",
+      "slot_meta": {
+        "slot_offset": 40960,
+        "stage_bytes": 556,
+        "package_bytes": 1599856,
+        "stage_addr": "0x70008800",
+        "package_addr": "0x200000",
+        "crc32": "02b4282c",
+        "total_bytes": 1600448
+      },
+      "slot_errors": {},
+      "bootrom_usb_recovery_entered": false,
+      "image_sha256": "0c9059c31142fa8359a3730187482e44ecf13818d38141d041f878b1c3b4e9c9",
+      "expected_image_sha256_match": true,
+      "stage_status": "0x00000009",
+      "raw_kernel_entry_reached": true,
+      "kernel_copy_matches_Image": true,
+      "start_kernel_checkpoint_reached": true,
+      "trace_checkpoint": 7,
+      "error": null,
+      "passed": true,
+      "elapsed_seconds_host": 19.989,
+      "hardware_verified": false,
+      "physical_nor_touched": false,
+      "synthetic_assumptions": [
+        "LGFH synthetic container header at 0x00A000 (primary) and 0x200000 (recovery)",
+        "Cold-start EMI_REMAP/CACHE_CON defaults from BootMemorySetup (not full stock PLL/EMI init)",
+        "Real ARM stage.bin and Linux kernel Image execute after BootROM loads from virtual NOR"
+      ]
+    }
+  },
+  "passed": true
+}
