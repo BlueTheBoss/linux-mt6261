@@ -1,5 +1,551 @@
 # Physical hardware bring-up log
 
+## 2026-12-26 — Integrated LavFlash/LavBoot/fbdev/keypad physical acceptance
+
+**State:** `HARDWARE_VERIFIED` for unified LavFlash RAM boot, byte-progress
+streaming, automatic USB serial attachment, physical LavBoot LCD `printk`
+output, `/dev/fb0` registration and `fbr`/`fbg`/`fbt` submission, keypad
+events, stable memory readings, and advancing uptime/interrupts. LCD `printk`
+visual readability/wrapping polish remains a follow-up item (owner reported
+"many lines where mixed up and not tidy").
+
+- **Session:** `~/.local/state/lavflash/sessions/ram-mt6261-usb-dev-integrated-20261226T125443.069219Z`
+- **Loader session:** `build/out/mt6261-usb-dev-integrated/hardware/linux-ram-20261226-182443`
+- **Configuration:** `configs/mt6261_usb_dev_integrated_defconfig` (`# CONFIG_LEGACY_PTYS is not set`, `CONFIG_UNIX98_PTYS=y`, `CONFIG_MT6261_DIAG_PULSES` unset)
+- **Artifacts:**
+  - `Image`: `1,334,464` B, SHA-256 `3c0a5c1f79091411007bec47c29ede2921fec678fedc18e1743b05cbde3033c5`
+  - `staged-image.bin`: `1,334,480` B, SHA-256 `cea025351babc3063db4e714a3b018126a1e975a423b56e936f3e655460d7026`
+  - `stage.bin`: `556` B, SHA-256 `2efb47bbc62f2abb96b8b22c9c7908c0f77d4d947cd2cfafd5911c1394abe9f3`
+- **Measured physical boot timing (`boot-events.jsonl`):**
+  - Artifact validation: `0.021 s`
+  - BootROM RAM transfer (`1,334,480` B): `4.721 s` (`282,657 B/s` avg)
+  - Checksum verification: `0.315 s` (transfer+verify `5.036 s`)
+  - SYSRAM stage transfer+verify (`556` B): `0.002 s`
+  - Full bundled BootROM txn 1 (setup + send + checksum + readback): `13.080 s`
+  - Kernel handoff txn 2 (`jump_da`): `0.017 s`
+  - `jump_da` → Linux gadget `0525:a4a6` enumerated: `12.069 s`
+  - Total LavFlash boot → automatic console attach: `25.32 s`
+- **Observed kernel & userspace output:**
+  - `dmesg` reported `g_serial ready`, `input: MT6261 Lava A3 keypad`, `LavBoot: framebuffer fb0 registered, 128x160 RGB565, write/read only (no mmap)` (confirming the `late_initcall(lcd_fb_init)` fix), `Freeing unused kernel memory: 64K`, `LavBoot: kernel_init_freeable complete`, and `LavBoot: attempting first userspace init`.
+  - `fbr`, `fbg`, `fbt` each returned `RGB565 frame submitted to /dev/fb0.`.
+  - `keys` returned clean `EV_KEY` + `SYN_REPORT` pairs for `0x0160` (`KEY_OK`, 3× press/release) and `0x0002` (`KEY_1`, 2× press/release).
+  - Repeated `meminfo` remained identical: `MemTotal: 2636 kB`, `MemFree: 2136 kB`, `MemAvailable: 1904 kB`, `Slab: 360 kB` (`SReclaimable: 28 kB`, `SUnreclaim: 332 kB`), `KernelStack: 120 kB`.
+  - `uptime` advanced `56.22 → 115.66 s`; `mt6261-gpt1` advanced `5,791 → 12,603`; `mt6261-usb` advanced `211 → 479`; `Err: 0`.
+  - Owner observation: `"the display works fine too, the printk appears on screen but the printk needs some poslishing work as the many lines where mixed up and not tidy."`
+
+## 2026-12-26 — BootROM protocol restored and identity read
+
+The owner entered BootROM and ran the pinned patched `mtk_dump_hold` with a
+read-only handshake followed by `read16 0x80000000 16`. The protocol returned
+16 bytes successfully. Raw bytes were:
+
+```text
+01 cb 00 00 01 00 00 00 61 62 00 00 00 80 00 00
+```
+
+Interpreting the four 16-bit values at the legacy command's 4-byte address
+stride gives software `CB01:0001` and hardware `6261:8000`. The output also
+reported `kernel driver is active, trying to detach`; `dump_mem` completed
+with target and read lengths both `0x10`. The retained raw file is
+`build/out/live-001/bootrom-identification-full.bin`, SHA-256
+`952f4dca3be37deed02ade7b4bdbca5d2eb1b0c260b5dbd9d8e1acb7bfcfefc9`.
+The preceding 8-byte read returned the software words only; the corrected
+16-byte read is the hardware identity evidence.
+
+This verifies BootROM protocol communication and the ID block for this
+session. It does not verify RAM staging or Linux execution. The command used
+only handshake and memory-read operations; no target memory/register writes,
+reset, flash operation or SD access occurred.
+
+The USB-007 EP1-guard artifacts were then re-audited on the host. Image is
+977,504 bytes (SHA-256
+`c2e4ed60466d53839bb3f4d895b7e0d6cf883c17e5b2d15cb10133aed8bfa8e2`), package
+977,520 bytes (`4642b84a58624b92a7b7b60de7969747af3c957f57d1d619b125fd2c77bb8ce1`),
+and SYSRAM stage 556 bytes
+(`2efb47bbc62f2abb96b8b22c9c7908c0f77d4d947cd2cfafd5911c1394abe9f3`). The
+ARM/layout audit passed. The owner then RAM-booted this candidate in
+`build/out/mt6261-usb-serial-ep1guard/hardware/linux-ram-20261226-100249/`.
+The loader log records the same BROM/HW/SW identity, verified 977,520-byte
+package readback, verified 556-byte stage readback, accepted jump response,
+and subsequent Linux gadget detection as `0525:a4a6`. `host.log` SHA-256 is
+`5c872d3f91a23a83de92b5dcc851739cf4a0bbb869f37226538b2ecd3514d6ea`; the
+USB gadget observation confirms Linux-controlled enumeration, while the later
+successful diagnostic-terminal session confirms userspace transport.
+
+The owner ran `usb_serial_regression.py` against the existing terminal bridge
+with 10 sequential `txprobe` commands and one `meminfo`. All ten responses
+were exactly 112 bytes (`A` × 64 followed by `B` × 48), each in two IN
+completions of 64 and 48 bytes. The trace auditor found 10/10 exact responses
+and one `MemTotal:` header; the harness reported no failure. Elapsed time was
+0.191 seconds. The harness stopped the bridge with SIGINT after collection
+(`bridge_exit: -2`), which is its cleanup behavior, not a target error. Evidence
+is under `build/out/mt6261-usb-serial-ep1guard/hardware/usb-007-regression/`:
+terminal output SHA-256
+`5ea6285c36ce9802aa9e512d4e38fba0e6a5bd5a4acda2d39614947d30f04616`, transfer
+trace `f7a07ce676f10d00c70e3475a8d3b1454b62ee33725754eb03d59c5e5b27047f`,
+integrity report `5d794e3b17c80994a4420fa5b33439c34a4f3e90140062b961705e57840370e3`,
+and summary `729270085c891031eaa22b66378e520a2b1fff3093722ac6885a4ec76f108dca`.
+The real `meminfo` response reported `MemTotal: 3016 kB`, `MemFree: 1872 kB`,
+and `MemAvailable: 1720 kB`.
+
+This is hardware evidence for ten sequential fixed-pattern replies through
+the guarded default-depth image. It does not establish a fix for arbitrary or
+non-repeating payload corruption, concurrent queue behavior, cable-reconnect
+recovery, or sustained-load reliability. A varied-response follow-up remains
+queued; no persistent write, SD operation, or reset was performed as part of
+this USB regression.
+
+The owner then ran a manually driven varied-response session over the same
+Linux gadget without rebooting. The saved trace has 182 device-to-host IN
+completions, all at or below 64 bytes, and nine prompt records (eight commands
+plus the final prompt). The eight replies were: three distinct `uptime`
+results (`546.92 360.13`, `550.23 363.50`, `582.04 395.77`); two `interrupts`
+reports with GPT1 counts 56,564 then 58,653 and USB counts 217 then 380; one
+114-byte `uname`; one 1,015-byte `meminfo`; and the exact 112-byte `txprobe`
+response in 64+48-byte completions. The command bodies and packet lengths
+were reconstructed from the raw transfer trace; each complete reply appeared
+once and the prompt returned after each. An initial carriage return produced
+`Unknown command` before the requested sequence, and the host's typed
+`meminfo` line included a backspace correction; neither altered the resulting
+reply. Evidence hashes: terminal output
+`52907bc98c3e86cebfe32e61d7fb7234febcbf5e490445b6c26c58763622f596`, trace
+`9c7045597ed9151a9835fac06800bf773db0839e887df1195737494dd36af801`.
+
+This verifies varied response lengths and changing runtime values in this
+session. It is not a prolonged soak or concurrent-queue test. The next
+no-reboot test is 100 automated sequential `txprobe` requests with the same
+trace auditor; USB-007 remains open pending that extended run and separate
+reconnect/concurrency evidence.
+
+The attempted 100-probe run did not reach its first command. The bridge
+printed its host banner, then timed out after 60 seconds waiting for the
+initial device prompt. Its trace contains only the banner and zero USB IN
+records; transcript files are empty and no `txprobe` or `meminfo` was sent.
+Summary reports `failure: timed out waiting for prompt 1`, zero prompts, zero
+IN transfers, and auditor exit 1. Hashes: summary
+`e865c80dd9f568aab5106ae6f3780146a9d1e2d11a378f137b40e5d074585e22`, trace
+`5e88883bb932ac9f702bb989931774a093d0b4e7f14f14afd89fec00b8f4b210`.
+This does not show a payload integrity failure because the transport test did
+not start. The current USB state after that host timeout has not yet been
+checked; do not infer a device reset from this result.
+
+The owner's subsequent read-only host check still listed Linux gadget
+`0525:a4a6`; `0e8d:0003` was absent and the requested 10-minute kernel log
+window had no entries. This does not establish userspace responsiveness.
+Source review found that `serial_init.S` writes its greeting only when it
+first opens `/dev/ttyGS0`, then waits for input; it does not repeat the
+greeting on host reconnect. The harness incorrectly required that one-shot
+greeting on every connection. It now waits two seconds for the normal prompt,
+then sends a harmless `help` synchronization command and waits for the actual
+help response and prompt if the greeting is absent. Both greeting-present and
+reconnect fake-bridge tests pass. This corrects host test synchronization and
+does not claim a kernel or gadget defect.
+
+With that correction, the owner reran the 100-probe test on the still-running
+Linux gadget, without reboot. The reconnect `help` sync succeeded; all 100
+`txprobe` commands returned their prompt and the trace auditor reported 100/100
+exact 112-byte responses (each 64+48 bytes), 483 total IN completions, 102
+prompts, one `MemTotal:` header, and no harness failure. Elapsed time was
+2.63 seconds. Hashes: transcript
+`fcca031043a64213acf7ac7daac396c6c83e7fb43091c30369190b66ba80c05d`, trace
+`017102ced47f9e2574f699a58e90bf69e4f603d35db095167fc1cd37745feaa4`, auditor
+report `9ae88d598b1bff48e80a0d48c28d69984900f441dafb22984ce2c1d16d76c225`,
+summary `42324f61b047fd17c68d62e62be616879e50cb762b55a2224afb62b385d64b48`.
+The bridge's `-2` exit is its SIGINT cleanup after capture. This verifies the
+sequential guarded-image workload, including reconnect synchronization and
+repeated 64+48-byte replies. It does not verify concurrent IN/OUT operation,
+physical cable reconnect recovery, or arbitrary device-generated payloads.
+
+## 2026-12-26 — SD-001 read-only CMD0 retry
+
+The owner RAM-booted `mt6261-usb-msdc-r2-clock-fast` and queried `dmesg` over
+Linux gadget serial. The kernel reached the bounded CID diagnostic, but CMD0
+timed out (`ret=-110`), with first-polled `cmdsta=00000000`; CMD8, ACMD41 and
+CMD2 were not issued. Raw result:
+
+```text
+CMD0 failed ret=-110 cmdsta=00000000 sdcsta=00008003 msdcsta=00008002 ps=01ff0008 sdcfg=50010200 cfg=0000ff21 clkacb=00000000 iocon=01280000 pad=00022222 clkcond=00000001 vmc=8443 mode3=10000001 mode4=11111111
+```
+
+The saved terminal transcript is `/home/armevox/lavos-hardware/sd-001/terminal.txt`,
+SHA-256 `2b86655f01b39415048b443ed06762e0d7cfad2b69640c5221ce359f4ac5ab2d`;
+the USB trace is `/home/armevox/lavos-hardware/sd-001/usb-trace.txt`, SHA-256
+`e3a2f28f31fb2047af575dbe4322647405441ef80c3b799649c4fef9309a25d1`. The
+RAM-boot session is
+`build/out/mt6261-usb-msdc-r2-clock-fast/hardware/linux-ram-20261226-103343/`.
+Artifact audit passed: Image 985,696 bytes, SHA-256
+`1372ccb37188a9d26141fdf424364d8c19944230c9adf28f74347ced1e2c12d5`; package
+985,712 bytes, SHA-256
+`4870ab5aa88a7eee92dd628ffb419c584ca291b5aeb9cfaeb140209a49545611`.
+
+The observed final snapshot agrees with configured values for IOCON, PAD_CTL,
+clock condition, and GPIO mode writes. It does not prove electrical card
+presence or define undocumented `MSDC_PS`/`MSDC_STA` bits. Legacy `sd.c`
+identifies `SDC_STA` bit 0 as busy, so it remained set in this post-timeout
+snapshot; `MSDC_STA=0x8002` is retained raw and not decoded here. The attempt
+did not access card sectors or perform persistent writes.
+
+Source comparison found the current Linux diagnostic omitted the legacy
+post-reset FIFO clear: pinned `firmware/hal/sd.c` asserts `MSDC_CFG` bit 2,
+waits 64 volatile iterations, then explicitly clears the bit before clock
+setup. Pinned `docs/HARDWARE_NOTES.md` records that FIFOCLR does not self-clear
+on this hardware. A new tracked patch 0026 adds exactly that sequence after
+controller reset. This is a distinct evidence-backed diagnostic candidate;
+the result remains pending until a new RAM boot is observed.
+
+The owner then supplied a direct `dmesg` capture from the active serial
+session. It confirms the same clock-fast image reached the diagnostic and
+reported the exact CMD0 timeout/snapshot above; no CMD2 evidence is available.
+The new isolated build with patch 0026 applied passed `tools/mt6261/audit.py`:
+Image 985,696 bytes, SHA-256
+`28a7d2086e3f47dd5091a6f4aff15713a8af0c81564dc9aa554c99d27687d214`; staged
+package 985,712 bytes, SHA-256
+`4fdeaf6b1e9c468b1f98548394bfb4b936ebd40469df63ab02682f2030329478`; SYSRAM
+stage 556 bytes, SHA-256
+`2efb47bbc62f2abb96b8b22c9c7908c0f77d4d947cd2cfafd5911c1394abe9f3`.
+This candidate has not yet been run on hardware. It remains a RAM-only
+read-only card-identification test and never accesses sectors.
+
+## 2026-12-26 — SD-001 FIFO-clear candidate handoff, USB unobserved
+
+The owner RAM-booted the 0026 candidate in session
+`build/out/mt6261-usb-msdc-r2-fifo-clear/hardware/linux-ram-20261226-104841/`.
+BootROM identified `6261:8000`; RAM readback passed for the 985,712-byte
+package and 556-byte SYSRAM stage. `jump_da` returned protocol status 0, which
+does not prove stage or kernel execution. The integrated host event wait ran
+180 seconds and did not detect Linux gadget `0525:a4a0` or `0525:a4a6`.
+Captured udev events show removal of BootROM `0e8d:0003`. The owner’s host
+kernel log then showed descriptor and setup failures (`-71`) and failure to
+assign a USB address; opening the serial bridge failed because `0525:a4a6`
+was absent. No target-side log or independent checkpoint was recovered.
+
+This is not a CMD0 result: it is unknown whether the kernel reached the MSDC
+late initcall. The observed USB failures alone cannot distinguish a kernel
+hang/exception from Linux UDC protocol failure or a reset. Do not repeat this
+candidate unchanged. Retain the session files and first establish the target’s
+execution state through any already-visible LED/display indication; otherwise
+isolate early Linux initialization and USB attachment before another SD retry.
+No flash or SD sector operation was performed.
+
+The owner retried the same RAM-only candidate and then connected the host
+terminal. Linux `g_serial` greeted the host and the real kernel log showed the
+MSDC diagnostic had executed. It again reported:
+
+```text
+MT6261-MSDC-R2: CMD0 failed ret=-110 cmdsta=00000000 sdcsta=00008003 msdcsta=00008002 ps=01ff0008 sdcfg=50010200 cfg=0000ff21 clkacb=00000000 iocon=01280000 pad=00022222 clkcond=00000001 vmc=8443 mode3=10000001 mode4=11111111
+```
+
+Thus the patch-0026 FIFO-clear sequence did not change the observed CMD0
+result in this run. CMD8, ACMD41 and CMD2 were not sent; no CID/R2 evidence
+was collected. The retry transcript is
+`~/lavos-hardware/sd-001-fifo-clear/terminal-retry.txt`, SHA-256
+`2b86655f01b39415048b443ed06762e0d7cfad2b69640c5221ce359f4ac5ab2d`.
+This is a hardware-observed CMD0 failure with the diagnostic initcall
+confirmed, not evidence of a general MMC block driver. Card presence and the
+cause of the missing CMD0 completion remain uncertain. No sector access or
+persistent write occurred. Do not rerun this image unchanged.
+
+## 2026-12-26 — LCD-001 candidate prepared
+
+The isolated `configs/mt6261_emulator_lcd_defconfig` candidate was built after
+the SD retry. Host build completed and `tools/mt6261/audit.py` passed: Image
+1,002,016 bytes, SHA-256
+`c72fbd363bb2ab0ef53e0b7a348f6b927ea6584431b0bd157e4bc465487bc3a0`; staged
+package 1,002,032 bytes, SHA-256
+`2cd0d0a0b800cc78cb237534e95e9a2a506c554fa82016df34d348324d3493e2`; stage
+556 bytes, SHA-256
+`2efb47bbc62f2abb96b8b22c9c7908c0f77d4d947cd2cfafd5911c1394abe9f3`.
+The headless LavEmu SIF fixture previously captured a guest-generated full
+black frame and bounded RAM-write sequence, but that is not physical panel
+evidence. LCD hardware validation is still pending; this image stops at the
+existing IRQ gate and is not expected to provide Linux USB serial. No
+persistent storage is modified.
+
+The current image was also run through the documented 8,000,000-instruction
+headless SIF profile. The guest reached the intentional IRQ gate without a
+modeled fault; the synthetic panel recorded `display_on=true`, ID `0x89f0`,
+two RAM-write starts, and exactly 20,480 pixels in the final full-screen
+window with no overflow. The generated PPM is 61,455 bytes, SHA-256
+`1941471555302e96816ac4081c35c002dc90eed77a6bab432101a0171dff69de`; JSON
+result SHA-256 is
+`57faf2fa73a95466702224f48e7cbef85fb3ac0124d0bb156fc66be32bc85e5f`.
+This is emulator evidence only and does not establish physical panel response.
+
+The owner then RAM-booted this candidate. BootROM identified `6261:8000`,
+the 1,002,032-byte package and 556-byte stage readbacks passed, and the jump
+returned protocol status 0. The owner observed a white display and lit keypad
+LED. This is a physical observation of unchanged panel appearance; it does
+not prove the kernel reached the LCD initcall, and the solid-fill diagnostic
+keeps the LED on as its entry marker. The retained host session is
+`build/out/mt6261-emulator-lcd/hardware/linux-ram-20261226-110721/`; host log
+SHA-256 `57277a8dd60acb437fd143bf905521bdde790df0fd685562025ffedfc8feddaf`.
+The captured udev log shows BootROM interface unbound at handoff and no later
+device event. No LCD register readback or serial log was available.
+
+Source comparison after this result found the Linux test currently applies a
+masked subset for GPIO45–51. The pinned legacy `firmware/hal/lcd.c` applies
+the complete stock board GPIO table (DIR, DINV, DOUT, PULLEN, PULLSEL, PUPDEN,
+RESEN and MODE0–MODE6), then changes GPIO45 to mode 1 immediately before
+reset. The current code already selects the documented XTAL SIF clock and
+changes GPIO45 before reset, so the white result does not establish that this
+remaining table difference is the cause. A separately tracked, isolated
+full-table diagnostic variant is the next evidence-backed LCD test.
+
+Tracked patch 0027 adds that exact board-table sequence to the isolated LCD
+configuration. Its values and register offsets come from the pinned
+`firmware/hal/lcd.c` and `docs/HARDWARE_NOTES.md`; no new register semantics
+were inferred. The emulator’s strict GPIO fixture initially faulted because
+it only modeled the old 45–51 subset. The fixture was expanded to validate the
+independently sourced full table, and all eight focused LCD unit tests pass.
+The rebuilt Image is 1,002,016 bytes, SHA-256
+`f4e2b75edcecda43242d34c463f69f39788acd0760c69140b9794e92e1ae4b1a`; package
+1,002,032 bytes, SHA-256
+`1412c4a24c2bb0a7e889c4710e321b694392630ded2df8bbfaa6c30cbc8db2c3`.
+The actual guest reaches the intentional IRQ gate in the 8,000,000-instruction
+SIF profile with the synthetic panel on, ID `0x89f0`, two RAM-write starts,
+20,480 pixels and no overflow. Emulator JSON SHA-256
+`d52a322d6f87d5aa0240cd6a32d20fe9232356624c6c5d27fea332538378dfb9`; PPM
+SHA-256 remains
+`1941471555302e96816ac4081c35c002dc90eed77a6bab432101a0171dff69de`.
+These remain emulator results; the full-table image has not yet been run on
+physical hardware.
+
+The owner subsequently ran the full-table candidate with the RAM loader in
+session `build/out/mt6261-emulator-lcd/hardware/linux-ram-20261226-120528/`.
+The host log confirms BootROM `6261:8000`, byte-for-byte package and stage
+readback, verified handoff configuration, and a returned `jump_da` protocol
+response. `execution-state.txt` explicitly remains `unknown after jump`; no
+independent Linux checkpoint was collected. The owner observed a white LCD
+and lit keypad LED. The LED is held on by the solid-fill diagnostic, so it
+does not show whether LCD setup, panel initialization, or pixel transfer
+completed. The screen did not visibly change with the full GPIO table. This
+does not identify the failure point or establish that the LCD init function
+ran. No persistent flash command appears in this RAM-loader session. Image
+SHA-256 is
+`f4e2b75edcecda43242d34c463f69f39788acd0760c69140b9794e92e1ae4b1a`; host
+log SHA-256 is
+`8559cde38b6d61f395500c4687b01108917528a327d4f445bbe1a57eb03ca110`.
+
+## 2026-12-26 — Stage 1 LCD-002 host preparation
+
+The USB-007 trace reports confirm 10 plus 100 exact automated fixed-pattern
+responses. The eight varied command replies are recorded above. The two
+SD transcripts have matching hashes. Both LCD-001 variants left the panel
+white. The full-table package readback and SYSRAM readback match the audited
+bytes. The next candidate uses patch 0028 and the normal USB-007 IRQ path,
+with a late LCD diagnostic and serial report. Physical result pending.
+
+GCC 16.2.0 and binutils 2.47.20260726. The first build failed on a relative
+initramfs path. The next failed on the missing BUILD_BUG_ON_ZERO declaration
+in ARRAY_SIZE. Absolute paths and explicit array lengths resolved these.
+Build logs under `build/out/lcd-diag-build*.log` include legacy Kbuild and
+kernel warnings, including packed USB members and array bounds in ARM setup.
+The final ARM/layout audit passed. Text/data/BSS 903976/73076/48368 bytes,
+linked RAM span 1034096 bytes, entry 0x8000, resident end 0x104770.
+Image, stage and package hashes are in [LCD-002](PENDING_HARDWARE_TESTS.md).
+The host Git index lock failed with a read-only filesystem error.
+
+### LCD-002 first physical black screen
+
+Session `build/out/mt6261-usb-lcd-diag/hardware/linux-ram-20261226-122428/`
+read back the exact package and stage recorded in LCD-002. Host log SHA-256
+`32264a8886a04cb7d03c22e29c9f00df1ac56a9d522adc190655f226da63312f`.
+Post-handoff inventory at 68.95 seconds showed Linux gadget `0525:a4a6`,
+device 76. The owner observed a black screen with backlight on and keypad
+LED blinking slowly. This establishes a visible change from both white-screen
+runs. The exact panel ID, completed step and acceptance of pixel data await
+serial output and a contrasting pattern. Several changes were combined, so
+the cause of the earlier white screen remains open.
+
+The full LavEmu guest with the 16-bit PLL profile and pulses disabled
+(Image SHA-256 `03093bc12294756e42e2cf9fef2a3fc7fce8a1e9c6e5fc844391ba12e1303254`)
+enumerated USB. At the 22M instruction limit it had sent 96 pixels with
+display still off. The CLI returned 1, with no guest fault. The synthetic
+GPT4 advances in 10 ms jumps every 10,000 instructions, so each byte wait
+can consume a full virtual tick. Result `build/out/mt6261-emulator-lcd-serial/guest.json`,
+SHA-256 `08047e27a9c37a0b890c9f8ac02b76d926fed6ad09aee53e787bf028426a1856`.
+
+A focused execution of the physical Image's `mt6261_lcd_diag` in LavEmu
+with printk stubbed, synthetic ST7735S, IRQs masked and GPT4 advancing
+once per instruction returned zero after 1,729,184 instructions. The trace
+reported step 13 and 20,480 pixels. The model saw display-on and one complete
+frame. Result `build/out/mt6261-usb-lcd-diag/isolated-lcd.json`, SHA-256
+`7a794bdd2624da9dc89c5b02ebc04932d33df374796d9f7d671263f303490304`.
+This isolates the LCD function from the full guest's time budget.
+
+### LCD-002 physical serial report
+
+The first bridge capture in `~/lavos-hardware/lcd-002.Es9AdJAv/` contained
+two carriage returns and no IN data while the kernel was still progressing.
+The owner reopened the bridge, received the greeting and ran `dmesg` and
+`uptime`. The second capture in `~/lavos-hardware/lcd-002.Chmolfk6/`
+contains the following kernel record and uptime.
+
+```text
+<6>LCD: Linux late init reached
+<6>LCD: step=13 px=20480 id=13c0 retry=13c0 strap=0 panel=89f0 mode=11011111 clk=0000d051 tim=00102210 cs=11004040
+226.18 32.29
+```
+
+Terminal SHA-256 `0b1efad9074ffcd2154380f0625cb08d059001664178a7c7f528933b46074865`.
+USB trace SHA-256 `48ca7a4566348ec5637371a6c0c92a23cd34c741535d09db2400b1bc788ae9d2`.
+The kernel also reported the initial console warning and freed 60 KiB.
+The CPU completed all diagnostic steps, including 20,480 pixel pairs. The
+two ID reads returned 0x13c0. GPIO47 was low, so the driver selected the
+ST7735S sequence. The 0x89f0 field records that selection. The hardware
+identity and actual pixel response require further testing. The LCD-002
+replay fixture now supplies the observed ID and low strap explicitly.
+
+### LCD-003 host and isolated ARM validation
+
+Patch 0029 adds seven serial-controlled frames. The first build needed
+`linux/sched.h` for cond_resched. The audit originally rejected any font
+in a core image. It now checks the diagnostic and pattern symbols against
+their explicit config options. Final ARM and layout audit passed. The
+linker warned about the existing RWX load segment. Text/data/BSS
+904476/73228/48368 bytes, linked span 1034096 bytes. Hashes and commands
+are in [LCD-003](PENDING_HARDWARE_TESTS.md).
+
+An isolated ARM test of the actual LCD-003 initcall and write handler with
+the LCD-002 readback stubbed printk, proc registration, mutex and scheduler
+services. It rejected an unknown command with EINVAL, then submitted 20480
+pixels with red, green, blue and white corners in the expected positions,
+a white centre and black background. Combined instruction count 4187879.
+Result `build/out/mt6261-usb-lcd-pattern/pattern-probe.json`, SHA-256
+`c7aa9e9188f2b48af46f73ee949c30b2bd4da52732d9ebd860675217609ca225`.
+Physical pattern and terminal integration are pending.
+
+### LCD-003 physical pattern result
+
+On 2026-12-26, RAM booted `build/out/mt6261-usb-lcd-pattern` in session
+`build/out/mt6261-usb-lcd-pattern/hardware/linux-ram-20261226-123427`.
+The Linux gadget enumerated as 0525:a4a6 and the existing serial bridge
+connected. The captured `dmesg` repeated the LCD-002 completion report:
+`step=13 px=20480 id=13c0 retry=13c0 strap=0 panel=89f0 mode=11011111
+clk=0000d051 tim=00102210 cs=11004040`.
+
+The owner submitted `pp`, `pr`, `pg`, `pb`, `pw`, `pk`, `pt`, and `pp`;
+each returned `Frame submitted.` and the owner reports all rendered correctly
+on the physical display. This verifies visible black, red, green, blue, white,
+and test/text output through the Linux PIO path. Specific pixel orientation,
+edge clipping, and colour fidelity were not separately reported, so those
+remain open. User-captured terminal and USB traces are under
+`~/lavos-hardware/lcd-003.TlQ2Zyao/`; terminal SHA-256
+`1a7c3f477f9ef6c32bdc8459536fe47d07fc44870a5f499a00e229f9c78c991b`, USB
+trace SHA-256 `2668d8db59f6061d7f3b802ee86b5d8b9948dff781e7eed18ef6aa64c50f9308`.
+Boot session host log SHA-256 is
+`f9ff898906cf9f49471f7958c3f592483528d1b4ff99588c9f64cb6b8978bcc2`;
+verified staging package SHA-256 is
+`5a6b1e455ff230726ea6aafd011a5dea23a68282ae92cc91518f8451d5fb1f17`.
+LCD-003 is now `HARDWARE_VERIFIED` for visible PIO frame rendering; it does
+not yet establish framebuffer-device integration.
+
+### INPUT-001 first physical scan, partial
+
+On 2026-12-26 the keypad candidate booted from RAM in session
+`build/out/mt6261-usb-kpd/hardware/linux-ram-20261226-124035`; the Linux
+gadget enumerated as 0525:a4a6. In the captured matrix scan at
+`~/lavos-hardware/input-001.nkUBzjDj/terminal.txt` (SHA-256
+`e4636af433988588cb7f3b49c3d3b2808bf1dd3dc5c31bbea7fad42680f20af5`),
+Linux reported the expected codes for left/right soft, four directions, OK,
+call and numeric keys 0–9. The captured first scan did not contain the star
+key code 55; hash-slot code 523 did appear. One serialized event row was
+duplicated inline in the terminal capture, and `keypad_audit.py` currently
+rejects the malformed joined row. Thus the full 20-key scan is not verified.
+
+A separate follow-up capture
+`~/lavos-hardware/input-001.XbeEwzAN/terminal.txt` (SHA-256
+`37444ca66febdc0e204391d1b58170b06cb7f3dabca90b719d672d1a6d9ed05e`)
+shows an OK press/release, three 5 press/release pairs, and simultaneous
+Linux codes 2 and 4. The user intended the simultaneous physical keys 1 and
+2, whose expected Linux codes are 2 and 3. This is a mismatch requiring an
+isolated repeat; whether it is physical ghosting, the key selected, or
+transport capture corruption is not yet determined. INPUT-001 remains
+`HARDWARE_PENDING`. No emulator mapping change is justified yet.
+
+### INPUT-001 first physical matrix and follow-up scans
+
+On 2026-12-26 the keypad candidate booted from RAM in session
+`build/out/mt6261-usb-kpd/hardware/linux-ram-20261226-124035`; the Linux
+gadget enumerated as 0525:a4a6. The initial matrix transcript
+`~/lavos-hardware/input-001.nkUBzjDj/terminal.txt` (SHA-256
+`e4636af433988588cb7f3b49c3d3b2808bf1dd3dc5c31bbea7fad42680f20af5`)
+reports expected individual codes for softkeys, directions, OK, call and
+digits 0–9, plus code 523 for `#`. A fresh star-only scan in
+`~/lavos-hardware/input-001-followup.vKoGEq4c/terminal.txt` (SHA-256
+`f9a00e570b59e598acd3df842c00430f58b820e3d719017d7783c5237ee6170c`)
+reports code 55 press/release. All twenty individual mappings therefore have
+physical Linux event evidence. The strict decoder rejected the first
+transcript because one serialized record was duplicated inline; this is a
+USB transcript integrity issue, not evidence of a keypad event duplication.
+
+The separate long/repeat test captured an OK press/release and three 5
+press/release pairs. Simultaneous physical 1+2 produced Linux codes 2 and 4
+(1 and 3) in both the initial and isolated follow-up scans, instead of
+expected codes 2 and 3. The latest trace
+`~/lavos-hardware/input-001-followup.vKoGEq4c/usb.txt` SHA-256
+`59e89e9856ac3e0d4d13e107e102e37a682bb020c11182cbcff67fc2c263f6ca`
+contains those event bytes in distinct IN transfers. The cause may involve
+matrix rollover/ghosting or driver scan behavior; it is unresolved. Do not
+alter the single-key mapping based on this result. INPUT-001 is verified for
+individual mapped keys, with multi-key behavior still pending.
+
+### MEM-002 matched no-PTY physical comparison
+
+On 2026-12-26 both isolated RAM images booted into Linux serial gadget
+0525:a4a6. SLAB session
+`build/out/mt6261-usb-slab-no-pty/hardware/linux-ram-20261226-125800`
+used Image SHA-256
+`70fe654977ada8ae9a07641a316d9757a4fbaa414326919f0f7df331d4b6f14d`.
+SLOB session
+`build/out/mt6261-usb-slob-no-pty/hardware/linux-ram-20261226-130319`
+used Image SHA-256
+`6c7d7ceab663cc9f52a65406f7b88ba472d871630076233db11678a5f9a8be46`.
+Runtime values and USB trace hashes are tabulated in `docs/MEMORY_PROFILE.md`.
+
+SLAB reported MemTotal/Free/Available 3024/2596/2340 KiB; SLOB reported
+3028/2628/2360 KiB. KernelStack was 104 KiB for both. The no-PTY SLOB run
+therefore showed 32 KiB more MemFree and 20 KiB more MemAvailable in this
+sample. Both repeated memory snapshots stayed unchanged. GPT1, USB interrupt
+counts and uptime advanced in both runs. The USB traces each contain exactly
+one `A`×64 + `B`×48 txprobe response. This verifies only the matched no-PTY
+scope; it does not resolve the PTY-enabled SLOB initcall boundary or prove
+long-duration stability.
+
+### RTC-001 first physical read-only result
+
+On 2026-12-26 the RTC candidate RAM booted into Linux USB gadget 0525:a4a6.
+`dmesg` reported `mt6261-rtc ... rtc core: registered mt6261 as rtc0`.
+Two `rtc` requests returned only `24hr : yes`, with no `rtc_time` or
+`rtc_date`; Linux uptime advanced from 248.48 to 258.92 seconds between
+reads. The terminal capture is
+`~/lavos-hardware/rtc-001.juGQOEqX/terminal.txt` (SHA-256
+`e1404af518b496090410e452aba5b83a311b235e4d812a8cc0e4950ac1442c92`);
+USB trace SHA-256
+`546ffb9d9086a73c9dae06493ecb54cb0682b21d51b84d02e1e9675d9b4d2901`.
+
+Linux 3.18.140's `/proc/driver/rtc` prints `rtc_time` and `rtc_date` only
+when the driver's `read_time` callback succeeds, then prints `24hr : yes`
+unconditionally. This output therefore confirms the RTC registered but its
+calendar callback failed validation or did not obtain a stable seconds
+sample. No raw values are currently logged. No RTC, oscillator or power
+register was written. Patch 0030 then added a bounded read-only diagnostic
+that reports raw calendar fields and distinguishes invalid values from
+seconds-sample instability. The isolated image is 994,112 bytes, SHA-256
+`61e3dc52db62a13af964aa5c2dfa4300fda955ac10a84296520fcb018970417f`; its
+994,128-byte package SHA-256 is
+`d8ee92a5a4e21fa280c17198c44dc7be87425286c18aed59154a8ec8d65f9bed`.
+Host build and artifact audit passed. The owner then reported three stable
+raw samples: seconds 22, 35 and 48, while minute 44, hour 0, day 23,
+weekday 7, month 0 and year 2 remained unchanged; each returned `error=-22`.
+The driver logs this warning only after before/after seconds match, so read
+access and seconds progression are observed. Legacy source uses month 1–12
+and weekday 1–7; weekday 7 maps to Linux Sunday through `% 7`, while month 0
+makes the converted `tm_mon` invalid. This is partial hardware evidence, not
+a valid calendar or corrected driver. The owner supplied pasted output but
+no saved log path, so no raw-file hash is claimed. No RTC or power register
+writes were performed.
+
 ## 2026-12-24 — unattended host USB state check
 
 At 2026-12-24 13:48:51 UTC, read-only host checks found no enumerated MT6261

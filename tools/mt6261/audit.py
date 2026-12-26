@@ -101,8 +101,22 @@ def main():
     elif "mt6261_init_cirq" in sym:
         for name in ("mt6261_handle_irq", "mt6261_init_time", "gpt_interrupt"):
             require(name in sym, f"missing core bring-up symbol: {name}")
-        require(not {"mt6261_lcd_console_init", "font_6x10"} & sym.keys(),
-                "LCD code or font linked into core image")
+        lavboot_console = "CONFIG_MT6261_LAVBOOT_CONSOLE=y" in config
+        require(("mt6261_lavboot_console_init" in sym) == lavboot_console,
+                "LavBoot console initcall does not match configuration")
+        if lavboot_console:
+            require("mt6261_lcd_console_init" not in sym,
+                    "IRQ-gate LCD console linked into LavBoot image")
+        else:
+            require("mt6261_lcd_console_init" not in sym,
+                    "early LCD console linked into core image")
+        lcd_diag = "CONFIG_MT6261_LCD_DIAG=y" in config
+        lcd_pattern = "CONFIG_MT6261_LCD_PATTERN=y" in config
+        require(("mt6261_lcd_diag" in sym) == lcd_diag,
+                "LCD diagnostic symbol does not match configuration")
+        require(("font_6x10" in sym) == (lcd_pattern or lavboot_console) and
+                ("lcd_write_pattern" in sym) == lcd_pattern,
+                "LCD pattern code or font does not match configuration")
     else:
         require("mt6261_irq_gate" in sym, "missing platform IRQ implementation")
     require(not any(name.startswith(("at91", "__mach_desc_AT91")) for name in sym),

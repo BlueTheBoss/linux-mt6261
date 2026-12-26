@@ -23,8 +23,12 @@ The register base and field offsets are taken from the pinned
 | Legacy RTC power/latch setup writes BBPU, WRTGR, PWRKEY and oscillator controls | `firmware/main.c:286-330` | Explicitly excluded | Not used; hardware side effects are not required for this read-only driver |
 
 The legacy source is research evidence, not proof that these values remain
-valid after Linux handoff. No RTC register read has yet been observed on the
-physical device through Linux.
+valid after Linux handoff. The first physical Linux read-only test registered
+`rtc0`, but `/proc/driver/rtc` returned only `24hr : yes` twice. Linux 3.18
+prints the calendar fields only when `.read_time` succeeds, so this is a
+failed/invalid sample rather than a valid calendar result. The driver does
+not yet expose the raw sample or error in logs; a bounded read-only diagnostic
+candidate will do so. No RTC or oscillator writes were attempted.
 
 ## Implementation behavior
 
@@ -79,11 +83,28 @@ This is `EMULATOR_VALIDATED`; RTC-001 remains `HARDWARE_PENDING`.
 
 ## Pending physical validation
 
-Run `RTC-001` from `docs/PENDING_HARDWARE_TESTS.md` when the device is
-available. A valid result requires the Linux gadget shell to report plausible
-calendar values and repeated reads to advance consistently. A missing proc
-file, invalid fields, frozen values, or read error must be recorded as a
-failure; do not attempt to fix it with speculative PMU or RTC writes.
+RTC-001 first registered the RTC class but omitted time/date because the
+calendar callback failed. The raw-sample diagnostic below has since isolated
+the invalid month field while showing seconds progression. A valid result
+still requires plausible calendar values and repeated progression. Do not
+attempt speculative PMU or RTC writes.
+
+Patch 0030 implements that bounded diagnostic and was built in the isolated
+`build/out/mt6261-usb-rtc-diag` tree. Image size is 994,112 bytes and SHA-256
+is `61e3dc52db62a13af964aa5c2dfa4300fda955ac10a84296520fcb018970417f`;
+package and stage hashes and the exact RAM-only command are recorded in
+`docs/PENDING_HARDWARE_TESTS.md`. Host build and audit passed. The diagnostic
+physical run remains pending.
+
+The diagnostic was then run on hardware. Three stable reads produced seconds
+22, 35 and 48, while the other raw fields remained minute 44, hour 0, day 23,
+weekday 7, month 0, year 2. Each callback returned `-EINVAL`. Legacy source
+uses month values 1–12 and weekday values 1–7, so weekday 7 is valid under the
+existing `% 7` Linux conversion; month 0 makes `tm_mon` negative and explains
+the validation failure. This verifies read access and observed seconds
+progression, but not a valid calendar. Root cause of the zero month remains
+unresolved; no register writes were performed. The owner supplied pasted
+output but no saved log path.
 
 ## Remaining uncertainties
 
@@ -91,8 +112,7 @@ failure; do not attempt to fix it with speculative PMU or RTC writes.
   hardware revision.
 - Whether RTC power and its 32 kHz source are active after the RAM loader and
   BareOS-to-BootROM path.
-- Whether the field masks and weekday numbering cover every supported chip
-  revision.
-- Whether the RTC advances while Linux is running.
+- Why the physical month field is zero while seconds advance.
+- Whether field masks cover every supported chip revision.
 - Whether time survives reset or power removal. This driver makes no such
   claim and does not test persistence.

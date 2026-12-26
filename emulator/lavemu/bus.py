@@ -46,22 +46,33 @@ class KeypadGpio:
     base = 0xA0020000
     size = 0x1000
 
-    def __init__(self, lcd_enabled=False):
+    def __init__(self, lcd_enabled=False, strap_high=False):
         self.registers = {}
         self.events = []
         self.lcd_enabled = lcd_enabled
+        self.strap_high = strap_high
         offsets = (0x0100, 0x0500, 0x0a00, 0x0c10, 0x0c20,
                    0x0c30, 0x0c40)
         if lcd_enabled:
-            offsets += (0x0010, 0x0110, 0x0210, 0x0310, 0x0510,
-                        0x0810, 0x0a10, 0x0b10, 0x0c50, 0x0c60)
+            offsets += (0x0000, 0x0010, 0x0018, 0x0410, 0x0110, 0x0200, 0x0210,
+                        0x0300, 0x0310, 0x0500, 0x0510, 0x0810,
+                        0x0a10, 0x0b00, 0x0b10, 0x0b20, 0x0b30,
+                        0x0c00, 0x0c50, 0x0c60)
         self.allowed = {self.base + offset for offset in offsets}
 
     def read(self, address, size):
         if size != 4 or address not in self.allowed:
             raise MmioFault("unmodelled keypad GPIO read 0x%08x width=%d" %
                             (address, size))
-        value = self.registers.get(address, 0)
+        if address == self.base + 0x018:
+            raise MmioFault("GPIO DIR_CLR is write-only in this fixture")
+        if address == self.base + 0x410:
+            if (self.registers.get(self.base + 0xc50, 0) >> 28 or
+                    self.registers.get(self.base + 0x010, 0) & (1 << 15)):
+                raise MmioFault("GPIO47 strap read before input setup")
+            value = int(self.strap_high) << 15
+        else:
+            value = self.registers.get(address, 0)
         self.events.append({"operation": "read", "address": address,
                             "width": size, "value": value})
         return value
@@ -73,26 +84,40 @@ class KeypadGpio:
         value &= 0xffffffff
         if self.lcd_enabled:
             offset = address - self.base
-            lcd_mask = 0x000fe000
+            if offset == 0x410:
+                raise MmioFault("GPIO DIN is read-only")
+            if offset == 0x018:
+                if value != 1 << 15 or self.base + 0x010 not in self.registers:
+                    raise MmioFault("unexpected GPIO47 direction clear")
+                self.registers[self.base + 0x010] &= ~value
             expected = {
-                0x0010: 0x0003e000,  # GPIO45-49 outputs; 50-51 inputs
-                0x0110: 0,
-                0x0210: 0,
-                0x0310: 0,
-                0x0510: 0,
-                0x0a10: lcd_mask,
-                0x0b10: 0,
+                # Exact stock board table from the pinned firmware evidence.
+                0x0000: 0xA7C00806, 0x0010: 0x0003EEC0,
+                0x0200: 0, 0x0210: 0,
+                0x0300: 0x04000800, 0x0310: 0x00000800,
+                0x0100: 0x0001F7E9, 0x0110: 0x00E0113F,
+                0x0500: 0x0001F400, 0x0510: 0x0020113F,
+                0x0a00: 0xBC3E0000, 0x0a10: 0x000FE6C0,
+                0x0b00: 0, 0x0b10: 0, 0x0b20: 0, 0x0b30: 0,
+                0x0c00: 0x00000000, 0x0c10: 0x11111100,
+                0x0c20: 0x11111111, 0x0c30: 0x11111111,
+                0x0c40: 0x11111111, 0x0c60: 0x00221111,
             }
-            if offset in expected and value & lcd_mask != expected[offset]:
-                raise MmioFault("LCD GPIO table mismatch at +0x%x" % offset)
-            if offset in (0x0c50, 0x0c60):
-                first_pin = 45 if offset == 0x0c50 else 48
-                last_pin = 47 if offset == 0x0c50 else 51
-                for pin in range(first_pin, last_pin + 1):
+            if offset in expected and value != expected[offset]:
+                raise MmioFault("stock GPIO table mismatch at +0x%x: "
+                                "got 0x%08x expected 0x%08x" %
+                                (offset, value, expected[offset]))
+            if offset == 0x0c50 and value not in (
+                    0x11011111, 0x11111111, 0x01111111):
+                for pin in range(45, 48):
                     mode = (value >> ((pin & 7) * 4)) & 0xf
                     if mode not in (0, 1):
                         raise MmioFault("unmodelled LCD GPIO%d mode %d" %
                                         (pin, mode))
+                raise MmioFault("unmodelled stock GPIO45-47 mode value "
+                                "0x%08x" % value)
+            if offset == 0x0810 and value & (7 << 8) != (3 << 8):
+                raise MmioFault("unmodelled LCD GPIO drive strength")
         self.registers[address] = value
         self.events.append({"operation": "write", "address": address,
                             "width": size, "value": value & 0xffffffff})
@@ -255,7 +280,9 @@ class VirtualLcdPanel:
     size = 0x10000
     WIDTH = 128
     HEIGHT = 160
-    IDS = {"st7735s": 0x89f0, "gc9106": 0x9108}
+    # LCD-002 returned 0x13c0 twice. This is an observed readback, not
+    # a controller identification. Only the explicit replay uses it.
+    IDS = {"st7735s": 0x89f0, "gc9106": 0x9108, "lcd-002": 0x13c0}
 
     def __init__(self, panel="st7735s"):
         if panel not in self.IDS:
@@ -1324,11 +1351,18 @@ class Gpt:
     base = 0xA00C0000
     size = 0x1000
 
-    def __init__(self, clock_gate, cirq, instructions_per_tick=10000):
+    def __init__(self, clock_gate, cirq, instructions_per_tick=10000,
+                 gpt4_instructions_per_step=None):
         self.clock_gate = clock_gate
         self.cirq = cirq
         self.instructions_per_tick = instructions_per_tick
+        self.gpt4_instructions_per_step = (instructions_per_tick
+                                           if gpt4_instructions_per_step is None
+                                           else gpt4_instructions_per_step)
+        if self.gpt4_instructions_per_step <= 0:
+            raise ValueError("GPT4 virtual counter step must be positive")
         self.instruction_remainder = 0
+        self.gpt4_instruction_remainder = 0
         self.gpt1_con = 0
         self.gpt1_dat = 0
         self.gpt1_status = 0
@@ -1383,14 +1417,16 @@ class Gpt:
         if not self.clock_gate.gpt_enabled or not self.gpt4_con & 1:
             return
         self.instruction_remainder += 1
-        if self.instruction_remainder < self.instructions_per_tick:
-            return
-        self.instruction_remainder = 0
-        self.gpt4_dat = (self.gpt4_dat + 260410) & 0xffffffff
-        if (self.gpt1_con & 0xc000) == 0xc000 and self.gpt1_dat:
-            self.gpt1_status |= 1
-            self.timer_events += 1
-            self.cirq.raise_irq(0x17)
+        if self.instruction_remainder >= self.instructions_per_tick:
+            self.instruction_remainder = 0
+            if (self.gpt1_con & 0xc000) == 0xc000 and self.gpt1_dat:
+                self.gpt1_status |= 1
+                self.timer_events += 1
+                self.cirq.raise_irq(0x17)
+        self.gpt4_instruction_remainder += 1
+        if self.gpt4_instruction_remainder >= self.gpt4_instructions_per_step:
+            self.gpt4_instruction_remainder = 0
+            self.gpt4_dat = (self.gpt4_dat + 260410) & 0xffffffff
 
 
 class SfiMacPioFixture:

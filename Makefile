@@ -61,7 +61,9 @@ menuconfig: prepare-kernel
 build: reference-config
 	@if grep -qx 'CONFIG_ARCH_MT6261=y' "$(BUILD_DIR)/.config"; then \
 		if grep -qx 'CONFIG_USB_G_SERIAL=y' "$(BUILD_DIR)/.config"; then \
-			python3 tools/mt6261/userspace/build_serial_init.py "$(MT6261_BUILD_DIR)/userspace"; \
+			python3 tools/mt6261/userspace/build_serial_init.py "$(MT6261_BUILD_DIR)/userspace" \
+				$$(grep -qx 'CONFIG_MT6261_LCD_PATTERN=y' "$(BUILD_DIR)/.config" && echo --lcd-pattern) \
+				$$(grep -qx 'CONFIG_MT6261_LCD_FRAMEBUFFER=y' "$(BUILD_DIR)/.config" && echo --lcd-framebuffer); \
 		else \
 			python3 tools/mt6261/userspace/build_init.py "$(MT6261_BUILD_DIR)/userspace"; \
 		fi; \

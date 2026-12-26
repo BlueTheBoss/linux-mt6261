@@ -1,0 +1,38 @@
+From: LavOS contributors <lavos@local>
+Subject: [PATCH] init: log verified MT6261 boot checkpoints through LavBoot
+
+Emit named printk messages only at existing Linux initialization checkpoints
+when the opt-in LCD console is enabled. The console replays them after
+registration; no elapsed-time or unverified progress is synthesized.
+---
+--- a/init/main.c
++++ b/init/main.c
+@@ -101,6 +101,28 @@
+ 	volatile unsigned int *trace =
+ 		(volatile unsigned int *)(MT6261_TRACE + MT6261_TRACE_STAGE_OFF);
+ 	*trace = stage;
++#ifdef CONFIG_MT6261_LAVBOOT_CONSOLE
++	switch (stage) {
++	case 10:
++		pr_info("LavBoot: core initialization complete; starting kernel threads\n");
++		break;
++	case 11:
++		pr_info("LavBoot: kernel_init thread entered\n");
++		break;
++	case 12:
++		pr_info("LavBoot: kernel_init_freeable complete\n");
++		break;
++	case 13:
++		pr_info("LavBoot: attempting first userspace init\n");
++		break;
++	case 14:
++		pr_err("LavBoot: first userspace init failed\n");
++		break;
++	default:
++		pr_info("LavBoot: checkpoint %u\n", stage);
++		break;
++	}
++#endif
+ #ifdef CONFIG_MT6261_DIAG_PULSES
+ 	volatile unsigned int delay;
+ 	unsigned int pulse;

@@ -1,0 +1,274 @@
+--- a/arch/arm/Kconfig
++++ b/arch/arm/Kconfig
+@@ -822,6 +822,13 @@
+ 	  Disable for emulator runs or fast host-side diagnostics. Trace checkpoint
+ 	  writes remain enabled when this option is disabled.
+ 
++config MT6261_LCD_DIAG
++	bool "MT6261 LCD diagnostics with serial reporting"
++	depends on ARCH_MT6261 && !MT6261_IRQ_GATE && USB_G_SERIAL && PRINTK
++	help
++	  Run the isolated LCD test at late init, using the running GPT4.
++	  Report the completed steps and panel readback in the kernel log.
++
+ config MT6261_EARLY_LCD
+ 	bool "Experimental MT6261 early LCD"
+ 	depends on MT6261_IRQ_GATE
+--- a/arch/arm/mach-mt6261/Makefile
++++ b/arch/arm/mach-mt6261/Makefile
+@@ -1,4 +1,5 @@
+ obj-y := board.o
++obj-$(CONFIG_MT6261_LCD_DIAG) += lcd_console.o
+ obj-$(CONFIG_MT6261_EARLY_LCD) += lcd_console.o
+ obj-$(CONFIG_MT6261_MSDC_R2_DIAG) += msdc_r2_diag.o
+ ifeq ($(CONFIG_MT6261_IRQ_GATE),)
+--- a/arch/arm/mach-mt6261/lcd_console.c
++++ b/arch/arm/mach-mt6261/lcd_console.c
+@@ -33,6 +33,19 @@
+ #define SIF_RDCTL R32(LCD + 0x2c)
+ #define SIF_CMD   R8(LCD + 0xf80)
+ #define SIF_DATA  R8(LCD + 0xf90)
++
++#ifdef CONFIG_MT6261_LCD_DIAG
++/* Preserve the last completed step even if a later MMIO access stalls. */
++static volatile struct {
++	unsigned int step, pixels;
++	u32 mode, clock, timing, cs;
++	u16 first_id, retry_id, selected;
++	int strap;
++} lcd_trace;
++#define LCD_STEP(n) (lcd_trace.step = (n))
++#else
++#define LCD_STEP(n) do { } while (0)
++#endif
+ 
+ static bool lcd_delay_ticks(u32 ticks)
+ {
+@@ -156,6 +169,39 @@
+ 	return true;
+ }
+ 
++static bool lcd_reset(void)
++{
++	gpio_mode(45, 1);
++	LCD_RSTB = 1;
++	if (!lcd_delay_ms(2)) return false;
++	LCD_RSTB = 0;
++	if (!lcd_delay_ms(2)) return false;
++	LCD_RSTB = 1;
++	return lcd_delay_ms(50);
++}
++
++/* GPIO47 is a strap. Restore its direction and mux after sampling. */
++static bool lcd_strap(u16 *id)
++{
++	u32 dir = R32(GPIO + 0x010);
++	u32 mode = R32(GPIO + 0xc50);
++	bool ready;
++
++	gpio_mode(47, 0);
++	R32(GPIO + 0x018) = 1U << 15;
++	ready = lcd_delay_ms(1);
++	if (ready) {
++		bool high = !!(R32(GPIO + 0x410) & (1U << 15));
++#ifdef CONFIG_MT6261_LCD_DIAG
++		lcd_trace.strap = high;
++#endif
++		*id = high ? 0x9108 : 0x89f0;
++	}
++	R32(GPIO + 0x010) = dir;
++	R32(GPIO + 0xc50) = mode;
++	return ready;
++}
++
+ static bool lcd_setup(void)
+ {
+ 	u16 id;
+@@ -163,8 +209,10 @@
+ 	const struct lcd_seq *seq;
+ 	unsigned int n;
+ 
++#ifndef CONFIG_MT6261_LCD_DIAG
+ 	CG2_CLR = 1U << 2;
+ 	GPT4_CON = 1;
++#endif
+ 	if (!lcd_delay_ticks(4)) return false;
+ 	CG0_CLR = (1U << 0) | (1U << 7);
+ 	/*
+@@ -197,21 +245,20 @@
+ 	R32(GPIO + 0xC50) = 0x11011111U; /* MODE5; GPIO45 starts as GPIO output */
+ 	R32(GPIO + 0xC60) = 0x00221111U; /* MODE6 */
+ 	R32(GPIO + 0x810) = (R32(GPIO + 0x810) & ~(7U << 8)) | (3U << 8);
+-	/* Stock holds GPIO45 low in GPIO mode until immediately before reset. */
+-	gpio_mode(45, 1);
+-	LCD_RSTB = 1;
+-	if (!lcd_delay_ms(2)) return false;
+-	LCD_RSTB = 0;
+-	if (!lcd_delay_ms(2)) return false;
+-	LCD_RSTB = 1;
+-	if (!lcd_delay_ms(50)) return false;
+-
++	LCD_STEP(3);
++#ifdef CONFIG_MT6261_LCD_DIAG
++	lcd_trace.mode = R32(GPIO + 0xc50);
++#endif
+ 	LCD_START = 1; LCD_START = 0;
+ 	R16(LCD + 4) = 0; R32(LCD + 0x50) = 0; R32(LCD + 0x54) = 0;
+ 	R32(LCD + 0x240) = 0; R32(LCD + 0x80) = 0;
+ 	tim = R32(IOCFG + 0x1c);
+ 	mpll = R32(IOCFG + 0x08) & 0x0200U;
+ 	R32(IOCFG + 0x1c) = (tim & ~0x70U) | (mpll ? 0 : 0x50U);
++	LCD_STEP(4);
++#ifdef CONFIG_MT6261_LCD_DIAG
++	lcd_trace.clock = R32(IOCFG + 0x1c);
++#endif
+ 	SIF_CON &= ~(0x40U | 0x80U);
+ 	SIF_CS = (SIF_CS & ~0x08U) | (1U << 24);
+ 	tim = SIF_TIM;
+@@ -226,40 +273,47 @@
+ 	}
+ 	SIF_TIM = tim;
+ 	SIF_CS &= ~7U;
++	LCD_STEP(5);
++	if (!lcd_reset()) return false;
++	LCD_STEP(6);
+ 	if (!panel_id(&id)) return false;
++#ifdef CONFIG_MT6261_LCD_DIAG
++	lcd_trace.first_id = id;
++#endif
++	if (id != 0x89f0 && id != 0x9108) {
++		if (!panel_id(&id)) return false;
++#ifdef CONFIG_MT6261_LCD_DIAG
++		lcd_trace.retry_id = id;
++#endif
++		if (id != 0x89f0 && id != 0x9108 && !lcd_strap(&id))
++			return false;
++	}
++	LCD_STEP(7);
++#ifdef CONFIG_MT6261_LCD_DIAG
++	lcd_trace.selected = id;
++#endif
+ 	if (id == 0x9108) {
+-		seq = gc9106; n = sizeof(gc9106) / sizeof(gc9106[0]);
+-		tim = SIF_TIM;
+-		tim = (tim & ~(0x0fU << 16)) | (1U << 16);
++		seq = gc9106;
++		n = sizeof(gc9106) / sizeof(gc9106[0]);
++		tim = (SIF_TIM & ~(0x0fU << 16)) | (1U << 16);
+ 		if (mpll) {
+ 			tim = (tim & ~0xffffU) | 0x9910U;
+ 			sif_ticks = 8;
+ 		}
+ 		SIF_TIM = tim;
++		if (!lcd_reset()) return false;
+ 	} else {
+-		if (id != 0x89f0) {
+-			/* Documented GPIO47 pull-down strap fallback for unreadable ID. */
+-			gpio_mode(47, 0);
+-			R32(GPIO + 0x318) = 1U << 15;
+-			R32(GPIO + 0x510) &= ~(1U << 15);
+-			R32(GPIO + 0xa14) |= 1U << 15;
+-			if (!lcd_delay_ms(1)) return false;
+-			id = (R32(GPIO + 0x414) & (1U << 15)) ? 0x9108 : 0x89f0;
+-		}
+-		if (id == 0x9108) {
+-			seq = gc9106; n = sizeof(gc9106) / sizeof(gc9106[0]);
+-			tim = SIF_TIM;
+-			tim = (tim & ~(0x0fU << 16)) | (1U << 16);
+-			if (mpll) {
+-				tim = (tim & ~0xffffU) | 0x9910U;
+-				sif_ticks = 8;
+-			}
+-			SIF_TIM = tim;
+-		} else {
+-		seq = st7735; n = sizeof(st7735) / sizeof(st7735[0]);
+-		}
+-	}
+-	return send_seq(seq, n);
++		seq = st7735;
++		n = sizeof(st7735) / sizeof(st7735[0]);
++	}
++#ifdef CONFIG_MT6261_LCD_DIAG
++	lcd_trace.timing = SIF_TIM;
++	lcd_trace.cs = SIF_CS;
++#endif
++	if (!send_seq(seq, n)) return false;
++	if (id == 0x89f0 && !lcd_delay_ms(15)) return false;
++	LCD_STEP(8);
++	return true;
+ }
+ 
+ static bool pixel_window(u16 x, u16 y, u16 w, u16 h)
+@@ -267,13 +321,16 @@
+ 	if (!(sif_cmd(0x2a) && sif_data(x >> 8) && sif_data(x) &&
+ 		sif_data((x+w-1) >> 8) && sif_data(x+w-1) &&
+ 		sif_cmd(0x2b) && sif_data(y >> 8) && sif_data(y) &&
+-		sif_data((y+h-1) >> 8) && sif_data(y+h-1) && sif_cmd(0x2c)))
++		sif_data((y+h-1) >> 8) && sif_data(y+h-1)))
+ 		return false;
++	LCD_STEP(9);
++	if (!sif_cmd(0x2c)) return false;
+ 	/* Reproduce stock RAMWR start, required before PIO pixel bytes. */
+ 	R16(LCD + 0x04) |= 1U;
+ 	R32(LCD + 0x80) &= ~(1U << 15);
+ 	R16(LCD + 0x0c) = 0;
+ 	R16(LCD + 0x0c) = 0x8000U;
++	LCD_STEP(10);
+ 	return true;
+ }
+ 
+@@ -283,7 +340,12 @@
+ 	if (!pixel_window(x, y, w, h)) return false;
+ 	while (pixels--) {
+ 		if (!sif_data(rgb >> 8) || !sif_data(rgb)) return false;
+-	}
++#ifdef CONFIG_MT6261_LCD_DIAG
++		lcd_trace.pixels++;
++		LCD_STEP(11);
++#endif
++	}
++	LCD_STEP(12);
+ 	return true;
+ }
+ 
+@@ -298,7 +360,7 @@
+ 	}
+ }
+ 
+-#ifndef CONFIG_MT6261_LCD_TEST_SOLID
++#if !defined(CONFIG_MT6261_LCD_TEST_SOLID) && !defined(CONFIG_MT6261_LCD_DIAG)
+ static unsigned int cursor_x, cursor_y;
+ static bool lcd_live;
+ static void draw_char(unsigned char ch)
+@@ -340,6 +402,26 @@
+ };
+ #endif
+ 
++#ifdef CONFIG_MT6261_LCD_DIAG
++static int __init mt6261_lcd_diag(void)
++{
++	LCD_STEP(1);
++	pr_info("LCD: Linux late init reached\n");
++	lcd_trace.strap = -1;
++	LCD_STEP(2);
++	if (lcd_setup() && fill(0, 0, LCD_W, LCD_H, 0) &&
++	    sif_cmd(0x29) && lcd_delay_ms(16)) {
++		backlight_on();
++		LCD_STEP(13);
++	}
++	pr_info("LCD: step=%u px=%u id=%04x retry=%04x strap=%d panel=%04x mode=%08x clk=%08x tim=%08x cs=%08x\n",
++		lcd_trace.step, lcd_trace.pixels, lcd_trace.first_id,
++		lcd_trace.retry_id, lcd_trace.strap, lcd_trace.selected,
++		lcd_trace.mode, lcd_trace.clock, lcd_trace.timing, lcd_trace.cs);
++	return lcd_trace.step == 13 ? 0 : -ETIMEDOUT;
++}
++late_initcall(mt6261_lcd_diag);
++#else
+ void __init mt6261_lcd_console_init(void)
+ {
+ 	R16(0xA0730010) &= ~(1U << 4); /* documented PMU 26 MHz access clock */
+@@ -361,3 +443,4 @@
+ 	register_console(&mt6261_lcd_console);
+ #endif
+ }
++#endif

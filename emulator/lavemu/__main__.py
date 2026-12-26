@@ -14,6 +14,8 @@ def main():
     probe.add_argument("image")
     probe.add_argument("--instructions", type=int, default=100000)
     probe.add_argument("--instructions-per-tick", type=int, default=10000)
+    probe.add_argument("--gpt4-instructions-per-step", type=int,
+                       help="accelerated virtual GPT4 counter step; does not change GPT1 IRQ cadence")
     probe.add_argument("--usb-host-reset", action="store_true",
                        help="script one virtual USB bus reset after pull-up")
     probe.add_argument("--usb-host-enumerate", action="store_true",
@@ -35,8 +37,8 @@ def main():
     probe.add_argument("--msdc-profile", choices=("none", "unknown-r2",
                        "synthetic-wire-r2"), default="none",
                        help="enable the explicit synthetic SD command fixture")
-    probe.add_argument("--lcd-panel", choices=("st7735s", "gc9106"),
-                       help="attach an explicit synthetic 128x160 LCD panel fixture")
+    probe.add_argument("--lcd-panel", choices=("st7735s", "gc9106", "lcd-002"),
+                       help="synthetic panel, or replay the LCD-002 ID and low strap")
     probe.add_argument("--lcd-ppm", help="write the captured guest RGB565 framebuffer as a P6 image")
     probe.add_argument("--nor-image", help="read-only exact-size 4 MiB virtual NOR image")
     probe.add_argument("--nor-overlay", help="optional host COW sidecar snapshot")
@@ -78,7 +80,9 @@ def main():
     elif args.command == "direct-image":
         from .kernel_probe import direct_image_probe
         import json
-        if args.instructions <= 0 or args.instructions_per_tick <= 0:
+        if (args.instructions <= 0 or args.instructions_per_tick <= 0 or
+                (args.gpt4_instructions_per_step is not None and
+                 args.gpt4_instructions_per_step <= 0)):
             parser.error("instruction counts must be positive")
         if not 0 <= args.usb_ep1_completion_delay <= 10_000_000:
             parser.error("USB EP1 completion delay must be between 0 and 10000000")
@@ -103,6 +107,7 @@ def main():
                                     usb_host_led=args.usb_host_led,
                                     usb_host_rtc=args.usb_host_rtc,
                                     usb_host_memory=args.usb_host_memory,
+                                    gpt4_instructions_per_step=args.gpt4_instructions_per_step,
                                     msdc_profile=args.msdc_profile,
                                     lcd_panel=args.lcd_panel,
                                     lcd_ppm_path=args.lcd_ppm,

@@ -57,6 +57,10 @@ command_loop:
 	mov	r9, r0			@ bytes in canonical input line
 	adrl	r6, input_buffer
 	ldrb	r1, [r6]
+	.ifdef LCD_PATTERN
+	cmp	r1, #'p'
+	beq	show_pattern
+	.endif
 	cmp	r1, #'h'
 	beq	show_help
 	cmp	r1, #'m'
@@ -67,6 +71,10 @@ command_loop:
 	beq	show_dmesg
 	cmp	r1, #'t'
 	beq	show_tx_probe
+	.ifdef LCD_FRAMEBUFFER
+	cmp	r1, #'f'
+	beq	check_fb_command
+	.endif
 	cmp	r1, #'k'
 	beq	check_k_command
 	cmp	r1, #'r'
@@ -76,6 +84,156 @@ command_loop:
 	cmp	r1, #'u'
 	beq	check_u_command
 	b	unknown_command
+
+	.ifdef LCD_FRAMEBUFFER
+check_fb_command:
+	cmp	r9, #4
+	bne	unknown_command
+	ldrb	r5, [r6, #2]
+	cmp	r5, #'r'
+	beq	show_fb_frame
+	cmp	r5, #'g'
+	beq	show_fb_frame
+	cmp	r5, #'b'
+	beq	show_fb_frame
+	cmp	r5, #'k'
+	beq	show_fb_frame
+	cmp	r5, #'w'
+	beq	show_fb_frame
+	cmp	r5, #'t'
+	bne	unknown_command
+show_fb_frame:
+	adrl	r0, fb_path
+	mov	r1, #1			@ O_WRONLY
+	mov	r7, #5			@ __NR_open
+	svc	#0
+	cmp	r0, #0
+	blt	fb_unavailable
+	mov	r4, r0			@ framebuffer fd
+	mov	r6, #0			@ row
+fb_row:
+	mov	r7, #0			@ column
+	adrl	r1, fb_row_buffer
+fb_pixel:
+	cmp	r5, #'r'
+	moveq	r2, #0xf800
+	beq	fb_store_pixel
+	cmp	r5, #'g'
+	moveq	r2, #0x07e0
+	beq	fb_store_pixel
+	cmp	r5, #'b'
+	moveq	r2, #0x001f
+	beq	fb_store_pixel
+	cmp	r5, #'w'
+	beq	fb_white
+	cmp	r5, #'t'
+	moveq	r2, #0
+	cmp	r5, #'k'
+	moveq	r2, #0
+	cmp	r5, #'t'
+	bne	fb_store_pixel
+	cmp	r6, #0
+	beq	fb_border
+	cmp	r6, #159
+	beq	fb_border
+	cmp	r7, #0
+	beq	fb_border
+	cmp	r7, #127
+	bne	fb_not_border
+fb_border:
+	mvn	r2, #0
+	b	fb_store_pixel
+fb_not_border:
+	cmp	r6, #80
+	bhs	fb_lower
+	cmp	r7, #64
+	blo	fb_upper_left
+	mov	r2, #0x07e0
+	b	fb_store_pixel
+fb_upper_left:
+	mov	r2, #0xf800
+	b	fb_store_pixel
+fb_lower:
+	cmp	r7, #64
+	blo	fb_lower_left
+	b	fb_white
+fb_lower_left:
+	mov	r2, #0x001f
+	b	fb_store_pixel
+fb_white:
+	mvn	r2, #0
+fb_store_pixel:
+	strh	r2, [r1], #2
+	add	r7, r7, #1
+	cmp	r7, #128
+	bne	fb_pixel
+	mov	r0, r4
+	adrl	r1, fb_row_buffer
+	mov	r2, #256
+	mov	r7, #4			@ __NR_write
+	svc	#0
+	cmp	r0, #256
+	bne	fb_write_error
+	add	r6, r6, #1
+	cmp	r6, #160
+	bne	fb_row
+	mov	r0, r4
+	mov	r7, #6			@ __NR_close
+	svc	#0
+	adrl	r0, fb_ok_text
+	mov	r2, #fb_ok_end - fb_ok_text
+	bl	write_tty
+	b	show_prompt
+fb_write_error:
+	mov	r0, r4
+	mov	r7, #6
+	svc	#0
+	adrl	r0, fb_error_text
+	mov	r2, #fb_error_end - fb_error_text
+	bl	write_tty
+	b	show_prompt
+fb_unavailable:
+	adrl	r0, fb_unavailable_text
+	mov	r2, #fb_unavailable_end - fb_unavailable_text
+	bl	write_tty
+	b	show_prompt
+	.endif
+
+	.ifdef LCD_PATTERN
+show_pattern:
+	@ Exactly one pattern byte followed by the canonical newline.
+	cmp	r9, #3
+	bne	unknown_command
+	ldrb	r1, [r6, #2]
+	cmp	r1, #10
+	bne	unknown_command
+	adrl	r0, pattern_path
+	mov	r1, #1
+	mov	r7, #5
+	svc	#0
+	cmp	r0, #0
+	blt	pattern_error
+	mov	r10, r0
+	add	r1, r6, #1
+	mov	r2, #1
+	mov	r7, #4
+	svc	#0
+	mov	r9, r0
+	mov	r0, r10
+	mov	r7, #6
+	svc	#0
+	cmp	r9, #1
+	bne	pattern_error
+	adrl	r0, pattern_ok
+	mov	r2, #pattern_ok_end - pattern_ok
+	bl	write_tty
+	b	show_prompt
+pattern_error:
+	adrl	r0, pattern_failed
+	mov	r2, #pattern_failed_end - pattern_failed
+	bl	write_tty
+	b	show_prompt
+	.endif
 
 check_u_command:
 	cmp	r9, #2
@@ -398,7 +556,20 @@ greeting_end:
 prompt: .ascii "lavos> "
 prompt_end:
 help_text: .ascii "Commands: help uname meminfo interrupts uptime dmesg rtc ledon ledoff txprobe keys\r\n"
+	.ifdef LCD_FRAMEBUFFER
+	.ascii "Framebuffer: fbr fbg fbb fbk fbw fbt (full RGB565 frame)\r\n"
+	.endif
+	.ifdef LCD_PATTERN
+	.ascii "LCD: pk black, pw white, pr red, pg green, pb blue, pp corners, pt text\r\n"
+	.endif
 help_end:
+	.ifdef LCD_PATTERN
+pattern_path: .asciz "/proc/lavos_lcd"
+pattern_ok: .ascii "Frame submitted.\r\n"
+pattern_ok_end:
+pattern_failed: .ascii "LCD request failed.\r\n"
+pattern_failed_end:
+	.endif
 tx_probe_text:
 	.ascii "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
 	.ascii "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB"
@@ -409,6 +580,17 @@ unavailable_text: .ascii "Requested Linux interface unavailable.\r\n"
 unavailable_end:
 dmesg_empty_text: .ascii "Kernel log read returned no bytes.\r\n"
 dmesg_empty_end:
+	.ifdef LCD_FRAMEBUFFER
+fb_path: .asciz "/dev/fb0"
+fb_ok_text: .ascii "RGB565 frame submitted to /dev/fb0.\r\n"
+fb_ok_end:
+fb_error_text: .ascii "Framebuffer row write failed.\r\n"
+fb_error_end:
+fb_unavailable_text: .ascii "Cannot open /dev/fb0; framebuffer unavailable.\r\n"
+fb_unavailable_end:
+	.balign 4
+fb_row_buffer: .space 256
+	.endif
 
 keyscan_start_text: .ascii "Key event bytes (16-byte Linux input_event), 10s idle ends scan:\r\n"
 keyscan_start_end:

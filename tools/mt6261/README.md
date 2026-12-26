@@ -106,8 +106,12 @@ sudo python3 tools/mt6261/usb_serial_regression.py --bridge build/out/mt6261-usb
 ```
 
 Run it only after Linux enumerates. It does not enter BootROM, reset the
-phone, or write persistent storage. Host orchestration is covered by a
-fake-bridge test; device-side results remain hardware-pending.
+phone, or write persistent storage. The device userspace greeting is sent
+only when it first opens `/dev/ttyGS0`; after a host reconnect the process can
+be waiting for input without repeating it. The harness waits two seconds for
+the normal prompt, then sends `help` and verifies its response as a reconnect
+synchronization step. Host orchestration tests cover both startup modes;
+device-side extended results remain hardware-pending.
 
 ## Disposable virtual NOR install check
 

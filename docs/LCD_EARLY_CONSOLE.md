@@ -45,6 +45,18 @@ The early path can avoid LCD IRQs and DMA by writing the SIF command/data
 ports synchronously. This does not prove that all low-level timings can be
 recreated from the Linux handoff.
 
+### Physical Linux rendering confirmation, 2026-12-26
+
+LCD-003, patch 0029, was RAM-booted with the serial gadget. The user confirmed
+that `pp`, `pr`, `pg`, `pb`, `pw`, `pk`, and `pt` all rendered on the physical
+panel; each command returned `Frame submitted.`. The captured Linux report
+shows late-init completion, 20,480 PIO pixel pairs and two 0x13c0 ID reads
+with the low GPIO47 strap. This is the first recorded physical confirmation
+of visible Linux pixel output. It validates the bounded PIO pattern path,
+not a Linux framebuffer device. Exact orientation, clipping and colour
+fidelity still need specific observation. Session and hashes are in
+`docs/HARDWARE_BRINGUP_LOG.md` under LCD-003.
+
 ### Initialization dependencies still requiring explicit validation
 
 The legacy firmware starts GPT4 and opens the LCD/SLCD clock gates before
@@ -62,23 +74,22 @@ legacy notes explicitly describe it as unreliable for SIF byte pacing. Do
 not probe or write unrelated PMU, reset or clock registers.
 
 The full stock GPIO table writes direction, pulls and modes for multiple
-pins, including keypad pins. A Linux driver should configure only the
-documented LCD-related pins and GPIO47 if detection needs the strap. That
-reduced pin configuration must be checked against the stock table before
-hardware use.
+pins, including keypad pins. The first Linux test used a scoped GPIO45–51
+subset; that image left the physical screen white. To test the source-derived
+board initialization difference, isolated patch 0027 now applies the exact
+full legacy table only in the opt-in early LCD diagnostic. This is a
+diagnostic comparison, not yet the recommended permanent GPIO policy.
 
 ### Linux-versus-legacy GPIO setup audit
 
 Direct comparison of Linux `lcd_console.c` with pinned legacy
-`lcd_setup_gpio()` found an initialization gap. The isolated candidate now
-configures GPIO45–51 with masked read/modify/write operations sourced from the
-stock table. It holds GPIO45 low in GPIO mode, configures only the LCD signal
-pin fields and their documented pull state, then selects GPIO45's LCD reset
-function before pulsing `LCD_RSTB`. It no longer overwrites modes on GPIO40–44
-or GPIO52–53, nor writes the unrelated GPIO43 output. The source table is at
+`lcd_setup_gpio()` found the scoped test did not reproduce the complete stock
+board setup. Patch 0027 applies the documented DIR, DINV, DOUT, PULLEN,
+PULLSEL, PUPDEN, RESEN and MODE0–MODE6 words, then switches GPIO45 from its
+table mode 0 to mode 1 immediately before pulsing `LCD_RSTB`. The table is at
 `references/re-mt6261/docs/HARDWARE_NOTES.md` §2, traced to firmware address
 `0x10083c14`; the helper is
-`references/re-mt6261/firmware/hal/lcd.c:lcd_setup_gpio()`.
+`references/re-mt6261/firmware/hal/lcd.c:lcd_setup_gpio()`. The full-table physical run also left the screen white.
 
 The isolated source also follows the documented stock RAM-write start
 sequence after `2A/2B/2C`: enable `LCD_INTEN` bit 0, clear bit 15 at
@@ -87,9 +98,8 @@ The old Linux path wrote pixel bytes immediately after `2C`. This is a
 firmware-confirmed sequence; whether it is sufficient for this Linux panel
 path remains a hardware question.
 
-These are targeted source corrections, not a proven explanation for the
-white panel. The exact GPIO state at Linux entry is unknown, and the modified
-patch has not yet been rebuilt or run on hardware. The synthetic LavEmu LCD
+The rebuilt full-table image reached the synthetic IRQ gate. The physical
+run provided no LCD register readback. The synthetic LavEmu LCD
 fixture now independently rejects pixel data without the legacy transfer-start
 sequence, but does not model silicon reset values, electrical GPIO behavior,
 or real panel acceptance. See `docs/emulation/LCD_MODEL.md` for the test
@@ -213,3 +223,53 @@ This isolates a black solid transfer; it does not attempt printk registration.
 
 The Phase 4C screen also stayed white, with the keypad LED lit. See the
 [hardware log](HARDWARE_BRINGUP_LOG.md) for the session. Pixel transfer is still unverified.
+
+## Stage 1 LCD-002 — serial diagnostics
+
+The two white-screen observations are in the physical log. The full table
+matches the 17 little-endian words at stock offset `0x83c14` in the pinned
+private dump. GPIO47 fallback previously used `+0x318` and `+0x414`. The
+legacy header and `lcd_read_gpio47()` use DIR_CLR1 `+0x018` and DIN1
+`+0x410`. Patch 0028 retries an unknown ID once, samples the strap only if
+both reads are unknown, then restores direction and mux. GPIO47 bit 15
+selects GC9106 when high. This is a legacy rule with physical ID pending.
+
+The driver now configures SIF before the GPIO45 reset pulse, repeats reset
+for GC9106 and waits 15 ms after ST7735S setup, following pinned `hal/lcd.c`.
+Stock Thumb code at `0x10034d70` confirms GPIO45 mode 1 and halfword reset
+writes. The arguments to the stock delay helper are 10, 10 and 50. Linux
+uses the legacy 2/2/50 ms delays. At `0x1002973e` stock reads a dummy
+halfword, clears the low three CS bits and writes back CS before two byte
+reads at `0x1002974c`. Legacy keeps the selector active across the reads.
+This run follows legacy. The stock difference remains a hypothesis.
+
+The driver retains the stock RAMWR start and bounded GPT4 polling. Legacy
+PIO streams bytes with pacing alone after the initial barrier. Linux uses
+the CS barrier for each byte, high byte first. Both use RGB565 format 05,
+MADCTL D0 or D8 and inclusive 0–127 / 0–159 bounds. Linux requests LCD_INTEN
+bit 0 for the stock start sequence. It uses no LCD IRQ handler or DMA wait.
+The final summary describes completed CPU operations. Panel acceptance
+requires a visible change.
+
+| Step | Last completed operation |
+|---|---|
+| 1 | Linux late init reached |
+| 2 | LCD diagnostic entered |
+| 3 | Board GPIO table and drive strength |
+| 4 | LCD/SLCD gate request and SIF clock selection |
+| 5 | Controller reset and SIF setup |
+| 6 | GPIO45 reset pulse and settling delay |
+| 7 | ID selection, including retry or strap if needed |
+| 8 | Panel commands and delays |
+| 9 | Column and row windows |
+| 10 | RAMWR and controller start |
+| 11 | At least one complete RGB565 pair |
+| 12 | All 20,480 pairs submitted |
+| 13 | Display-on command, 16 ms delay and backlight writes |
+
+The trace records the latest step in BSS. A bounded timeout returns to Linux
+with the last step and pixel count in `dmesg`. The summary reports the first
+ID, retry (zero when unused), strap (-1 when unused), chosen panel, MODE5
+before reset, CLK_CONDH, SIF_TIM and SIF_CS. The bFLT command reads the last
+512 bytes of printk. An MMIO bus stall can prevent the summary and USB
+startup. The existing kernel entry landmarks remain available.

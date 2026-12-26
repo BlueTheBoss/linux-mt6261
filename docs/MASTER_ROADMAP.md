@@ -1,10 +1,20 @@
 # LavOS and LavEmu master roadmap
 
-Updated: 2026-12-25
+Updated: 2026-12-26
 
 This roadmap integrates the existing LavOS phases with emulator-first work.
 It preserves hardware evidence as a separate validation axis: emulator or host
 success never upgrades a physical-hardware result.
+
+## Inserted developer tooling milestone
+
+LavFlash/LavBoot, boot profiling, framebuffer and the integrated development
+kernel are an infrastructure milestone inserted ahead of resuming the
+physical Stage 1 queue. It does not renumber or replace Phases 01–13. Stage 1
+is paused at LED-001 while this milestone is developed. Its implementation
+and validation status is tracked in
+[`DEVELOPER_TOOLING_MILESTONE.md`](DEVELOPER_TOOLING_MILESTONE.md); physical
+LED validation remains queued and is not implied by the host tooling work.
 
 ## Current repository baseline
 
@@ -12,9 +22,11 @@ success never upgrades a physical-hardware result.
 - Hardware-verified RAM entry, `start_kernel()`, IRQ/timer progression,
   scheduler, bFLT init, syscalls, USB EP0/EP1, generic gadget serial, and live
   Linux diagnostics. These reports remain tied to their historical session
-  logs; the current phone is not protocol-accessible.
-- Existing USB default-depth duplicate candidate is host-audited, not
-  hardware-verified. Its next test is USB-007.
+  logs. BootROM communication resumed on December 26.
+- Patch 0021 passed 110 automated fixed-pattern probes and eight varied
+  responses at default queue depth. Concurrent traffic and cable recovery
+  remain open. Stage 1 proceeds through LCD, keypad, memory, RTC, LED,
+  extended USB and read-only SD in that order.
 - Phase 6 MSDC, Phase 7 peripheral candidates, Phase 8 memory work, and Phase
   9 virtual/persistent boot preparation remain in the existing pending ledger.
 - LavOS design language remains Modern Monochrome Brutalism at the
@@ -28,6 +40,7 @@ success never upgrades a physical-hardware result.
 
 | Stage | State | Exit evidence |
 |---|---|---|
+| Developer tooling insertion | `IN_PROGRESS` | LavFlash uses the audited RAM loader and bridge, records user-owned sessions, streams confirmed payload-byte progress, and timestamps console attachment/greeting. LavBoot printk, 128×160 RGB565 read/write fbdev, keypad, initcall trace and USB serial are in the audited integrated candidate. Eight LavFlash host tests and 111 LavEmu tests pass. The current bounded guest run has not yet established userspace; physical boot remains pending. Stage 1 stays paused at LED-001. |
 | Repository and evidence audit | `HOST_VALIDATED` | HEAD, tags, configs, source pin, firmware artifact locations, tool availability and prior evidence recorded. |
 | E01 hardware specification | `IN_PROGRESS` | Seed spec and source index exist. `tools/validate_hardware_spec.py` checks source-path existence, evidence labels, register widths/alignment, physical-region overlap, and configured-RAM containment; five positive/negative tests are in acceptance. Peripheral reports and stock disassembly still need systematic reconciliation. |
 | E02 CPU and memory substrate | `HOST_VALIDATED` (limited slice) | Unicorn executes focused ARM and Thumb instructions; strict RAM/SYSRAM/NOR ranges, read-only erased NOR or caller-supplied XIP snapshots, actual ARM execution from the XIP window, and CP15 rejection pass host tests. ARM7EJ-S exception fidelity is still open. |
@@ -43,13 +56,13 @@ success never upgrades a physical-hardware result.
 | LavOS Phases 01–04 revalidation | `TODO` | Preserved kernel milestones boot in LavEmu with actual guest logs and regression coverage. |
 | LavOS Phase 05 | `IN_PROGRESS` | Resolve serial queue candidate, build an ARM no-MMU/FLAT userspace toolchain, and complete target transfer integration; portable LXF1 BEGIN/DATA/COMMIT dispatch and transaction are tested in C, under sanitizers, and as actual ARMv4T guest instructions in LavEmu; raw TTY integration remains open. Toolchain candidate and remaining gates are recorded in `docs/userspace/NOMMU_TOOLCHAIN_READINESS.md`. |
 | LavOS Phase 05.6 transfer core | `IN_PROGRESS` (components validated separately) | LXF1 parser (7 C tests), BEGIN/COMMIT metadata codec (19 Python tests, including bounded two-pass file framing and ACK state/retry matching), bounded transaction core (11 C tests), six complete wire-dispatch/response tests, and a freestanding ARMv4T probe of BEGIN/DATA/COMMIT plus ACK/ERROR vectors pass. A POSIX temporary writer has three passing strict/sanitized tests for binary publication, no-overwrite and cleanup. The ARM probe uses LavEmu's ARM926 Unicorn backend; this does not validate target ARM7/NOMMU or USB. Response queueing, raw TTY integration, target libc build, executable validation and USB transfer remain unimplemented. |
-| LavOS Phase 06 | `HARDWARE_PENDING` | Native MMC driver and virtual storage pass; physical CMD0/R2/card tests remain separately queued. |
-| LavOS Phase 07 | `IN_PROGRESS` / `HARDWARE_PENDING` | Keypad/RTC/LED guest slices are emulated. An opt-in strict synthetic LCD SIF fixture captures the real guest black-fill output; this does not validate the physical panel. Source comparison found early Linux LCD setup omits the legacy direction/pull/output GPIO table, so the white-panel cause remains unresolved; see `docs/LCD_EARLY_CONSOLE.md` and `docs/emulation/LCD_MODEL.md`. Physical display/input/RTC/LED checks remain pending. |
-| LavOS Phase 08 | `IN_PROGRESS` | Patch 0025’s opt-in trace localized the earlier SLOB stall to active `pty_init`. Matched PTY-disabled emulator profiles using SLOB and SLAB both reached `/init` and returned actual procfs data: SLOB MemFree 2,560 KiB / MemAvailable 2,292 KiB; SLAB 2,432 / 2,176 KiB. This does not resolve the PTY/SLOB interaction or establish physical performance. LavVM now rejects `O_APPEND` backing descriptors to protect block-offset writes; host regression and sanitizers pass. Physical MEM-002, LavVM device integration, cache/XIP limits and budgets remain open. |
+| LavOS Phase 06 | `BLOCKED` at CMD0 | Physical CMD0 timed out after the clock update and FIFO clear. CMD2 and sector access require an earlier command completion. |
+| LavOS Phase 07 | `IN_PROGRESS` | LCD-003 patch 0029 has physical visible PIO frame evidence. All 20 individual keypad mappings have expected Linux press/release codes; simultaneous physical 1+2 yielded codes 2+4 in repeated scans and remains unresolved. RTC and LED validation remain pending. See [LCD audit](LCD_EARLY_CONSOLE.md), [input audit](PHASE07_INPUT_AUDIT.md) and [test queue](PENDING_HARDWARE_TESTS.md). |
+| LavOS Phase 08 | `IN_PROGRESS` | Matched no-PTY physical RAM images both ran: SLAB MemFree/Available 2,596/2,340 KiB; SLOB 2,628/2,360 KiB, with advancing GPT1/USB IRQ and uptime counters. This modest snapshot does not resolve PTY-enabled SLOB behavior or long-term stability. LavVM now rejects `O_APPEND` backing descriptors to protect block-offset writes; host regression and sanitizers pass. LavVM device integration, cache/XIP limits and budgets remain open. |
 | LavOS Phase 09 | `IN_PROGRESS` | Virtual NOR/install/recovery and audited artifacts; no physical flash writes. |
 | Phase 10 graphical OS | `TODO` | Only after a usable emulated kernel/userspace and display/input model; follow `docs/design/`. |
 | Phase 11 apps and SDK | `IN_PROGRESS` | `docs/applications/PACKAGE_FORMAT.md` and `tools/lavos_app_package.py` define and test a deterministic bounded host package format. `docs/applications/BACKEND_RESEARCH.md` now records a source-backed but unselected shortlist (TinyExpr, minimp3, TJpgDec, BusyBox). No target installer, app SDK, target executable verification, selected application backend or guest app is implemented yet. |
-| Physical validation campaign | `HARDWARE_PENDING` | Consolidated tests with exact artifacts, commands, timeouts and recovery; owner authorization required for persistent writes. |
+| Physical validation campaign | `IN_PROGRESS` | Stage 1 physical testing takes priority. Phases 10 and 11 await owner authorization. |
 
 ## Emulator implementation gates
 
@@ -76,8 +89,7 @@ memory/register seed; the memory map loader consumes the same source. LavEmu's
 headless package is in `emulator/lavemu/`; run
 `PYTHONPATH=emulator python3 -m lavemu selftest`. It executes the actual Linux
 Image through direct entry, bFLT syscalls and a scripted EP0 enumeration
-sequence. SYSRAM stage/BootROM, EP1 transport, accurate ARM7EJ-S behavior and
-remaining peripherals are still outside this implemented slice. Build and
+sequence, SYSRAM stage, scripted EP1 transport and isolated peripheral fixtures. BootROM and accurate ARM7EJ-S behavior remain open. Build and
 session artifacts remain under ignored `build/out/` paths.
 
 ## Campaign records

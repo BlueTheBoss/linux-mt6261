@@ -12,6 +12,8 @@ import tempfile
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--lcd-pattern", action="store_true")
+    parser.add_argument("--lcd-framebuffer", action="store_true")
     args = parser.parse_args()
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=True)
@@ -23,7 +25,10 @@ def main():
     with tempfile.TemporaryDirectory() as scratch:
         obj = Path(scratch) / "serial-init.o"
         binary = Path(scratch) / "serial-init.text"
-        subprocess.run([cross + "as", "-march=armv5te", "-o", obj, source], check=True)
+        flags = ["--defsym", "LCD_PATTERN=1"] if args.lcd_pattern else []
+        if args.lcd_framebuffer:
+            flags += ["--defsym", "LCD_FRAMEBUFFER=1"]
+        subprocess.run([cross + "as", "-march=armv5te", *flags, "-o", obj, source], check=True)
         relocs = subprocess.check_output([cross + "objdump", "-r", obj], text=True)
         if "RELOCATION RECORDS" in relocs:
             raise SystemExit("serial init must use position-independent code with no relocations")

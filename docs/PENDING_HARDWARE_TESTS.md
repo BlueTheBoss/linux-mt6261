@@ -4,11 +4,58 @@ All commands below use fish syntax. Run them from the repository root,
 `/home/armevox/linux-mt6261`. Keep the battery installed. Tests marked RAM-only
 do not modify persistent storage.
 
+## Developer tooling insertion — integrated candidate
+
+These checks precede resuming the original Stage 1 queue at LED-001.
+
+- **Tests:** TOOL-001/002/003, BOOT-001/002, FB-001/002 and INT-001.
+- **State:** `HARDWARE_VERIFIED` (2026-12-26 physical RAM boot; LCD printk line-wrapping polish remains an open follow-up).
+- **Configuration:** `configs/mt6261_usb_dev_integrated_defconfig`.
+- **Build directory:** `build/out/mt6261-usb-dev-integrated`.
+- **Artifacts:** Image 1,334,464 bytes, SHA-256
+  `3c0a5c1f79091411007bec47c29ede2921fec678fedc18e1743b05cbde3033c5`;
+  package 1,334,480 bytes, SHA-256
+  `cea025351babc3063db4e714a3b018126a1e975a423b56e936f3e655460d7026`;
+  SYSRAM stage 556 bytes, SHA-256
+  `2efb47bbc62f2abb96b8b22c9c7908c0f77d4d947cd2cfafd5911c1394abe9f3`.
+- **Purpose:** check LavFlash selection and RAM boot, Linux gadget attachment,
+  early LCD printk, fbdev rendering, keypad co-existence and measured boot
+  intervals in one run.
+- **Procedure:** from the repository root run `python3 tools/lavflash.py`,
+  open Images, explicitly select `mt6261-usb-dev-integrated`, then invoke RAM
+  Boot. The physical phone must already be in battery-installed BootROM. LavFlash
+  must report the BootROM handshake/ID before transfer. Do not interpret the
+  jump response alone as Linux execution.
+- **Expected:** validated package readbacks, handoff event, Linux gadget
+  `0525:a4a6`, serial greeting, LCD `LAVOS`/real printk output, and an
+  interactive `lavos>` prompt. On the serial console issue `fbr`, `fbg`,
+  `fbb`, `fbw`, `fbk`, and `fbt`; observe solid red, green, blue, white, black,
+  then a four-quadrant test pattern with white border. Also issue `uptime`,
+  `meminfo`, and `keys`. These framebuffer commands write actual RGB565 rows
+  to `/dev/fb0`; they do not capture an independent optical screenshot.
+- **Timeout:** allow 300 seconds after handoff for the Linux gadget. Stop if
+  artifact validation/readback fails, the tool reports an unexpected USB
+  identity, the LCD path stalls, or the device repeatedly disconnects.
+- **Evidence:** keep LavFlash's unique user-owned session directory, its
+  `boot-events.jsonl`, host and raw serial logs, LCD observations, every
+  displayed command result, and host `lsusb -d 0525:a4a6` output. Do not
+  overwrite prior session evidence.
+- **Recovery / storage:** RAM-only. Do not attempt NOR writes, SD writes,
+  forced reset or unverified recovery if the gadget fails to appear.
+
+LavFlash streams confirmed 1 KiB payload-send progress at 64 KiB intervals and
+completion from `mtk_dump_hold`, alongside monotonic JSONL timings for
+validation, bundled USB commands, handoff response, gadget enumeration, console
+attach, and first userspace greeting. The frame decoder has host tests, but
+there is no guest capture command yet, so DISP screenshot tests are not ready
+and live streaming is explicitly out of scope for this test.
+
 ## BROM-002 — Remote read-only BootROM identification
 
 - **Phase:** prerequisite for USB-007 and other RAM-only tests.
-- **State:** `BLOCKED` after two attempts returned an unexpected response at
-  the protocol handshake boundary. Do not repeat unchanged.
+- **State:** `HARDWARE_VERIFIED` on 2026-12-26 after the owner ran a bounded
+  read-only handshake and read the complete 16-byte identification block.
+  The earlier failures below remain in the evidence history.
 - **Purpose:** distinguish BootROM USB enumeration from an active BootROM
   protocol session and read the hardware/software identification words.
 - **Attempt:** on 2026-12-25, `lavos_boot.py status` detected `0e8d:0003`.
@@ -24,26 +71,36 @@ do not modify persistent storage.
 - **Writes/recovery:** no target memory, register, RAM, flash or reset command
   was issued. The host kernel driver was detached from the USB interface by
   libusb. Device state after the failed protocol transaction is unknown.
-- **Next action:** wait for a distinct owner-provided BootROM-ready session or
-  new evidence about the protocol response. Do not force a reset or rerun the
-  same handshake.
+- **Follow-up:** the audited USB-007 RAM boot succeeded below.
 
-## USB-007 latest prerequisite result
+## USB-007 latest result and follow-up
 
 The EP1-guard Image and staging package were rehashed and the existing ARM,
 layout and package audit passed on 2026-12-25. Image SHA-256 is
 `c2e4ed60466d53839bb3f4d895b7e0d6cf883c17e5b2d15cb10133aed8bfa8e2`; package
 SHA-256 is `4642b84a58624b92a7b7b60de7969747af3c957f57d1d619b125fd2c77bb8ce1`.
-The user subsequently ran the exact queued boot command, but `connect` failed
-during the same handshake before any device RAM write. No stage or Linux
-image was transferred. The test remains `HARDWARE_PENDING`.
+The owner RAM-booted the image on 2026-12-26. Linux gadget enumeration as
+`0525:a4a6` was observed. The existing regression harness then sent ten
+sequential `txprobe` requests and one `meminfo`; its trace auditor reported ten
+exact 112-byte responses in 64+48-byte USB IN completions, with no harness
+failure. Raw files and hashes are recorded in the hardware bring-up log.
+The owner then queried uptime, interrupts, uname, meminfo and txprobe through
+the same gadget. Raw IN completions show each varied-length reply once,
+advancing uptime and IRQ values, a 1,015-byte meminfo response, and one exact
+64+48-byte txprobe response. This verifies varied response content in that
+session. The first 100-probe harness attempt timed out waiting for the initial
+prompt and recorded zero IN transfers. Source review showed the userspace
+greeting is one-shot; the harness now uses a `help` synchronization command
+after two silent seconds. Both startup modes pass fake-bridge tests. The
+corrected 100-probe run then passed 100/100 exact responses and its meminfo
+check in 2.63 seconds. USB-007 is verified for this sequential workload;
+physical cable reconnect and concurrent-queue evidence remain separate gaps.
 
 ## USB-009 — EP0 endpoint-index fix on physical Linux gadget
 
 - **Phase:** 5, validate the EP0 correction discovered during LavEmu guest
   execution.
-- **State:** `HARDWARE_PENDING`; phone is unavailable and no physical result
-  is claimed.
+- **State:** `HARDWARE_PENDING`; no physical result for this test is recorded.
 - **Purpose:** RAM-boot the isolated emulator configuration on the phone and
   check Linux-controlled `0525:a4a6` enumeration, including GET_DESCRIPTOR,
   SET_ADDRESS, SET_CONFIGURATION and GET_CONFIGURATION. The emulator result
@@ -120,9 +177,9 @@ image was transferred. The test remains `HARDWARE_PENDING`.
 ## LIVE-001 — Read-only identity and runtime snapshot of existing Linux
 
 - **Phase:** 5.3/5.4/8, live development interface and memory baseline.
-- **State:** `BLOCKED` for this session (the only current USB identity reported
-  is `0e8d:0003`; the read-only BootROM handshake failed, so there is no
-  verified Linux gadget or Linux terminal to query).
+- **State:** `HARDWARE_VERIFIED` for read-only identity and runtime queries on
+  the 2026-12-26 USB-007 RAM-booted Linux session. The separate reconnect and
+  extended stability portions remain outside this test.
 - **Purpose:** inspect the Linux image already running on the phone without
   rebooting it, entering BootROM, or selecting a new image.
 - **Dependencies:** Linux gadget `0525:a4a6` is visible to the host. No card
@@ -150,9 +207,10 @@ image was transferred. The test remains `HARDWARE_PENDING`.
 - **Failure conditions:** no `0525:a4a6`, any USB disconnect, or command
   response failure. Do not attempt recovery or a RAM boot while the owner is
   away.
-- **Current host evidence:** `lavos_boot.py status` reported `0e8d:0003`,
-  which proves enumeration only. BROM-002 records the failed protocol
-  handshake. No Linux gadget, runtime query, or test-image boot is verified.
+- **Current evidence:** the USB-007 session enumerated Linux gadget `0525:a4a6`
+  and the terminal regression obtained a real `meminfo` response (`MemTotal`
+  3016 kB, `MemFree` 1872 kB, `MemAvailable` 1720 kB) after ten exact probe
+  responses. See the dated record and raw output under the USB-007 session.
 
 ## USB-004 — Distinguishable 112-byte serial transmit probe
 
@@ -323,8 +381,10 @@ remain unverified.
 ## USB-007 — EP1 in-flight completion race candidate
 
 - **Phase:** 5.4, serial transport reliability.
-- **State:** `HARDWARE_PENDING` (source-based candidate is built and audited;
-  no device run has been made).
+- **State:** `HARDWARE_VERIFIED` for RAM boot and sequential integrity at the
+  default g_serial queue depth. 110 automated fixed-pattern replies and
+  varied live Linux responses passed. Concurrent IN/OUT and physical cable
+  reconnect recovery remain unverified.
 - **Purpose:** test whether the default 16-request g_serial queue stops
   duplicating an IN packet after the UDC refuses to kick an EP1 request while
   its software `in_flight` flag remains set.
@@ -343,8 +403,7 @@ remain unverified.
   `help` response in two acknowledged IN packets and failed transcript
   integrity; the guarded build completed four commands/20 ACKs. This verifies
   only that the LavEmu scenario exercises the software guard. Its timing and
-  controller ACK/FIFO behavior are not hardware-derived, so USB-007 remains
-  required. See `docs/emulation/KERNEL_BOOT.md` for both image and result
+  controller ACK/FIFO behavior are synthetic. See `docs/emulation/KERNEL_BOOT.md` for both image and result
   hashes.
 - **Configuration:** `configs/mt6261_usb_serial_defconfig`; default
   `USB_G_SERIAL_SINGLE_REQUEST` is unset, so generic g_serial uses its normal
@@ -357,8 +416,10 @@ remain unverified.
   Staging package is 977,520 bytes, SHA-256
   `4642b84a58624b92a7b7b60de7969747af3c957f57d1d619b125fd2c77bb8ce1`.
 - **Working directory:** `/home/armevox/linux-mt6261`.
-- **Boot requirement:** a battery-installed RAM boot of this candidate is
-  required; do not use the unattended device or any persistent-write mode.
+- **Boot requirement:** the battery-installed RAM boot of this candidate is
+  complete for the current guarded-image run. Reuse the current Linux session
+  for the varied-response follow-up if it remains available; do not perform a
+  persistent-write operation.
 - **Boot command (fish-compatible):**
 
   ```fish
@@ -372,9 +433,11 @@ remain unverified.
   ```
 
 - **Procedure:** after the RAM boot utility sees Linux gadget `0525:a4a6`, run
-  the command above. The harness waits for the greeting and prompt, sends ten
+  the command above. The harness waits two seconds for the one-time startup
+  greeting; if absent on host reconnect, it sends `help` and waits for the
+  actual help response and prompt. It then sends the requested count of
   sequential `txprobe` commands and one `meminfo`, saves raw terminal bytes,
-  decoded text, USB transfer records and auditor JSON, then exits the bridge.
+  decoded text, USB completion records and auditor JSON, then exits the bridge.
   It requires host permission to open the gadget; `sudo` applies to this
   bounded USB session only.
 - **Expected result:** each probe has exactly one 64-byte A IN completion
@@ -388,6 +451,26 @@ remain unverified.
   ```fish
   python3 tools/mt6261/usb_trace_audit.py --expect-count 10 build/out/mt6261-usb-serial-ep1guard/hardware/usb-007-regression/transfer-trace.txt
   ```
+
+- **Varied-response result:** completed without reboot on 2026-12-26. Eight
+  commands returned once; uptime and interrupt values advanced, `meminfo`
+  spanned many bounded packets, and `txprobe` remained exactly 64+48 bytes.
+  Raw evidence and hashes are recorded in `HARDWARE_BRINGUP_LOG.md` under
+  2026-12-26.
+- **Extended result:** the 100-run command completed on 2026-12-26 using the
+  same Linux session. Auditor exit was zero, 100/100 replies were exact, and
+  one meminfo header was captured in 2.63 seconds. The evidence hashes are in
+  `HARDWARE_BRINGUP_LOG.md`. This is sequential stress only.
+
+- **Previously used extended command:**
+
+  ```fish
+  sudo python3 tools/mt6261/usb_serial_regression.py --bridge build/out/mt6261-usb-serial/host-tools/usb_serial_terminal --output-dir build/out/mt6261-usb-serial-ep1guard/hardware/usb-007-extended --count 100 --timeout 60
+  ```
+
+  Expected: 100 exact A64+B48 replies, 100 returned prompts, one meminfo
+  header, and auditor exit 0. This is sequential stress only; it does not prove
+  concurrent IN/OUT queue safety or reconnect recovery.
 
 - **Timeout:** up to 180 seconds for gadget enumeration, then 60 seconds for
   each command response.
@@ -427,7 +510,10 @@ remain unverified.
 - **Artifact:** `build/out/mt6261-usb-kpd/arch/arm/boot/Image`.
 - **Image SHA-256:**
   `407f6bc4b3f38590e27025e19604b4c8302e0e0bf6b05e2187dd79d928a8eb8f`.
-- **Image size:** 1,002,912 bytes. The embedded bFLT `/init` is 2,444
+- **Image size:** 1,002,912 bytes. Package 1,002,928 bytes, SHA-256
+  `d879762c9971ce263763d9c8ffc19be538c061abe932249c35d8805af46c7a74`.
+  Stage 556 bytes, SHA-256
+  `2efb47bbc62f2abb96b8b22c9c7908c0f77d4d947cd2cfafd5911c1394abe9f3`. The embedded bFLT `/init` is 2,444
   bytes, SHA-256
   `0a001fc508d2c0d47e1a74234da86d6ee6fa1439058c0fc11c87b75db80d3bc5`.
 - **RAM/persistent:** RAM-only; does not write NOR or SD.
@@ -441,14 +527,28 @@ remain unverified.
 - **Host serial command:**
 
   ```fish
-  sudo ./build/out/mt6261-usb-kpd/host-tools/usb_serial_terminal --trace 2> build/out/mt6261-usb-kpd/hardware/keypad-usb-trace.txt | tee build/out/mt6261-usb-kpd/hardware/keypad-terminal.txt
+  mkdir -p ~/lavos-hardware
+  set kpdlog (mktemp -d ~/lavos-hardware/input-001.XXXXXXXX)
+  echo $kpdlog
+  sudo ./build/out/mt6261-usb-serial/host-tools/usb_serial_terminal --trace 2> $kpdlog/usb.txt | tee $kpdlog/terminal.txt
   ```
 
 - **Input sequence:** after the `lavos>` prompt, type `keys`. It prints one
   line of hexadecimal bytes for each Linux `struct input_event`, then returns
-  to the prompt after ten seconds with no event. Press and release each of
-  these matrix keys once during a scan: digits 0–9, `*`, `#`, four directions,
-  OK, both soft keys and call/send. Keep each press/release pair distinct.
+  to the prompt after ten seconds with no event. Press and release once in
+  this order: left soft, right soft, up, down, left, right, OK, call, 0–9,
+  star, hash. The separate power/end key is outside the matrix. After the
+  prompt, run `keys` again for a long OK press, three distinct presses of 5,
+  then a simultaneous 1 and 2 press/release. Report the physical order.
+  After Ctrl-C, decode the transcript in fish.
+
+  ```fish
+  python3 tools/mt6261/keypad_audit.py $kpdlog/terminal.txt | tee $kpdlog/events.json
+  ```
+
+  The decoder checks the first scan against the 80 expected records and
+  retains all scans for inspection. It was checked on a real guest UP pair
+  and a synthetic 20-key sequence with missing-prompt and wrong-code cases.
 - **Expected observation:** `EV_KEY` type 1 events with value 1 on press and
   0 on release; each configured key should have a consistent, distinct code.
   Each printed record is native little-endian `timeval`, type, code and value
@@ -467,6 +567,26 @@ remain unverified.
 - **Evidence:** save both files above and report keys that fail or repeat.
   This test is not evidence of LCD, interrupt-driven keypad or power-key
   behavior.
+
+  **Physical result, 2026-12-26:** RAM boot session
+  `build/out/mt6261-usb-kpd/hardware/linux-ram-20261226-124035` enumerated
+  Linux 0525:a4a6. The scan in
+  `~/lavos-hardware/input-001.nkUBzjDj/terminal.txt` reports the expected
+  codes for both softkeys, directions, OK, call and 0–9, and code 523 for
+  `#`. Isolated follow-up capture
+  `~/lavos-hardware/input-001-followup.vKoGEq4c/terminal.txt` (SHA-256
+  `f9a00e570b59e598acd3df842c00430f58b820e3d719017d7783c5237ee6170c`)
+  confirmed `*` press/release as code 55. Thus all twenty individual key
+  mappings and press/release pairs have been observed. One record in the
+  first transcript is duplicated inline, so the current `keypad_audit.py`
+  rejects that transport-corrupted transcript rather than certifying the
+  scan. The separate capture
+  `~/lavos-hardware/input-001.XbeEwzAN/terminal.txt` reports long OK and
+  three 5 press/release pairs, but simultaneous physical 1+2 was reported as
+  Linux codes 2+4 instead of expected 2+3. This simultaneous 1+2 result was
+  reproduced in an isolated follow-up; it is a rollover/scan anomaly, not a
+  single-key mapping failure. Root cause and simultaneous matrix-key support
+  remain open. Do not change the keymap based on this multi-key result.
 
 ## LED-001 — Linux keypad LED class on/off
 
@@ -524,11 +644,106 @@ remain unverified.
   18,097,596 instructions with no transcript-integrity errors; result JSON
   SHA-256 `7527a2a87649925a58ce1dfd4b289054ce39b38deec4465e24b84bf4998d286a`.
 
-## LCD-001 — Isolated Linux LCD black-fill diagnostic
+## LCD-003 — Interactive RGB565 frames
+
+- **State** `HARDWARE_VERIFIED` for visible PIO frame rendering. Patch 0029 adds a
+  restricted procfs diagnostic and opt-in bFLT commands. Configuration
+  `configs/mt6261_usb_lcd_pattern_defconfig`, normal serial queue with long
+  LED delays disabled. Build `build/out/mt6261-usb-lcd-pattern`.
+- **Image** 985,728 bytes, SHA-256
+  `f06dce63d0630b213fd1879eb91a31694b4efec3e398920f9d5217f8bf084aea`.
+  Package 985,744 bytes, SHA-256
+  `5a6b1e455ff230726ea6aafd011a5dea23a68282ae92cc91518f8451d5fb1f17`.
+  Stage 556 bytes, SHA-256
+  `2efb47bbc62f2abb96b8b22c9c7908c0f77d4d947cd2cfafd5911c1394abe9f3`.
+  Init 3,256 bytes, SHA-256
+  `8fd6098c0c10926a15571d1757e91b89f806b19b8b92a563c69236d0687cba51`.
+- **Boot**. Close the previous bridge with Ctrl-C. Enter battery-installed
+  BootROM and stage the RAM image from the repository root. Stop on a loader
+  error, reset or absence of `0525:a4a6` after 180 seconds.
+
+  ```fish
+  cd /home/armevox/linux-mt6261
+  python3 tools/mt6261/lavos_boot.py --build-dir build/out/mt6261-usb-lcd-pattern --observe-seconds 180 --wait-for-gadget boot
+  ```
+
+- **Capture**. Use a separate directory per attempt.
+
+  ```fish
+  mkdir -p ~/lavos-hardware
+  set lcdlog (mktemp -d ~/lavos-hardware/lcd-003.XXXXXXXX)
+  echo $lcdlog
+  sudo ./build/out/mt6261-usb-serial/host-tools/usb_serial_terminal --trace 2> $lcdlog/usb.txt | tee $lcdlog/terminal.txt
+  ```
+
+- In the bridge enter `dmesg` and `pp` first. Expect a white cross and
+  border on black with red, green, blue and white corners in reading order.
+  Record the actual orientation and any clipping. Then use `pr`, `pg`,
+  `pb`, `pw`, `pk`, `pt`, `pp` and `uptime` one at a time. The fills
+  are red, green, blue, white, black. Text reads LCD 128x160 at the logical
+  top left. Compare both pattern passes and retain the terminal, trace and
+  screen observations. Stop on failed request, unexpected blank display,
+  disconnect or missing response after 30 seconds. A submitted frame means
+  the CPU finished its writes. Ctrl-C stops the bridge. Recovery uses the
+  known USB-007 RAM boot. No persistent writes.
+
+  **Physical result, 2026-12-26:** session
+  `build/out/mt6261-usb-lcd-pattern/hardware/linux-ram-20261226-123427`.
+  Linux enumerated as 0525:a4a6. Serial `dmesg` reported step 13, 20,480
+  submitted pixels, ID/retry 0x13c0 and strap 0. Commands `pp pr pg pb pw pk
+  pt pp` each returned `Frame submitted.`; owner confirmed all frames rendered
+  on the LCD. Terminal capture
+  `~/lavos-hardware/lcd-003.TlQ2Zyao/terminal.txt` SHA-256
+  `1a7c3f477f9ef6c32bdc8459536fe47d07fc44870a5f499a00e229f9c78c991b`;
+  trace SHA-256
+  `2668d8db59f6061d7f3b802ee86b5d8b9948dff781e7eed18ef6aa64c50f9308`.
+  Orientation, edge clipping and colour fidelity still need a more specific
+  observation. No framebuffer device was tested.
+
+## LCD-002 — USB serial report of LCD initialization and black fill
+
+- **State** `HARDWARE_VERIFIED` for visible black screen and gadget enumeration. Serial report confirmed step 13 and two 0x13c0 reads with a low strap. Panel identity and visible pixel acceptance remain `HARDWARE_PENDING`. Patch 0028 uses the
+  normal Linux IRQ and USB path, with the full GPIO table from 0027 and a
+  bounded late initcall. The test uses GPT4 already running as clocksource.
+- **Configuration** `configs/mt6261_usb_lcd_diag_defconfig`. Working directory
+  `/home/armevox/linux-mt6261`. Battery installed, enter BootROM for this
+  RAM-only boot. No persistent writes.
+- **Image** `build/out/mt6261-usb-lcd-diag/arch/arm/boot/Image`, 985,728 bytes,
+  SHA-256 `abb0e962c8b1dd8a8f1e96dd92c30b8f9eca000bf987a3dc621693278189a97c`.
+  Package 985,744 bytes, SHA-256
+  `c0dbd4018a0528f42e7c6411ad736ec6758aaecd2d2839889130909dcc3aa2b3`.
+  Stage 556 bytes, SHA-256
+  `2efb47bbc62f2abb96b8b22c9c7908c0f77d4d947cd2cfafd5911c1394abe9f3`.
+- **Boot**. Wait up to 180 seconds for `0525:a4a6`. Stop on loader errors,
+  missing gadget, reset or disconnect. Save the session path and screen state.
+
+  ```fish
+  cd /home/armevox/linux-mt6261
+  python3 tools/mt6261/lavos_boot.py --build-dir build/out/mt6261-usb-lcd-diag --observe-seconds 180 --wait-for-gadget boot
+  ```
+
+- **After enumeration**. Capture a new trace and terminal log for each run.
+
+  ```fish
+  mkdir -p ~/lavos-hardware
+  set lcdlog (mktemp -d ~/lavos-hardware/lcd-002.XXXXXXXX)
+  echo $lcdlog
+  sudo ./build/out/mt6261-usb-serial/host-tools/usb_serial_terminal --trace 2> $lcdlog/usb.txt | tee $lcdlog/terminal.txt
+  ```
+
+- At `lavos>` type `dmesg` first, then `uptime`. Allow 30 seconds per reply.
+  Report the entire LCD line, screen colour, keypad LED state and log path.
+  If the greeting is absent, type `dmesg` once. Stop on timeout or missing
+  report. Ctrl-C closes the bridge. Preserve the running session for follow-up.
+  Recovery uses the established battery-installed BootROM RAM loader.
+- Expected software result `step=13 px=20480`. A black panel is the visual
+  goal. A white panel with step 13 means the CPU finished its writes while
+  the panel response remains unresolved. See [checkpoint meanings](LCD_EARLY_CONSOLE.md).
+
+## LCD-001 — Historical isolated Linux LCD black-fill diagnostic
 
 - **Phase:** 7, display.
-- **State:** `HARDWARE_PENDING`; the same target Image passed its headless
-  synthetic SIF fixture, but the physical panel/GPIO path is unresolved.
+- **State:** `BLOCKED` for physical rendering. Historical run below. Use LCD-002 for the next test.
 - **Purpose:** after reviewing the legacy GPIO setup gap, check whether the
   isolated Linux early LCD initialization changes the physical 128×160 panel
   from its prior white state to the driver's black fill.
@@ -537,14 +752,17 @@ remain unverified.
 - **Configuration:** `configs/mt6261_emulator_lcd_defconfig`.
 - **Image:** `build/out/mt6261-emulator-lcd/arch/arm/boot/Image`, 1,002,016
   bytes, SHA-256
-  `5b5fae27f485f64945eb4d4edcb219d8d2a0979bddaf8df5c62d8ee95266800c`.
+  `f4e2b75edcecda43242d34c463f69f39788acd0760c69140b9794e92e1ae4b1a`.
 - **Staging package:** generated by `tools/mt6261/audit.py` under the same
-  build directory; the audit must pass before boot.
+  build directory; 1,002,032 bytes, SHA-256
+  `1412c4a24c2bb0a7e889c4710e321b694392630ded2df8bbfaa6c30cbc8db2c3`.
+  The ARM/layout audit passed. SYSRAM stage is 556 bytes, SHA-256
+  `2efb47bbc62f2abb96b8b22c9c7908c0f77d4d947cd2cfafd5911c1394abe9f3`.
 - **Working directory:** `/home/armevox/linux-mt6261` (fish-compatible).
 - **Commands:**
 
   ```fish
-  python3 tools/mt6261/lavos_boot.py --build-dir build/out/mt6261-emulator-lcd --observe-seconds 180 boot
+  python3 tools/mt6261/lavos_boot.py --build-dir build/out/mt6261-emulator-lcd --observe-seconds 30 boot
   ```
 
 - **Expected observation:** Linux test path writes the documented keypad LED
@@ -552,18 +770,34 @@ remain unverified.
   pixels. Report the visible screen and keypad LED independently. Do not treat
   the LED or a successful jump response as proof that the panel accepted
   commands.
-- **Timeout:** 180 seconds to stage and hand off; observe the display for 30
-  seconds after the handoff.
+- **Timeout:** 30 seconds of host USB observation after handoff; the display
+  test is early and the image intentionally stops at the existing IRQ gate,
+  so a Linux serial gadget is not expected. Observe the panel for 30 seconds.
 - **Failure conditions:** no independent screen change, unexpected reset,
   stuck or unresponsive device, or host-side staging/audit failure.
 - **Recovery:** RAM-only; no flash or SD writes. Use the established physical
   BootROM recovery workflow only when present. Do not attempt remote resets.
-- **Emulator evidence:** the guest reached the intentional IRQ gate at
+- **Emulator evidence:** this exact Image reached the intentional IRQ gate at
   8,000,000 instructions with a synthetic ST7735S fixture, display-on set,
-  two observed RAM-write start sequences, exactly 20,480 pixels in the final
-  full-screen window and no overflow. The candidate also performs masked
-  GPIO45–51 setup while preserving all other pin fields. This validates only
-  software/model agreement; see `docs/emulation/LCD_MODEL.md`.
+  synthetic ID `0x89f0`, two observed RAM-write starts, exactly 20,480 pixels
+  in the final full-screen window and no overflow. PPM SHA-256
+  `1941471555302e96816ac4081c35c002dc90eed77a6bab432101a0171dff69de`;
+  JSON SHA-256
+  `d52a322d6f87d5aa0240cd6a32d20fe9232356624c6c5d27fea332538378dfb9`.
+  This candidate applies the complete source-documented legacy board GPIO
+  table (patch 0027), rather than only masked GPIO45–51 fields. Eight focused
+  emulator LCD unit tests and the actual guest SIF regression pass. This
+  validates software/model agreement only; see `docs/emulation/LCD_MODEL.md`.
+- **Physical observations so far:** both the masked-GPIO candidate and the
+  full-table candidate left the panel white; the owner saw the keypad LED lit
+  on each run. The full-table run is session
+  `build/out/mt6261-emulator-lcd/hardware/linux-ram-20261226-120528/`.
+  Its host log verifies RAM staging and a returned jump protocol response,
+  while `execution-state.txt` remains unknown. The solid-fill variant
+  deliberately leaves the LED lit, so this is not evidence that setup or
+  rendering completed. No physical LCD register readback was collected.
+  Further testing needs an independent execution checkpoint before drawing
+  conclusions about panel commands or pixels.
 
 ## RTC-001 — Read-only MT6261 calendar access
 
@@ -591,7 +825,10 @@ remain unverified.
 - **Host terminal command:**
 
   ```fish
-  sudo ./build/out/mt6261-usb-rtc/host-tools/usb_serial_terminal | tee build/out/mt6261-usb-rtc/rtc-terminal.txt
+  mkdir -p ~/lavos-hardware
+  set rtclog (mktemp -d ~/lavos-hardware/rtc-001.XXXXXXXX)
+  echo $rtclog
+  sudo ./build/out/mt6261-usb-serial/host-tools/usb_serial_terminal --trace 2> $rtclog/usb.txt | tee $rtclog/terminal.txt
   ```
 
 - **Input:** at the `lavos>` prompt run `rtc`, wait at least five seconds,
@@ -627,98 +864,175 @@ remain unverified.
   2024-02-29 12:34:56 fixture. It validates the guest software path only and
   does not reduce the physical test's pending status.
 
-## MEM-002 — SLOB and reduced printk-buffer runtime comparison
+### RTC-001 raw-sample diagnostic follow-up
 
-- **Phase:** 8, memory footprint.
-- **State:** `HARDWARE_PENDING`.
-- **Purpose:** measure runtime memory and serial stability for the isolated
-  SLOB/8 KiB log-buffer candidate against the existing SLAB serial control.
-- **Emulator follow-up:** the opt-in initcall trace localized a SLOB guest
-  stall to `pty_init`. Separate no-PTY SLOB and SLAB emulator profiles both
-  reached `/init` and returned procfs data; see `docs/MEMORY_PROFILE.md`.
-  These are not replacements for the physical artifacts and do not change
-  this test's required configurations.
-- **Dependencies:** the verified RAM loader and USB serial userspace. The
-  control and candidate images are independently built and statically
-  audited.
-- **Candidate configuration:** `configs/mt6261_usb_serial_small_defconfig`
-  (`CONFIG_SLOB=y`, `CONFIG_LOG_BUF_SHIFT=13`).
-- **Control configuration:** `configs/mt6261_usb_serial_defconfig`.
-- **Candidate artifact:** `build/out/mt6261-usb-small/arch/arm/boot/Image`.
-- **Candidate SHA-256:**
-  `498ff93ee294aeb181ff0be52cecddba8e9642e39e51b0eb3e60f91f19d13f64`.
-- **Candidate size:** 969,184 bytes; bFLT `/init` 2,512 bytes,
-  SHA-256
-  `ff134aa2337234c5a12cf1729410f98893e61bb9450fa766c7f392ee30c10f1f`.
-- **RAM/persistent:** RAM-only; no NOR or SD writes.
-- **Working directory:** `/home/armevox/linux-mt6261` (repository root).
-- **Boot command (fish-compatible):**
+The first physical run registered `rtc0` but returned only `24hr : yes` on
+both reads. Patch 0030 adds read-only raw calendar reporting when validation
+fails or the seconds field does not stabilize. It writes no RTC, clock,
+oscillator, PMU or power registers.
+
+- **Candidate configuration:** `configs/mt6261_usb_serial_rtc_defconfig`.
+- **Artifact:** `build/out/mt6261-usb-rtc-diag/arch/arm/boot/Image`,
+  994,112 bytes, SHA-256
+  `61e3dc52db62a13af964aa5c2dfa4300fda955ac10a84296520fcb018970417f`.
+- **Staging package:** 994,128 bytes, SHA-256
+  `d8ee92a5a4e21fa280c17198c44dc7be87425286c18aed59154a8ec8d65f9bed`.
+- **SYSRAM stage:** 556 bytes, SHA-256
+  `2efb47bbc62f2abb96b8b22c9c7908c0f77d4d947cd2cfafd5911c1394abe9f3`.
+- **Validation:** incremental kernel build, stage/package generation and ARM
+  image audit passed; physical result is recorded immediately below.
+- **Boot requirement:** battery-installed BootROM entry and a new RAM boot.
+  No persistent write occurs. Stop if the loader reports an artifact or
+  readback mismatch.
+- **Working directory:** `/home/armevox/linux-mt6261`.
+
+```fish
+python3 tools/mt6261/lavos_boot.py --build-dir build/out/mt6261-usb-rtc-diag --observe-seconds 180 --wait-for-gadget boot
+mkdir -p ~/lavos-hardware
+set rtclog (mktemp -d ~/lavos-hardware/rtc-001-raw.XXXXXXXX)
+echo $rtclog
+sudo ./build/out/mt6261-usb-serial/host-tools/usb_serial_terminal --trace 2> $rtclog/usb.txt | tee $rtclog/terminal.txt
+```
+
+At the serial prompt run `rtc`, then `dmesg`; wait five seconds, run `rtc`
+and `dmesg` again. Expected diagnostic: a kernel warning with raw calendar
+fields and either an `rtc_valid_tm` error or bounded seconds instability.
+Capture the full terminal output and directory. This is read-only. Exit the
+host bridge with Ctrl-C before a new RAM boot.
+
+**Observed result (2026-12-26):** the owner reported three stable samples
+with raw seconds 22, 35 and 48; other fields were minute 44, hour 0, day 23,
+weekday 7, month 0 and year 2. Each returned `error=-22`. Read access and
+seconds progression are hardware-observed. Month 0 is invalid under the
+legacy-derived 1–12 encoding; weekday 7 is valid under legacy's 1–7 encoding
+and maps to Linux Sunday. RTC-001 remains pending for a valid calendar and
+root cause. The output was pasted without a saved log path, so no raw-file
+hash is claimed.
+
+## MEM-002 — Matched SLAB and SLOB, both PTYs disabled
+
+- **State** `HARDWARE_VERIFIED` for matched no-PTY boot/runtime snapshots;
+  PTY-enabled allocator behavior remains unverified. Use the two builds below
+  instead of the earlier smaller-log comparison. Each uses 16 KiB printk,
+  default g_serial depth, the USB-007 PLL width and identical bFLT init
+  SHA-256 `d5d43c2ee47a5fb83ea8d80c22b9985f81a7d92c5843fb77173b302b4d306bfa`.
+  The resolved configurations differ only in allocator selections, dependent
+  symbols and initramfs path. Both pass ARM and layout audit.
+- **SLAB** `configs/mt6261_usb_serial_slab_no_pty_defconfig`,
+  `build/out/mt6261-usb-slab-no-pty`. Image 968,960 bytes,
+  SHA-256 `70fe654977ada8ae9a07641a316d9757a4fbaa414326919f0f7df331d4b6f14d`.
+  Package 968,976 bytes, SHA-256
+  `904340a3a14ac9de1ec79d7ce69715d2ac8faf700ec2ccd5eb1a7754685edb99`.
+- **SLOB** `configs/mt6261_usb_serial_slob_no_pty_defconfig`,
+  `build/out/mt6261-usb-slob-no-pty`. Image 968,832 bytes,
+  SHA-256 `6c7d7ceab663cc9f52a65406f7b88ba472d871630076233db11678a5f9a8be46`.
+  Package 968,848 bytes, SHA-256
+  `21bc45f0aba2c37ca0d1db70410d938599841635783e15717b587b27e2c72524`.
+- **Stage** 556 bytes for both, SHA-256
+  `2efb47bbc62f2abb96b8b22c9c7908c0f77d4d947cd2cfafd5911c1394abe9f3`.
+- **Procedure**. Run SLAB first. After its transcript is saved, repeat the
+  procedure for SLOB. Each requires a fresh battery-installed BootROM
+  session and RAM boot from the repository root. Stop if the loader fails,
+  gadget `0525:a4a6` is missing at 180 seconds, or the device resets.
 
   ```fish
-  python3 tools/mt6261/lavos_boot.py --build-dir build/out/mt6261-usb-small --observe-seconds 180 --wait-for-gadget boot
+  cd /home/armevox/linux-mt6261
+  python3 tools/mt6261/lavos_boot.py --build-dir build/out/mt6261-usb-slab-no-pty --observe-seconds 180 --wait-for-gadget boot
   ```
 
-- **Host terminal command:**
+  For SLOB use this boot command.
 
   ```fish
-  sudo ./build/out/mt6261-usb-small/host-tools/usb_serial_terminal | tee build/out/mt6261-usb-small/hardware/mem-002-terminal.txt
+  python3 tools/mt6261/lavos_boot.py --build-dir build/out/mt6261-usb-slob-no-pty --observe-seconds 180 --wait-for-gadget boot
   ```
 
-- **Input:** run `meminfo`, `interrupts`, and `uptime` twice. Run
-  `txprobe`, then `meminfo` again. Preserve the full transcript.
-- **Expected observations:** `0525:a4a6` enumerates, the prompt remains
-  responsive, uptime/IRQ counts progress, and real memory fields are
-  returned. Compare MemTotal, MemFree, MemAvailable, Slab,
-  SReclaimable, SUnreclaim, and KernelStack with the single-sample control
-  baseline in `docs/MEMORY_PROFILE.md`. Check that `txprobe` output is
-  complete; duplication remains an independent known issue.
-- **Timeout:** 180 seconds for gadget appearance; allow 60 seconds for the
-  command sequence after connecting.
-- **Failure conditions:** gadget missing, kernel reset/hang, commands stop
-  responding, memory output is malformed, uptime/IRQ counters stop
-  advancing, or obvious corruption occurs.
-- **Recovery:** Ctrl-C stops the host bridge. The control image remains
-  available at `build/out/mt6261-usb-control/`; use the established
-  battery-installed RAM workflow to boot it if a second run is needed. No
-  persistent writes occur.
-- **Evidence:** record the exact transcript and elapsed time. This test
-  does not authorize replacing the stable configuration.
+  After each boot, open a new trace and transcript.
+
+  ```fish
+  mkdir -p ~/lavos-hardware
+  set memlog (mktemp -d ~/lavos-hardware/mem-002.XXXXXXXX)
+  echo $memlog
+  sudo ./build/out/mt6261-usb-serial/host-tools/usb_serial_terminal --trace 2> $memlog/usb.txt | tee $memlog/terminal.txt
+  ```
+
+- Enter `meminfo`, `interrupts`, `uptime`, `txprobe`, then repeat the first
+  three commands after ten seconds. Allow 60 seconds after the greeting.
+  Check progression and one exact 112-byte reply. Save the raw logs, elapsed
+  time and session path. Stop on timeout, corruption or stalled counters.
+  Ctrl-C disconnects the bridge. Recovery uses the USB-007 RAM image. No
+  persistent writes. The corresponding virtual measurements used RTC and
+  keypad, so compare trends only. See [memory audit](MEMORY_PROFILE.md).
+
+  **Physical result, 2026-12-26:** both images enumerated and returned to the
+  serial prompt. SLAB session
+  `build/out/mt6261-usb-slab-no-pty/hardware/linux-ram-20261226-125800`:
+  MemTotal/Free/Available 3024/2596/2340 KiB, Slab/Reclaimable/Unreclaimable
+  304/20/284 KiB, KernelStack 104 KiB. GPT1 IRQs 25947→28424, USB IRQs
+  148→312, uptime 258.82→282.71 s. SLOB session
+  `build/out/mt6261-usb-slob-no-pty/hardware/linux-ram-20261226-130319`:
+  3028/2628/2360 KiB, Slab 0 KiB, KernelStack 104 KiB; GPT1 IRQs
+  127016→129829, USB IRQs 148→308, uptime 1252.19→1277.84 s. Both repeated
+  meminfo snapshots were stable. Raw USB IN traces each contain one exact
+  A64+B48 txprobe response. Full hashes and interpretation are in
+  `docs/MEMORY_PROFILE.md`. This does not test PTY-enabled SLOB.
 
 ## SD-001 — Read-only CMD2/R2 raw response capture
 
 - **Phase:** 6, MSDC bring-up.
-- **State:** `HARDWARE_PENDING` (first image reached the diagnostic and CMD0
-  timed out. The current candidate preserves the first CMDSTA sample and
-  snapshots read-only controller/pad/clock state on failure. It is built and
-  audited; no retry has been run).
+- **State:** `BLOCKED` at CMD0 for R2 capture; the FIFO-clear candidate was
+  successfully RAM-booted on retry and `g_serial` plus the MSDC diagnostic
+  executed. CMD0 again timed out (`ret=-110`, `cmdsta=00000000`), so CMD2 was
+  not sent and R2 ordering remains unknown. A first run of this image had no
+  gadget enumeration and host descriptor errors `-71`; the second run
+  enumerated normally. Do not repeat the candidate unchanged.
 - **Purpose:** capture the four raw MSDC response registers after card
   identification and CMD2, without guessing their CID word ordering.
 - **Dependencies:** battery-installed RAM boot; a microSD card inserted. This
   diagnostic sends CMD0, CMD8, CMD55/ACMD41 and CMD2 only. It does not issue
   sector reads, writes, erase, format, or partition commands.
-- **Configuration:** `configs/mt6261_usb_serial_msdc_r2_clock_fast_defconfig`;
+- **Configuration:** `configs/mt6261_usb_serial_msdc_r2_clock_fast_defconfig`
+  plus tracked patch 0026 (`MSDC_CFG.FIFOCLR` assert, bounded 64-iteration
+  wait, explicit clear after controller reset);
   retains the q1 USB serial diagnostic queue setting, performs the legacy
   `SDC_CFG` bit-16 clock-update toggle around the slow divider write, and
   disables long CPU-loop LED checkpoint delays. Trace markers remain enabled.
-- **Artifact:** `build/out/mt6261-usb-msdc-r2-clock-fast/arch/arm/boot/Image`.
+- **Artifact:** `build/out/mt6261-usb-msdc-r2-fifo-clear/arch/arm/boot/Image`.
 - **Image SHA-256:**
-  `1372ccb37188a9d26141fdf424364d8c19944230c9adf28f74347ced1e2c12d5`.
+  `28a7d2086e3f47dd5091a6f4aff15713a8af0c81564dc9aa554c99d27687d214`.
 - **Image size:** 985,696 bytes. Staging package is 985,712 bytes with
-  SHA-256 `4870ab5aa88a7eee92dd628ffb419c584ca291b5aeb9cfaeb140209a49545611`.
+  SHA-256 `4fdeaf6b1e9c468b1f98548394bfb4b936ebd40469df63ab02682f2030329478`.
+  The 556-byte SYSRAM stage SHA-256 is
+  `2efb47bbc62f2abb96b8b22c9c7908c0f77d4d947cd2cfafd5911c1394abe9f3`.
 - **RAM/persistent:** RAM-only; no persistent writes. BootROM entry is
   required to boot the new diagnostic image. Keep the card inserted and do
   not format or otherwise alter it.
+- **Attempt:** `build/out/mt6261-usb-msdc-r2-fifo-clear/hardware/linux-ram-20261226-104841/`.
+  BootROM identified HW `6261:8000`; package (985,712 bytes) and stage (556
+  bytes) readback passed; jump command returned protocol status 0. The
+  automated wait did not observe gadget `0525:a4a0` or `0525:a4a6` within 180
+  seconds. Host udev evidence shows BootROM `0e8d:0003` removed; the owner’s
+  host kernel log then reported descriptor/setup failures `-71` and no valid
+  Linux gadget. Terminal open failed because `0525:a4a6` was absent. These
+  observations do not prove Linux entry or execution of the SD diagnostic.
+- **Retry result:** the owner subsequently connected `usb_serial_terminal`,
+  received the Linux serial greeting, and queried `dmesg`. The diagnostic
+  started and reported the same CMD0 timeout and register snapshot as the
+  clock-fast image; CMD8/ACMD41/CMD2 were not reached. The saved transcript is
+  `~/lavos-hardware/sd-001-fifo-clear/terminal-retry.txt`, SHA-256
+  `2b86655f01b39415048b443ed06762e0d7cfad2b69640c5221ce359f4ac5ab2d`.
+  Linux execution and this CMD0 failure are hardware observed; card presence
+  and exact root cause remain unknown.
 - **Working directory:** `/home/armevox/linux-mt6261` (repository root).
 - **Boot command (fish-compatible):**
 
   ```fish
-  python3 tools/mt6261/lavos_boot.py --build-dir build/out/mt6261-usb-msdc-r2-clock-fast --observe-seconds 180 --wait-for-gadget boot
+  python3 tools/mt6261/lavos_boot.py --build-dir build/out/mt6261-usb-msdc-r2-fifo-clear --observe-seconds 180 --wait-for-gadget boot
   ```
 
 - **Host terminal command after Linux gadget appears:**
 
   ```fish
-  sudo ./build/out/mt6261-usb-serial/host-tools/usb_serial_terminal | tee build/out/mt6261-usb-msdc-r2-clock-fast/msdc-r2-terminal.txt
+  sudo ./build/out/mt6261-usb-serial/host-tools/usb_serial_terminal | tee ~/lavos-hardware/sd-001-fifo-clear/terminal.txt
   ```
 
 - **Input:** at `lavos>`, run `dmesg` once. The diagnostic runs automatically
@@ -744,7 +1058,7 @@ Images are superseded for this test. Static inspection after a reproducible
 rebuild found the patch hunk count had omitted the final `late_initcall()`
 line, so that artifact did not link the diagnostic. The current 985,696-byte
 candidate has the initcall symbol in `vmlinux` and passed
-`tools/mt6261/audit.py`; it is still untested on physical hardware. On CMD0
+`tools/mt6261/audit.py`. The physical retry confirmed the same CMD0 timeout. On CMD0
 failure it logs the preserved command-status sample and bounded read-only
 register snapshots; those values must be recorded as observations, not
 interpreted as confirmed register semantics.
@@ -759,7 +1073,11 @@ toggle around the divider update used by legacy `msdc_set_clock()`
 post-divider delay. The queued v2 image matches legacy `sd_init()`'s 1 ms
 reset hold and 2 ms delay before its 74-clock startup pulse
 (`sd.c:514–533`). These source-supported corrections do not prove the cause
-of the initial CMD0 timeout.
+of the initial CMD0 timeout. The 2026-12-26 physical retry with the 985,696-byte
+`clock-fast` image still timed out at CMD0; see the hardware bring-up log for
+raw status and snapshot. A separate patch 0026 adds the source-documented
+post-reset FIFO clear before another build/test. No CMD2 or card-sector access
+occurred in that physical run.
 
 ## Additional queued hardware and host tasks
 
@@ -767,24 +1085,41 @@ The detailed hardware procedures above take precedence for LIVE-001, SD-001,
 INPUT-001, RTC-001, MEM-002 and LED-001. Other implementation tasks remain
 queued.
 
+The developer-tooling insertion is in progress. The Stage 1 hardware queue
+remains paused at LED-001 until LavFlash/LavBoot integration is ready. The
+following checks are host validation for the current LavFlash foundation;
+they do not require or alter the physical device:
+
+| Test ID | Purpose | Exact command (repository root) | State |
+|---|---|---|---|
+| TOOL-001 | Discover and validate existing build artifacts | `python3 tools/lavflash.py --list-images` | `HOST_VALIDATED` (four core unit cases and current artifacts inspected) |
+| TOOL-002 | Check USB enumeration labeling | `python3 tools/lavflash.py --device-status` | `HOST_VALIDATED` (explicitly reports enumeration only) |
+| TOOL-003 | TUI starts and exits cleanly | `python3 tools/lavflash.py` then `q` | `HOST_VALIDATED` by pseudo-terminal smoke test |
+
+The interactive boot, automatic serial attach, session evidence and physical
+workflow remain `HARDWARE_PENDING` until the integrated tooling candidate is
+ready. No persistent installation action is exposed.
+
 | Test ID | Phase | Purpose | Dependencies | State | Persistent writes |
 |---|---|---|---|---|---|
-| BROM-002 | 5/6/7 | Read-only protocol identification | A new BootROM-ready session or protocol evidence | `BLOCKED` | No |
-| LIVE-001 | 5.3/5.4/8 | Read-only snapshot from existing Linux session | Linux gadget `0525:a4a6` and working bridge | `BLOCKED` | No |
+| BROM-002 | 5/6/7 | Read-only protocol identification | Owner-entered BootROM | `HARDWARE_VERIFIED` (2026-12-26; 16-byte ID read) | No |
+| LIVE-001 | 5.3/5.4/8 | Read-only identity and memory snapshot from Linux | USB-007 RAM boot and working bridge | `HARDWARE_VERIFIED` (runtime snapshot; reconnect/stability not included) | No |
 | USB-006 | 5.4 | Host bridge reconnect and repeated q1 response validation | USB-005 single-request diagnostic comparison | `HARDWARE_VERIFIED` | No |
-| USB-007 | 5.4 | Verify EP1 in-flight guard at default g_serial queue depth | Patch 0021 candidate, host build/audit passed | `HARDWARE_PENDING` | No |
+| USB-007 | 5.4 | Verify EP1 in-flight guard at default g_serial queue depth | Patch 0021 candidate; 100/100 exact sequential replies and varied live responses passed; concurrency/reconnect remain separate gaps | `HARDWARE_VERIFIED` (sequential scope) | No |
 | USB-008 | E05 / 5.1 | Compare legacy-width 16-bit UPLL access in an isolated RAM image | Patch 0023, emulator build/audit passed; physical width acceptance unknown | `HARDWARE_PENDING` | No |
 | USB-009 | E05 | Validate EP0 endpoint-index correction on physical Linux gadget | Patch 0024, emulator guest enumeration passed | `HARDWARE_PENDING` | No |
 | USB-010 | E05 / 5.2–5.3 | Verify EP1 help/txprobe payload integrity | USB-009 physical enumeration | `HARDWARE_PENDING` | No |
-| SD-001 | 6 | Raw CMD2 response after documented reset/clock timing | First CMD0 timeout; v2 timing candidate host-audited | `HARDWARE_PENDING` | No |
-| MEM-002 | 8 | SLOB/control runtime memory comparison | Existing isolated artifact pair | `HARDWARE_PENDING` | No |
-| INPUT-001 | 7 | Keypad press/release and debounce validation | Existing isolated keypad artifact | `HARDWARE_PENDING` | No |
-| RTC-001 | 7 | RTC read/progression validation | Existing read-only RTC artifact | `HARDWARE_PENDING` | No |
+| LCD-001 | 7 | GPIO table and black fill | Both variants stayed white | `BLOCKED` | No |
+| LCD-002 | 7 | Serial progress and raw panel ID | Backlit black screen, step 13 and two 0x13c0 reads | `HARDWARE_VERIFIED` (CPU writes and readback) | No |
+| SD-001 | 6 | CMD0 completion | Clock update and FIFO clear both timed out | `BLOCKED` | No |
+| MEM-002 | 8 | Matched no-PTY SLAB/SLOB runtime comparison | Both isolated images booted; metrics and progressing GPT1/USB/uptime captured; PTY-enabled behavior remains separate | `HARDWARE_VERIFIED` (no-PTY scope) | No |
+| INPUT-001 | 7 | Keypad press/release and debounce validation | All 20 individual mappings have press/release evidence; repeated simultaneous physical 1+2 produced Linux codes 2+4; cause/support unresolved | `HARDWARE_PENDING` (single-key mapping verified) | No |
+| RTC-001 | 7 | RTC read/progression and valid calendar | Stable raw reads and advancing seconds observed; month remains zero and calendar validation returns `-EINVAL` | `HARDWARE_PENDING` (partial read/progression verified) | No |
 | LED-001 | 7 | Keypad LED class on/off | Existing isolated LED artifact | `HARDWARE_PENDING` | No |
 | USER-001 | 5.5 | Minimal BusyBox/bFLT shell and initial console | Acquire/pin/build the candidate ARM no-MMU FLAT toolchain and pass its ABI gates in `docs/userspace/NOMMU_TOOLCHAIN_READINESS.md` | `TODO` | No |
 | XFER-001 | 5.6 | Binary transfer with sequence, length and checksum validation | Portable C parser/dispatcher, host POSIX writer, two-pass bounded Python frame sender, ACK matcher and ARMv4T response vectors are host/component validated. Still needs target NOMMU toolchain, Linux raw TTY/file receiver and a running-image transfer harness. Physical EP1 reliability remains independently unresolved. | `TODO` | No |
 | SD-002 | 6 | Read-only SD block read and MMC-core integration | SD-001 raw response and card-init evidence | `TODO` | No |
-| LCD-001 | 7 | Physical panel ID and colour-pattern validation | New isolated LCD image, panel fixture and GPIO initialization review | `HARDWARE_PENDING` | No |
+| LCD-003 | 7 | Colour patterns and orientation | Patch 0029 | `HARDWARE_VERIFIED` (visible frames; exact orientation/fidelity open) | No |
 | MEM-001 | 8 | Runtime memory profile after shell/storage services | Userspace and diagnostics | `TODO` | No |
 | BOOT-001 | 9 | Persistent cold boot and recovery | Readiness report and separate explicit owner approval | `BLOCKED` | Yes, only if separately authorized |
 

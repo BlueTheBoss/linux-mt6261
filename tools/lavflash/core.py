@@ -1,0 +1,159 @@
+"""Read-only discovery and audited backend integration for LavFlash."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+import hashlib
+import json
+from pathlib import Path
+import struct
+import zlib
+
+ROOT = Path(__file__).resolve().parents[2]
+USB_IDS = {
+    ("0e8d", "0003"): "MediaTek BootROM enumerated; protocol handshake unverified",
+    ("0525", "a4a0"): "Linux Gadget Zero enumerated; Linux execution evidence limited to USB enumeration",
+    ("0525", "a4a6"): "Linux USB serial gadget enumerated; attach console to verify interaction",
+}
+FEATURE_KEYS = (
+    ("CONFIG_USB_G_SERIAL=y", "USB gadget serial"),
+    ("CONFIG_MT6261_LAVBOOT_CONSOLE=y", "LavBoot LCD printk console"),
+    ("CONFIG_MT6261_INITCALL_TRACE=y", "MT6261 initcall trace"),
+    ("CONFIG_MT6261_LCD_FRAMEBUFFER=y", "MT6261 RGB565 framebuffer (read/write)"),
+    ("CONFIG_MT6261_LCD_DIAG=y", "LCD diagnostic"),
+    ("CONFIG_MT6261_LCD_PATTERN=y", "LCD patterns"),
+    ("CONFIG_FB_MT6261=y", "MT6261 framebuffer"),
+    ("CONFIG_KEYBOARD_MT6261=y", "keypad input"),
+    ("CONFIG_RTC_DRV_MT6261=y", "read-only RTC candidate"),
+    ("CONFIG_LEDS_MT6261_KPLED=y", "keypad LED class"),
+    ("CONFIG_LEDS_MT6261=y", "keypad LED class"),
+    ("CONFIG_MMC_MT6261=y", "MSDC candidate"),
+    ("CONFIG_SLOB=y", "SLOB allocator"),
+)
+
+
+def sha256(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+@dataclass(frozen=True)
+class ImageRecord:
+    build_dir: Path
+    config_name: str
+    image_size: int
+    package_size: int
+    stage_size: int
+    image_sha256: str
+    package_sha256: str
+    stage_sha256: str
+    features: tuple[str, ...]
+    purpose: str
+    valid: bool
+    reason: str
+
+
+def _stage_record(build_dir: Path) -> bytes:
+    handoff = build_dir / "handoff"
+    manifest_path = handoff / "diagnostic/manifest.json"
+    manifest = json.loads(manifest_path.read_text())
+    item = manifest["0"]
+    stage = (handoff / "diagnostic" / item["file"]).read_bytes()
+    if len(stage) != item["size"] or sha256(stage) != item["sha256"]:
+        raise ValueError("SYSRAM stage differs from its manifest")
+    base_stage = (handoff / "stage.bin").read_bytes()
+    if base_stage != stage:
+        raise ValueError("loader stage does not match manifest checkpoint 0")
+    return stage
+
+
+def inspect_image(build_dir: Path) -> ImageRecord:
+    build_dir = build_dir.resolve()
+    image_path = build_dir / "arch/arm/boot/Image"
+    package_path = build_dir / "handoff/staged-image.bin"
+    config_path = build_dir / ".config"
+    report_path = build_dir / "handoff/sizes.txt"
+    purpose = build_dir.name
+    image = image_path.read_bytes()
+    package = package_path.read_bytes()
+    config = config_path.read_text().splitlines()
+    required_config = {"CONFIG_ARCH_MT6261=y", "CONFIG_CPU_ARM7EJS=y",
+                       "# CONFIG_MMU is not set"}
+    if not required_config.issubset(set(config)):
+        raise ValueError("image config is not the expected ARM7EJ-S NOMMU MT6261 target")
+    report = report_path.read_text()
+    stage = _stage_record(build_dir)
+    if "Kernel entry:" not in report or "Kernel resident end:" not in report:
+        raise ValueError("audited size report is incomplete")
+    if len(package) < 16:
+        raise ValueError("staging package is truncated")
+    magic, image_size, resident_end, crc = struct.unpack_from("<4I", package)
+    if magic != 0x4C415649 or image_size != len(image) or package[16:] != image:
+        raise ValueError("package header or embedded Image mismatch")
+    if crc != zlib.crc32(image):
+        raise ValueError("package Image CRC mismatch")
+    if not 0x8000 < resident_end <= 0x00200000:
+        raise ValueError("resident kernel boundary outside the RAM staging window")
+    enabled = set(config)
+    features = tuple(label for key, label in FEATURE_KEYS if key in enabled)
+    config_name = next((line.split("=", 1)[1].strip('"') for line in config
+                        if line.startswith("CONFIG_LOCALVERSION=")), "") or "MT6261 config"
+    report_records = {}
+    for line in report.splitlines():
+        fields = line.split()
+        if len(fields) == 5 and fields[2] == "bytes," and fields[3] == "SHA-256":
+            report_records[fields[0].rstrip(":")] = (int(fields[1]), fields[4])
+    for label, payload in (("Image", image), ("staged-image.bin", package), ("stage.bin", stage)):
+        expected = report_records.get(label)
+        if expected is None:
+            raise ValueError(f"audited size report has no {label} record")
+        if expected != (len(payload), sha256(payload)):
+            raise ValueError(f"{label} differs from audited size report")
+    return ImageRecord(build_dir, config_name, len(image), len(package), len(stage),
+                       sha256(image), sha256(package), sha256(stage), features,
+                       purpose, True, "package, manifest and audit report match")
+
+
+def discover_images(out_root: Path | None = None) -> list[ImageRecord]:
+    root = out_root or ROOT / "build/out"
+    records = []
+    if not root.is_dir():
+        return records
+    for image in sorted(root.glob("*/arch/arm/boot/Image")):
+        build_dir = image.parents[3]
+        try:
+            records.append(inspect_image(build_dir))
+        except (OSError, ValueError, KeyError, TypeError, json.JSONDecodeError) as exc:
+            records.append(ImageRecord(build_dir, "unknown", image.stat().st_size,
+                                       0, 0, sha256(image.read_bytes()), "", "", (),
+                                       build_dir.name, False, str(exc)))
+    return records
+
+
+def usb_devices(sysfs: Path = Path("/sys/bus/usb/devices")) -> list[tuple[str, str]]:
+    found = []
+    try:
+        paths = list(sysfs.iterdir())
+    except OSError:
+        return found
+    for path in paths:
+        try:
+            vendor = (path / "idVendor").read_text().strip().lower()
+            product = (path / "idProduct").read_text().strip().lower()
+        except OSError:
+            continue
+        key = (vendor, product)
+        if key in USB_IDS:
+            found.append((f"{vendor}:{product}", USB_IDS[key]))
+    return sorted(found)
+
+
+def state_for_devices(devices: list[tuple[str, str]]) -> str:
+    return "No supported LavOS or BootROM USB device enumerated" if not devices else "; ".join(
+        f"{identity}: {description}" for identity, description in devices)
+
+
+def session_root() -> Path:
+    import os
+    base = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state"))
+    return base / "lavflash/sessions"
+

@@ -1,0 +1,36 @@
+--- mtk_dump.c
++++ mtk_dump.c
+@@ -498,6 +498,11 @@
+ 		n = size - i;
+ 		if (n > step) n = step;
+ 		usb_send(io, buf + i, n);
++		if (io->verbose >= 1 &&
++		    (i + n == size || (i + n) % (64 * 1024) < n)) {
++			fprintf(stderr, "RAM transfer bytes=%u/%zu\n", i + n, size);
++			fflush(stderr);
++		}
+ 	}
+ }
+ 
+@@ -584,6 +589,10 @@
+ 	mtk_status(io);
+ 
+ 	chk2 = mtk_checksum(mem, size);
++	if (io->verbose >= 1) {
++		fprintf(stderr, "RAM transfer start bytes=%zu\n", size);
++		fflush(stderr);
++	}
+ 	mtk_send_long(io, mem, size);
+ 	chk1 = mtk_recv16(io);
+ 	free(mem);
+@@ -591,6 +600,10 @@
+ 	if (chk1 != chk2)
+ 		ERR_EXIT("bad checksum (recv 0x%04x, calc 0x%04x)\n", chk1, chk2);
+ 	mtk_status(io);
++	if (io->verbose >= 1) {
++		fprintf(stderr, "RAM transfer verified bytes=%zu\n", size);
++		fflush(stderr);
++	}
+ }
+ 
+ static void send_buf(usbio_t *io,

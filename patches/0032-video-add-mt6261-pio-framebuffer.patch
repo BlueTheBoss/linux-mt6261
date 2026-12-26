@@ -1,0 +1,250 @@
+From: LavOS contributors <lavos@local>
+Subject: [PATCH] video: add bounded MT6261 RGB565 framebuffer over PIO
+
+Keep one 40 KiB shadow frame and expose bounded read/write fbdev access.
+Serialize row PIO updates with the LavBoot printk console; do not advertise
+mmap on the NOMMU target. Avoid a full-screen PIO clear while IRQs are held.
+---
+--- a/arch/arm/Kconfig
++++ b/arch/arm/Kconfig
+@@ -838,6 +838,15 @@
+ 	  console_initcall stage, after the platform GPT timer is ready.
+ 	  Register a printk console and replay buffered kernel messages.
+ 
++config MT6261_LCD_FRAMEBUFFER
++	bool "MT6261 write-only framebuffer through LCD PIO"
++	depends on MT6261_LAVBOOT_CONSOLE && FB
++	select FB_SYS_FOPS
++	help
++	  Register a 128x160 RGB565 framebuffer backed by a 40 KiB kernel
++	  shadow buffer. Userspace read/write is supported; mmap is not.
++	  Pixel updates use the same bounded PIO path as the LavBoot console.
++
+ config MT6261_LCD_PATTERN
+ 	bool "MT6261 serial-controlled LCD patterns"
+ 	depends on MT6261_LCD_DIAG && PROC_FS
+--- a/arch/arm/mach-mt6261/lcd_console.c
++++ b/arch/arm/mach-mt6261/lcd_console.c
+@@ -3,6 +3,13 @@
+ #include <linux/init.h>
+ #include <linux/kernel.h>
+ #include <linux/font.h>
++#ifdef CONFIG_MT6261_LCD_FRAMEBUFFER
++#include <linux/fb.h>
++#include <linux/module.h>
++#include <linux/slab.h>
++#include <linux/spinlock.h>
++#include <linux/uaccess.h>
++#endif
+ #ifdef CONFIG_MT6261_LCD_PATTERN
+ #include <linux/fs.h>
+ #include <linux/mutex.h>
+@@ -40,6 +47,13 @@
+ #define SIF_RDCTL R32(LCD + 0x2c)
+ #define SIF_CMD   R8(LCD + 0xf80)
+ #define SIF_DATA  R8(LCD + 0xf90)
++
++#ifdef CONFIG_MT6261_LCD_FRAMEBUFFER
++#define LCD_FB_ROW_BYTES (LCD_W * 2)
++#define LCD_FB_BYTES     (LCD_W * LCD_H * 2)
++static u8 lcd_fb_shadow[LCD_FB_BYTES];
++static DEFINE_SPINLOCK(lcd_bus_lock);
++#endif
+ 
+ #ifdef CONFIG_MT6261_LCD_DIAG
+ /* Preserve the last completed step even if a later MMIO access stalls. */
+@@ -344,9 +358,19 @@
+ static bool fill(u16 x, u16 y, u16 w, u16 h, u16 rgb)
+ {
+ 	u32 pixels = (u32)w * h;
++#ifdef CONFIG_MT6261_LCD_FRAMEBUFFER
++	u32 index = 0;
++#endif
+ 	if (!pixel_window(x, y, w, h)) return false;
+ 	while (pixels--) {
+ 		if (!sif_data(rgb >> 8) || !sif_data(rgb)) return false;
++#ifdef CONFIG_MT6261_LCD_FRAMEBUFFER
++		if (x == 0 && y == 0 && w == LCD_W && h == LCD_H) {
++			lcd_fb_shadow[index * 2] = rgb >> 8;
++			lcd_fb_shadow[index * 2 + 1] = rgb;
++		}
++		index++;
++#endif
+ #ifdef CONFIG_MT6261_LCD_DIAG
+ 		lcd_trace.pixels++;
+ 		LCD_STEP(11);
+@@ -379,6 +403,12 @@
+ 	for (row = 0; row < 10; row++)
+ 		for (col = 0; col < 6; col++) {
+ 			u8 set = glyph[row] & (0x80 >> col);
++#ifdef CONFIG_MT6261_LCD_FRAMEBUFFER
++			lcd_fb_shadow[(cursor_y + row) * LCD_FB_ROW_BYTES +
++				      (cursor_x + col) * 2] = set ? 0xff : 0;
++			lcd_fb_shadow[(cursor_y + row) * LCD_FB_ROW_BYTES +
++				      (cursor_x + col) * 2 + 1] = set ? 0xff : 0;
++#endif
+ 			if (!sif_data(set ? 0xff : 0x00) || !sif_data(set ? 0xff : 0x00)) {
+ 				lcd_live = false;
+ 				return;
+@@ -392,11 +422,26 @@
+ static void lcd_console_write(struct console *co, const char *s, unsigned int count)
+ {
+ 	while (lcd_live && count--) {
++#ifdef CONFIG_MT6261_LCD_FRAMEBUFFER
++		unsigned long flags;
++		spin_lock_irqsave(&lcd_bus_lock, flags);
++#endif
+ 		if (*s == '\r') cursor_x = 0;
+ 		else if (*s == '\n') {
+ 			cursor_x = 0; cursor_y += 10;
+-			if (cursor_y + 10 > LCD_H && fill(0, 0, LCD_W, LCD_H, 0)) cursor_y = 0;
++			if (cursor_y + 10 > LCD_H) {
++#ifdef CONFIG_MT6261_LCD_FRAMEBUFFER
++				/* Clear only one 10-pixel text row rather than a full screen. */
++				cursor_y = 0;
++				(void)fill(0, cursor_y, LCD_W, 10, 0);
++#else
++				if (fill(0, 0, LCD_W, LCD_H, 0)) cursor_y = 0;
++#endif
++			}
+ 		} else draw_char((unsigned char)*s);
++#ifdef CONFIG_MT6261_LCD_FRAMEBUFFER
++		spin_unlock_irqrestore(&lcd_bus_lock, flags);
++#endif
+ 		s++;
+ 	}
+ }
+@@ -411,6 +456,133 @@
+ #endif
+ 	.index = -1,
+ };
++#endif
++
++#ifdef CONFIG_MT6261_LCD_FRAMEBUFFER
++static int lcd_fb_check_var(struct fb_var_screeninfo *var, struct fb_info *info)
++{
++	if (var->xres != LCD_W || var->yres != LCD_H || var->xoffset || var->yoffset ||
++	    var->xres_virtual != LCD_W ||
++	    var->yres_virtual != LCD_H || var->bits_per_pixel != 16)
++		return -EINVAL;
++	return 0;
++}
++
++static int lcd_fb_set_par(struct fb_info *info)
++{
++	return lcd_fb_check_var(&info->var, info);
++}
++
++static ssize_t lcd_fb_write(struct fb_info *info, const char __user *buf,
++			    size_t count, loff_t *ppos)
++{
++	u8 *staging;
++	size_t done = 0;
++	int ret = 0;
++
++	if (*ppos < 0 || *ppos > LCD_FB_BYTES)
++		return -EFBIG;
++	if (*ppos == LCD_FB_BYTES || !count)
++		return 0;
++	if (count > LCD_FB_BYTES - *ppos)
++		count = LCD_FB_BYTES - *ppos;
++	staging = kmalloc(LCD_FB_ROW_BYTES, GFP_KERNEL);
++	if (!staging)
++		return -ENOMEM;
++	while (done < count) {
++		loff_t position = *ppos + done;
++		size_t row_offset = position % LCD_FB_ROW_BYTES;
++		size_t amount = min_t(size_t, count - done,
++				      LCD_FB_ROW_BYTES - row_offset);
++		unsigned int y = position / LCD_FB_ROW_BYTES;
++		unsigned int x;
++		unsigned long flags;
++
++		if (copy_from_user(staging, buf + done, amount)) {
++			ret = -EFAULT;
++			break;
++		}
++		spin_lock_irqsave(&lcd_bus_lock, flags);
++		memcpy(lcd_fb_shadow + position, staging, amount);
++		if (!pixel_window(0, y, LCD_W, 1)) {
++			lcd_live = false;
++			ret = -ETIMEDOUT;
++			spin_unlock_irqrestore(&lcd_bus_lock, flags);
++			break;
++		}
++		for (x = 0; x < LCD_W; x++) {
++			const u8 *pixel = lcd_fb_shadow + y * LCD_FB_ROW_BYTES + x * 2;
++			if (!sif_data(pixel[1]) || !sif_data(pixel[0])) {
++				ret = -ETIMEDOUT;
++				lcd_live = false;
++				break;
++			}
++		}
++		spin_unlock_irqrestore(&lcd_bus_lock, flags);
++		if (ret)
++			break;
++		done += amount;
++	}
++	kfree(staging);
++	*ppos += done;
++	return done ? done : ret;
++}
++
++static struct fb_ops lcd_fb_ops = {
++	.owner = THIS_MODULE,
++	.fb_read = fb_sys_read,
++	.fb_write = lcd_fb_write,
++	.fb_check_var = lcd_fb_check_var,
++	.fb_set_par = lcd_fb_set_par,
++};
++
++static int __init lcd_fb_init(void)
++{
++	struct fb_info *info;
++	int ret;
++
++	if (!lcd_live) {
++		pr_warn("LavBoot: skipping framebuffer registration; LCD console inactive\n");
++		return -ENODEV;
++	}
++	info = framebuffer_alloc(0, NULL);
++	if (!info)
++		return -ENOMEM;
++	strlcpy(info->fix.id, "mt6261-lcd", sizeof(info->fix.id));
++	info->fix.type = FB_TYPE_PACKED_PIXELS;
++	info->fix.visual = FB_VISUAL_TRUECOLOR;
++	info->fix.xpanstep = 0;
++	info->fix.ypanstep = 0;
++	info->fix.line_length = LCD_FB_ROW_BYTES;
++	info->fix.smem_len = LCD_FB_BYTES;
++	info->var.xres = LCD_W;
++	info->var.yres = LCD_H;
++	info->var.xres_virtual = LCD_W;
++	info->var.yres_virtual = LCD_H;
++	info->var.bits_per_pixel = 16;
++	info->var.red.offset = 11;
++	info->var.red.length = 5;
++	info->var.green.offset = 5;
++	info->var.green.length = 6;
++	info->var.blue.offset = 0;
++	info->var.blue.length = 5;
++	info->fix.accel = FB_ACCEL_NONE;
++	info->fbops = &lcd_fb_ops;
++	info->screen_base = (char __iomem *)lcd_fb_shadow;
++	info->screen_size = LCD_FB_BYTES;
++	info->flags = FBINFO_DEFAULT;
++	ret = register_framebuffer(info);
++	if (ret) {
++		framebuffer_release(info);
++		pr_warn("LavBoot: framebuffer registration failed: %d\n", ret);
++		return ret;
++	}
++	pr_info("LavBoot: framebuffer fb%d registered, %ux%u RGB565, write/read only (no mmap)\n",
++		info->node, LCD_W, LCD_H);
++	return 0;
++}
++/* Register after fbmem_init (subsys_initcall) creates fb_class. */
++late_initcall(lcd_fb_init);
+ #endif
+ 
+ #ifdef CONFIG_MT6261_LCD_DIAG

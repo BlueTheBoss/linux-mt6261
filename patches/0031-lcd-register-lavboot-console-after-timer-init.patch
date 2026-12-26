@@ -1,0 +1,114 @@
+From: LavOS contributors <lavos@local>
+Subject: [PATCH] arm: mt6261: register LCD printk console after timer init
+
+The historical experimental console is invoked from the machine IRQ gate,
+before the normal GPT clocksource is established. Provide a separate opt-in
+path through Linux's console_initcall section, reached from console_init()
+after MT6261 init_irq/init_time and timekeeping initialization. Reuse the
+physically tested bounded PIO panel path and replay buffered printk messages.
+The new path does not reset GPT4 or write the keypad LED register. Its LCD
+failure returns from the initcall while allowing later kernel initialization.
+
+---
+--- a/arch/arm/Kconfig
++++ b/arch/arm/Kconfig
+@@ -829,6 +829,15 @@
+ 	  Run the isolated LCD test at late init, using the running GPT4.
+ 	  Report the completed steps and panel readback in the kernel log.
+ 
++config MT6261_LAVBOOT_CONSOLE
++	bool "MT6261 LavBoot printk LCD console"
++	depends on ARCH_MT6261 && PRINTK && !MT6261_IRQ_GATE
++	depends on !MT6261_LCD_DIAG && !MT6261_EARLY_LCD
++	help
++	  Initialize the source-backed MT6261 LCD PIO path from Linux's
++	  console_initcall stage, after the platform GPT timer is ready.
++	  Register a printk console and replay buffered kernel messages.
++
+ config MT6261_LCD_PATTERN
+ 	bool "MT6261 serial-controlled LCD patterns"
+ 	depends on MT6261_LCD_DIAG && PROC_FS
+--- a/arch/arm/mach-mt6261/Makefile
++++ b/arch/arm/mach-mt6261/Makefile
+@@ -1,5 +1,6 @@
+ obj-y := board.o
+ obj-$(CONFIG_MT6261_LCD_DIAG) += lcd_console.o
++obj-$(CONFIG_MT6261_LAVBOOT_CONSOLE) += lcd_console.o
+ obj-$(CONFIG_MT6261_EARLY_LCD) += lcd_console.o
+ obj-$(CONFIG_MT6261_MSDC_R2_DIAG) += msdc_r2_diag.o
+ ifeq ($(CONFIG_MT6261_IRQ_GATE),)
+--- a/arch/arm/mach-mt6261/lcd_console.c
++++ b/arch/arm/mach-mt6261/lcd_console.c
+@@ -216,7 +216,7 @@
+ 	const struct lcd_seq *seq;
+ 	unsigned int n;
+ 
+-#ifndef CONFIG_MT6261_LCD_DIAG
++#if !defined(CONFIG_MT6261_LCD_DIAG) && !defined(CONFIG_MT6261_LAVBOOT_CONSOLE)
+ 	CG2_CLR = 1U << 2;
+ 	GPT4_CON = 1;
+ #endif
+@@ -404,7 +404,11 @@
+ static struct console mt6261_lcd_console = {
+ 	.name = "lcd",
+ 	.write = lcd_console_write,
++#ifdef CONFIG_MT6261_LAVBOOT_CONSOLE
++	.flags = CON_PRINTBUFFER,
++#else
+ 	.flags = CON_BOOT | CON_PRINTBUFFER,
++#endif
+ 	.index = -1,
+ };
+ #endif
+@@ -495,6 +499,34 @@
+ }
+ late_initcall(mt6261_lcd_diag);
+ #else
++#ifdef CONFIG_MT6261_LAVBOOT_CONSOLE
++static int __init mt6261_lavboot_console_init(void)
++{
++	pr_info("LavBoot: initializing LCD console after timer setup\n");
++	cursor_x = 0;
++	cursor_y = 0;
++	lcd_live = false;
++	if (!lcd_setup() || !fill(0, 0, LCD_W, LCD_H, 0) ||
++	    !sif_cmd(0x29) || !lcd_delay_ms(16)) {
++		lcd_live = false;
++		pr_warn("LavBoot: LCD init failed; Linux boot continues without LCD console\n");
++		return -ETIMEDOUT;
++	}
++	backlight_on();
++	lcd_live = true;
++	cursor_x = 6;
++	cursor_y = 4;
++	lcd_console_write(&mt6261_lcd_console, "LAVOS\nLinux printk console\n", 27);
++	cursor_x = 0;
++	cursor_y = 24;
++	register_console(&mt6261_lcd_console);
++	pr_info("LavBoot: LCD printk console registered\n");
++	return 0;
++}
++console_initcall(mt6261_lavboot_console_init);
++#endif
++
++#ifdef CONFIG_MT6261_EARLY_LCD
+ void __init mt6261_lcd_console_init(void)
+ {
+ 	R16(0xA0730010) &= ~(1U << 4); /* documented PMU 26 MHz access clock */
+@@ -516,4 +548,5 @@
+ 	register_console(&mt6261_lcd_console);
+ #endif
+ }
+-#endif
++#endif /* CONFIG_MT6261_EARLY_LCD */
++#endif /* CONFIG_MT6261_LCD_DIAG */
+--- a/lib/Makefile
++++ b/lib/Makefile
+@@ -169,6 +169,7 @@
+ obj-$(CONFIG_FONT_SUPPORT) += fonts/
+ # Small bitmap font used by the MT6261 early printk console without fbcon.
+ obj-$(CONFIG_MT6261_LCD_PATTERN) += fonts/font_6x10.o
++obj-$(CONFIG_MT6261_LAVBOOT_CONSOLE) += fonts/font_6x10.o
+ obj-$(CONFIG_MT6261_EARLY_LCD) += fonts/font_6x10.o
+ 
+ hostprogs-y	:= gen_crc32table

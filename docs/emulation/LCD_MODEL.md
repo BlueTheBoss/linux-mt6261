@@ -19,10 +19,27 @@ and framebuffer digest are included in the result JSON.
 
 These are explicit software fixtures, not silicon reset values. The model does
 not validate the real panel ID, GPIO electrical state, clock tree, SIF timing,
-backlight behavior or panel acceptance. The isolated Linux source now contains
-masked GPIO45–51 setup and the transfer-start handshake, but these changes
-still need a fresh target build and physical validation. Passing this model
-does not resolve the physical white-screen issue.
+backlight behavior or panel acceptance. The isolated Linux source now applies
+the complete documented board GPIO table and the transfer-start handshake.
+The model validates those table values against legacy-source evidence. Passing
+this model does not resolve the physical white-screen issue.
+
+## Integrated LavBoot timing profile
+
+The integrated image now has an optional `--gpt4-instructions-per-step`
+accelerator. The default keeps the existing GPT4 counter and GPT1 interrupt
+cadence at the same configured instruction interval. In the accelerated
+profile, only the synthetic GPT4 counter advances more frequently; GPT1 IRQs
+retain `--instructions-per-tick`. The result JSON records both settings and
+the final counter. This exists to avoid spending most of an instruction
+budget in the guest's bounded SIF timing polls. It is an emulator execution
+profile, not a physical frequency model.
+
+The integrated Linux run has reached actual LavBoot SIF initialization,
+screen fill and printk glyph writes with `--lcd-panel lcd-002`. A successful
+run still requires reaching the scripted Linux USB serial and keypad
+acceptance conditions. Frame output is guest-generated synthetic fixture data
+and is not physical panel verification.
 
 ## Reproduce the actual guest test
 
@@ -74,6 +91,21 @@ the modeled display on. The JSON result is in ignored build output at
 The all-zero framebuffer hash is expected for the black-fill diagnostic and
 is not evidence that the physical display rendered black.
 
+## Full board GPIO table regression
+
+Tracked patch 0027 changes the isolated LCD test from a masked GPIO45–51
+subset to the exact DIR, DINV, DOUT, PULLEN, PULLSEL, PUPDEN, RESEN and
+MODE0–MODE6 values documented from the pinned legacy board table. The strict
+`KeypadGpio(lcd_enabled=True)` fixture accepts those exact values, checks the
+GPIO45 reset-mode transition, and rejects mismatches. Eight focused unit
+tests pass. The current 1,002,016-byte Image
+`f4e2b75edcecda43242d34c463f69f39788acd0760c69140b9794e92e1ae4b1a` reached
+the IRQ gate in 8,000,000 instructions; the fixture observed ID `0x89f0`,
+display-on, two RAM-write starts and exactly 20,480 pixels without overflow.
+The physical full-table run left the panel white. The fixture has no electrical or timing evidence to explain that result.
+
+## Earlier masked GPIO regression
+
 Seven unit tests cover panel ID read ordering, RGB565 window/pixel order,
 invalid and incomplete address windows, partial-pixel interruption, strict
 overflow behavior, rejection of pixel bytes before the RAM-write handshake,
@@ -101,3 +133,22 @@ pixel payload contains 61,440 RGB bytes and one color (black), matching the
 guest's black-fill diagnostic. This is emulator output only. The suite now
 has 95 passing unit tests, including exact RGB565-to-RGB888 primary-color and
 geometry checks for PPM export.
+
+## LCD-002 readback replay
+
+The explicit `lcd-002` fixture returns 0x13c0 twice and supplies a low
+GPIO47 strap, based on the physical serial report. The other two ID
+profiles remain synthetic. The physical chip identity remains open. The
+10 focused tests include rejected invalid offsets and reads before mux
+setup. Replay the isolated ARM initcall with
+
+```sh
+python3 emulator/lcd_probe.py build/out/mt6261-usb-lcd-diag
+```
+
+This run stubs printk, masks IRQs and accelerates GPT4. It returned at
+1,729,414 instructions with the expected ID retry, fallback, restored GPIO,
+step 13, full pixel count and display-on. Result SHA-256
+`3c903eba7359d341d1b7f1e831c153906a5776b25df23e0cb0abd05481c02d61`.
+The full serial guest exhausted its 22M budget at 96 pixels. See the
+hardware log for the distinction between these runs.

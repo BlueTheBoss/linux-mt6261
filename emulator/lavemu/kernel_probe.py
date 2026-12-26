@@ -47,6 +47,7 @@ def direct_image_probe(image_path, instruction_count=100000,
                        usb_host_keypad=False, usb_host_led=False,
                        usb_host_rtc=False,
                        usb_host_memory=False,
+                       gpt4_instructions_per_step=None,
                        msdc_profile="none",
                        lcd_panel=None,
                        lcd_ppm_path=None,
@@ -78,9 +79,10 @@ def direct_image_probe(image_path, instruction_count=100000,
                  usb_host_led=usb_host_led,
                  usb_host_rtc=usb_host_rtc,
                  usb_host_memory=usb_host_memory,
-                 stop_on_usb_complete=(usb_host_serial_race or usb_host_keypad or usb_host_led or
+                 stop_on_usb_complete=(usb_host_serial or usb_host_serial_race or usb_host_keypad or usb_host_led or
                                        usb_host_rtc or usb_host_memory),
-                 msdc_controller=msdc, lcd_panel=lcd_panel)
+                 msdc_controller=msdc, lcd_panel=lcd_panel,
+                 gpt4_instructions_per_step=gpt4_instructions_per_step)
     cpu.write(IMAGE_BASE, image)
     # Same CORE/MEM/NONE ATAG sequence as the existing volatile loader.
     tags = (5, 0x54410001, 1, 4096, 0,
@@ -159,6 +161,8 @@ def direct_image_probe(image_path, instruction_count=100000,
                                 "value": item["value"]}
                                for item in cpu.trace_write_events],
         "virtual_instructions_per_gpt_tick": instructions_per_tick,
+        "virtual_gpt4_instructions_per_counter_step": (
+            gpt4_instructions_per_step or instructions_per_tick),
         "virtual_usb_host_reset": usb_host_reset,
         "virtual_usb_host_enumerate": usb_host_enumerate,
         "virtual_usb_host_serial": usb_host_serial,
@@ -234,6 +238,10 @@ def direct_image_probe(image_path, instruction_count=100000,
              "cpsr": "0x%08x" % event["cpsr"]}
             for event in cpu.exception_events],
         "gpt_virtual_ticks": timer.timer_events if timer else 0,
+        "virtual_gpt4": ({"control": "0x%08x" % timer.gpt4_con,
+                          "counter": "0x%08x" % timer.gpt4_dat,
+                          "instruction_remainder": timer.instruction_remainder}
+                         if timer else None),
         "mmio_event_summary": event_summary,
         "usb_events": cpu.usb.events if cpu.usb else [],
         "error": error,

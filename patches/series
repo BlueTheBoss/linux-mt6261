@@ -23,3 +23,11 @@
 0023-usb-mt6261-add-legacy-width-upll-option.patch
 0024-usb-mt6261-select-ep0-before-control-send.patch
 0025-init-add-opt-in-mt6261-initcall-trace.patch
+0026-mmc-clear-msdc-fifo-after-reset.patch
+0027-lcd-apply-stock-board-gpio-table.patch
+0028-lcd-report-panel-and-pio-progress-over-serial.patch
+0029-lcd-add-bounded-serial-pattern-diagnostic.patch
+0030-rtc-report-invalid-calendar-samples.patch
+0031-lcd-register-lavboot-console-after-timer-init.patch
+0032-video-add-mt6261-pio-framebuffer.patch
+0033-init-report-real-lavboot-checkpoints.patch

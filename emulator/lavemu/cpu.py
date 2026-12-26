@@ -47,9 +47,10 @@ class ArmCpu:
                  usb_host_rtc=False,
                  usb_host_memory=False,
                  stop_on_usb_complete=False,
-                 msdc_controller=None, lcd_panel=None):
+                 msdc_controller=None, lcd_panel=None,
+                 gpt4_instructions_per_step=None):
         self.memory = memory or AddressSpace.mt6261()
-        if lcd_panel not in (None, "st7735s", "gc9106"):
+        if lcd_panel is not None and lcd_panel not in VirtualLcdPanel.IDS:
             raise ValueError("unknown virtual LCD panel profile")
         gate = GptClockGate(lcd_enabled=lcd_panel is not None)
         cirq = Cirq()
@@ -71,7 +72,8 @@ class ArmCpu:
         devices = [
             BootMemorySetup(), KeypadGpio(lcd_enabled=lcd_panel is not None),
             keypad, cirq, gate,
-            Gpt(gate, cirq, instructions_per_tick),
+            Gpt(gate, cirq, instructions_per_tick,
+                gpt4_instructions_per_step),
             PmuKeypadLed(virtual_reset_value=0 if usb_host_led else None,
                          lcd_enabled=lcd_panel is not None),
             UpllCon0(), usb, UsbPhyInit()

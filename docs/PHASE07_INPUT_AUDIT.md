@@ -10,7 +10,7 @@ operation. References point to the pinned legacy source at
 |---|---|---|
 | Controller | KPD block base `0xA00D0000`; status and MEM1–MEM5 are 16-bit at offsets 0x00 and 0x04,0x08,0x0c,0x10,0x14. Debounce and enable registers are declared at 0x18 and 0x24. | `firmware/hal/mt6261.h:18,108–116`. Register definitions alone do not prove write semantics. |
 | Scan method | BareOS samples five MEM registers and reports changed bits as press/release events. A released bit is 1; a pressed bit is 0. | `firmware/hal/keypad.c:49–110`. It seeds state from hardware to avoid phantom presses and emits one changed bit per poll. |
-| Key map | Twenty mapped matrix positions cover digits, star/hash, navigation, OK, soft keys and call. | `firmware/hal/keypad.c:16–38`. The map is labelled verified in source; independent Linux key-event evidence is absent. |
+| Key map | Twenty mapped matrix positions cover digits, star/hash, navigation, OK, soft keys and call. Linux emitted the expected individual code on press and release for all twenty physical keys. | `firmware/hal/keypad.c:16–38` plus INPUT-001 physical captures in `docs/HARDWARE_BRINGUP_LOG.md`. Simultaneous physical 1+2 produced codes 2+4 in two scans; rollover/ghosting cause is unknown. |
 | Power/end key | Sampled separately from 16-bit analog-die address `0xA0730048`, bit 0 active-low, with 20 ms software debounce. | `keypad.c:58,63–89`. Power/PMU access and suspend semantics are not established for Linux. |
 | Pin configuration | Stock board setup writes whole GPIO direction, pull, mode and RESEN banks. It is called from LCD setup and routes the KCOL/KROW pins. | `firmware/hal/lcd.c:97–145,378,388`; `docs/HARDWARE_NOTES.md:48`. Calling the full function from an input driver would reconfigure unrelated LCD and GPIO pins. |
 | Interrupt | CIRQ source 0x15 is named KPAD. | `firmware/hal/mt6261.h:374`. Linux currently enables GPT and USB, not KPAD. Legacy implementation polls MEM, so polling is the lower-risk first Linux path after pin setup is isolated. |
@@ -28,9 +28,9 @@ power key or KPAD interrupt.
 The driver changes only GPIO pins 12–21. It read/modify/writes the documented
 pull-enable, pull-select and pull-up/down-enable fields from the stock board
 table, and sets each corresponding MODE nibble to mode 1. Other register
-fields are preserved. This is source-derived and host-compiled; it has not
-been validated against a live keypad, and the fields' electrical behavior
-remains a hardware test item.
+fields are preserved. Host compilation and individual press/release codes
+for all twenty mapped keys are verified. The physical multi-key anomaly
+remains unresolved, as do the electrical details of these pin fields.
 
 The driver is selected only by `configs/mt6261_usb_serial_kpd_defconfig`.
 The stable serial configuration does not enable it. `CONFIG_INPUT_EVDEV` is
@@ -45,9 +45,12 @@ structure layout.
 
 Host validation passed: the tracked patch series applies from the pinned
 upstream tree, the ARM7EJ-S driver compiles, and `tools/mt6261/audit.py`
-accepts the isolated raw Image and 556-byte SYSRAM stage. No keypad key has
-yet been observed by Linux on physical hardware. See `INPUT-001` in
-`docs/PENDING_HARDWARE_TESTS.md` for the queued test.
+accepts the isolated raw Image and 556-byte SYSRAM stage. Physical event
+captures confirmed all twenty mapped keys individually, including star in
+an isolated follow-up. A repeated simultaneous 1+2 scan yielded codes 2+4;
+do not treat multi-key behavior as verified. The strict transcript decoder
+also needs to account for an observed serial record duplication. See
+`INPUT-001` in `docs/PENDING_HARDWARE_TESTS.md`.
 
 LavEmu's expanded guest test scripts all twenty matrix positions from the key
 map above, pressing and releasing each one in order. It checks every Linux

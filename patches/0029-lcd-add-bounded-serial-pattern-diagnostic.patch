@@ -1,0 +1,123 @@
+--- a/arch/arm/Kconfig
++++ b/arch/arm/Kconfig
+@@ -829,6 +829,12 @@
+ 	  Run the isolated LCD test at late init, using the running GPT4.
+ 	  Report the completed steps and panel readback in the kernel log.
+ 
++config MT6261_LCD_PATTERN
++	bool "MT6261 serial-controlled LCD patterns"
++	depends on MT6261_LCD_DIAG && PROC_FS
++	help
++	  Expose a bounded set of LCD test frames to the diagnostic init.
++
+ config MT6261_EARLY_LCD
+ 	bool "Experimental MT6261 early LCD"
+ 	depends on MT6261_IRQ_GATE
+--- a/lib/Makefile
++++ b/lib/Makefile
+@@ -168,6 +168,7 @@
+ 
+ obj-$(CONFIG_FONT_SUPPORT) += fonts/
+ # Small bitmap font used by the MT6261 early printk console without fbcon.
++obj-$(CONFIG_MT6261_LCD_PATTERN) += fonts/font_6x10.o
+ obj-$(CONFIG_MT6261_EARLY_LCD) += fonts/font_6x10.o
+ 
+ hostprogs-y	:= gen_crc32table
+--- a/arch/arm/mach-mt6261/lcd_console.c
++++ b/arch/arm/mach-mt6261/lcd_console.c
+@@ -3,6 +3,13 @@
+ #include <linux/init.h>
+ #include <linux/kernel.h>
+ #include <linux/font.h>
++#ifdef CONFIG_MT6261_LCD_PATTERN
++#include <linux/fs.h>
++#include <linux/mutex.h>
++#include <linux/proc_fs.h>
++#include <linux/sched.h>
++#include <linux/uaccess.h>
++#endif
+ #include <linux/string.h>
+ #include <asm/processor.h>
+ 
+@@ -403,6 +409,67 @@
+ #endif
+ 
+ #ifdef CONFIG_MT6261_LCD_DIAG
++#ifdef CONFIG_MT6261_LCD_PATTERN
++static DEFINE_MUTEX(lcd_lock);
++
++/* One frame per request. The corner colours mark the logical axes. */
++static u16 pattern_pixel(char pattern, unsigned int x, unsigned int y)
++{
++	const u8 *font = font_6x10.data;
++	static const char text[] = "LCD 128x160";
++
++	switch (pattern) {
++	case 'k': return 0;
++	case 'w': return 0xffff;
++	case 'r': return 0xf800;
++	case 'g': return 0x07e0;
++	case 'b': return 0x001f;
++	case 't':
++		if (x < 6 * (sizeof(text) - 1) && y < 10)
++			return font[10 * text[x / 6] + y] & (0x80 >> (x % 6))
++				? 0xffff : 0;
++		return 0;
++	default: /* p */
++		if (x < 16 && y < 16) return 0xf800;
++		if (x >= LCD_W - 16 && y < 16) return 0x07e0;
++		if (x < 16 && y >= LCD_H - 16) return 0x001f;
++		if (x >= LCD_W - 16 && y >= LCD_H - 16) return 0xffff;
++		return !x || !y || x == LCD_W - 1 || y == LCD_H - 1 ||
++			x == LCD_W / 2 || y == LCD_H / 2 ? 0xffff : 0;
++	}
++}
++
++static ssize_t lcd_write_pattern(struct file *file, const char __user *buf,
++				 size_t count, loff_t *pos)
++{
++	unsigned int x, y;
++	char pattern;
++	ssize_t ret = -ETIMEDOUT;
++
++	if (count != 1) return -EINVAL;
++	if (copy_from_user(&pattern, buf, 1)) return -EFAULT;
++	if (!pattern || !strchr("kwrgbpt", pattern)) return -EINVAL;
++	if (!mutex_trylock(&lcd_lock)) return -EBUSY;
++	if (!pixel_window(0, 0, LCD_W, LCD_H)) goto out;
++	for (y = 0; y < LCD_H; y++) {
++		for (x = 0; x < LCD_W; x++) {
++			u16 pixel = pattern_pixel(pattern, x, y);
++			if (!sif_data(pixel >> 8) || !sif_data(pixel))
++				goto out;
++		}
++		cond_resched();
++	}
++	ret = count;
++out:
++	mutex_unlock(&lcd_lock);
++	return ret;
++}
++
++static const struct file_operations lcd_pattern_ops = {
++	.write = lcd_write_pattern,
++};
++#endif
++
+ static int __init mt6261_lcd_diag(void)
+ {
+ 	LCD_STEP(1);
+@@ -418,7 +485,12 @@
+ 		lcd_trace.step, lcd_trace.pixels, lcd_trace.first_id,
+ 		lcd_trace.retry_id, lcd_trace.strap, lcd_trace.selected,
+ 		lcd_trace.mode, lcd_trace.clock, lcd_trace.timing, lcd_trace.cs);
+-	return lcd_trace.step == 13 ? 0 : -ETIMEDOUT;
++	if (lcd_trace.step != 13) return -ETIMEDOUT;
++#ifdef CONFIG_MT6261_LCD_PATTERN
++	if (!proc_create("lavos_lcd", 0200, NULL, &lcd_pattern_ops))
++		return -ENOMEM;
++#endif
++	return 0;
+ }
+ late_initcall(mt6261_lcd_diag);
+ #else

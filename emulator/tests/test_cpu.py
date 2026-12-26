@@ -297,6 +297,25 @@ class CpuTests(unittest.TestCase):
         self.assertEqual(gpt.read(0xa00c0010, 4), 1)
         self.assertEqual(gpt.read(0xa00c0010, 4), 0)
 
+    def test_gpt4_acceleration_does_not_change_gpt1_irq_cadence(self):
+        gate = GptClockGate()
+        cirq = Cirq()
+        gpt = Gpt(gate, cirq, instructions_per_tick=4,
+                  gpt4_instructions_per_step=1)
+        gate.write(0xa0010328, 4, 4)
+        cirq.write(0xa0060040, 4, 1 << 23)
+        gpt.write(0xa00c0004, 4, 160)
+        gpt.write(0xa00c0028, 4, 1)
+        gpt.write(0xa00c0000, 4, 0xc000)
+        for _ in range(3):
+            gpt.advance_instruction()
+        self.assertEqual(gpt.gpt4_dat, 3 * 260410)
+        self.assertEqual(gpt.timer_events, 0)
+        gpt.advance_instruction()
+        self.assertEqual(gpt.gpt4_dat, 4 * 260410)
+        self.assertEqual(gpt.timer_events, 1)
+        self.assertEqual(cirq.active_source(), 23)
+
     def test_irq_exception_vector_and_return(self):
         cpu = ArmCpu()
         cpu.write(0x1000, struct.pack("<II", 0xe3a03001, 0xeafffffe))

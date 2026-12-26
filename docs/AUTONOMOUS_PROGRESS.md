@@ -2,16 +2,85 @@
 
 Updated: 2026-12-26
 
-Current continuation: the focused no-PTY SLAB/SLOB LavEmu profiles both
-reached the serial init and returned real guest memory/uptime output. The
-earlier SLOB stall was localized to `pty_init` by an opt-in kernel initcall
-checkpoint. Virtual NOR append-failure rollback, fail-closed recovery and
-interrupted-installer cleanup tests are now included. Consolidated acceptance
-passes 108 LavEmu tests and all component suites in 7.65 host seconds; result
-`build/out/lavos-acceptance-nor-iofault.json`, SHA-256
-`6c1a262ae827fac52f9ab57661e662bce2eb4c2bab029a5211779edfee155319`,
-`hardware_verified:false`. This does not resolve the underlying PTY/SLOB
-interaction or replace physical MEM-002.
+## Current inserted milestone — developer tooling and boot experience
+
+**State:** `HARDWARE_VERIFIED` (essential milestone complete on 2026-12-26);
+Stage 1 hardware testing remains paused with LED-001 as the resume point.
+
+- LavFlash stdlib curses workflow: `HOST_VALIDATED` on host. It uses the existing
+  `lavos_boot.py` backend and libusb bridge, requires explicit audited image
+  selection, separates USB enumeration from handshake/Linux evidence, and
+  stores user-owned session logs under XDG state. Eight host tests pass,
+  including PTY navigation and resize; RAM-boot and console integration remain
+  physical-hardware-pending.
+- Existing `lavos_boot.py` records JSONL monotonic/UTC intervals for
+  validation, each bundled BootROM/libusb transaction, completed RAM-send
+  chunks, handoff response, gadget enumeration and observation timeout. The
+  helper reports completed 1 KiB sends at 64 KiB intervals; LavFlash shows a
+  recent host-measured chunk rate and does not invent kernel progress or ETA.
+- LavBoot printk console after platform time initialization: `HOST_VALIDATED`
+  candidate. Image 985,760 B, SHA-256
+  `8cff1a90e769f374bd23e6652cf6d157126cd8aae78b62ca2cebc7dfe30b337a`.
+  Physical splash and printk output remain untested.
+- Integrated USB serial + LavBoot + framebuffer + keypad/evdev candidate:
+  `HOST_VALIDATED` build and artifact audit. Diagnostic pulse loops and legacy
+  BSD PTYs (`# CONFIG_LEGACY_PTYS is not set`) are disabled; `lcd_fb_init()`
+  now runs via `late_initcall` after `fbmem_init` creates `fb_class`, and
+  console wrap clears one 10-pixel text row instead of leaving stale text or
+  holding IRQs off for a full-screen clear. Image 1,334,464 B, SHA-256
+  `3c0a5c1f79091411007bec47c29ede2921fec678fedc18e1743b05cbde3033c5`;
+  package 1,334,480 B, SHA-256
+  `cea025351babc3063db4e714a3b018126a1e975a423b56e936f3e655460d7026`;
+  stage 556 B, SHA-256
+  `2efb47bbc62f2abb96b8b22c9c7908c0f77d4d947cd2cfafd5911c1394abe9f3`;
+  linked text/data/BSS 1,251,624 / 78,196 / 89,588 B, resident RAM span
+  1,424,052 B. Its fbdev shadow is 40 KiB, RGB565 read/write, no mmap.
+  LavFlash (`tools/lavflash/tui.py`) resets stale transfer state and switches
+  to RAM Boot on start, guards `session.json` updates, caches history, and
+  redraws cleanly after console exit; `lavos_boot.py` error output now points
+  to `command-XX.stdout`. Physical coexistence and all framebuffer operations
+  remain pending.
+- Frame capture/conversion code is preserved but excluded from this milestone.
+  No guest capture command or physical screenshot is claimed.
+- LavEmu's 111-test suite, LavFlash's 8-test suite, and
+  `test_lavos_boot_progress` pass. Prior 30M/50M initcall-traced runs on the
+  previous integrated build (`c49d898a…`) confirmed
+  `mt6261_lavboot_console_init` completed (`display_on: true`, 5,581 commands,
+  1,854 `ramwr_start`, 400,731 bytes) and initcall #83 (`0x00139550`) was
+  `pty_init`, with trailing PC samples inside `update_wall_time()` due to the
+  accelerated GPT4 profile jumping ahead of GPT1 IRQs.
+  LavEmu remains ARM926-backed and its LCD panel model is synthetic, so a pass
+  does not constitute physical LCD evidence.
+
+**Next:** perform one integrated physical RAM boot through LavFlash to check
+boot text, automatic USB console, keypad coexistence, fbdev commands, runtime
+memory, and monotonic boot timing. Physical verification is not available to
+the agent. Stage 1 remains paused at LED-001 and will not resume as part of
+this milestone.
+
+Current continuation: USB-007 sequential traffic is hardware verified. The
+original SD-001 clock-fast image reached its diagnostic and timed out on CMD0
+(`ret=-110`, first `cmdsta=00000000`). A source-backed candidate with the
+legacy post-reset FIFO-clear sequence (patch 0026) compiled and passed the
+ARM/layout audit. Its first RAM boot did not enumerate the Linux gadget, but a
+retry connected `g_serial` and the actual MSDC diagnostic ran. CMD0 again
+timed out with `ret=-110`, `cmdsta=00000000` and the same snapshot; CMD2 was
+not sent. The FIFO-clear change did not resolve this symptom. SD root cause,
+card presence, and R2 order remain unknown. Do not repeat this candidate
+unchanged. The first LCD candidate left the physical panel white. Source
+review found it used only a GPIO45–51 subset; patch 0027 now applies the
+complete documented legacy GPIO table in the isolated test configuration.
+The new 1,002,016-byte Image passed ARM/layout audit and focused LavEmu SIF
+regression (SHA-256
+`f4e2b75edcecda43242d34c463f69f39788acd0760c69140b9794e92e1ae4b1a`). The
+full-table physical test also produced a white LCD with the keypad LED lit.
+
+The offline emulator work remains preserved: the focused no-PTY SLAB/SLOB
+profiles reached serial init, and the earlier SLOB stall was localized to
+`pty_init`. LavVM append-mode protection and virtual NOR rollback/install
+fault coverage are host validated. The most recent full acceptance is
+`build/out/lavos-acceptance-overlay-preserve.json` (108 LavEmu tests plus host
+suites, `hardware_verified:false`); details remain in the ledger below.
 
 LavVM rejects borrowed descriptors with `O_APPEND`, because Linux `pwrite()`
 appends regardless of the requested block offset in that mode. The temporary-
@@ -20,7 +89,7 @@ now records related MT8173/MT6582 and MT7628 R2 ordering sources as
 cross-reference only; MT6261 ordering remains unverified and the emulator
 continues to fail closed by default.
 
-Latest continuation note: the SLOB guest stall is now localized to the `pty_init` initcall in the instrumented profile. A separate, matched no-PTY SLOB/SLAB pair both reached `/init` and completed four scripted serial commands in LavEmu. Guest-reported MemFree was 2,560 KiB SLOB and 2,432 KiB SLAB; this is synthetic emulator evidence, not physical performance or proof of the original allocator root cause. Images are 1,002,656 B SLOB (`c326532e…cd94ea`) and 1,010,976 B SLAB (`c35f5ba1…a54053`). Patch 0025 and build configs are documented in `docs/MEMORY_PROFILE.md`. Physical MEM-002 remains pending.
+Latest continuation note: physical MEM-002 matched no-PTY images both reached serial userspace. SLOB reported 2,628 KiB MemFree/2,360 KiB MemAvailable versus SLAB's 2,596/2,340 KiB; both had 104 KiB KernelStack and progressing GPT1/USB IRQ and uptime counters. Each USB trace contained one exact txprobe payload. This does not validate PTY-enabled SLOB. Physical details, image/session hashes and scope are in `docs/MEMORY_PROFILE.md`.
 
 Previous continuation note: `7fcce63` and the preceding continuation work are pushed. LavEmu's
 USB completion-IRQ delay can now be swept explicitly (bounded 0–10,000,000
@@ -82,14 +151,10 @@ at the R2 read and synthetic R2 reached `/init`. Result
 
 ## Current state
 
-- **Current phase:** emulator-first campaign, LavEmu E01–E06 foundations and
-  E08/E09 host-side foundation work, alongside queued LavOS Phase 05–09 work.
-  Physical USB-007 remains blocked at BootROM protocol handshake; emulator
-  development is proceeding without the phone.
-- **Current task:** continue emulator-first work from the pushed LCD and SD
-  diagnostic milestones. The latest SD candidate preserves its initial
-  CMDSTA sample and adds bounded read-only snapshots; physical retry remains
-  pending. The SYSRAM stage acceptance now injects a post-copy destination
+- **Current phase:** focused physical validation campaign, using LavEmu as a
+  reference while preserving the emulator-first work.
+- **Current task:** inserted Developer Tooling Milestone, LavFlash foundation. Original Stage 1 resume point is LED-001. LavFlash has a standard-library curses TUI, audited artifact discovery, existing loader integration, user-writable session metadata and existing bridge attachment; host tests and a PTY UI smoke test pass. LavBoot, profiling, framebuffer, integrated kernel and physical TOOL tests are pending. RTC-001 has partial physical evidence: stable raw reads and seconds progression, but month 0 causes `-EINVAL`; calendar root cause remains unresolved. LCD-003 visible PIO frames, all twenty individual keypad mappings and matched no-PTY SLAB/SLOB runtime snapshots are hardware-verified. Key rollover and PTY-enabled SLOB remain unresolved. Git index writes fail with a read-only
+  filesystem error. The working tree retains all pending changes. The SYSRAM stage acceptance now injects a post-copy destination
   byte fault and verifies the real guest status `0x105`, in addition to the
   valid handoff and prior four rejection boundaries. Six artifact-dependent
   profiles pass against `build/out/mt6261-emulator`; no physical result is
@@ -119,13 +184,8 @@ at the R2 read and synthetic R2 reached `/init`. Result
   found locally, so target runtime integration remains blocked.
   The guarded/unguarded EP1 race result remains the synthetic match described
   under task 5.4-j and in `docs/emulation/KERNEL_BOOT.md`.
-  See `docs/emulation/KERNEL_BOOT.md`. Current focused work is LCD-001 source
-  correction: the isolated candidate now applies masked stock-derived
-  GPIO45–51 setup and the legacy RAM-write start sequence. The synthetic
-  panel guest captured two RAM-write starts and the full black frame before
-  the IRQ gate. Image is 1,002,016 bytes, SHA-256
-  `5b5fae27f485f64945eb4d4edcb219d8d2a0979bddaf8df5c62d8ee95266800c`.
-  This is emulator-validated only; physical panel behavior is pending.
+  See `docs/emulation/KERNEL_BOOT.md`. An earlier LCD-001 source
+  comparison used masked GPIO45–51 and the stock RAM-write sequence.
   The SLAB guest memory profile returns actual `/proc/meminfo` and increasing uptime through gadget serial;
   two matched SLOB images passed static audit but stalled before USB
   enumeration at 24M instructions, including one with the original printk
@@ -333,7 +393,7 @@ at the R2 read and synthetic R2 reached `/init`. Result
 | 5.4-d | Single-request-at-a-time queue isolation | `HARDWARE_VERIFIED` | q1 candidate passed the payload check as exactly 64 A + 48 B, unlike the depth-16 run. Candidate Image 977,504 bytes, SHA-256 `e6e19279aa1cbca808beba99ef1707c93b41b66e74ede555f64e8d9e77ba7f69`. Four probes and one multi-record meminfo response passed in one session. |
 | 5.4-e | Repeated/multi-output q1 integrity | `HARDWARE_VERIFIED` | Four exact 64-A/48-B txprobe pairs and a multi-record meminfo response arrived without observed duplicate data in the saved q1 trace. This remains a bounded known-payload test, not arbitrary or sustained integrity. |
 | 5.4-f | q1 host bridge reconnect | `HARDWARE_VERIFIED` | Without reboot, bridge reopened; trace audit found two exact 64-A/48-B replies of three attempts, with one extra 48-byte B packet in the first reply. Uptime advanced 1241.28 to 1243.76 seconds. Physical cable reconnect and prolonged traffic remain unverified. |
-| 5.4-g | Default-depth EP1 in-flight guard | `HOST_VALIDATED` | Patch 0021 prevents `ep1_kick_in()` from resubmitting a request while the completion IRQ still owns its current packet. This source-level race candidate matches the queue-depth-16 duplicate and q1 isolation evidence; it is not a proven hardware root cause. Isolated default-depth Image 977,504 bytes, SHA-256 `c2e4ed60466d53839bb3f4d895b7e0d6cf883c17e5b2d15cb10133aed8bfa8e2`; ARM/layout audit passed. USB-007 hardware verification is pending. |
+| 5.4-g | Default-depth EP1 in-flight guard | `HARDWARE_VERIFIED` (sequential) | Patch 0021 passed 10 + 100 fixed-pattern probes and eight varied responses. Physical cable reconnect and simultaneous traffic are pending. |
 | 5.4-h | Saved USB trace response auditor | `HOST_VALIDATED` | New stdlib-only `usb_trace_audit.py` reconstructs IN data, accounts for terminal backspace editing, and checks txprobe response contents. Five synthetic tests pass. It reanalyzed saved evidence: USB-005 4/4 exact; USB-006 2/3 exact (the first had one extra B packet). No device interaction. |
 | 5.4-i | Bounded USB-007 regression orchestration | `HOST_VALIDATED` | `usb_serial_regression.py` drives ten sequential `txprobe` commands and one `meminfo` over the existing libusb bridge, saves raw terminal/transfer evidence, and invokes the trace auditor. Its PTY orchestration passed a host-only fake-bridge test. It has not been run on the device; USB-007 remains `HARDWARE_PENDING`. |
 | 5.4-j | Delayed EP1 completion IRQ race stimulus | `EMULATOR_VALIDATED` (synthetic ordering only) | A matched build pair used the same config/initramfs and differed only by patch 0021. Under the same 512-instruction synthetic ACK-to-IRQ delay, the unguarded 977,504-byte Image (`bf79a6e3…`) duplicated the `help` response across two ACKed IN packets and failed transcript integrity; the guarded Image (`fa3e8eeb…`) completed four commands/20 ACKs without errors. This validates the regression stimulus and guard in the model, not MT6261 latency or a physical fix; USB-007 remains `HARDWARE_PENDING`. Full hashes and captures are in `docs/emulation/KERNEL_BOOT.md`. |
@@ -343,13 +403,13 @@ at the R2 read and synthetic R2 reached `/init`. Result
 | 5.6-a | Binary-safe host/device file transfer | `EMULATOR_VALIDATED` (parser + in-memory transaction component) | Python stream codec has 19 tests, including explicit BEGIN/COMMIT frame IDs, metadata bounds, ACK/ERROR payload vectors, bounded file streaming, empty files, source-change abort before COMMIT, exact retry bytes, duplicate ACK suppression and ERROR matching. The C receiver uses fixed frame/payload storage, checks session/sequence/CRC, suppresses exact duplicate DATA delivery, and resynchronizes after corrupt frames. Seven parser tests pass under strict warnings and ASan/UBSan. Six C wire-dispatch tests cover a fragmented complete BEGIN/DATA/COMMIT transfer, duplicate suppression, idempotent BEGIN/COMMIT retries, empty files, malformed control rejection, sequence-gap abort, caller abort and fixed response vectors. The freestanding ARMv4T probe executes that wire path and ACK/ERROR vectors under LavEmu’s ARM926 backend. This is component execution, not ARM7EJ-S, Linux NOMMU, USB or physical verification. No raw TTY adapter or executable validation exists. |
 | 5.6-b | Bounded file transaction core and metadata | `EMULATOR_VALIDATED` (component only) | Portable C transaction state machine streams through caller-provided object callbacks, bounds declared size, checks final length and whole-file IEEE CRC32, and commits only on exact metadata. Eleven C tests pass under strict warnings and ASan/UBSan. Helpers decode eight-byte big-endian BEGIN/COMMIT fields and require control sequence zero; malformed lengths and invalid session/control sequence fail. The ARMv4T guest probe exercises valid metadata begin/commit and abort on a deliberately wrong final CRC. |
 | 5.6-c | POSIX transaction writer | `HOST_VALIDATED` (host filesystem fixture only) | New adapter uses a caller-provided directory FD, rejects path components, writes a bounded transaction to an exclusive 0600 temporary file, syncs it, and publishes with `linkat` so an existing destination is not replaced. Three tests cover exact binary publication, preservation of an existing file with temp cleanup, and traversal/wrong-metadata rejection. Host strict and sanitizer runs pass. This has not been cross-built against target libc or exercised on LavOS. Latest overall acceptance is `build/out/lavos-acceptance-lcd.json`, SHA-256 `c7b5c15641c19c00e6bb0f4f29a3fe8a87275bff1b8a7860f3fe7e4772659f08`; it includes the LCD candidate Image and 94 emulator tests. `hardware_verified:false`. |
-| 6-a | MSDC R2 response-order diagnostic and read-only card validation | `HARDWARE_PENDING` | The first hardware candidate logged CMD0 timeout. The current candidate preserves the first CMDSTA sample and logs bounded read-only controller, pad, clock, power and pinmux snapshots on CMD0 failure. `configs/mt6261_usb_serial_msdc_r2_clock_fast_defconfig`; Image 985,696 bytes, SHA-256 `1372ccb37188a9d26141fdf424364d8c19944230c9adf28f74347ced1e2c12d5`; package 985,712 bytes, SHA-256 `4870ab5aa88a7eee92dd628ffb419c584ca291b5aeb9cfaeb140209a49545611`. ARM/layout audit passed and `__initcall_mt6261_msdc_r2_diag7` is linked. Related MT8173/MT6582 and MT7628 sources support a common R2 word-order pattern but are `CROSS_REFERENCE` only. Only card-identification commands are issued. Physical retry remains pending; no MT6261 R2 mapping is confirmed. |
+| 6-a | MSDC card identification | `BLOCKED` at CMD0 | Patch 0026 preserved the timeout and the raw status snapshot. CMD2 and R2 remain unreachable. |
 | 6-b | SD rootfs and controlled write configuration | `TODO` | Depends on read-only card and block integrity evidence. |
-| 7-a | LCD/framebuffer and supporting drivers | `EMULATOR_VALIDATED` (isolated SIF/GPIO candidate); `HARDWARE_PENDING` | The isolated LCD patch applies masked GPIO45–51 fields and the source-derived LCD transfer-start handshake. The strict fixture rejects unarmed pixel data and exports guest-written RGB565 data to native-size P6 for headless inspection. Guest black-fill PPM is 61,454 bytes, SHA-256 `1941471555302e96816ac4081c35c002dc90eed77a6bab432101a0171dff69de`; Image 1,002,016 bytes, SHA-256 `5b5fae27f485f64945eb4d4edcb219d8d2a0979bddaf8df5c62d8ee95266800c`. Physical white-screen cause and pixels remain unverified. Stable serial config still disables LCD. |
-| 7-b | Polled MT6261 keypad and Linux evdev | `HOST_VALIDATED` | Tracked patch 0016, isolated serial+keypad config, ARM audit, and `keys` evdev reader are implemented. Image is 1,002,912 bytes; physical key events remain `HARDWARE_PENDING` in `INPUT-001`. |
+| 7-a | LCD | `HARDWARE_VERIFIED` (bounded PIO pattern output) | LCD-003 patch 0029 RAM boot enumerated as 0525:a4a6. Owner observed the `pp pr pg pb pw pk pt pp` frames render; every request returned `Frame submitted.`. Serial dmesg retained step 13, 20,480 pixels, ID/retry 0x13c0, strap 0. Session `build/out/mt6261-usb-lcd-pattern/hardware/linux-ram-20261226-123427`; user trace and precise scope in `docs/PENDING_HARDWARE_TESTS.md`. Exact orientation, clipping and colour fidelity remain open; no fbdev integration yet. |
+| 7-b | Polled MT6261 keypad and Linux evdev | `HARDWARE_VERIFIED` (individual keys) / `HARDWARE_PENDING` (rollover) | Image `build/out/mt6261-usb-kpd` booted and gadget enumerated. All twenty individual keys produced expected press/release codes, including star code 55 in an isolated scan. Repeated simultaneous physical 1+2 yielded Linux codes 2+4 instead of expected 2+3; USB trace carries these in distinct transfers. Cause/support unresolved. One serial-duplicated row also makes the existing strict transcript decoder reject the full capture. Evidence and scope in `docs/PENDING_HARDWARE_TESTS.md`. |
 | 7-c | Read-only MT6261 RTC class driver | `EMULATOR_VALIDATED` (fixed fixture) | Patch 0017 and isolated serial+RTC config pass ARM audit. Actual Linux guest procfs returned the fixture date twice through gadget serial; the strict oracle verified three complete ordered snapshots (24 16-bit reads) at 18,155,288 instructions, with no serial errors. Result `build/out/mt6261-emulator-rtc/rtc-regression.json`, SHA-256 `912b776407e0742772f76d36544a2eaf45fa60da5ade91ca9f94b9d0b565cf33`. Fixture represents 2024-02-29 12:34:56; physical register validity and progression remain `HARDWARE_PENDING` in `RTC-001`. |
 | 7-d | Keypad LED class driver | `EMULATOR_VALIDATED` (guest class path) | Patch 0018 and isolated `mt6261_usb_serial_led_defconfig` build and pass ARM audit. The actual bFLT `/init` now has its `/sys` mountpoint; the LED regression passed three serial commands at 18,097,596 guest instructions (196.77 host seconds), with no serial-integrity errors and final PMU writes 3→0. Result `build/out/mt6261-emulator-led/keypad-led-regression.json`, SHA-256 `7527a2a87649925a58ce1dfd4b289054ce39b38deec4465e24b84bf4998d286a`. Emulator config Image is 1,003,072 bytes, SHA-256 `9625d05e4a219523d856e02a0fbd7fab838b80c7bd117dc81b1c594236522767`; physical candidate Image is 985,856 bytes, SHA-256 `c1e2c1758d7119defe5239d7f43aa504c4b8e17fccb377cd0ae6bad0037b3afe`. The model uses a synthetic reset value of 0; physical on/off remains `HARDWARE_PENDING` in `LED-001`. |
-| 8-a | Memory profiling/reduced config | `EMULATOR_VALIDATED` (no-PTY matched profiles); physical `HARDWARE_PENDING` | Patch 0025’s opt-in trace localized the previous SLOB guest boundary to active initcall sequence 73, `pty_init`; samples were in SLOB allocation, without exception. Separate matched configs with UNIX98 and legacy PTYs disabled both reached `/init` and completed four serial commands. SLOB: MemTotal 2,992 KiB, MemFree 2,560 KiB, MemAvailable 2,292 KiB, Image 1,002,656 B. SLAB: 2,988 / 2,432 / 2,176 KiB, Image 1,010,976 B. Uptime advanced; no USB transcript errors. PTY-disabled emulator results do not explain the allocator interaction or replace physical MEM-002. Full hashes and limitations are in `docs/MEMORY_PROFILE.md`. |
+| 8-a | Memory profiling/reduced config | `HARDWARE_VERIFIED` (matched no-PTY comparison); PTY-enabled SLOB `HARDWARE_PENDING` | Matched physical no-PTY builds both reached serial userspace and showed progressing GPT1, USB IRQ and uptime counters. SLAB MemFree/Available 2596/2340 KiB; SLOB 2628/2360 KiB. Both KernelStack 104 KiB. Exact metrics, artifact/session hashes and limits in `docs/MEMORY_PROFILE.md`. PTY initialization was excluded and remains unverified. |
 | 8-b | LavVM file-backed buffer library | `HOST_VALIDATED` | `userspace/lavvm/` implements explicit offset reads/writes, fixed clean-first LRU cache, dirty writeback and explicit sync. It now rejects `O_APPEND` descriptors before cache writes because Linux `pwrite()` appends despite explicit offsets in that mode. The regression, `make -C userspace/lavvm check`, and ASan/UBSan (`detect_leaks=0`) pass. No device integration or hardware claim. |
 | 8-e / 9-c | Disposable virtual NOR image helper and XIP snapshot | `HOST_VALIDATED` | `emulator/lavemu/nor.py` overlays changes over a read-only regular base image. Persistent sidecars are CRC checked, base/geometry bound, and single-writer locked. Reopen now preserves valid records and removes only an incomplete trailing record from an interrupted append; complete corrupt records still fail closed. Ten NOR-helper tests and two XIP-map tests pass. LavEmu can snapshot a base/overlay into the read-only guest XIP window; a test executes an actual ARM instruction from `0x10000000`. Guest SFI writes, boot image loading and cold boot remain unimplemented. |
 | 9-e | SFI MAC source-candidate PIO fixture | `HOST_VALIDATED` (isolated fixture plus ARM-to-MMIO probe) | `SfiMacPioFixture` accepts only an explicit `brom` or `legacy-da` completion-bit profile and a disposable `VirtualNorImage`; four tests cover JEDEC/status/read/program/erase, fail-closed malformed accesses, and a short ARM PIO readback. The profile is not attached to the Linux guest and selects no physical behavior. BROM-versus-DA status bits and GPRAM capacity remain unresolved pending hardware evidence. |
@@ -432,16 +492,14 @@ at the R2 read and synthetic R2 reached `/init`. Result
 
 ## Current actionable work
 
-The phone enumerated as BootROM `0e8d:0003`, but the read-only handshake and
-the subsequent USB-007 boot command both failed before identification or RAM
-transfer. Do not repeat the same transaction or assume the Linux gadget is
-running. The USB-007 Image/package audit and automated ten-probe host harness
-are ready; run them only after a new protocol-capable BootROM session. The
-next safe work is host-side review of the existing candidates and test
-tooling. Once a Linux session is actually available, collect read-only runtime
-diagnostics before selecting another image. Then USB-007, the clock-corrected
-SD-001 image, INPUT-001, RTC-001, MEM-002 and LED-001 remain queued; none are
-verified by their host builds.
+The owner restored BootROM communication, RAM-booted USB-007, and completed
+its 100-probe sequential integrity run. The 0026 SD-001 candidate has now
+reached the real MSDC diagnostic over Linux gadget serial on retry, where CMD0
+failed identically; the detailed line and transcript hash are in the hardware
+log. After three distinct setup attempts (initial setup, corrected divider
+update, then FIFO clear), stop changing CMD0 setup without new evidence.
+Continue with LCD, keypad, matched allocator, RTC, LED, extended USB and SD.
+No persistent operation is authorized.
 
 The layout validator passes 8 tests, transfer codec 11, trace auditor 5, and
 the new regression harness orchestration test passes against a synthetic

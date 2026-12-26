@@ -1,0 +1,70 @@
+--- a/arch/arm/mach-mt6261/lcd_console.c
++++ b/arch/arm/mach-mt6261/lcd_console.c
+@@ -83,12 +83,6 @@
+ 	volatile u32 *reg = (volatile u32 *)(GPIO + 0xc00 + 0x10 * (pin >> 3));
+ 	u32 shift = (pin & 7) * 4;
+ 	*reg = (*reg & ~(15U << shift)) | ((mode & 15) << shift);
+-}
+-
+-static void gpio_update(u32 offset, u32 mask, u32 value)
+-{
+-	volatile u32 *reg = (volatile u32 *)(GPIO + offset);
+-	*reg = (*reg & ~mask) | (value & mask);
+ }
+ 
+ static bool panel_id(u16 *id)
+@@ -165,7 +159,7 @@
+ static bool lcd_setup(void)
+ {
+ 	u16 id;
+-	u32 i, tim, mpll;
++	u32 tim, mpll;
+ 	const struct lcd_seq *seq;
+ 	unsigned int n;
+ 
+@@ -173,16 +167,35 @@
+ 	GPT4_CON = 1;
+ 	if (!lcd_delay_ticks(4)) return false;
+ 	CG0_CLR = (1U << 0) | (1U << 7);
+-	/* Match only LCD pins 45-51 from the stock table; preserve other GPIOs. */
+-	gpio_mode(45, 0);
+-	gpio_update(0x0010, 0x000fe000U, 0x0003e000U); /* DIR1: 45-49 outputs */
+-	gpio_update(0x0210, 0x000fe000U, 0);           /* DINV1 */
+-	gpio_update(0x0310, 0x000fe000U, 0);           /* DOUT1 low */
+-	gpio_update(0x0110, 0x000fe000U, 0);           /* PULLEN1 */
+-	gpio_update(0x0510, 0x000fe000U, 0);           /* PULLSEL1 */
+-	gpio_update(0x0a10, 0x000fe000U, 0x000fe000U); /* PUPDEN1 pull-down */
+-	gpio_update(0x0b10, 0x000fe000U, 0);           /* RESEN1 */
+-	for (i = 46; i <= 51; i++) gpio_mode(i, 1);
++	/*
++	 * Apply the complete stock board GPIO table before LCD reset. Values are
++	 * transcribed from the pinned legacy firmware table at 0x10083c14 and
++	 * cross-checked in references/re-mt6261/docs/HARDWARE_NOTES.md. This
++	 * isolated LCD diagnostic intentionally uses the same board-wide setup.
++	 */
++	R32(GPIO + 0x000) = 0xA7C00806U; /* DIR0 */
++	R32(GPIO + 0x010) = 0x0003EEC0U; /* DIR1 */
++	R32(GPIO + 0x200) = 0;           /* DINV0 */
++	R32(GPIO + 0x210) = 0;           /* DINV1 */
++	R32(GPIO + 0x300) = 0x04000800U; /* DOUT0 */
++	R32(GPIO + 0x310) = 0x00000800U; /* DOUT1 */
++	R32(GPIO + 0x100) = 0x0001F7E9U; /* PULLEN0 */
++	R32(GPIO + 0x110) = 0x00E0113FU; /* PULLEN1 */
++	R32(GPIO + 0x500) = 0x0001F400U; /* PULLSEL0 */
++	R32(GPIO + 0x510) = 0x0020113FU; /* PULLSEL1 */
++	R32(GPIO + 0xA00) = 0xBC3E0000U; /* PUPDEN0 */
++	R32(GPIO + 0xA10) = 0x000FE6C0U; /* PUPDEN1; GPIO47 strap pulldown */
++	R32(GPIO + 0xB00) = 0;           /* RESEN0 */
++	R32(GPIO + 0xB10) = 0;           /* RESEN1 */
++	R32(GPIO + 0xB20) = 0;           /* RESEN2 */
++	R32(GPIO + 0xB30) = 0;           /* RESEN3 */
++	R32(GPIO + 0xC00) = 0x00000000U; /* MODE0 */
++	R32(GPIO + 0xC10) = 0x11111100U; /* MODE1 */
++	R32(GPIO + 0xC20) = 0x11111111U; /* MODE2 */
++	R32(GPIO + 0xC30) = 0x11111111U; /* MODE3 */
++	R32(GPIO + 0xC40) = 0x11111111U; /* MODE4 */
++	R32(GPIO + 0xC50) = 0x11011111U; /* MODE5; GPIO45 starts as GPIO output */
++	R32(GPIO + 0xC60) = 0x00221111U; /* MODE6 */
+ 	R32(GPIO + 0x810) = (R32(GPIO + 0x810) & ~(7U << 8)) | (3U << 8);
+ 	/* Stock holds GPIO45 low in GPIO mode until immediately before reset. */
+ 	gpio_mode(45, 1);

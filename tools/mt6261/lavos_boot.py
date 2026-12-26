@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 import hashlib
 import json
 import os
+import re
 import struct
 import subprocess
 import sys
@@ -219,29 +220,69 @@ class Session:
         self.directory = directory
         self.log = (directory / "host.log").open("w")
         self.sequence = 0
+        self.timeline = (directory / "boot-events.jsonl").open("a")
+
+    def event(self, name: str, **fields: object) -> None:
+        record = {
+            "event": name,
+            "utc": utc_now(),
+            "monotonic_seconds": time.monotonic(),
+            **fields,
+        }
+        self.timeline.write(json.dumps(record, sort_keys=True) + "\n")
+        self.timeline.flush()
 
     def close(self) -> None:
         self.log.close()
+        self.timeline.close()
 
     def run(self, *args: str) -> None:
         if not MTK_DUMP.is_file():
             raise RuntimeError("patched mtk_dump missing; run `tools/mt6261/build_mtk_dump_hold.sh`")
         self.sequence += 1
-        command = [str(MTK_DUMP), "--wait", "5", *args]
+        command = [str(MTK_DUMP), "--wait", "5", "--verbose", "1", *args]
         stdout_path = self.directory / f"command-{self.sequence:02d}.stdout"
         stderr_path = self.directory / f"command-{self.sequence:02d}.stderr"
         line = "$ " + " ".join(command) + "\n"
         self.log.write(line)
         self.log.flush()
-        result = subprocess.run(command, cwd=ROOT, text=True, capture_output=True)
-        stdout_path.write_text(result.stdout)
-        stderr_path.write_text(result.stderr)
-        combined = result.stdout + result.stderr
-        print(combined, end="")
-        self.log.write(combined)
-        self.log.flush()
-        if result.returncode:
-            raise RuntimeError(f"mtk_dump exited {result.returncode}; see {stderr_path.name}")
+        started = time.monotonic()
+        self.event("brom_transaction_started", sequence=self.sequence,
+                   command=[Path(command[0]).name, *args])
+        result = subprocess.Popen(command, cwd=ROOT, text=True, bufsize=1,
+                                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        transfer_started = started
+        assert result.stdout is not None
+        with result.stdout, stdout_path.open("w") as output:
+            for line in result.stdout:
+                output.write(line)
+                output.flush()
+                print(line, end="", flush=True)
+                self.log.write(line)
+                self.log.flush()
+                transfer_start = re.search(r"RAM transfer start bytes=(\d+)", line)
+                if transfer_start:
+                    transfer_started = time.monotonic()
+                    self.event("ram_transfer_started", total_bytes=int(transfer_start.group(1)))
+                match = re.search(r"RAM transfer bytes=(\d+)/(\d+)", line)
+                if match:
+                    transferred, total = map(int, match.groups())
+                    now = time.monotonic()
+                    duration = max(now - transfer_started, 1e-6)
+                    self.event("ram_transfer_progress", transferred_bytes=transferred,
+                               total_bytes=total, elapsed_seconds=duration,
+                               average_completed_payload_throughput_bps=transferred / duration)
+                verified = re.search(r"RAM transfer verified bytes=(\d+)", line)
+                if verified:
+                    self.event("ram_transfer_verified", total_bytes=int(verified.group(1)),
+                               elapsed_seconds=time.monotonic() - transfer_started)
+        return_code = result.wait()
+        stderr_path.write_text("merged with stdout by the monitored helper\n")
+        self.event("brom_transaction_finished", sequence=self.sequence,
+                   return_code=return_code, elapsed_seconds=time.monotonic() - started,
+                   transaction_scope="bundled libusb command; internal phase timings unavailable")
+        if return_code:
+            raise RuntimeError(f"mtk_dump exited {return_code}; see {stdout_path.name}")
 
 
 def word_file(session: Path, name: str, value: int, width: int) -> Path:
@@ -275,14 +316,29 @@ def run_session(checkpoint: int | None, observe_seconds: float, wait_for_gadget:
     directory = OUT / "hardware" / f"{label}-{stamp}"
     directory.mkdir(parents=True, exist_ok=False)
     print(f"session directory: {directory}")
+    session_timeline = (directory / "boot-events.jsonl").open("w")
+
+    def event(name: str, **fields: object) -> None:
+        record = {"event": name, "utc": utc_now(),
+                  "monotonic_seconds": time.monotonic(), **fields}
+        session_timeline.write(json.dumps(record, sort_keys=True) + "\n")
+        session_timeline.flush()
+
     usb_monitor = USBMonitor(directory)
     try:
+        event("session_created", build_dir=str(OUT), checkpoint=checkpoint)
+        validation_start = time.monotonic()
         image, package, stage = validate_artifacts(checkpoint)
+        event("artifact_validation_finished", elapsed_seconds=time.monotonic() - validation_start,
+              image_bytes=len(image), package_bytes=len(package), stage_bytes=len(stage),
+              image_sha256=sha(image), package_sha256=sha(package), stage_sha256=sha(stage))
+        event("initial_bootrom_enumeration_check", detected=device_present())
         if not device_present():
             raise RuntimeError("BootROM 0e8d:0003 not detected; enter BootROM before running")
         if not MTK_DUMP.is_file():
             raise RuntimeError("patched host helper missing; build it before device entry")
         usb_monitor.start()
+        event("host_usb_monitor_started", usb_monitor=usb_monitor.process is not None)
         (directory / "staged-image.bin").write_bytes(package)
         (directory / "selected-stage.bin").write_bytes(stage)
         print(f"Artifact validation passed: Image={len(image)}, package={len(package)}, stage={len(stage)} bytes")
@@ -323,6 +379,7 @@ def run_session(checkpoint: int | None, observe_seconds: float, wait_for_gadget:
             # first diagnostic run; the stage itself publishes fresh status.
             jump_started_utc = utc_now()
             jump_started_mono = time.monotonic()
+            event("kernel_handoff_transaction_started")
             (directory / "boot-timeline.txt").write_text(
                 f"jump_command_started_utc={jump_started_utc}\n"
                 f"jump_command_started_monotonic={jump_started_mono:.6f}\n"
@@ -337,6 +394,9 @@ def run_session(checkpoint: int | None, observe_seconds: float, wait_for_gadget:
             )
             jump_returned_utc = utc_now()
             jump_returned_mono = time.monotonic()
+            event("kernel_handoff_transaction_returned",
+                  elapsed_seconds=jump_returned_mono - jump_started_mono,
+                  result="protocol response; Linux execution unverified")
             with (directory / "boot-timeline.txt").open("a") as timeline:
                 timeline.write(f"jump_command_returned_utc={jump_returned_utc}\n")
                 timeline.write(f"jump_command_returned_monotonic={jump_returned_mono:.6f}\n")
@@ -367,6 +427,9 @@ def run_session(checkpoint: int | None, observe_seconds: float, wait_for_gadget:
             while time.monotonic() < deadline:
                 found_id = lavos_gadget_id()
                 if found_id:
+                    event("linux_gadget_enumerated", device=found_id,
+                          elapsed_since_handoff_seconds=time.monotonic() - jump_returned_mono,
+                          execution="enumeration only")
                     break
                 time.sleep(0.25)
             (directory / "gadget-detection.txt").write_text(
@@ -377,18 +440,25 @@ def run_session(checkpoint: int | None, observe_seconds: float, wait_for_gadget:
             )
             print(f"Linux gadget {found_id} detected; stopping event wait early." if found_id else
                   "Linux gadget not detected before timeout.")
+            if not found_id:
+                event("linux_gadget_wait_timeout", timeout_seconds=observe_seconds)
         else:
             print(f"collecting host USB events for {observe_seconds:g} seconds")
             time.sleep(observe_seconds)
         usb_monitor.stop()
+        event("host_usb_observation_finished", wait_for_gadget=wait_for_gadget,
+              observation_seconds=observe_seconds)
         with (directory / "boot-timeline.txt").open("a") as timeline:
             timeline.write(f"observation_finished_utc={utc_now()}\n")
             timeline.write(f"observation_finished_monotonic={time.monotonic():.6f}\n")
         (directory / "execution-state.txt").write_text("unknown after jump; requires independent checkpoint evidence\n")
         print(f"raw logs and readbacks retained: {directory}")
+        session_timeline.close()
         return 0
     except (OSError, ValueError, subprocess.CalledProcessError, RuntimeError, KeyError) as exc:
         usb_monitor.stop()
+        event("session_failed", error=str(exc))
+        session_timeline.close()
         (directory / "execution-state.txt").write_text(f"unknown; {exc}\n")
         print(f"lavos_boot: {exc}", file=sys.stderr)
         print(f"partial artifacts retained: {directory}", file=sys.stderr)

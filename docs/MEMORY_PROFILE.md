@@ -204,3 +204,65 @@ The guest JSON results are ignored build outputs:
 `05e0e4d20d15a83adc74da46025a6ca58dd862dcf47d46b947df8ca2c18f1481`), and
 `build/out/mt6261-emulator-rtc-slab-no-pty/memory-regression.json` (SHA-256
 `8be227f56a8a33cc73e57a6463790b2154672a61af7f8ed5a494aab6cfb51a4a`).
+
+## Stage 1 matched physical candidates
+
+Both images use the same 16 KiB log buffer and USB-007 settings. The
+allocator is the sole independent configuration difference. Both exclude
+PTYs for this comparison. The earlier small-log profile remains historical.
+
+| Kernel | Image bytes | Text | Data | BSS | Linked span |
+|---|---:|---:|---:|---:|---:|
+| SLAB | 968960 | 891908 | 72700 | 48112 | 1017072 |
+| SLOB | 968832 | 884464 | 72388 | 48016 | 1016848 |
+
+The linked span differs by 224 bytes. Physical runtime data follows.
+The legacy PTY code in `drivers/tty/pty.c` allocates two 256-line drivers.
+In `tty_io.c`, registration walks each line without TTY_DRIVER_DYNAMIC_DEV,
+potentially registering 512 nodes. Unix98 uses dynamic device registration
+and DEVPTS_MEM. This is a concrete workload difference to isolate with a
+Unix98-only trace profile. The active initcall record alone cannot distinguish
+slow allocation from a stall. The existing no-PTY results do not justify
+removing PTY support from the normal kernel.
+
+## MEM-002 physical matched no-PTY comparison (2026-12-26)
+
+Both RAM images enumerated as Linux gadget 0525:a4a6 and reached the serial
+userspace. The SLAB session is
+`build/out/mt6261-usb-slab-no-pty/hardware/linux-ram-20261226-125800`; the
+SLOB session is
+`build/out/mt6261-usb-slob-no-pty/hardware/linux-ram-20261226-130319`.
+Configuration and image hashes remain those in the preceding table and
+`docs/PENDING_HARDWARE_TESTS.md`.
+
+| Runtime field | SLAB, no PTY | SLOB, no PTY | SLOB minus SLAB |
+|---|---:|---:|---:|
+| MemTotal | 3,024 KiB | 3,028 KiB | +4 KiB |
+| MemFree | 2,596 KiB | 2,628 KiB | +32 KiB |
+| MemAvailable | 2,340 KiB | 2,360 KiB | +20 KiB |
+| Slab | 304 KiB | 0 KiB | not allocator-comparable |
+| SReclaimable | 20 KiB | 0 KiB | not allocator-comparable |
+| SUnreclaim | 284 KiB | 0 KiB | not allocator-comparable |
+| KernelStack | 104 KiB | 104 KiB | 0 KiB |
+
+In each run the repeated meminfo snapshot was unchanged. SLAB uptime advanced
+258.82→282.71 s while GPT1 IRQ count advanced 25,947→28,424 and USB IRQs
+148→312. SLOB uptime advanced 1,252.19→1,277.84 s while GPT1 advanced
+127,016→129,829 and USB IRQs 148→308. Both zero-filled baseline txprobe
+responses appeared exactly once in the raw USB IN byte streams as 64 `A`
+bytes followed by 48 `B` bytes. These short runs establish successful no-PTY
+runtime and advancing timers/IRQs for each allocator. They do not validate
+PTY initialization, broad USB reliability, or long-term stability.
+
+Terminal and USB trace hashes:
+
+- SLAB terminal: `384c82a7c11e1560185205ec9414e040f29c94167c52d792ae99121b5001316d`
+- SLAB USB trace: `da53aa0bac078949e184ef6e0d6dbce3da7a632381d082b93bfbbcadacb65993`
+- SLOB terminal: `f5b6515e27510e7f503898d1043bf10843f7d22b3e2705eafa0217047ef1b0bf`
+- SLOB USB trace: `c46a6a52e8a3de97e3d454f04fbcca05e0636f9ff9281566cded37c6e23f7e7a`
+
+SLOB's physical MemFree was 32 KiB higher in this sample, with MemAvailable
+20 KiB higher. The kernel Image was 128 bytes smaller; linked span differed
+by 224 bytes. This modest measured advantage does not settle whether to keep
+SLOB when PTYs are enabled. The PTY-enabled allocator comparison remains a
+separate validation item.

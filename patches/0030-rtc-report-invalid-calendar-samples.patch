@@ -1,0 +1,64 @@
+From: LavOS contributors <lavos@local>
+Subject: [PATCH] rtc: mt6261: report rejected calendar samples
+
+The RTC proc interface intentionally omits the calendar when the driver's
+read_time callback fails. Report the source-derived fields and error in that
+case so a read-only hardware test can distinguish an invalid date from a
+changing-seconds retry exhaustion. This does not change RTC state.
+
+---
+--- a/drivers/rtc/rtc-mt6261.c
++++ b/drivers/rtc/rtc-mt6261.c
+@@ -21,27 +21,43 @@
+ static int mt6261_rtc_read_time(struct device *dev, struct rtc_time *tm)
+ {
+ 	unsigned int attempt;
+-	u16 sec_before, sec_after;
++	u16 sec_before, sec_after, minute, hour, day, weekday, month, year;
++	int ret;
+ 
+ 	/* Retry across a second boundary so calendar fields cannot straddle it. */
+ 	for (attempt = 0; attempt < 4; attempt++) {
+ 		sec_before = mt6261_rtc_read(MT6261_TC_SEC) & 0x3f;
+-		tm->tm_min = mt6261_rtc_read(MT6261_TC_MIN) & 0x3f;
+-		tm->tm_hour = mt6261_rtc_read(MT6261_TC_HOU) & 0x1f;
+-		tm->tm_mday = mt6261_rtc_read(MT6261_TC_DOM) & 0x1f;
+-		tm->tm_wday = (mt6261_rtc_read(MT6261_TC_DOW) & 0x07) % 7;
+-		tm->tm_mon = (mt6261_rtc_read(MT6261_TC_MTH) & 0x0f) - 1;
+-		tm->tm_year = (mt6261_rtc_read(MT6261_TC_YEA) & 0x7f) + 100;
++		minute = mt6261_rtc_read(MT6261_TC_MIN) & 0x3f;
++		hour = mt6261_rtc_read(MT6261_TC_HOU) & 0x1f;
++		day = mt6261_rtc_read(MT6261_TC_DOM) & 0x1f;
++		weekday = mt6261_rtc_read(MT6261_TC_DOW) & 0x07;
++		month = mt6261_rtc_read(MT6261_TC_MTH) & 0x0f;
++		year = mt6261_rtc_read(MT6261_TC_YEA) & 0x7f;
+ 		sec_after = mt6261_rtc_read(MT6261_TC_SEC) & 0x3f;
+ 		if (sec_before == sec_after) {
+ 			tm->tm_sec = sec_after;
++			tm->tm_min = minute;
++			tm->tm_hour = hour;
++			tm->tm_mday = day;
++			tm->tm_wday = weekday % 7;
++			tm->tm_mon = month - 1;
++			tm->tm_year = year + 100;
+ 			tm->tm_yday = -1;
+ 			tm->tm_isdst = -1;
+-			return rtc_valid_tm(tm);
++			ret = rtc_valid_tm(tm);
++			if (ret)
++				dev_warn(dev, "invalid calendar raw sec=%u min=%u "
++					 "hour=%u day=%u weekday=%u month=%u year=%u "
++					 "error=%d\n", (unsigned int)sec_after,
++					 (unsigned int)minute, (unsigned int)hour,
++					 (unsigned int)day, (unsigned int)weekday,
++					 (unsigned int)month, (unsigned int)year, ret);
++			return ret;
+ 		}
+ 	}
+ 
+-	dev_dbg(dev, "RTC changed during each bounded calendar sample\n");
++	dev_warn(dev, "calendar did not stabilize after %u samples "
++		 "(seconds %u -> %u)\n", attempt, sec_before, sec_after);
+ 	return -EAGAIN;
+ }
+ 

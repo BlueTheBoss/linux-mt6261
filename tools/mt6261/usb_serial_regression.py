@@ -41,6 +41,32 @@ def drain_until_prompt(proc: subprocess.Popen, selector: selectors.BaseSelector,
             raise RuntimeError(f"terminal bridge exited with status {proc.returncode}")
 
 
+def drain_until_help_prompt(proc: subprocess.Popen,
+                            selector: selectors.BaseSelector,
+                            stdout: bytearray, stderr: bytearray,
+                            timeout: float) -> None:
+    """Synchronize a host reconnect when the userspace greeting was one-shot."""
+    deadline = time.monotonic() + timeout
+    while True:
+        help_at = stdout.find(b"Commands:")
+        if help_at >= 0 and stdout.find(PROMPT, help_at) >= 0:
+            return
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise TimeoutError("timed out waiting for help response after reconnect sync")
+        for key, _ in selector.select(remaining):
+            chunk = os.read(key.fd, 65536)
+            if not chunk:
+                selector.unregister(key.fileobj)
+                continue
+            if key.data == "stdout":
+                stdout.extend(chunk)
+            else:
+                stderr.extend(chunk)
+        if proc.poll() is not None:
+            raise RuntimeError(f"terminal bridge exited with status {proc.returncode}")
+
+
 def collect_after_stop(proc: subprocess.Popen,
                        selector: selectors.BaseSelector,
                        stdout: bytearray, stderr: bytearray,
@@ -79,9 +105,20 @@ def run(bridge: Path, output_dir: Path, count: int, timeout: float) -> int:
     stderr = bytearray()
     started = time.monotonic()
     failure = None
+    startup_sync = "boot greeting"
 
     try:
-        drain_until_prompt(proc, selector, stdout, stderr, 1, timeout)
+        try:
+            drain_until_prompt(proc, selector, stdout, stderr, 1,
+                               min(timeout, 2.0))
+        except TimeoutError:
+            # /init writes its greeting once, when it opens ttyGS0. After a
+            # host bridge reconnects, the process can be waiting in read()
+            # without repeating that greeting. A harmless help command proves
+            # the existing userspace TTY path is responsive before the probe.
+            startup_sync = "help command (host reconnect)"
+            os.write(master, b"help\r")
+            drain_until_help_prompt(proc, selector, stdout, stderr, timeout)
         for index in range(count):
             target = stdout.count(PROMPT) + 1
             os.write(master, b"txprobe\r")
@@ -125,6 +162,7 @@ def run(bridge: Path, output_dir: Path, count: int, timeout: float) -> int:
         "trace_auditor_exit": audit.returncode,
         "bridge_exit": proc.returncode,
         "elapsed_seconds": round(time.monotonic() - started, 3),
+        "startup_sync": startup_sync,
         "failure": failure,
         "files": [transcript.name, "terminal-output.txt", trace.name,
                   audit_file.name],
