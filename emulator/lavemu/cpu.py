@@ -198,7 +198,7 @@ class ArmCpu:
                                     "pc": address,
                                     "r0": uc.reg_read(UC_ARM_REG_R0),
                                     "lr": uc.reg_read(UC_ARM_REG_LR),
-                                    "cpsr": uc.reg_read(UC_ARM_REG_CPSR)})
+                                    "cpsr": cpsr})
         if self.gpt:
             self.gpt.advance_instruction()
         if self.usb:
@@ -208,29 +208,28 @@ class ArmCpu:
                 uc.emu_stop()
         if self.keypad:
             self.keypad.advance_instruction(self.instruction_count)
-        if self._maybe_take_irq(address):
+        if self._maybe_take_irq(address, cpsr):
             return
-        thumb = bool(cpsr & (1 << 5))
+        if (cpsr & (1 << 5)) or size != 4:
+            return
         raw = bytes(uc.mem_read(address, size))
         if not raw:
             self.fault = "undecodable instruction at 0x%08x" % address
             uc.emu_stop()
             return
-        if not thumb and size == 4:
-            word = int.from_bytes(raw, "little")
+        word = int.from_bytes(raw, "little")
+        if (word & 0x0db0f000) == 0x0120f000:
             if self._reserved_cpsr_mode_write(word, cpsr, address):
                 uc.emu_stop()
                 return
-            coprocessor_class = word & 0x0e000000 in (0x0c000000, 0x0e000000)
-            coprocessor_number = (word >> 8) & 0xf
-            if coprocessor_class and coprocessor_number == 15:
-                # Decode only the rare rejected instruction for a useful fault.
-                insn = next(self.disasm_arm.disasm(raw, address, count=1), None)
-                description = ("%s %s" % (insn.mnemonic, insn.op_str)
-                               if insn else "coprocessor-15 operation")
-                self.fault = "target-unsupported CP15 instruction at 0x%08x: %s" % (
-                    address, description)
-                uc.emu_stop()
+        if (word & 0x0e000000) in (0x0c000000, 0x0e000000) and ((word >> 8) & 0xf) == 15:
+            # Decode only the rare rejected instruction for a useful fault.
+            insn = next(self.disasm_arm.disasm(raw, address, count=1), None)
+            description = ("%s %s" % (insn.mnemonic, insn.op_str)
+                           if insn else "coprocessor-15 operation")
+            self.fault = "target-unsupported CP15 instruction at 0x%08x: %s" % (
+                address, description)
+            uc.emu_stop()
 
     def _reserved_cpsr_mode_write(self, word, cpsr, address):
         """Reject guest MSR attempts to enter modes absent on ARM7EJ-S."""
@@ -269,10 +268,11 @@ class ArmCpu:
             mode, address)
         return True
 
-    def _maybe_take_irq(self, address):
+    def _maybe_take_irq(self, address, cpsr=None):
         if not self.cirq:
             return False
-        cpsr = self.reg(UC_ARM_REG_CPSR)
+        if cpsr is None:
+            cpsr = self.reg(UC_ARM_REG_CPSR)
         if cpsr & (1 << 7):  # CPSR.I masks IRQ
             return False
         if self.cirq.active_source() is None:

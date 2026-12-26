@@ -297,6 +297,30 @@ class CpuTests(unittest.TestCase):
         self.assertEqual(gpt.read(0xa00c0010, 4), 1)
         self.assertEqual(gpt.read(0xa00c0010, 4), 0)
 
+    def test_gpt4_coherent_timeline_matches_gpt1_tick_rate(self):
+        gate = GptClockGate()
+        cirq = Cirq()
+        gpt = Gpt(gate, cirq, instructions_per_tick=1000)
+        gate.write(0xa0010328, 4, 4)
+        cirq.write(0xa0060040, 4, 1 << 23)
+        gpt.write(0xa00c0004, 4, 160)
+        gpt.write(0xa00c0028, 4, 1)
+        gpt.write(0xa00c0000, 4, 0xc000)
+        for _ in range(500):
+            gpt.advance_instruction()
+        # Halfway through a 10 ms tick: GPT4 advanced exactly 130,205 ticks, no IRQ yet.
+        self.assertEqual(gpt.gpt4_dat, 130205)
+        self.assertEqual(gpt.timer_events, 0)
+        for _ in range(500):
+            gpt.advance_instruction()
+        self.assertEqual(gpt.gpt4_dat, 260410)
+        self.assertEqual(gpt.timer_events, 1)
+        self.assertEqual(cirq.active_source(), 23)
+        # Verify 32-bit wrap-around cleanly preserves delta modulo 2^32.
+        gpt.gpt4_dat = 0xfffffffe
+        gpt.advance_instruction()
+        self.assertLess(gpt.gpt4_dat, 500)
+
     def test_gpt4_acceleration_does_not_change_gpt1_irq_cadence(self):
         gate = GptClockGate()
         cirq = Cirq()

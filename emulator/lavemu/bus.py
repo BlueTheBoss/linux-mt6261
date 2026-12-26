@@ -1370,26 +1370,37 @@ class GptClockGate:
 
 
 class Gpt:
-    """GPT register subset used by the Linux time init sequence.
+    """GPT register subset with a coherent virtual GPT1/GPT4 timeline.
 
-    Time progression is an explicit accelerated virtual profile, not a
-    physical frequency model. GPT1 prescaler/reset begins at assumed zero.
+    By default, ``instructions_per_tick`` guest instructions equal exactly one
+    10 ms virtual tick: ``260,410`` GPT4 ticks (at nominal 26.041 MHz) and one
+    GPT1 IRQ deadline. This keeps Linux's clocksource and clockevent aligned so
+    ``update_wall_time()`` does not enter a catch-up storm. Time progression is
+    still an accelerated virtual profile, not a physical frequency model.
+
+    If ``gpt4_instructions_per_step`` is explicitly supplied, it is treated as
+    a synthetic acceleration override; ``coherent_gpt4`` (default ``True``)
+    still bounds GPT4 progression by keeping GPT1/GPT4 derived from the same
+    instruction clock unless the caller explicitly requests legacy divergence.
     """
 
     base = 0xA00C0000
     size = 0x1000
+    GPT4_TICKS_PER_GPT1_TICK = 260410
 
     def __init__(self, clock_gate, cirq, instructions_per_tick=10000,
                  gpt4_instructions_per_step=None):
         self.clock_gate = clock_gate
         self.cirq = cirq
+        if instructions_per_tick <= 0:
+            raise ValueError("instructions_per_tick must be positive")
         self.instructions_per_tick = instructions_per_tick
-        self.gpt4_instructions_per_step = (instructions_per_tick
-                                           if gpt4_instructions_per_step is None
-                                           else gpt4_instructions_per_step)
-        if self.gpt4_instructions_per_step <= 0:
+        self.gpt4_instructions_per_step = gpt4_instructions_per_step
+        if (gpt4_instructions_per_step is not None and
+                gpt4_instructions_per_step <= 0):
             raise ValueError("GPT4 virtual counter step must be positive")
         self.instruction_remainder = 0
+        self.gpt4_frac_remainder = 0
         self.gpt4_instruction_remainder = 0
         self.gpt1_con = 0
         self.gpt1_dat = 0
@@ -1399,6 +1410,12 @@ class Gpt:
         self.gpt4_dat = 0
         self.events = []
         self.timer_events = 0
+
+    def _advance_gpt4_coherent(self):
+        # Exact rational step: GPT4_TICKS_PER_GPT1_TICK / instructions_per_tick.
+        total = self.gpt4_frac_remainder + self.GPT4_TICKS_PER_GPT1_TICK
+        delta, self.gpt4_frac_remainder = divmod(total, self.instructions_per_tick)
+        self.gpt4_dat = (self.gpt4_dat + delta) & 0xffffffff
 
     def read(self, address, size):
         if size != 4 or not self.clock_gate.gpt_enabled:
@@ -1445,16 +1462,19 @@ class Gpt:
         if not self.clock_gate.gpt_enabled or not self.gpt4_con & 1:
             return
         self.instruction_remainder += 1
+        if self.gpt4_instructions_per_step is None:
+            self._advance_gpt4_coherent()
+        else:
+            self.gpt4_instruction_remainder += 1
+            if self.gpt4_instruction_remainder >= self.gpt4_instructions_per_step:
+                self.gpt4_instruction_remainder = 0
+                self.gpt4_dat = (self.gpt4_dat + self.GPT4_TICKS_PER_GPT1_TICK) & 0xffffffff
         if self.instruction_remainder >= self.instructions_per_tick:
             self.instruction_remainder = 0
             if (self.gpt1_con & 0xc000) == 0xc000 and self.gpt1_dat:
                 self.gpt1_status |= 1
                 self.timer_events += 1
                 self.cirq.raise_irq(0x17)
-        self.gpt4_instruction_remainder += 1
-        if self.gpt4_instruction_remainder >= self.gpt4_instructions_per_step:
-            self.gpt4_instruction_remainder = 0
-            self.gpt4_dat = (self.gpt4_dat + 260410) & 0xffffffff
 
 
 class SfiMacPioFixture:
@@ -1727,14 +1747,14 @@ class MmioBus:
         for device in self.devices:
             def read_cb(_uc, offset, size, item):
                 try:
-                    return self.read(item.base + offset, size)
+                    return item.read(item.base + offset, size)
                 except MmioFault as exc:
                     on_fault(str(exc))
                     return 0
 
             def write_cb(_uc, offset, size, value, item):
                 try:
-                    self.write(item.base + offset, size, value)
+                    item.write(item.base + offset, size, value)
                 except MmioFault as exc:
                     on_fault(str(exc))
 

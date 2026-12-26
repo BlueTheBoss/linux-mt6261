@@ -262,6 +262,24 @@ class ScriptedUsbDeviceTests(unittest.TestCase):
         self.assertEqual(usb.serial_integrity_errors[0]["reason"],
                          "unexpected bytes between response and prompt")
 
+    def test_serial_accepts_split_packet_boundaries(self):
+        usb = ScriptedUsbDevice(host_serial=True)
+        usb.host_ep1_out_payloads = list(usb.serial_commands)
+        probe = b"A" * 64 + b"B" * 48
+        full = (b"LavOS Linux serial ready. Type help.\r\r\n"
+                b"lavos> help\r\n" + usb.EXPECTED_HELP + b"\r\r\n"
+                b"lavos> txprobe\r\n" + probe +
+                b"lavos> txprobe\r\n" + probe +
+                b"lavos> txprobe\r\n" + probe + b"lavos> ")
+        # Split across odd non-64-byte boundaries (7, 19, 64, 13, 64, remainder).
+        cuts = (0, 7, 26, 90, 103, 167, len(full))
+        for start, end in zip(cuts, cuts[1:]):
+            usb.host_ep1_in_packets.append(full[start:end])
+            usb._check_serial_output()
+        self.assertTrue(usb.serial_test_complete)
+        self.assertEqual(usb.serial_verified_commands, 4)
+        self.assertEqual(usb.serial_integrity_errors, [])
+
 
 if __name__ == "__main__":
     unittest.main()
