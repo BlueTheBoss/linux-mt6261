@@ -1,0 +1,14 @@
+{
+  "image_sha256": "9f65187d0ae6e40959e8bde39270095318bb342f41666ed08753c073568a6e5a",
+  "instruction_count": 65009474,
+  "error": null,
+  "cmd17_count": 22,
+  "cmd24_count": 58,
+  "lavvm_lines": [
+    "LAVVM-8M-3E: starting 8 MiB > PSRAM LavVM probe",
+    "LAVVM-8M-3E: OOB read rejected OK",
+    "LAVVM-8M-3E: dataset=8388608 cache=4096 alloc=4384 evict=4 wb=10 rd=12 wr=10",
+    "LAVVM-8M-3E: PASS"
+  ],
+  "hardware_verified": false
+}

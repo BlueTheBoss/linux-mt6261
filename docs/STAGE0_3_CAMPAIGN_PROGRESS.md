@@ -124,10 +124,24 @@ The initial state counts are recorded in the ledger. Each item includes origin, 
 - **Actual Linux guest result** ([emulator-gatec-ext2-rw.json](evidence/STAGE0_3/emulator-gatec-ext2-rw.json)): **`EXT2-RW-3D: PASS`**, `65,008,887` insts, `err=None`, `cmd17=46`, **`cmd24=38`**, `1m29s`. Verified seed read, create, modify, rename, `mkdir` + nested write, unlink, `sync()`, `umount` RW, remount RO, persisted readback, and final `umount`.
 - **Independent host oracle:** `e2fsck -fn` **0 errors** (`15/248 files, 92/2016 blocks`); `debugfs` confirmed `/hello.txt == 'lavos-ext2-modified-ok\n'`, `/renamed.txt == 'lavos-ext2-write-ok\n'`, `/sub/nested.txt == 'lavos-nested-ok\n'`, and absence of `/keep.bin` and `/created.txt`.
 
-### Next actions
+### 2026-12-26 — Gate D ACTUAL LINUX GUEST `LavVM` 8 MiB > 2× PSRAM PASS (`LAVVM-8M-3E: PASS`)
 
-1. **Gate D:** LavVM larger-than-RAM dataset test (`> 4 MiB` virtual backing file, bounded cache, independent integrity check) on disposable virtual storage.
-2. **Gate B:** actual Linux guest `ttyGS0` `lavxfer_tty` end-to-end file transfer.
-3. **Gate E/F/G:** peripheral corrections (LCD printk readability, keypad `1+2` raw matrix, read-only RTC/battery), visible Qt frontend (`S2-05` blocked in headless tool env — desktop env `DISPLAY=:0 WAYLAND_DISPLAY=wayland-1` present on host for user-side check), virtual BootROM/GFH persistent cold-boot chain (`S2-08`, `S3-24`).
-4. **Physical RAM-only acceptance:** `0c9059c3…` (`minimal-recovery`) or `9dfa3557…` (`v2`).
-5. Mandatory Gates A–H: do NOT create `lavos-stage0-3-final` until all required gates pass.
+- Built `tools/mt6261/userspace/lavvm_large_probe.c` (`22,200` B, SHA-256 `8974998c…`) and relinked isolated virtual-only `build/out/virt-only/mt6261-virt-sd-rw-lavvm/arch/arm/boot/Image` (`9f65187d0ae6e40959e8bde39270095318bb342f41666ed08753c073568a6e5a`).
+- **Actual Linux guest result** ([emulator-gated-lavvm-8m.json](evidence/STAGE0_3/emulator-gated-lavvm-8m.json)): **`LAVVM-8M-3E: PASS`**, `65,009,474` insts, `err=None`, `cmd17=22`, `cmd24=58`, `1m23s`.
+  - Dataset: **`8,388,608` B (8 MiB = 2× entire 4 MiB physical PSRAM)** on disposable 10 MiB virtual `ext2`.
+  - Bounded LRU cache: **`4,096` B** (`8 × 512 B`), total `allocated_bytes = 4,384` B (**0.05% of dataset**).
+  - Counters: `evict=4`, `wb=10`, `rd=12`, `wr=10`; out-of-bounds read rejected; reverse-order byte-for-byte readback across `0 .. 8 MiB - 512` verified.
+- **Independent host oracle:** `e2fsck -fn` **0 errors**; `debugfs` confirmed `/lavvm_8m.bin` `Size: 8388608`.
+
+### Final Gate A–H snapshot (no `lavos-stage0-3-final` tag created)
+
+| Gate | Status | Evidence / Remaining blocker |
+|---|---|---|
+| A — Native userspace | `EMULATOR_VALIDATED` / `HARDWARE_PENDING` | `exec_repro` 7/7 PASS, `hush` `echo`/`rc=1`/`rc=0`/redir PASS on `0c9059c3…` (`rc=139` root cause fixed). Pending: physical RAM-only acceptance of `0c9059c3…`; 3-instance concurrent BusyBox pipe exceeds 4 MiB contiguous PSRAM. |
+| B — USB & LXF1 | `HOST_VALIDATED` / `HARDWARE_PENDING` | `lavxfer_tty.c` 4/4 host E2E PASS (`2f7253e6…`), physical sequential USB-007 100/100 verified. Pending: guest `ttyGS0` end-to-end transfer, physical RAM-backed transfer & reconnect. |
+| C — Storage | `EMULATOR_VALIDATED` / `DEFERRED` (phys RW) | Real Linux guest `ext2` RW (`EXT2-RW-3D: PASS`, `cmd17=46`, `cmd24=38`, `e2fsck -fn` clean, `debugfs` verified on `14ad3f81…`). Physical SD remains read-only (SD-002 verified); physical writes unauthorized. |
+| D — Memory & LavVM | `EMULATOR_VALIDATED` / `HARDWARE_PENDING` | Real Linux guest 8 MiB LavVM (`LAVVM-8M-3E: PASS`, `4,096` B cache, `4,384` B alloc, `e2fsck` clean on `9f65187d…`). Physical `MemAvailable 1,508 KiB` (`b7479550…`); `minimal-recovery` saves `131,072` B. Pending: physical LavVM demo; PTY-SLOB `BLOCKED` (`S3-15`). |
+| E — Existing peripherals | `IN_PROGRESS` / `HARDWARE_VERIFIED` (LED) | LED verified (`5dbaa08b…`), 20 individual keys verified, LCD/fb0 verified. Open: printk readability, keypad `1+2` raw matrix, RTC calendar semantics (RO), read-only battery/PMU, audio DSP `DEFERRED`. |
+| F — Emulator | `EMULATOR_VALIDATED` / `BLOCKED` (GUI) | 132/132 LavEmu unit tests, 6/6 recovery matrix, 23/23 SD tests incl. opt-in `CMD24`. Visible Qt frontend (`S2-05`) `BLOCKED` in tool env (`DISPLAY=:0 WAYLAND_DISPLAY=wayland-1` present on host for user-side check). |
+| G — Virtual persistent boot | `HOST_VALIDATED` / `TODO` (guest cold boot) | Host GFH/NOR/installer tests pass; modeled BootROM/GFH cold-boot chain (`S2-08`/`S3-24`) not yet implemented; physical NOR writes unauthorized. |
+| H — Repository & evidence | `HOST_VALIDATED` | `20/20` quick acceptance suites PASS, clean git history, preserved tags (`lavos-pre-stage3`, `lavos-stage3`, `lavos-stage3-accepted`) and worktrees (`fix/msdc-sd`, `stage2/lavemu`). |

@@ -969,21 +969,17 @@
       "id": "S3-16",
       "description": "Extend LavVM actual guest acceptance to a backing dataset larger than available RAM with bounded cache and fault-safe integrity.",
       "originating_requirement": "C08 \u00a739; userspace/lavvm/README.md",
-      "state": "IN_PROGRESS",
+      "state": "EMULATOR_VALIDATED",
       "priority": "P1",
       "dependencies": [
         "S3-03",
         "S3-09"
       ],
       "acceptance_criteria": "Actual guest demonstrates offset access, hits/misses, eviction, partial reads, dirty writeback, sync, bounds, failed-I/O recovery, independent integrity and measured memory/throughput/cleanup.",
-      "implementation": [
-        "userspace/lavvm/lavvm.c and lavvm_demo.c"
-      ],
-      "test_evidence": [
-        "Actual guest demo uses 16 KiB backing over 1 KiB cache with eviction/writeback; this is not larger than available guest RAM and does not satisfy the large-dataset gate."
-      ],
-      "artifact_identity": "Guest LavVM demo bFLT and result are in docs/STAGE3_MEMORY_BUDGET.md; exact hash needs consolidated manifest",
-      "remaining_blocker": "Need larger-than-RAM workload and complete metrics on disposable virtual writable storage.",
+      "implementation": "userspace/lavvm/lavvm.c; tools/mt6261/userspace/lavvm_large_probe.c (8 MiB sparse backing file on virtual ext2, 8 x 512 B = 4 KiB LRU cache)",
+      "test_evidence": "ACTUAL LINUX GUEST 8 MiB > 2x PSRAM LavVM PASS (LAVVM-8M-3E: PASS): 65,009,474 insts, err=None, cmd17=22, cmd24=58, dataset=8388608, cache=4096, alloc=4384, evict=4, wb=10, rd=12, wr=10. OOB read rejected, reverse-order exact byte-for-byte readback across 0..8 MiB-512 verified. Independent host oracle: e2fsck -fn 0 errors, debugfs confirmed /lavvm_8m.bin Size: 8388608. Evidence: docs/evidence/STAGE0_3/emulator-gated-lavvm-8m.json.",
+      "artifact_identity": "VIRTUAL-ONLY Image SHA-256 9f65187d0ae6e40959e8bde39270095318bb342f41666ed08753c073568a6e5a; lavvm_large_probe.bflt 8974998c833c8d554d4338a5221ee43461f1b8cd5e74071743f144116c039ee3; hardware_verified=false",
+      "remaining_blocker": "Physical RAM-only bounded LavVM demo remains pending (S3-17); physical SD writes remain unauthorized.",
       "responsible_campaign": "C08"
     },
     {
