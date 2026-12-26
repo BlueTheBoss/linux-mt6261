@@ -1,6 +1,6 @@
 # MT6261 MSDC0 hardware findings
 
-SD-001 is **BLOCKED** at CMD0. See the [investigation log](SD_INVESTIGATION.md)
+SD-001B reached **CMD0 completion** with inherited CONDD=0. See the [investigation log](SD_INVESTIGATION.md)
 for image identities, raw sessions and the single-command test. No evidence of
 card identity, presence, Linux sector access or a working physical R2 mapping.
 

@@ -179,3 +179,72 @@ and console checks even on timeout. With a missing trace, error,
 unexpected reset, failed audit or transport failure, stop and review.
 No automatic retry. Sessions under build/state/lavflash/sessions and
 build/out/<image-name>/hardware. Preserve raw bytes locally.
+
+### SD-001B result · physical CMD0 completion
+
+Owner LavFlash session
+`~/.local/state/lavflash/sessions/ram-mt6261-usb-dev-sd-inherit-20261226T133652.972918Z`.
+Loader `build/out/mt6261-usb-dev-sd-inherit/hardware/linux-ram-20261226-190653`.
+Both readback hashes match. Local snapshot build/evidence/SD-001B,
+serial-transcript.bin SHA-256
+`8fa18cbb3f21de662eb30ca0ee944344a28a92b3981710beaee9d37777b0bdda`,
+usb-trace.txt
+`bff6a6c7e9c100cd1d35a3b261848e5ef44fdce1e1996757c754e2b4e4579098`.
+
+```text
+SD-001B mpll=2800 conda=00000010 condc=00009010 gate1=0000dff3 condd=00000000
+SD-001B cfg inherited=04000020 reset+1ms=04000021 final=0000ff21 sdcfg=50010200
+SD-001B CMD0 ret=0 first=00000000 cmdsta=00000001 sta=00008000/00008003/0000800b
+```
+
+The stock clock override is implicated with high confidence on this
+RAM boot path. Omitting the write left CONDD=0. Reset self-cleared by
+the sample and the same command poll saw CMDRDY. The first sample alone
+would have missed it. STDBY and final CFG were identical to A. The
+completion snapshot still has busy bits set, so retain the pre-command
+idle guard. Clock frequency, mux wiring and exact propagation timing
+remain unknown. One controller success alone cannot demonstrate card I/O.
+
+Handoff to gadget 12.094 s, LavFlash loader 26.072 s, uptime 35.16 s,
+2632/2124/1892 KiB total/free/available, slab 368, kernel stack 120,
+GPT1 3040, USB 176, Err 0. No txprobe in this snapshot.
+
+## SD-001C · physical SD identification through transfer-ready
+
+Patch 0037, variant `identify` (LED + R2_DIAG and KEEP_CONDD, trace off).
+Hypothesis confirmed. With the selector inherited, the card answers.
+The sequence in prepared msdc_r2_diag.c:156–231,277 checks v2 echo,
+APP_CMD, ready and voltage overlap, records raw R2s, checks RCA, selects
+and queries state. Stock Thumb calls 100124e2, 100109fc, 10010c52,
+10010a3e, 10010a76 and 100373ac verified. Stop on failed gate or after
+CMD13. No sector commands. Host mock build/check-identify.py passed
+the successful sequence, failure at each of eight stages after CMD0
+and the 100-attempt readiness limit after adding missing host typedefs.
+Audit and LavFlash discovery passed, same span and stage as B.
+Image 1342816 bytes
+`9ac47631743e1f6ca27f8b612e40b63cd5f79933081dc43ee523d1a0144ebf5a`,
+package 1342832 bytes
+`c154114706afc372b13313c953456c5f058d709fe5b2e815b161259e62614abe`,
+CRC32 68affa16. Same fish procedure, selecting mt6261-usb-dev-sd-identify.
+
+Owner session ~/.local/state/lavflash/sessions/ram-mt6261-usb-dev-sd-identify-20261226T134113.667797Z.
+Loader build/out/mt6261-usb-dev-sd-identify/hardware/linux-ram-20261226-191114,
+readbacks matched. build/evidence/SD-001C snapshot hashes
+`0e6fd374045f412a8716437af2a13885a237fbae010a33408a37d818c2bf1aa8`
+(serial-transcript.bin) and
+`b351013ec2d15b15214bebd87dc85e4e5023e4a6052c2dab01b9d1deb9d85ff8`
+(usb-trace.txt). 12.165 s to gadget, LavFlash loader 26.301 s.
+MemTotal/Free/Available 2632/2124/1892 KiB, GPT1 2852, USB 176, Err 0.
+The 512-byte console log tail starts at CMD8. Reaching it requires CMD0
+success. No direct CMD0 sample retained in C.
+
+- R7 000001aa, final CMD55 R1 00000120, ACMD41 OCR c0ff8000 after
+  9 attempts, R6 aaaa0520 (RCA aaaa), CMD7 00000700, CMD13 00000900.
+- Raw CID private in transcript. MID 03, OEM SD, product SD32G.
+  CMD9 RESP0..3 = 0a4040c3 edc87f80 5b590000 400e0032.
+  Local build/r2.py tried all 24 word permutations in both uniform byte
+  orders. Only RESP3,2,1,0 with MSB first per word satisfies CRC7 plus
+  end bit for **both** responses. This agrees with stock and manual.
+  Per Linux drivers/mmc/core/sd.c:75–169 CSD structure 1 and
+  C_SIZE 0xedc8 give 62333952 sectors of 512 bytes, 31914983424 bytes.
+  SDHC sector addressing agrees with CCS. No independent reader dump.

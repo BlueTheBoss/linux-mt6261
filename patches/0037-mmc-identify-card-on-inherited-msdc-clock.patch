@@ -1,0 +1,131 @@
+Subject: [PATCH] arm: mt6261: capture raw CID and CSD on the inherited clock
+
+SD-001B demonstrated CMD0 completion. Opt into the next bounded SD v2
+identification checks on the same clock. End at CMD13, before any data.
+
+--- a/arch/arm/Kconfig
++++ b/arch/arm/Kconfig
+@@ -897,10 +897,11 @@
+ 
+ config MT6261_MSDC_KEEP_CONDD
+ 	bool "Leave the inherited MSDC clock selection untouched"
+-	depends on MT6261_MSDC_CMD0_TRACE
++	depends on MT6261_MSDC_R2_DIAG
+ 	help
+ 	  Compare a BootROM RAM handoff against the stock CLK_CONDD bit 0
+-	  override. Use only for the SD-001B single-command test.
++	  override. With CMD0 trace disabled, capture CID and CSD, select
++	  the card and check its state. Never access sectors.
+ 
+ menu "Multiple platform selection"
+ 	depends on ARCH_MULTIPLATFORM
+--- a/arch/arm/mach-mt6261/msdc_r2_diag.c
++++ b/arch/arm/mach-mt6261/msdc_r2_diag.c
+@@ -5,6 +5,7 @@
+ #include <linux/io.h>
+ #include <linux/kernel.h>
+ #include <linux/ktime.h>
++#include <linux/mmc/mmc.h>
+ 
+ /* Register addresses and the one-bit bring-up sequence are sourced from
+  * references/re-mt6261/firmware/hal/sd.c at the pinned legacy commit. */
+@@ -149,6 +150,86 @@
+ 	udelay(1000);
+ }
+ 
++/* Stock templates from 100109f4, 10010c40, 10010a34, 10010a70,
++ * 100373a4. Keep R2 words in register order until physically verified.
++ */
++static int __init mt6261_capture_r2(u32 cmd, u32 arg)
++{
++	u32 status = 0, raw[4];
++	int i, ret;
++
++	ret = mt6261_msdc_send(cmd, arg, &status);
++	if (ret) {
++		pr_info("SD-001C CMD%u ret=%d cmdsta=%08x\n", cmd & 63, ret, status);
++		return ret;
++	}
++	for (i = 0; i < ARRAY_SIZE(raw); i++)
++		raw[i] = readl((void __iomem *)(SDC_RESP0 + 4 * i));
++	pr_info("SD-001C CMD%u RESP0..3=%08x %08x %08x %08x\n",
++		cmd & 63, raw[0], raw[1], raw[2], raw[3]);
++	return 0;
++}
++
++static int __init mt6261_short(u32 cmd, u32 arg, u32 *resp)
++{
++	u32 status = 0;
++	int ret = mt6261_msdc_send(cmd, arg, &status);
++
++	if (ret) {
++		pr_info("SD-001C CMD%u ret=%d cmdsta=%08x sta=%08x\n",
++			cmd & 63, ret, status, readl((void __iomem *)SDC_STA));
++		return ret;
++	}
++	*resp = readl((void __iomem *)SDC_RESP0);
++	return 0;
++}
++
++static void __init mt6261_identify(void)
++{
++	u32 r, rca, ocr = 0;
++	unsigned int n;
++
++	/* SD v2 diagnostic. A missing echo is not proof of an older card. */
++	if (mt6261_short(0x0088, 0x1aa, &r))
++		return;
++	pr_info("SD-001C CMD8 R7=%08x\n", r);
++	if ((r & 0xfff) != 0x1aa)
++		return;
++
++	for (n = 0; n < 100; n++) {
++		if (mt6261_short(0x00b7, 0, &r))
++			return;
++		if (R1_STATUS(r) || !(r & R1_APP_CMD)) {
++			pr_info("SD-001C CMD55 rejected R1=%08x\n", r);
++			return;
++		}
++		if (mt6261_short(0x01a9, 0x40300000, &ocr))
++			return;
++		if (ocr & BIT(31))
++			break;
++		msleep(10);
++	}
++	pr_info("SD-001C CMD55 R1=%08x ACMD41 OCR=%08x attempts=%u\n",
++		r, ocr, min(n + 1, 100U));
++	if (!(ocr & BIT(31)) || !(ocr & 0x00300000))
++		return;
++
++	if (mt6261_capture_r2(0x0502, 0) || mt6261_short(0x0303, 0, &r))
++		return;
++	rca = r & 0xffff0000;
++	pr_info("SD-001C CMD3 R6=%08x\n", r);
++	if (!rca || (r & 0xe000))
++		return;
++	if (mt6261_capture_r2(0x0109, rca) || mt6261_short(0x0387, rca, &r))
++		return;
++	pr_info("SD-001C CMD7 R1b=%08x\n", r);
++	if (R1_STATUS(r) || mt6261_short(0x008d, rca, &r))
++		return;
++	pr_info("SD-001C CMD13 R1=%08x transfer_ready=%u\n", r,
++		!R1_STATUS(r) && R1_CURRENT_STATE(r) == R1_STATE_TRAN &&
++		!!(r & R1_READY_FOR_DATA));
++}
++
+ #ifdef CONFIG_MT6261_MSDC_KEEP_CONDD
+ #define SD_TEST_ID "SD-001B"
+ #else
+@@ -190,6 +271,12 @@
+ 			readl((void __iomem *)MSDC_CFG));
+ 		return 0;
+ 	}
++	if (IS_ENABLED(CONFIG_MT6261_MSDC_KEEP_CONDD)) {
++		pr_info("SD-001C CMD0 cmdsta=%08x condd=%08x\n", response,
++			readl((void __iomem *)CLK_CONDD));
++		mt6261_identify();
++		return 0;
++	}
+ 	ret = mt6261_msdc_send(0x0088, 0x1aa, &response); /* CMD8, R7 */
+ 	if (ret || (readl((void __iomem *)SDC_RESP0) & 0xffU) != 0xaaU) {
+ 		pr_info("MT6261-MSDC-R2: CMD8 did not identify an SD v2 card; ret=%d status=%08x resp0=%08x\n",

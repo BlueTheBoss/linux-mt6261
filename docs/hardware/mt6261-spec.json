@@ -69,6 +69,14 @@
   ],
   "registers": [
     {
+      "name": "CLK_CONDD",
+      "address": "0xA001010C",
+      "width_bits": 32,
+      "evidence": "HARDWARE_OBSERVED",
+      "source": "docs/SD_INVESTIGATION.md",
+      "semantics": "RAM boot with MPLL_CON0=2800. Forced bit 0 correlated with reset still set and CMD0 timeout on A. Inherited zero correlated with reset clear and CMD0 completion on B. Clock frequency unknown."
+    },
+    {
       "name": "MSDC_CFG",
       "address": "0xA0130000",
       "width_bits": 32,
@@ -122,7 +130,7 @@
       "width_bits": 32,
       "evidence": "HARDWARE_OBSERVED",
       "source": "docs/MSDC_FINDINGS.md; docs/SD_INVESTIGATION.md",
-      "semantics": "SD-001A sampled 0x8000 before CMD0, 0x8003 after launch and at deadline. Backend busy bits 1:0, frontend CMD bit 3."
+      "semantics": "SD-001A sampled 0x8000 before CMD0, 0x8003 after launch and at deadline. SD-001B saw 0x800b at CMDRDY. Backend busy bits 1:0, frontend CMD bit 3."
     },
     {
       "name": "SDC_CMDSTA",
