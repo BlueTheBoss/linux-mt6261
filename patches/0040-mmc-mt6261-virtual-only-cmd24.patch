@@ -1,10 +1,9 @@
---- a/arch/arm/Kconfig
-+++ b/arch/arm/Kconfig
-@@ -912,6 +912,15 @@ config MMC_MT6261_RO
- 	  For an inserted SD card on the Lava A3 RAM boot path only.
+--- a/arch/arm/Kconfig	2026-12-27 00:11:43.112764874 +0530
++++ b/arch/arm/Kconfig	2026-12-27 00:11:43.112867651 +0530
+@@ -913,6 +913,15 @@
  	  Register a one-bit, single-block Linux MMC host. Check repeated
  	  reads through the block device. No hotplug or write support.
-+
+ 
 +config MMC_MT6261_VIRT_RW
 +	bool "MT6261 VIRTUAL-ONLY CMD24 write support (NEVER FOR PHYSICAL HW)"
 +	depends on MMC_MT6261_RO
@@ -13,12 +12,13 @@
 +	  Strictly for isolated LavEmu disposable virtual SD images.
 +	  Enables single-block CMD24 PIO writes (word 0x2898) and marks the
 +	  slot writable. NEVER enable for physical Lava A3 hardware.
- 
++
  menu "Multiple platform selection"
  	depends on ARCH_MULTIPLATFORM
---- a/arch/arm/mach-mt6261/msdc_host.c
-+++ b/arch/arm/mach-mt6261/msdc_host.c
-@@ -22,6 +22,9 @@ struct mt6261_slot {
+ 
+--- a/arch/arm/mach-mt6261/msdc_host.c	2026-12-27 00:11:43.112939122 +0530
++++ b/arch/arm/mach-mt6261/msdc_host.c	2026-12-27 00:11:43.113002600 +0530
+@@ -22,6 +22,9 @@
  	bool ready;
  	bool failed;
  	unsigned int reads;
@@ -28,7 +28,7 @@
  };
  
  static u32 reg_read(unsigned long addr)
-@@ -45,6 +48,10 @@ static int sd_template(struct mmc_command *c, bool app, unsigned int len)
+@@ -45,6 +48,10 @@
  	if (len) {
  		if (c->opcode == 17 && len == 512)
  			return 0x0891;
@@ -39,7 +39,7 @@
  		/* SD function query only, never SWITCH mode. */
  		if (c->opcode == 6 && len == 64 && c->arg == 0x00fffff0)
  			return 0x0886;
-@@ -106,12 +113,56 @@ static int sd_pio(struct mt6261_slot *slot, struct mmc_data *d)
+@@ -109,12 +116,48 @@
  	return 0;
  }
  
@@ -80,16 +80,15 @@
  	u32 r;
  	int ret;
  
--	if (!card || !mmc_card_sd(card) || !mmc_card_readonly(card))
 +#ifdef CONFIG_MMC_MT6261_VIRT_RW
 +	if (!card || !mmc_card_sd(card))
 +#else
-+	if (!card || !mmc_card_sd(card) || !mmc_card_readonly(card))
+ 	if (!card || !mmc_card_sd(card) || !mmc_card_readonly(card))
 +#endif
  		return -ENODEV;
  	ret = mt6261_msdc_send(0x008d, card->rca << 16, NULL);
  	if (ret)
-@@ -141,10 +192,18 @@ static void sd_request(struct mmc_host *host, struct mmc_request *mrq)
+@@ -144,11 +187,20 @@
  	slot->app = false;
  	if (mrq->sbc || mrq->stop)
  		goto out;
@@ -110,7 +109,7 @@
  	word = sd_template(c, app, d ? d->blksz : 0);
  	if (word < 0) {
  		ret = word;
-@@ -156,7 +215,11 @@ static void sd_request(struct mmc_host *host, struct mmc_request *mrq)
+@@ -160,7 +212,11 @@
  	}
  	if (c->opcode == 0 || c->opcode == 7)
  		slot->ready = false;
@@ -122,7 +121,7 @@
  		ret = sd_before_read(host->card);
  		if (ret)
  			goto fault;
-@@ -190,11 +253,20 @@ static void sd_request(struct mmc_host *host, struct mmc_request *mrq)
+@@ -194,11 +250,22 @@
  	if (c->opcode == 55)
  		slot->app = !!(c->resp[0] & R1_APP_CMD);
  	if (d) {
@@ -145,7 +144,7 @@
  	}
  	goto out;
  
-@@ -211,7 +283,11 @@ out:
+@@ -217,7 +284,11 @@
  
  static int sd_read_only(struct mmc_host *host)
  {

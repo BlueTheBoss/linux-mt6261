@@ -1,0 +1,24 @@
+{
+  "image_sha256": "14ad3f8151545518ff53b6c70a96c54a22e8b806632a0ef6570d1cbf70f68724",
+  "instruction_count": 65008887,
+  "error": null,
+  "cmd17_count": 46,
+  "cmd24_count": 38,
+  "ext2_lines": [
+    "EXT2-RW-3D: starting virtual-only guest ext2 RW probe",
+    "EXT2-RW-3D: seed hello.txt OK",
+    "EXT2-RW-3D: create OK",
+    "EXT2-RW-3D: modify OK",
+    "EXT2-RW-3D: rename OK",
+    "EXT2-RW-3D: mkdir+nested write OK",
+    "EXT2-RW-3D: unlink OK",
+    "EXT2-RW-3D: umount RW OK\ufffd\ufffd\ufffd\ufffd\u0001",
+    "EXT2-RW-3D: persisted hello.txt OK",
+    "EXT2-RW-3D: persisted renamed.txt OK",
+    "EXT2-RW-3D: persisted sub/nested.txt OK",
+    "EXT2-RW-3D: persisted unlink/rename absence OK",
+    "EXT2-RW-3D: final umount OK",
+    "EXT2-RW-3D: PASS"
+  ],
+  "hardware_verified": false
+}

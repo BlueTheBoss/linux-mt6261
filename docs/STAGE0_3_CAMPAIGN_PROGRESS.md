@@ -117,10 +117,17 @@ The initial state counts are recorded in the ledger. Each item includes origin, 
 - **Interactive `hush` PASSED** on `0c9059c3…` ([emulator-hush-0c9059c3.json](evidence/STAGE0_3/rootfs/emulator-hush-0c9059c3.json)): `echo HUSH-OK` → `HUSH-OK`, `false; echo rc=$?` → **`rc=1`**, `true; echo rc=$?` → **`rc=0`**. (3-instance concurrent BusyBox pipe `hush + subshell + cat` ≈ 768 KiB contiguous order-6 blocks still exceeds available contiguous PSRAM on 4 MiB NOMMU; single-child `pipe()` works.)
 - **Gate C prepared:** drafted `patches/0040-mmc-mt6261-virtual-only-cmd24.patch` (strictly `default n`, `#ifdef CONFIG_MMC_MT6261_VIRT_RW`), `configs/mt6261_virt_sd_rw_defconfig`, and `tools/mt6261/build_ext2_fixture.py` (generated disposable `build/out/virt-only/ext2-data-4096.img`, `2,097,152` B, `e2fsck -fn` clean).
 
+### 2026-12-26 — Gate C ACTUAL LINUX GUEST `ext2` RW PERSISTENCE PASS (`EXT2-RW-3D: PASS`)
+
+- Applied `patches/0040-mmc-mt6261-virtual-only-cmd24.patch` (strictly `default n`, `#ifdef CONFIG_MMC_MT6261_VIRT_RW`; canonical physical driver stays read-only).
+- Built isolated virtual-only kernel `build/out/virt-only/mt6261-virt-sd-rw/arch/arm/boot/Image` (`14ad3f8151545518ff53b6c70a96c54a22e8b806632a0ef6570d1cbf70f68724`, strictly outside LavFlash's depth-1 discovery path) with `tools/mt6261/userspace/ext2_rw_probe.c` (`41e3c5db…`).
+- **Actual Linux guest result** ([emulator-gatec-ext2-rw.json](evidence/STAGE0_3/emulator-gatec-ext2-rw.json)): **`EXT2-RW-3D: PASS`**, `65,008,887` insts, `err=None`, `cmd17=46`, **`cmd24=38`**, `1m29s`. Verified seed read, create, modify, rename, `mkdir` + nested write, unlink, `sync()`, `umount` RW, remount RO, persisted readback, and final `umount`.
+- **Independent host oracle:** `e2fsck -fn` **0 errors** (`15/248 files, 92/2016 blocks`); `debugfs` confirmed `/hello.txt == 'lavos-ext2-modified-ok\n'`, `/renamed.txt == 'lavos-ext2-write-ok\n'`, `/sub/nested.txt == 'lavos-nested-ok\n'`, and absence of `/keep.bin` and `/created.txt`.
+
 ### Next actions
 
-1. **Gate C:** apply `patches/0040-mmc-mt6261-virtual-only-cmd24.patch`, build `build/out/virt-only/mt6261-virt-sd-rw`, and run actual Linux guest `ext2` write/sync/umount/remount + host `e2fsck`/`debugfs` verification.
+1. **Gate D:** LavVM larger-than-RAM dataset test (`> 4 MiB` virtual backing file, bounded cache, independent integrity check) on disposable virtual storage.
 2. **Gate B:** actual Linux guest `ttyGS0` `lavxfer_tty` end-to-end file transfer.
-3. **Gate D:** LavVM larger-than-RAM dataset on disposable virtual writable storage.
-4. **Physical RAM-only acceptance:** `0c9059c3…` (`minimal-recovery`) + compatible SD or `9dfa3557…` (`v2`).
+3. **Gate E/F/G:** peripheral corrections (LCD printk readability, keypad `1+2` raw matrix, read-only RTC/battery), visible Qt frontend (`S2-05` blocked in headless tool env — desktop env `DISPLAY=:0 WAYLAND_DISPLAY=wayland-1` present on host for user-side check), virtual BootROM/GFH persistent cold-boot chain (`S2-08`, `S3-24`).
+4. **Physical RAM-only acceptance:** `0c9059c3…` (`minimal-recovery`) or `9dfa3557…` (`v2`).
 5. Mandatory Gates A–H: do NOT create `lavos-stage0-3-final` until all required gates pass.
