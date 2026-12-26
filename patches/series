@@ -32,3 +32,4 @@
 0032-video-add-mt6261-pio-framebuffer.patch
 0033-init-report-real-lavboot-checkpoints.patch
 0034-mmc-msdc-r2-gpio-pull-and-gate-snapshot.patch
+0035-mmc-observe-msdc-clock-and-cmd0.patch
