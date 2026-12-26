@@ -55,10 +55,13 @@ def run(image_path: Path, deadline_seconds: float = 90.0):
         checks["keypad_and_keyboard_input"] = scheduled == [
             (1, 3, True), (1, 3, False), (1, 9, True), (1, 9, False)]
 
-        window.tx_input.setText("help")
-        QTest.keyClick(window.tx_input, Qt.Key.Key_Return)
+        for cmd in ("help", "ledon", "ledoff"):
+            window.tx_input.setText(cmd)
+            QTest.keyClick(window.tx_input, Qt.Key.Key_Return)
         queued = (window.cpu is not None and window.cpu.usb is not None and
-                  b"help\n" in window.cpu.usb.serial_commands)
+                  b"help\n" in window.cpu.usb.serial_commands and
+                  b"ledon\n" in window.cpu.usb.serial_commands and
+                  b"ledoff\n" in window.cpu.usb.serial_commands)
         checks["serial_input_queue"] = queued
 
         initial_cpu = window.cpu
@@ -67,8 +70,8 @@ def run(image_path: Path, deadline_seconds: float = 90.0):
         observed_led = False
         while time.monotonic() - started < deadline_seconds:
             app.processEvents()
-            if window.cpu is not None and window.cpu.led is not None:
-                events = window.cpu.led.events
+            if window.led is not None:
+                events = window.led.events
                 writes = [event.get("value") for event in events
                           if event.get("operation") == "write"]
                 observed_led = writes[-2:] == [3, 0]

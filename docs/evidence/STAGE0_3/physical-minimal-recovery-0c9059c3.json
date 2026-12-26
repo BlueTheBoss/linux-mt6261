@@ -1,0 +1,50 @@
+{
+  "schema": "lavos-physical-ram-acceptance-v1",
+  "date": "2026-12-27",
+  "artifact": {
+    "build_dir": "build/out/mt6261-stage0-3-minimal-recovery",
+    "image_sha256": "0c9059c31142fa8359a3730187482e44ecf13818d38141d041f878b1c3b4e9c9",
+    "stage_sha256": "2efb47bbc62f2abb96b8b22c9c7908c0f77d4d947cd2cfafd5911c1394abe9f3",
+    "staged_image_sha256": "ac21614dfb8a4dc0d3473d92a9d5411a793c785f2eb2f645bfe64bed8550f316"
+  },
+  "boot_mode": "RAM-only via LavFlash (no persistent writes)",
+  "hardware_verified": true,
+  "commands": {
+    "help": "LavOS lavsh: help echo pwd cd ls cat uname rootfs meminfo uptime interrupts dmesg ledon ledoff exec exit",
+    "rootfs": "root=/ source=unconfirmed f_type=0x858458f6",
+    "uname": "Linux version 3.18.140 (builder@mt6261-build) (gcc version 16.2.0 (Arch Repository) ) #1 2026-12-23 00:00:00 UTC",
+    "uptime": "836.29 836.89",
+    "interrupts": {
+      "gpt1_irq_23": 84748,
+      "usb_irq_25": 1513,
+      "err": 0
+    },
+    "ledon": "LED ON",
+    "ledoff": "LED OFF",
+    "echo": "STAGE03-PHYS-OK"
+  },
+  "meminfo_kib": {
+    "MemTotal": 2400,
+    "MemFree": 1648,
+    "MemAvailable": 1468,
+    "Buffers": 0,
+    "Cached": 64,
+    "Active": 48,
+    "Inactive": 16,
+    "Active(file)": 48,
+    "Inactive(file)": 16,
+    "Unevictable": 0,
+    "MmapCopy": 60,
+    "Slab": 468,
+    "SReclaimable": 52,
+    "SUnreclaim": 416,
+    "KernelStack": 152,
+    "Shmem": 0
+  },
+  "notes": [
+    "RAM recovery root (f_type=0x858458f6) was retained cleanly as expected because no ROMFS SD partition was present on the physical card.",
+    "Continuous uptime reached 836.29 s with 84,748 GPT1 IRQs, 1,513 USB IRQs, and 0 interrupt errors.",
+    "ledon/ledoff returned LED ON / LED OFF via native sysfs LED class; physical visual LED observation was not separately stated in this transcript.",
+    "No physical SD writes, NOR writes, or bootloader modifications occurred."
+  ]
+}

@@ -2172,3 +2172,18 @@ unmodeled; it will not guess status bits or synthesize successful commands.
   - Display: LavBoot boot logs confirmed visible on physical LCD.
   - Finding: `ledon`/`ledoff` silently failed in `lavsh.c` due to wrong sysfs name `mt6261-kpled` (correct `led_classdev` name is `lavos:keypad`, matching `serial_init.S`). Fixed in `tools/mt6261/userspace/lavsh.c` with explicit error output; re-test queued as `HARDWARE_PENDING`.
   - Storage safety: RAM-only boot; no physical SD writes and no NOR writes performed.
+
+## Stage 0–3 Closure — Physical RAM-Only Acceptance (`minimal-recovery`, 2026-12-27)
+
+- Build dir: `build/out/mt6261-stage0-3-minimal-recovery`
+- `Image`: `1,599,840` B, SHA-256 `0c9059c31142fa8359a3730187482e44ecf13818d38141d041f878b1c3b4e9c9` (`HARDWARE_VERIFIED` RAM-only)
+- `stage.bin`: `556` B, SHA-256 `2efb47bbc62f2abb96b8b22c9c7908c0f77d4d947cd2cfafd5911c1394abe9f3`
+- `staged-image.bin`: `1,599,856` B, SHA-256 `ac21614dfb8a4dc0d3473d92a9d5411a793c785f2eb2f645bfe64bed8550f316`
+- Evidence JSON: [physical-minimal-recovery-0c9059c3.json](evidence/STAGE0_3/physical-minimal-recovery-0c9059c3.json)
+- Verified live `lavinit` + `lavsh` over USB serial gadget `0525:a4a6`:
+  - `help` (lists `rootfs`, `ledon`, `ledoff`, `exec`, etc.), `uname` (`Linux version 3.18.140`), `dmesg`, `echo STAGE03-PHYS-OK` → `STAGE03-PHYS-OK`.
+  - `rootfs` → `root=/ source=unconfirmed f_type=0x858458f6` (expected RAM recovery fallback with no ROMFS SD partition).
+  - `ledon` → `LED ON`, `ledoff` → `LED OFF` (sysfs `lavos:keypad` fix verified at command level; visual observation not separately noted in this transcript).
+  - Physical memory: `MemTotal 2,400 kB`, `MemFree 1,648 kB`, `MemAvailable 1,468 kB`, `Buffers 0 kB`, `Cached 64 kB`, `Unevictable 0 kB`, `Shmem 0 kB`, `Slab 468 kB` (`52`/`416`), `KernelStack 152 kB`, `MmapCopy 60 kB`.
+  - Stability: `uptime 836.29 836.89` (~14 min), `mt6261-gpt1: 84,748`, `mt6261-usb: 1,513`, `Err: 0`.
+  - Storage safety: RAM-only boot; no physical SD writes, NOR writes, or bootloader modifications.
