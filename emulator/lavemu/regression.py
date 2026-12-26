@@ -83,6 +83,18 @@ def guest_result_passes(profile, result):
                 0 < result["virtual_usb_serial_meminfo"][0].get("MemTotal", 0) <= 4096 and
                 b"root=/ source=/dev/mmcblk0p1 type=romfs ro=1 f_type=0x7275" in output and
                 b"rootfs-applet-ok" in output)
+    if profile == "hush":
+        packets = result.get("virtual_usb_host_ep1_in_packets", [])
+        output = b"".join(bytes.fromhex(packet) for packet in packets)
+        return (result.get("virtual_usb_host_hush") is True and
+                result.get("virtual_usb_serial_complete") is True and
+                result.get("virtual_usb_serial_commands_verified") == len(ScriptedUsbDevice.HUSH_COMMANDS) and
+                not result.get("virtual_usb_serial_integrity_errors") and
+                len(result.get("virtual_usb_serial_meminfo", [])) == 1 and
+                b"HUSH-OK" in output and
+                b"rc=1" in output and
+                b"exec exit=0" in output and
+                b"redir-ok" in output)
     if profile == "recovery":
         packets = result.get("virtual_usb_host_ep1_in_packets", [])
         output = b"".join(bytes.fromhex(packet) for packet in packets)

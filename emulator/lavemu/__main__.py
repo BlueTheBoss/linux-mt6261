@@ -43,6 +43,8 @@ def main():
                        help="query the actual guest PID 1 root filesystem through serial")
     probe.add_argument("--usb-host-rootfs-apps", action="store_true",
                        help="verify the SD root and run a BusyBox applet symlink")
+    probe.add_argument("--usb-host-hush", action="store_true",
+                       help="launch interactive BusyBox hush through LavSH and run shell/pipe/script checks")
     probe.add_argument("--usb-host-recovery", action="store_true",
                        help="query the RAM recovery shell with no virtual SD root")
     probe.add_argument("--msdc-profile", choices=("none", "no-card", "unknown-r2",
@@ -124,6 +126,7 @@ def main():
                                     usb_host_memory=args.usb_host_memory,
                                     usb_host_rootfs=args.usb_host_rootfs,
                                     usb_host_rootfs_apps=args.usb_host_rootfs_apps,
+                                    usb_host_hush=args.usb_host_hush,
                                     usb_host_recovery=args.usb_host_recovery,
                                     gpt4_instructions_per_step=args.gpt4_instructions_per_step,
                                     execution_profile=args.execution_profile,
@@ -143,13 +146,13 @@ def main():
                 args.usb_host_serial_race or
                 args.usb_host_keypad or args.usb_host_led or args.usb_host_rtc or
                 args.usb_host_memory or args.usb_host_rootfs or
-                args.usb_host_rootfs_apps or
+                args.usb_host_rootfs_apps or args.usb_host_hush or
                 args.usb_host_recovery):
             passed = passed and result["virtual_usb_enumeration_complete"]
         if (args.usb_host_serial or args.usb_host_serial_race or
                 args.usb_host_keypad or args.usb_host_led or
                 args.usb_host_rtc or args.usb_host_memory or args.usb_host_rootfs or
-                args.usb_host_rootfs_apps or
+                args.usb_host_rootfs_apps or args.usb_host_hush or
                 args.usb_host_recovery):
             passed = (passed and result["virtual_usb_serial_complete"] and
                       not result["virtual_usb_serial_integrity_errors"])

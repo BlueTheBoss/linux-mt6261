@@ -687,6 +687,26 @@ class ScriptedUsbDevice(UsbDeviceControl):
         ROOTFS_RESPONSE, b"rootfs-applet-ok\r\nexec exit=0", None)
     ROOTFS_RECOVERY_RESPONSE = (
         b"root=/ source=unconfirmed f_type=0x858458f6")
+    HUSH_COMMANDS = (
+        b"rootfs\n",
+        b"exec /bin/hush\n",
+        b"echo HUSH-OK\n",
+        b"echo redir-ok > /tmp/h.txt\n",
+        b"false; echo rc=$?\n",
+        b"exit\n",
+        b"cat /tmp/h.txt\n",
+        b"meminfo\n",
+    )
+    HUSH_EXPECTS = (
+        (ROOTFS_RESPONSE, b"lavos# "),
+        (b"", b"# "),
+        (b"HUSH-OK", b"# "),
+        (b"", b"# "),
+        (b"rc=1", b"# "),
+        (b"exec exit=0", b"lavos# "),
+        (b"redir-ok", b"lavos# "),
+        (None, b"lavos# "),
+    )
     KEY_SCAN_PREFIX = b"Key event bytes (16-byte Linux input_event)"
     # Independent virtual stimulus/oracle table based on the pinned legacy
     # keypad bit map and Linux input-event-codes.h values.
@@ -709,12 +729,12 @@ class ScriptedUsbDevice(UsbDeviceControl):
     def __init__(self, host_enumerate=False, host_serial=False,
                  host_keypad=False, host_led=False, host_rtc=False,
                  host_memory=False, host_rootfs=False, host_recovery=False,
-                 host_rootfs_apps=False,
+                 host_rootfs_apps=False, host_hush=False,
                  host_serial_race=False,
                  ep1_irq_delay=512):
         super().__init__(host_reset=True)
         self.host_serial = (host_serial or host_led or host_rtc or host_memory or host_rootfs or
-                            host_rootfs_apps or
+                            host_rootfs_apps or host_hush or
                             host_recovery or
                             host_serial_race)
         self.host_serial_race = host_serial_race
@@ -727,8 +747,9 @@ class ScriptedUsbDevice(UsbDeviceControl):
         self.host_keypad = host_keypad
         self.host_led = host_led
         self.host_rtc = host_rtc
-        self.host_memory = host_memory or host_rootfs_apps
-        self.host_rootfs = host_rootfs or host_rootfs_apps or host_recovery
+        self.host_memory = host_memory or host_rootfs_apps or host_hush
+        self.host_rootfs = host_rootfs or host_rootfs_apps or host_recovery or host_hush
+        self.host_hush = host_hush
         self.host_recovery = host_recovery
         self.host_enumerate = host_enumerate or self.host_serial
         if host_led:
@@ -739,6 +760,9 @@ class ScriptedUsbDevice(UsbDeviceControl):
         elif host_memory:
             commands = self.MEMORY_COMMANDS
             responses = (self.EXPECTED_HELP, None, None, None)
+        elif host_hush:
+            commands = self.HUSH_COMMANDS
+            responses = tuple(exp for exp, _ in self.HUSH_EXPECTS)
         elif host_rootfs_apps:
             commands, responses = self.ROOTFS_APP_COMMANDS, self.ROOTFS_APP_RESPONSES
         elif host_rootfs:
@@ -1098,6 +1122,24 @@ class ScriptedUsbDevice(UsbDeviceControl):
             command = self.serial_commands[command_index]
             expected = self.serial_responses[command_index]
             echo = command.replace(b"\n", b"\r\n")
+            if self.host_hush and expected is not None:
+                exp_bytes, next_prompt = self.HUSH_EXPECTS[command_index]
+                echo_pos = normalized.find(echo, self.serial_scan_offset)
+                if echo_pos < 0:
+                    return
+                search_from = echo_pos + len(echo)
+                if exp_bytes:
+                    exp_pos = normalized.find(exp_bytes, search_from)
+                    if exp_pos < 0:
+                        return
+                    prompt = normalized.find(next_prompt, exp_pos + len(exp_bytes))
+                else:
+                    prompt = normalized.find(next_prompt, search_from)
+                if prompt < 0:
+                    return
+                self.serial_scan_offset = prompt + len(next_prompt)
+                self.serial_verified_commands += 1
+                continue
             if expected is None:
                 if self.host_memory:
                     position = normalized.find(echo, self.serial_scan_offset)
@@ -1715,7 +1757,8 @@ class MsdcController:
     DAT_CRCERR = 1 << 2
 
     def __init__(self, card=None, r2_register_order=None,
-                 condd_reset_asserted=False, data_fault=None):
+                 condd_reset_asserted=False, data_fault=None,
+                 allow_cmd24_write=False):
         from .sdcard import VirtualSdCard
         self.card = card or VirtualSdCard()
         if r2_register_order is not None and sorted(r2_register_order) != [0, 1, 2, 3]:
@@ -1725,6 +1768,9 @@ class MsdcController:
         self.r2_register_order = r2_register_order
         self.condd_reset_asserted = bool(condd_reset_asserted)
         self.data_fault = data_fault
+        self.allow_cmd24_write = bool(allow_cmd24_write)
+        self.pending_write = None
+        self.tx_fifo = []
         self.registers = {offset: 0 for offset in self.REGISTERS}
         self.registers[0x2c] = 0x8003 if self.condd_reset_asserted else 0x8000
         self.command_status = 0
@@ -1786,6 +1832,20 @@ class MsdcController:
                 self.enabled = True
             if value & 2:
                 self.enabled = False
+        elif offset == 0x10 and self.allow_cmd24_write and self.pending_write is not None:
+            self.tx_fifo.append(value & 0xffffffff)
+            if len(self.tx_fifo) == 128:
+                payload = b"".join(w.to_bytes(4, "little") for w in self.tx_fifo)
+                arg = self.pending_write
+                self.pending_write = None
+                self.tx_fifo = []
+                if self.data_fault == "timeout":
+                    self.data_status = self.DAT_TIMEOUT
+                elif self.data_fault == "crc":
+                    self.data_status = self.DAT_CRCERR
+                else:
+                    self.card.execute(24, arg, data=payload)
+                    self.data_status = self.DAT_BLKDONE
         elif offset in self.responses or offset in (0x04, 0x10, 0x2c, 0x40, 0x44):
             raise MmioFault("write to read-only or unmodelled MSDC0 register 0x%08x" % address)
         else:
@@ -1805,6 +1865,19 @@ class MsdcController:
                                 "argument": argument, "command_word": command,
                                 "status": 0, "response": None,
                                 "condd_reset_asserted": True})
+            return
+        if opcode == 24:
+            if not self.allow_cmd24_write:
+                raise MmioFault("MSDC0 CMD24 write disabled in read-only profile")
+            self.last_r2 = None
+            self.pending_write = argument
+            self.tx_fifo = []
+            self.command_status = self.READY
+            self.responses[0x30] = self.card._r1_status(ready_for_data=True)
+            self.events.append({"action": "command", "opcode": opcode,
+                                "argument": argument, "command_word": command,
+                                "status": self.command_status,
+                                "response": "R1"})
             return
         response = self.card.execute(opcode, argument)
         self.last_r2 = None

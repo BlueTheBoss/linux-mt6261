@@ -49,6 +49,7 @@ def direct_image_probe(image_path, instruction_count=100000,
                        usb_host_memory=False,
                        usb_host_rootfs=False,
                        usb_host_rootfs_apps=False,
+                       usb_host_hush=False,
                        usb_host_recovery=False,
                        gpt4_instructions_per_step=None,
                        execution_profile="strict",
@@ -98,10 +99,11 @@ def direct_image_probe(image_path, instruction_count=100000,
                  usb_host_memory=usb_host_memory,
                  usb_host_rootfs=usb_host_rootfs,
                  usb_host_rootfs_apps=usb_host_rootfs_apps,
+                 usb_host_hush=usb_host_hush,
                  usb_host_recovery=usb_host_recovery,
                  stop_on_usb_complete=(usb_host_serial or usb_host_serial_race or usb_host_keypad or usb_host_led or
                                        usb_host_rtc or usb_host_memory or usb_host_rootfs or
-                                       usb_host_rootfs_apps or
+                                       usb_host_rootfs_apps or usb_host_hush or
                                        usb_host_recovery),
                  msdc_controller=msdc, lcd_panel=lcd_panel,
                  gpt4_instructions_per_step=gpt4_instructions_per_step,
@@ -204,6 +206,7 @@ def direct_image_probe(image_path, instruction_count=100000,
         "virtual_usb_host_memory": usb_host_memory,
         "virtual_usb_host_rootfs": usb_host_rootfs,
         "virtual_usb_host_rootfs_apps": usb_host_rootfs_apps,
+        "virtual_usb_host_hush": usb_host_hush,
         "virtual_usb_host_recovery": usb_host_recovery,
         "virtual_rtc_events": next(
             (device.events for device in cpu.mmio.devices

@@ -696,21 +696,17 @@
       "id": "S3-02",
       "description": "Validate interactive BusyBox hush shell behavior, built-ins, redirection, pipelines, scripts, child execution and exit status.",
       "originating_requirement": "C05 \u00a724; Stage 3 GATE 1",
-      "state": "IMPLEMENTED",
+      "state": "IN_PROGRESS",
       "priority": "P0",
       "dependencies": [
         "S3-01",
         "S3-03"
       ],
       "acceptance_criteria": "Actual guest maintains interactive hush across repeated commands and demonstrates supported built-ins, I/O redirection, pipelines, scripts, errors and child exit status.",
-      "implementation": [
-        "BusyBox 1.36.1 hush configured in target bFLT"
-      ],
-      "test_evidence": [
-        "Only hush -c is documented as actual guest evidence; interactive hush requirements are not yet demonstrated."
-      ],
-      "artifact_identity": "BusyBox target artifact under build/out; hash not consolidated",
-      "remaining_blocker": "Interactive PTY/TTY behavior and full shell semantics have not passed actual guest acceptance.",
+      "implementation": "BusyBox 1.36.1 hush (ENABLE_HUSH_ECHO=1, ENABLE_HUSH_TEST=1, SHA-256 d9c3dc1e...) launched via lavsh exec /bin/hush with child stdin/stdout/stderr dup2",
+      "test_evidence": "Actual Linux guest v2 Image (9dfa3557...) + v3 SD fixture (6f8498fa...): 8/8 verified commands, 84,161,184 insts, error=None, integrity_errors=[]. PASSED: interactive launch from lavsh, byte-by-byte USB stdin, echo HUSH-OK -> HUSH-OK, redirection echo redir-ok > /tmp/h.txt read back via lavsh cat -> redir-ok, clean exit -> exec exit=0 back to lavos#. Post-hush meminfo: 2400/924/864 KiB (Unevictable 484, Slab 516 [80/436]). ROOT CAUSE FOUND: external child spawned by hush (false; echo rc=$?) returned rc=139 (SIGSEGV), explaining why cat|grep and pre-HUSH_ECHO echo failed while lavsh vfork()+execve(/bin/echo) succeeded. Evidence: docs/evidence/STAGE0_3/rootfs/emulator-hush-v3-full.json.",
+      "artifact_identity": "v2 Image 9dfa3557b52482e642c7a7b4317d27cb42e1637b7d9dfc7cce23368cdf54312a; v3 SD 6f8498fab5b06163d1bde155d7c68812b36f5f3d617339aa3ea9d19e7f2b2f4b; busybox-hushfix.bflt d9c3dc1ea268398fc3f2e4cf48dcdf715b80554121ea473597a507573dcd4b74",
+      "remaining_blocker": "External applets spawned by hush via NOMMU vfork+execve exit with 139 (SIGSEGV); pipelines and non-builtin commands in hush require fixing hush NOMMU child spawn or enabling NOFORK/STANDALONE.",
       "responsible_campaign": "C05"
     },
     {
@@ -848,11 +844,9 @@
       "implementation": [
         "Virtual SD storage/CMD24 host fixture and experimental configuration work"
       ],
-      "test_evidence": [
-        "test_virtual_ext2_rw.py is host-validated for the virtual CMD24 model; no actual Linux guest write path or filesystem execution is cited."
-      ],
+      "test_evidence": "Added strictly opt-in allow_cmd24_write=False to MsdcController (CMD24 word 0x2898 verified against pinned references/re-mt6261/firmware/hal/sd.c). Default RO rejects CMD24; opt-in RW passes CMD24 -> DAT_BLKDONE -> CMD17 exact readback and data_fault=crc preservation in emulator.tests.test_sdcard (23/23 PASS).",
       "artifact_identity": "Disposable virtual SD fixture only",
-      "remaining_blocker": "Guest-level CMD24 path and actual filesystem write execution are not demonstrated.",
+      "remaining_blocker": "Isolated Linux guest CONFIG_MMC_MT6261_VIRT_RW kernel driver wiring and guest ext2 persistence remain open; physical driver stays read-only.",
       "responsible_campaign": "C07"
     },
     {

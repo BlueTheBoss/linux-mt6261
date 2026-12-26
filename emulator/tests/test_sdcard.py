@@ -355,6 +355,60 @@ class MsdcControllerFixtureTests(unittest.TestCase):
                     self.assertEqual(ctrl.read(ctrl.base + 0x04, 4), 2)
                     self.assertEqual(ctrl.read(ctrl.base + 0x44, 4), expected_sta)
 
+    def test_cmd24_opt_in_write_and_fault_rejection(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "sd1024-rw.img"
+            with VirtualSdImage.create(path, sectors=1024):
+                pass
+            with VirtualSdImage(path, readonly=False) as image:
+                card = VirtualSdCard(image=image, high_capacity=True, ready_after=1)
+                ro_ctrl = MsdcController(
+                    card=card, r2_register_order=MsdcController.VERIFIED_A3_R2_ORDER)
+                ro_ctrl.write(ro_ctrl.base + 0x00, 4, 1)
+                with self.assertRaises(MmioFault):
+                    ro_ctrl.write(ro_ctrl.base + 0x24, 4, 0x2898)
+
+                rw_ctrl = MsdcController(
+                    card=card,
+                    r2_register_order=MsdcController.VERIFIED_A3_R2_ORDER,
+                    allow_cmd24_write=True)
+                rw_ctrl.write(rw_ctrl.base + 0x00, 4, 1)
+                for cmd, arg in ((0, 0), (8, 0x1aa), (55, 0), (41, 0x40300000),
+                                 (2, 0), (3, 0), (7, card.rca << 16)):
+                    rw_ctrl.write(rw_ctrl.base + 0x28, 4, arg)
+                    rw_ctrl.write(rw_ctrl.base + 0x24, 4, cmd)
+                    self.assertEqual(rw_ctrl.read(rw_ctrl.base + 0x40, 4), 1)
+                pattern = bytes((i * 73 + 19) & 0xff for i in range(512))
+                rw_ctrl.write(rw_ctrl.base + 0x20, 4, 512)
+                rw_ctrl.write(rw_ctrl.base + 0x28, 4, 10)
+                rw_ctrl.write(rw_ctrl.base + 0x24, 4, 0x2898)
+                self.assertEqual(rw_ctrl.read(rw_ctrl.base + 0x40, 4), 1)
+                for i in range(0, 512, 4):
+                    rw_ctrl.write(rw_ctrl.base + 0x10, 4,
+                                  int.from_bytes(pattern[i:i + 4], "little"))
+                self.assertEqual(rw_ctrl.read(rw_ctrl.base + 0x44, 4), 1)
+                rw_ctrl.write(rw_ctrl.base + 0x28, 4, 10)
+                rw_ctrl.write(rw_ctrl.base + 0x24, 4, 0x0891)
+                self.assertEqual(rw_ctrl.read(rw_ctrl.base + 0x40, 4), 1)
+                readback = b"".join(
+                    rw_ctrl.read(rw_ctrl.base + 0x10, 4).to_bytes(4, "little")
+                    for _ in range(128))
+                self.assertEqual(readback, pattern)
+                self.assertEqual(rw_ctrl.read(rw_ctrl.base + 0x44, 4), 1)
+
+                crc_ctrl = MsdcController(
+                    card=card,
+                    r2_register_order=MsdcController.VERIFIED_A3_R2_ORDER,
+                    allow_cmd24_write=True,
+                    data_fault="crc")
+                crc_ctrl.write(crc_ctrl.base + 0x00, 4, 1)
+                crc_ctrl.write(crc_ctrl.base + 0x28, 4, 10)
+                crc_ctrl.write(crc_ctrl.base + 0x24, 4, 0x2898)
+                for _ in range(128):
+                    crc_ctrl.write(crc_ctrl.base + 0x10, 4, 0xDEADBEEF)
+                self.assertEqual(crc_ctrl.read(crc_ctrl.base + 0x44, 4), 4)
+            self.assertEqual(path.read_bytes()[10 * 512:11 * 512], pattern)
+
 
 if __name__ == "__main__":
     unittest.main()

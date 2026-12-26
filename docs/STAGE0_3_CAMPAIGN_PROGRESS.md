@@ -93,11 +93,24 @@ The initial state counts are recorded in the ledger. Each item includes origin, 
   - `initramfs.list` SHA-256 `d79d21d9d6f09c356f309b9cc44507856bc5e682bdb15004744b983aed676682`.
 - Updated `docs/STAGE3_PERSISTENT_BOOT_READINESS.md` boot flow to reflect C06 `MS_MOVE` SD primary-root transition.
 
+### 2026-12-26 — Gate A interactive `hush` breakthrough (`rc=139` root cause) + Gate C opt-in `CMD24` MMIO model
+
+- Rebuilt and audited **v2** native acceptance kernel (`build/out/mt6261-stage0-3-native-acceptance-v2`, preserving `4c3fc9f9…` untouched):
+  - `Image`: `1,730,912` B — SHA-256 `9dfa3557b52482e642c7a7b4317d27cb42e1637b7d9dfc7cce23368cdf54312a` (linked RAM span `1,821,816` B).
+  - `stage.bin`: `556` B — SHA-256 `2efb47bbc62f2abb96b8b22c9c7908c0f77d4d947cd2cfafd5911c1394abe9f3`.
+  - `staged-image.bin`: `1,730,928` B — SHA-256 `7a8112e95fde2159f60538feeb8c9d8735de8e91cee0487a51d32c7e7aa8c86f` (CRC32 `8ca4e8a6`).
+- Found why BusyBox `hush` printed `/ # ` with empty output for `echo HUSH-OK`: `CONFIG_HUSH_ECHO` and `CONFIG_HUSH_TEST` were unset (`0`). Rebuilt `build/out/busybox-hushfix.bflt` (`212,564` B, `+328` B, `1,442` relocs, `227,172` B est. RAM, SHA-256 `d9c3dc1ea268398fc3f2e4cf48dcdf715b80554121ea473597a507573dcd4b74`) and **v3** SD fixture (`system-rootfs-sd.img` SHA-256 `6f8498fab5b06163d1bde155d7c68812b36f5f3d617339aa3ea9d19e7f2b2f4b`).
+- Ran Gate A interactive `hush` guest acceptance on `v2` Image + `v3` SD fixture ([emulator-hush-v3-full.json](evidence/STAGE0_3/rootfs/emulator-hush-v3-full.json)): **`8/8` commands verified**, `84,161,184` insts, `error=None`, `integrity_errors=[]`.
+  - **PASSED:** interactive `exec /bin/hush` from `lavsh`, byte-by-byte USB `stdin`, `echo HUSH-OK` → `HUSH-OK`, redirection `echo redir-ok > /tmp/h.txt` verified back via `lavsh` `cat /tmp/h.txt` → `redir-ok`, clean `exit` → `exec exit=0` returning to `lavos# `.
+  - Post-`hush` `/proc/meminfo`: `MemTotal 2,400 kB`, `MemFree 924 kB`, **`MemAvailable 864 kB`**, `Buffers 236 kB`, `Cached 504 kB`, `Unevictable 484 kB`, `Slab 516 kB` (`80`/`436`), `KernelStack 152 kB`, `MmapCopy 60 kB`.
+  - **ROOT CAUSE IDENTIFIED:** `false; echo rc=$?` printed **`rc=139` (`SIGSEGV`)** — external applets spawned by `hush` via NOMMU `vfork()`+`execve()` crash with `SIGSEGV`, explaining both the pre-`HUSH_ECHO` empty `echo` and empty `cat | grep` pipeline ([emulator-hush-v3-pipe-finding.json](evidence/STAGE0_3/rootfs/emulator-hush-v3-pipe-finding.json)), whereas `lavsh` `vfork()`+`execve("/bin/echo")` succeeds with `exec exit=0`.
+- **Gate C (`CMD24` virtual MMIO model):** recovered exact `CMD24` word `0x2898` and PIO write flow from pinned `references/re-mt6261/firmware/hal/sd.c`. Added strictly opt-in `allow_cmd24_write=False` to `MsdcController` (`emulator/lavemu/bus.py`, default remains fail-closed read-only). Added `test_cmd24_opt_in_write_and_fault_rejection` to `emulator/tests/test_sdcard.py` (`23/23` PASS).
+
 ### Next actions
 
-1. Rebuild kernel Image with the updated `initramfs.list` (`db0deaef…` / `d79d21d9…`) and run emulator guest acceptance for interactive `hush` (`exec /bin/hush`) and raw `ttyGS0` `lavxfer_tty` file transfer.
-2. C07: isolated virtual-only writable MMC (`CMD24`) Linux guest `ext2` persistence test (physical SD remains read-only).
-3. C08: LavVM larger-than-RAM dataset test on disposable virtual storage.
-4. C11: virtual NOR/GFH cold-boot chain research and implementation.
-5. C04: re-run visible PySide6 frontend acceptance (`S2-05`, currently `BLOCKED` on Qt `xcb`/`wayland` SIGABRT in this environment) when a functioning desktop backend is available.
+1. **Gate A:** diagnose why `hush` child `vfork()`+`execve()` exits with `139` (`SIGSEGV`) on NOMMU (compare `hush.c` `run_pipe`/NOMMU child path vs `lavsh.c`; also evaluate `CONFIG_FEATURE_SH_STANDALONE`/`NOFORK`).
+2. **Gate B:** run actual Linux guest `ttyGS0` `lavxfer_tty` end-to-end file transfer (and physical RAM-backed transfer).
+3. **Gate C:** add isolated virtual-only `CONFIG_MMC_MT6261_VIRT_RW` kernel driver path wired to `allow_cmd24_write=True` and demonstrate Linux guest `ext2` persistence on disposable virtual SD (physical driver stays read-only).
+4. **Gate D:** LavVM larger-than-RAM dataset on disposable virtual writable storage + physical demo.
+5. **Gate E/F/G:** peripheral corrections (LCD printk readability, keypad `1+2` raw matrix, read-only RTC/battery), visible Qt frontend (`S2-05` blocked in headless env), virtual BootROM/GFH persistent cold-boot chain (`S2-08`, `S3-24`).
 6. Mandatory Gates A–H: do NOT create `lavos-stage0-3-final` until all required gates pass.
