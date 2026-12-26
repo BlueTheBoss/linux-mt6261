@@ -2158,3 +2158,17 @@ but disagree with the BROM bit positions. No target test was run to decide
 whether this is a controller mode/version distinction or an incorrect legacy
 interpretation. LavEmu therefore leaves SFI MAC completion semantics
 unmodeled; it will not guess status bits or synthesize successful commands.
+
+## Stage 3 Part B — Physical RAM-Only Acceptance (`P3-001`–`P3-009`, 2026-12-26)
+
+- Config: `configs/mt6261_usb_dev_stage3_defconfig`
+- `Image`: `1,591,648` B, SHA-256 `b747955092257274c23af52d2b06e5aacdfe4f65121b2f8ab94c65706c0a0754` (`HARDWARE_VERIFIED` RAM-only)
+- `stage.bin`: `556` B, SHA-256 `2efb47bbc62f2abb96b8b22c9c7908c0f77d4d947cd2cfafd5911c1394abe9f3`
+- `staged-image.bin`: `1,591,664` B, SHA-256 `133539bc9fd6ce462aa1d8d8d563e84ccc77be61d5b21f3225648cc2a6705393` (CRC32 `f58b9f24`)
+- Verified live `lavinit` + `lavsh` (non-PIC `uClibc-ng 1.0.50` `bFLT v4`) over USB serial gadget `0525:a4a6`:
+  - `help`, `uname` (`Linux version 3.18.140`), `pwd` (`/`), `ls /` (`. .. tmp mnt sys proc dev bin init`), `ls /dev` (`mmcblk0p1`, `mmcblk0`, `fb0`, `psaux`, `input`, `ttyGS0`, `ptmx`, `console`, `tty`, `kmsg`), `dmesg`, `echo STAGE3-PHYSICAL-OK`.
+  - Physical memory: `MemTotal 2,400 kB`, `MemFree 1,712 kB`, `MemAvailable 1,508 kB`, `Cached 28 kB`, `MmapCopy 44 kB`, `Slab 456 kB` (`SReclaimable 40`, `SUnreclaim 416`), `KernelStack 152 kB`.
+  - Stability: `uptime 181.41 174.29`, `mt6261-gpt1: 18,246`, `mt6261-usb: 564`, `Err: 0`.
+  - Display: LavBoot boot logs confirmed visible on physical LCD.
+  - Finding: `ledon`/`ledoff` silently failed in `lavsh.c` due to wrong sysfs name `mt6261-kpled` (correct `led_classdev` name is `lavos:keypad`, matching `serial_init.S`). Fixed in `tools/mt6261/userspace/lavsh.c` with explicit error output; re-test queued as `HARDWARE_PENDING`.
+  - Storage safety: RAM-only boot; no physical SD writes and no NOR writes performed.

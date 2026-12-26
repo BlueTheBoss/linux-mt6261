@@ -150,18 +150,22 @@ static void handle_line(char *line)
 	} else if (strcmp(line, "dmesg") == 0) {
 		cat_file("/dev/kmsg", 512);
 	} else if (strcmp(line, "ledon") == 0) {
-		int fd = open("/sys/class/leds/mt6261-kpled/brightness", O_WRONLY);
+		int fd = open("/sys/class/leds/lavos:keypad/brightness", O_WRONLY);
 		if (fd >= 0) {
 			(void)write(fd, "1\n", 2);
 			close(fd);
 			out("LED ON\n");
+		} else {
+			out("LED open failed\n");
 		}
 	} else if (strcmp(line, "ledoff") == 0) {
-		int fd = open("/sys/class/leds/mt6261-kpled/brightness", O_WRONLY);
+		int fd = open("/sys/class/leds/lavos:keypad/brightness", O_WRONLY);
 		if (fd >= 0) {
 			(void)write(fd, "0\n", 2);
 			close(fd);
 			out("LED OFF\n");
+		} else {
+			out("LED open failed\n");
 		}
 	} else if (strcmp(line, "exec") == 0) {
 		if (arg && arg[0]) {
