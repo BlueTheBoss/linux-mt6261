@@ -1,0 +1,78 @@
+From: LavOS contributors <lavos@local>
+Subject: [PATCH] mmc: mt6261: apply stock GPIO31-36 pulls and log gate/pull state
+
+BareOS runs sd_init() after lcd_setup_gpio() applies the stock board GPIO
+table, which enables internal pull-ups on GPIO32-36 (MCCM0 and MCDA0-3).
+Apply only those documented GPIO31-36 direction/pull bits directly inside
+msdc_r2_diag so SD initialization does not depend on LCD init order, and
+log CLKGATE_CTL1 plus the GPIO pull/dir words on CMD0 failure.
+---
+--- a/arch/arm/mach-mt6261/msdc_r2_diag.c
++++ b/arch/arm/mach-mt6261/msdc_r2_diag.c
+@@ -22,8 +22,17 @@
+ #define SDC_CMDSTA      (MSDC_BASE + 0x40)
+ #define SDC_DATSTA      (MSDC_BASE + 0x44)
+ 
++#define MSDC_CLOCK_GATE     0xa0010304
+ #define MSDC_CLOCK_GATE_CLR 0xa0010324
+ #define CLK_CONDD           0xa001010c
++#define GPIO_DIR0           0xa0020000
++#define GPIO_DIR1           0xa0020010
++#define GPIO_PULLEN0        0xa0020100
++#define GPIO_PULLEN1        0xa0020110
++#define GPIO_PULLSEL0       0xa0020500
++#define GPIO_PULLSEL1       0xa0020510
++#define GPIO_PUPDEN0        0xa0020a00
++#define GPIO_PUPDEN1        0xa0020a10
+ #define GPIO_MODE24         0xa0020c30
+ #define GPIO_MODE32         0xa0020c40
+ #define PMU_VMC_CON0        0xa07001c0
+@@ -78,6 +87,25 @@
+ 	writew(readw((void __iomem *)PMU_VMC_CON0) | 1U,
+ 	       (void __iomem *)PMU_VMC_CON0);
+ 
++	/* Stock board-table direction and pull-up fields for GPIO31 (MCCK)
++	 * and GPIO32-36 (MCCM0, MCDA0-3), masked so unrelated pins stay untouched. */
++	value = readl((void __iomem *)GPIO_DIR0);
++	writel((value & ~(1U << 31)) | (1U << 31), (void __iomem *)GPIO_DIR0);
++	value = readl((void __iomem *)GPIO_DIR1);
++	writel(value & ~0x1fU, (void __iomem *)GPIO_DIR1);
++	value = readl((void __iomem *)GPIO_PULLEN0);
++	writel(value & ~(1U << 31), (void __iomem *)GPIO_PULLEN0);
++	value = readl((void __iomem *)GPIO_PULLEN1);
++	writel((value & ~0x1fU) | 0x1fU, (void __iomem *)GPIO_PULLEN1);
++	value = readl((void __iomem *)GPIO_PULLSEL0);
++	writel(value & ~(1U << 31), (void __iomem *)GPIO_PULLSEL0);
++	value = readl((void __iomem *)GPIO_PULLSEL1);
++	writel((value & ~0x1fU) | 0x1fU, (void __iomem *)GPIO_PULLSEL1);
++	value = readl((void __iomem *)GPIO_PUPDEN0);
++	writel((value & ~(1U << 31)) | (1U << 31), (void __iomem *)GPIO_PUPDEN0);
++	value = readl((void __iomem *)GPIO_PUPDEN1);
++	writel(value & ~0x1fU, (void __iomem *)GPIO_PUPDEN1);
++
+ 	value = readl((void __iomem *)GPIO_MODE24);
+ 	writel((value & ~(0xfU << 28)) | (1U << 28),
+ 	       (void __iomem *)GPIO_MODE24);
+@@ -143,7 +171,7 @@
+ 	ret = mt6261_msdc_send(0x0000, 0, &response); /* CMD0, no response */
+ 	if (ret) {
+ 		/* Preserve the poller's first status; SDC_CMDSTA is read-to-clear. */
+-		pr_info("MT6261-MSDC-R2: CMD0 failed ret=%d cmdsta=%08x sdcsta=%08x msdcsta=%08x ps=%08x sdcfg=%08x cfg=%08x clkacb=%08x iocon=%08x pad=%08x clkcond=%08x vmc=%04x mode3=%08x mode4=%08x\n",
++		pr_info("MT6261-MSDC-R2: CMD0 failed ret=%d cmdsta=%08x sdcsta=%08x msdcsta=%08x ps=%08x sdcfg=%08x cfg=%08x clkacb=%08x iocon=%08x pad=%08x clkcond=%08x vmc=%04x mode3=%08x mode4=%08x gate1=%08x dir1=%08x pullen1=%08x pullsel1=%08x pupden1=%08x\n",
+ 			ret, response, readl((void __iomem *)SDC_STA),
+ 			readl((void __iomem *)(MSDC_BASE + 0x04)),
+ 			readl((void __iomem *)(MSDC_BASE + 0x0c)),
+@@ -156,7 +184,12 @@
+ 			readl((void __iomem *)CLK_CONDD),
+ 			readw((void __iomem *)PMU_VMC_CON0),
+ 			readl((void __iomem *)GPIO_MODE24),
+-			readl((void __iomem *)GPIO_MODE32));
++			readl((void __iomem *)GPIO_MODE32),
++			readl((void __iomem *)MSDC_CLOCK_GATE),
++			readl((void __iomem *)GPIO_DIR1),
++			readl((void __iomem *)GPIO_PULLEN1),
++			readl((void __iomem *)GPIO_PULLSEL1),
++			readl((void __iomem *)GPIO_PUPDEN1));
+ 		return 0;
+ 	}
+ 	ret = mt6261_msdc_send(0x0088, 0x1aa, &response); /* CMD8, R7 */

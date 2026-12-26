@@ -31,3 +31,4 @@
 0031-lcd-register-lavboot-console-after-timer-init.patch
 0032-video-add-mt6261-pio-framebuffer.patch
 0033-init-report-real-lavboot-checkpoints.patch
+0034-mmc-msdc-r2-gpio-pull-and-gate-snapshot.patch

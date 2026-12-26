@@ -591,20 +591,32 @@ remain unverified.
 ## LED-001 — Linux keypad LED class on/off
 
 - **Phase:** 7, indicators.
-- **State:** `HARDWARE_PENDING` (host build, ARM audit and synthetic-model
-  actual-guest LED-class path passed; physical result is still pending).
+- **State:** `HARDWARE_VERIFIED` (2026-12-26 physical RAM boot on integrated
+  `mt6261-usb-dev-led`; repeated `ledon`/`ledoff` verified alongside LavBoot,
+  `/dev/fb0`, and USB serial).
 - **Purpose:** verify that the Linux LED class driver maps `ledon` and
-  `ledoff` writes to the documented keypad LED register.
-- **Dependencies:** battery-installed RAM boot and Linux gadget serial.
-- **Configuration:** `configs/mt6261_usb_serial_led_defconfig`.
-- **Artifact:** `build/out/mt6261-usb-led/arch/arm/boot/Image`.
+  `ledoff` writes to the documented keypad LED register on the fast integrated
+  development baseline (LavBoot LCD printk, `/dev/fb0`, USB serial + EP1
+  guard, keypad, `# CONFIG_LEGACY_PTYS is not set`, `CONFIG_UNIX98_PTYS=y`,
+  no diagnostic pulse loops).
+- **Dependencies:** battery-installed RAM boot via LavFlash.
+- **Configuration:** `configs/mt6261_usb_dev_led_defconfig` (adds only
+  `CONFIG_SYSFS=y`, `CONFIG_NEW_LEDS=y`, `CONFIG_LEDS_CLASS=y`, and
+  `CONFIG_LEDS_MT6261_KPLED=y` over `mt6261_usb_dev_integrated_defconfig`;
+  fallback baseline `build/out/mt6261-usb-dev-integrated` preserved untouched).
+- **Artifact:** `build/out/mt6261-usb-dev-led/arch/arm/boot/Image`.
 - **Image SHA-256:**
-  `c1e2c1758d7119defe5239d7f43aa504c4b8e17fccb377cd0ae6bad0037b3afe`.
-- **Image size:** 985,856 bytes; ELF text/data/BSS 903,708/73,228/48,340
-  bytes. Staging package is 985,872 bytes, SHA-256
-  `ec091e3338fb03c3d97ba9fbb096bb42e2ba93c34ac53f0fdb9754e47ac247b0`.
+  `5dbaa08b6c6136e521b62c73c23baf7a4a545d0512efb8fda2c668987c735297`.
+- **Image size:** 1,342,816 bytes; ELF text/data/BSS 1,253,548 / 78,380 /
+  89,592 bytes; linked RAM span 1,432,408 bytes (`0x00165b58`). Staging package
+  is 1,342,832 bytes, SHA-256
+  `fb3593c3129dca4f0bcc85e2eb2a1d2a87aa2fc733d37cf512a041a0ee106a50` (CRC32
+  `716c1480`).
 - **SYSRAM stage:** 556 bytes, SHA-256
   `2efb47bbc62f2abb96b8b22c9c7908c0f77d4d947cd2cfafd5911c1394abe9f3`.
+- **Historical standalone fallback:** `configs/mt6261_usb_serial_led_defconfig`
+  (`build/out/mt6261-usb-led`, Image `c1e2c175…`) is superseded for routine
+  testing because it lacks LavBoot and uses the slow diagnostic pulse profile.
 - **RAM/persistent:** RAM-only. BootROM entry required for the new image.
   No flash or SD writes.
 - **Working directory:** `/home/armevox/linux-mt6261`.
@@ -1111,11 +1123,11 @@ ready. No persistent installation action is exposed.
 | USB-010 | E05 / 5.2–5.3 | Verify EP1 help/txprobe payload integrity | USB-009 physical enumeration | `HARDWARE_PENDING` | No |
 | LCD-001 | 7 | GPIO table and black fill | Both variants stayed white | `BLOCKED` | No |
 | LCD-002 | 7 | Serial progress and raw panel ID | Backlit black screen, step 13 and two 0x13c0 reads | `HARDWARE_VERIFIED` (CPU writes and readback) | No |
-| SD-001 | 6 | CMD0 completion | Clock update and FIFO clear both timed out | `BLOCKED` | No |
+| SD-001 | 6 | CMD0 completion | 3 distinct attempts timed out (`clock-fast`, `fifo-clear`, `gpio-pull+gate`); `gate1=0000dff3` (un-gated), `pullen1`/`pullsel1` bits 0..4 read back 0 | `BLOCKED` | No |
 | MEM-002 | 8 | Matched no-PTY SLAB/SLOB runtime comparison | Both isolated images booted; metrics and progressing GPT1/USB/uptime captured; PTY-enabled behavior remains separate | `HARDWARE_VERIFIED` (no-PTY scope) | No |
 | INPUT-001 | 7 | Keypad press/release and debounce validation | All 20 individual mappings have press/release evidence; repeated simultaneous physical 1+2 produced Linux codes 2+4; cause/support unresolved | `HARDWARE_PENDING` (single-key mapping verified) | No |
 | RTC-001 | 7 | RTC read/progression and valid calendar | Stable raw reads and advancing seconds observed; month remains zero and calendar validation returns `-EINVAL` | `HARDWARE_PENDING` (partial read/progression verified) | No |
-| LED-001 | 7 | Keypad LED class on/off | Existing isolated LED artifact | `HARDWARE_PENDING` | No |
+| LED-001 | 7 | Keypad LED class on/off | Integrated `mt6261-usb-dev-led` verified (`ledon`/`ledoff` ×2, `fbt`, `Err: 0`, 12.069 s boot) | `HARDWARE_VERIFIED` (2026-12-26) | No |
 | USER-001 | 5.5 | Minimal BusyBox/bFLT shell and initial console | Acquire/pin/build the candidate ARM no-MMU FLAT toolchain and pass its ABI gates in `docs/userspace/NOMMU_TOOLCHAIN_READINESS.md` | `TODO` | No |
 | XFER-001 | 5.6 | Binary transfer with sequence, length and checksum validation | Portable C parser/dispatcher, host POSIX writer, two-pass bounded Python frame sender, ACK matcher and ARMv4T response vectors are host/component validated. Still needs target NOMMU toolchain, Linux raw TTY/file receiver and a running-image transfer harness. Physical EP1 reliability remains independently unresolved. | `TODO` | No |
 | SD-002 | 6 | Read-only SD block read and MMC-core integration | SD-001 raw response and card-init evidence | `TODO` | No |

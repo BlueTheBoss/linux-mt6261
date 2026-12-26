@@ -25,6 +25,17 @@ class VirtualRtcTests(unittest.TestCase):
         with self.assertRaises(MmioFault):
             rtc.write(rtc.base + 0x14, 2, 57)
 
+    def test_rtc_001_invalid_month_profile_advances_seconds_only(self):
+        rtc = VirtualRtcRegisters("rtc-001-invalid-month")
+        self.assertEqual(rtc.read(rtc.base + 0x14, 2), 22)
+        self.assertEqual(rtc.read(rtc.base + 0x28, 2), 0)
+        self.assertEqual(rtc.read(rtc.base + 0x24, 2), 7)
+        rtc.advance_seconds(13)
+        self.assertEqual(rtc.read(rtc.base + 0x14, 2), 35)
+        self.assertEqual(rtc.read(rtc.base + 0x28, 2), 0)
+        with self.assertRaises(ValueError):
+            VirtualRtcRegisters("bogus")
+
 
 if __name__ == "__main__":
     unittest.main()

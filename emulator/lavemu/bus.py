@@ -231,26 +231,54 @@ class PmuKeypadLed:
 
 
 class VirtualRtcRegisters:
-    """Fixed synthetic calendar used to exercise the Linux RTC read path.
+    """Explicit synthetic or observed read-only calendar fixture for MT6261 RTC.
 
-    Values are test fixtures, not MT6261 reset values or silicon behavior.
-    Only the seven source-derived 16-bit current-time offsets are readable.
+    - ``synthetic-valid`` (default): fixed 2024-02-29 12:34:56 test fixture.
+    - ``rtc-001-invalid-month``: replays the 2026-12-26 physical RTC-001
+      raw sample (sec=22, min=44, hour=0, day=23, weekday=7, month=0, year=2)
+      where seconds advance while month remains zero (-EINVAL).
+
+    Values are not claimed as silicon reset defaults. Only the seven
+    source-derived 16-bit current-time offsets are readable.
     """
 
     base = 0xA0710000
     size = 0x10000
+    PROFILES = {
+        "synthetic-valid": {
+            0x14: 56,  # second
+            0x18: 34,  # minute
+            0x1c: 12,  # hour
+            0x20: 29,  # day of month
+            0x24: 4,   # Thursday in Linux's Sunday-zero convention
+            0x28: 2,   # month, one-based in the legacy field
+            0x2c: 24,  # years since 2000 in the legacy field
+        },
+        "rtc-001-invalid-month": {
+            0x14: 22,  # observed advancing seconds (22 -> 35 -> 48)
+            0x18: 44,
+            0x1c: 0,
+            0x20: 23,
+            0x24: 7,   # legacy 1..7 weekday (Sunday via % 7)
+            0x28: 0,   # invalid month -> tm_mon = -1 -> -EINVAL
+            0x2c: 2,
+        },
+    }
 
-    def __init__(self):
-        self.values = {
-            self.base + 0x14: 56,  # second
-            self.base + 0x18: 34,  # minute
-            self.base + 0x1c: 12,  # hour
-            self.base + 0x20: 29,  # day of month
-            self.base + 0x24: 4,   # Thursday in Linux's Sunday-zero convention
-            self.base + 0x28: 2,   # month, one-based in the legacy field
-            self.base + 0x2c: 24,  # years since 2000 in the legacy field
-        }
+    def __init__(self, profile="synthetic-valid"):
+        if profile not in self.PROFILES:
+            raise ValueError("unknown virtual RTC profile: %s" % profile)
+        self.profile = profile
+        self.values = {self.base + offset: value
+                       for offset, value in self.PROFILES[profile].items()}
         self.events = []
+
+    def advance_seconds(self, seconds=1):
+        """Advance the seconds counter without fabricating a valid month."""
+        if seconds < 0:
+            raise ValueError("seconds delta must be non-negative")
+        addr = self.base + 0x14
+        self.values[addr] = (self.values[addr] + seconds) % 60
 
     def read(self, address, size):
         if size != 2 or address not in self.values:

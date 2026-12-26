@@ -4,8 +4,16 @@ Updated: 2026-12-26
 
 ## Current inserted milestone — developer tooling and boot experience
 
-**State:** `HARDWARE_VERIFIED` (essential milestone complete on 2026-12-26);
-Stage 1 hardware testing remains paused with LED-001 as the resume point.
+**State:** Stage 1 closure reached (2026-12-26) — `LED-001` **`HARDWARE_VERIFIED`**,
+integrated `mt6261-usb-dev-led` baseline (`5dbaa08b…`, `12.069 s` handoff-to-gadget,
+`MemAvailable: 1888 kB`) physically verified alongside `mt6261-usb-dev-integrated`
+fallback (`3c0a5c1f…`, `1904 kB`). `RTC-001` root cause isolated (uninitialized
+`month=0` hardware calendar; read-only kept, LavEmu `rtc-001-invalid-month`
+profile added). `INPUT-001` single-key table matches BareOS identically;
+`1+2 → 2+4` shares `KPD_MEM2` (word 1) with `3`. `SD-001` **`BLOCKED`** at
+`CMD0` after 3 distinct evidence-backed attempts (`gate1=0000dff3`,
+`pullen1`/`pullsel1` bits 0..4 read back `0`). `LavEmu` `112/112` tests pass.
+Stopping before Stage 2.
 
 - LavFlash stdlib curses workflow: `HOST_VALIDATED` on host. It uses the existing
   `lavos_boot.py` backend and libusb bridge, requires explicit audited image

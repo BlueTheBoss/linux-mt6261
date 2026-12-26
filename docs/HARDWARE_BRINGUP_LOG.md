@@ -1,5 +1,55 @@
 # Physical hardware bring-up log
 
+## 2026-12-26 — SD-001 integrated candidate (attempt 3: GPIO31–36 pull-ups + gate/pull snapshot)
+
+**State:** `BLOCKED` at `CMD0` (3 materially distinct evidence-backed attempts completed).
+
+- **Session:** `~/.local/state/lavflash/sessions/ram-mt6261-usb-dev-sd-20261226T131348.943679Z`
+- **Loader session:** `build/out/mt6261-usb-dev-sd/hardware/linux-ram-20261226-184349`
+- **Configuration:** `configs/mt6261_usb_dev_sd_defconfig` (`mt6261_usb_dev_led_defconfig` + `CONFIG_MT6261_MSDC_R2_DIAG=y`, patch `0034`)
+- **Artifacts:**
+  - `Image`: `1,342,816` B, SHA-256 `5b8d3e7181e778a18d1be34ce12b4a76d7aec32abeb56a8551e33ecf34e6d611`
+  - `staged-image.bin`: `1,342,832` B, SHA-256 `2be5631be1ccf582a46bc33f3df3618dec600b8a7bd6f813268c8a54c23aa889`
+  - `stage.bin`: `556` B, SHA-256 `2efb47bbc62f2abb96b8b22c9c7908c0f77d4d947cd2cfafd5911c1394abe9f3`
+- **Measured physical boot timing:**
+  - `jump_da` → Linux gadget `0525:a4a6` enumerated: `12.320 s`
+  - Total LavFlash boot → automatic console attach: `25.73 s`
+- **Observed MSDC result:**
+  ```text
+  MT6261-MSDC-R2: CMD0 failed ret=-110 cmdsta=00000000 sdcsta=00008003 msdcsta=00008002 ps=01ff0008 sdcfg=50010200 cfg=0000ff21 clkacb=00000000 iocon=01280000 pad=00022222 clkcond=00000001 vmc=8443 mode3=11111111 mode4=11111111 gate1=0000dff3 dir1=0003eec0 pullen1=00e01000 pullsel1=00201000 pupden1=000fe6c0
+  ```
+- **Key new hardware evidence:**
+  - `gate1=0000dff3` confirms `CLKGATE_CTL1` bit 3 (MSDC clock gate) is **0 (un-gated)**.
+  - `pullen1=00e01000` and `pullsel1=00201000` show **bits 0..4 (`0x1f`, `GPIO32–36`) read back 0** even after both `lcd_console.c`'s full stock board table and patch `0034`'s explicit masked writes (`0x1f`)!
+  - `sdcsta=00008003` and `msdcsta=00008002` remain busy after `CMD0` timeout with `cmdsta=00000000`.
+- **Coexistence / USB / memory observations in same session:**
+  - 3/3 exact `txprobe` replies (`64 A + 48 B`), `uname`, `uptime: 50.32 45.88`, `interrupts`: `mt6261-gpt1 5,426`, `mt6261-usb 283`, `Err: 0`.
+  - `meminfo`: `MemTotal: 2632 kB`, `MemFree: 2124 kB`, `MemAvailable: 1892 kB`, `Slab: 368 kB` (`SReclaimable: 28`, `SUnreclaim: 340`), `KernelStack: 120 kB`.
+
+## 2026-12-26 — LED-001 integrated candidate physical verification
+
+**State:** `HARDWARE_VERIFIED` (`ledon`/`ledoff` physically toggled the
+keypad LED across repeated cycles with full LCD/fbdev/USB coexistence).
+
+- **Session:** `~/.local/state/lavflash/sessions/ram-mt6261-usb-dev-led-20261226T130854.160977Z`
+- **Loader session:** `build/out/mt6261-usb-dev-led/hardware/linux-ram-20261226-183854`
+- **Configuration:** `configs/mt6261_usb_dev_led_defconfig` (integrated baseline + `CONFIG_NEW_LEDS=y`, `CONFIG_LEDS_CLASS=y`, `CONFIG_LEDS_MT6261_KPLED=y`; `# CONFIG_LEGACY_PTYS is not set`, `CONFIG_UNIX98_PTYS=y`, `# CONFIG_MT6261_DIAG_PULSES is not set`)
+- **Artifacts:**
+  - `Image`: `1,342,816` B, SHA-256 `5dbaa08b6c6136e521b62c73c23baf7a4a545d0512efb8fda2c668987c735297`
+  - `staged-image.bin`: `1,342,832` B, SHA-256 `fb3593c3129dca4f0bcc85e2eb2a1d2a87aa2fc733d37cf512a041a0ee106a50`
+  - `stage.bin`: `556` B, SHA-256 `2efb47bbc62f2abb96b8b22c9c7908c0f77d4d947cd2cfafd5911c1394abe9f3`
+- **Measured physical boot timing:**
+  - Artifact validation: `0.013 s`
+  - Kernel handoff (`jump_da`): `0.018 s`
+  - `jump_da` → Linux gadget `0525:a4a6` enumerated: `12.069 s`
+  - Total LavFlash boot → automatic console attach: `26.05 s`
+- **Observed results:**
+  - `ledon` → `Keypad LED on requested.` (physically ON); `ledoff` → `Keypad LED off requested.` (physically OFF); repeated cycle verified.
+  - `meminfo`: `MemTotal: 2632 kB`, `MemFree: 2120 kB`, `MemAvailable: 1888 kB`, `Slab: 372 kB` (`SReclaimable: 32 kB`, `SUnreclaim: 340 kB`), `KernelStack: 120 kB` (16 KiB lower `MemAvailable` than baseline `1904 kB`).
+  - `uptime`: `31.18 28.06`; `interrupts`: `mt6261-gpt1` `3,340`, `mt6261-usb` `229`, `Err: 0`.
+  - `fbt`: `RGB565 frame submitted to /dev/fb0.` (fbdev coexistence verified).
+  - Owner confirmation: `"everything works fine, HW verfied"`.
+
 ## 2026-12-26 — Integrated LavFlash/LavBoot/fbdev/keypad physical acceptance
 
 **State:** `HARDWARE_VERIFIED` for unified LavFlash RAM boot, byte-progress

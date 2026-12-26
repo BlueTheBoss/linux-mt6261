@@ -1,8 +1,17 @@
 # MT6261 MSDC0 source audit
 
-Status: source audit complete; Linux driver and physical validation remain
-pending. Legacy evidence is tied to `references/re-mt6261` commit
-`630d5e3652751ba615e855f7d25c2177e86890c7` and Lava A3 variant A.
+Status: **`BLOCKED` at `CMD0`** after three materially distinct evidence-backed
+physical attempts (`clock-fast`, `fifo-clear` patch `0026`, and integrated
+`gpio-pull+gate-snapshot` patch `0034`). Legacy evidence is tied to
+`references/re-mt6261` commit `630d5e3652751ba615e855f7d25c2177e86890c7` and
+Lava A3 variant A.
+
+### Attempt 3 — Integrated `SD-001` with `GPIO31–36` pulls & gate/pull snapshot (2026-12-26)
+
+- Config: `configs/mt6261_usb_dev_sd_defconfig`, `Image` `5b8d3e7181e778a18d1be34ce12b4a76d7aec32abeb56a8551e33ecf34e6d611`.
+- Result: identical `CMD0 failed ret=-110 cmdsta=00000000 sdcsta=00008003 msdcsta=00008002 ps=01ff0008`.
+- New snapshot fields: `gate1=0000dff3` (bit 3 = 0, clock un-gated), `dir1=0003eec0`, `pullen1=00e01000`, `pullsel1=00201000`, `pupden1=000fe6c0`.
+- Remaining unknown: `PULLEN1`/`PULLSEL1` bits 0..4 read back `0` even after explicit writes of `0x1f`, and `SDC_CMDSTA` stays `00000000` with `SDC_STA=00008003` / `MSDC_STA=00008002`. Do not repeat `CMD0` setup variations without new evidence (e.g., comparing stock/BareOS `MSDC_CFG` bit 5, `SD_PS` card-detect state, or `PULLEN1`/`PULLSEL1` silicon behavior).
 
 ## Evidence ledger
 
