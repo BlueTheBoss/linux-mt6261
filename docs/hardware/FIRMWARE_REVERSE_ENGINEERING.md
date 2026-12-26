@@ -28,7 +28,7 @@ corrections; read the correction sections before reusing older statements.
 | Address/literal pools, module tables and firmware function inventory | `docs/reports/RESEARCH.md` §3; `docs/STOCK_RE.md` §§3, 13–14 | [register map](REGISTER_MAP.md), Linux patch provenance, bounded `tools/firmware_literal_xrefs.py` |
 | Pinmux, clocks, reset and peripheral sequencing | `docs/STOCK_RE.md` §§4–5; `firmware/hal/mt6261.h`, `main.c` and individual HAL files | per-peripheral source audits and isolated models; preserve unknown reset values |
 | USB controller, endpoint transport, USB clocks/PHY | `firmware/hal/usb_serial.c`; `docs/STOCK_RE.md` §4.2; `docs/reports/RESEARCH.md` §6 | USB UDC/gadget implementation; current emulator only models a constrained scripted host path |
-| MSDC/SD and DMA | `firmware/hal/sd.c`; `docs/reports/SD_RESEARCH.md`; `docs/STOCK_RE.md` §4.2 | [MSDC audit](../MSDC_AUDIT.md); exact Linux CMD0/R2 behavior still unresolved |
+| MSDC/SD and DMA | `firmware/hal/sd.c`; `docs/reports/SD_RESEARCH.md`; `docs/STOCK_RE.md` §4.2 | [MSDC disassembly and physical CMD0/R2 findings](../MSDC_FINDINGS.md) |
 | LCD, panel selection, keypad, indicators and GPIO | `firmware/hal/lcd.c`, `keypad.c`, `mt6261.h`; `docs/STOCK_RE.md` §§4–5 | [LCD audit](../LCD_EARLY_CONSOLE.md), [input audit](../PHASE07_INPUT_AUDIT.md); physical pixel/key behavior remains pending |
 | RTC, PMU, WDT, GPT and CIRQ | `firmware/hal/rtc.c`, `pmu.c`, `irq.c`; `docs/STOCK_RE.md` §4.3 | [register map](REGISTER_MAP.md), IRQ/timer model; avoid assuming reset state or clock frequency |
 | NOR, FTL, NVRAM, backup and settings | `firmware/hal/nor.c`; `docs/STOCK_RE.md` §7; `docs/reports/RESEARCH.md` §7 | [flash layout](FLASH_LAYOUT.md), host-only auditor; no physical write authority |
@@ -106,8 +106,7 @@ ledger internally consistent; it does not validate hardware semantics.
 - SYSRAM report wording alternates between 44 KiB and 52 KB. The legacy RAM
   linker window `0x70000000..0x7000b000` is 44 KiB; physical capacity beyond
   that linker contract is not settled by the arithmetic.
-- Full SD long-response ordering and current Linux CMD0 completion remain
-  unverified.
+- Exact SD clock source frequency and MSDC interrupt delivery remain unverified.
 - LCD panel population/strap and complete initialization-to-pixel transfer
   path need reconciliation across firmware variants and physical hardware.
 - Exact processor entry/exception state depends on boot path; ARM7EJ-S details

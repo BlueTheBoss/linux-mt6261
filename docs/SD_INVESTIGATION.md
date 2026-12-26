@@ -248,3 +248,52 @@ success. No direct CMD0 sample retained in C.
   Per Linux drivers/mmc/core/sd.c:75–169 CSD structure 1 and
   C_SIZE 0xedc8 give 62333952 sectors of 512 bytes, 31914983424 bytes.
   SDHC sector addressing agrees with CCS. No independent reader dump.
+
+Reassembled USB IN packets confirmed the recorded A/B/C SD lines and
+memory/error readings. Replay the R2 check locally without printing
+the private serial number
+
+```fish
+python3 tools/mt6261/check_msdc_r2.py build/evidence/SD-001C/serial-transcript.bin
+```
+
+## SD-002 · native Linux read-only acceptance
+
+Hypothesis from SD-001C, manual pp. 445–459 and legacy hal/sd.c:166–213.
+With the validated response mapping and inherited clock, Linux MMC can
+identify the same card and read via bounded PIO. Patch 0038, variant
+`native` in the build commands above. Unchanged LED base plus BLOCK, MMC,
+MMC_BLOCK and MMC_MT6261_RO. No bounce buffers, MMC test, disk filesystem,
+legacy PTYs or pulse loops. The identification diagnostic is excluded.
+Normal MSDOS/EFI partition discovery may read sectors during registration.
+
+- Linux 3.18.140 drivers/mmc/core/sd.c:280–309,853–886,1016,1265
+  handles query, read-only flag and registration. sd_ops.c:278–377
+  sets lengths and query arguments. card/block.c:1385–1445,2125–2150
+  handles SDHC vs SDSC argument, single-block CMD17 and disk RO flag.
+  Prepared arch/arm/mach-mt6261/msdc_host.c restricts commands and rejects
+  every data direction except READ, even for raw requests. Unsupported
+  SDIO/MMC probes fail locally. One fixed slot, no card detect, no speed
+  or supply switching. 100 kHz is the host's nominal cap, not measured.
+- Audit and LavFlash discovery passed. Linked host, mmc_add_host and
+  mmc_blk_probe verified by arm-none-eabi-nm. Resident end 0019ec58,
+  span 1666136 bytes. Same stage as A. Image 1575232 bytes
+  `8bb9e8ed87216df391ab7dd104ac280e16a758463a34aff2c28835d20ec0ef6f`,
+  package 1575248 bytes
+  `4d02905fe0c3080014955a3814e81fd4f41e908085b4c07be4fc057e769df9f4`,
+  CRC32 9b9193c0. See build/native-{build,audit}.log.
+- Host `python3 tools/mt6261/test_msdc_host.py` compiles actual request
+  code with mocked MMIO. All 64 opcodes rejected with write data,
+  rejected switch mode and multi-block, checked exact 128-word copy,
+  SDSC extra command, data CRC, hardware and software timeouts, single
+  completion and quarantine after errors. Mock results only.
+- Use the fish LavFlash procedure above with **mt6261-usb-dev-sd-native**.
+  Verify AUDIT OK and Image SHA-256, press B once. Allow 300 s for USB,
+  then run dmesg, meminfo, interrupts, uptime, txprobe, meminfo, interrupts
+  separately. Stop on errors, reset, missing results or timeout. Save logs
+  as above. No retries of an unchanged failure.
+- Require mmcblk0 ro=1 sectors=62333952 logical=512. Three fresh
+  FMODE_READ bios (0, last, 0), at least three additional successful CMD17s,
+  512-byte equality on repeat and check=0. Report CRC32 without exposing
+  data. Distinct checksums support address selection. There is no separate
+  reference dump. Do not mount or replay a journal.

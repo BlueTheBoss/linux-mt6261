@@ -1,8 +1,9 @@
 # MT6261 MSDC0 hardware findings
 
-SD-001B reached **CMD0 completion** with inherited CONDD=0. See the [investigation log](SD_INVESTIGATION.md)
-for image identities, raw sessions and the single-command test. No evidence of
-card identity, presence, Linux sector access or a working physical R2 mapping.
+**SD-001 verified on Lava A3.** Under RAM boot, bypassing the stock
+CONDD override allowed reset to self-clear and CMD0 to complete. SD-001C
+then identified and selected an SDHC card. See the [investigation log](SD_INVESTIGATION.md)
+for per-image hashes, actual register samples and private evidence locations.
 
 ## Provenance and confidence
 
@@ -108,7 +109,7 @@ a full-word write imply every bit exists.
    PSRAM mapping for its own buffers (hal/sd.c:494–499). Linux already
    runs from remapped PSRAM and uses a late initcall. No evidence that LCD
    or any application itself is an SD prerequisite.
-3. Legacy hal/sd.c:501–512 and Linux write 8 to A0010324, OR bit 0 at
+3. Legacy hal/sd.c:501–512 and Linux through 0035 write 8 to A0010324, OR bit 0 at
    A001010c and OR bit 0 using **16-bit** VMC A07001c0 before mode and
    5 ms settling. Stock gate helper 1003c918, called with zero at
    1000e26c, writes 8 to CLR at 1003c946. The opposite branch reads
@@ -142,26 +143,38 @@ a full-word write imply every bit exists.
    one word. Observed ff21 has DMA and IRQ off. Gate bit 3 clear does
    not measure parent clock. Manual CLKSRC=00 depends on the phone clock
    profile and CONDA[15]. The precise CONDD override and polarity remain
-   open. SD-001A measures configuration only, never switches the PLL.
+   open. A and B both read MPLL_CON0=2800, CONDC=9010 and gate1=dff3.
+   Only A forced CONDD bit 0. Its reset sample 04000023 and zero CMDSTA
+   changed to 04000021 and CMDRDY on B, with the same delays and ff21.
+   Avoid the override on this RAM path. B/C leave the word untouched.
+   The native host requires inherited bit 0 clear. Neither enables MPLL.
 7. Legacy hal/sd.c:548–592 attempts CMD8, CMD55/ACMD41 with HCS for v2,
    records OCR ready/CCS, sends CMD2 (0102), CMD3 (0083), CMD7, CMD16
-   for SDSC and tries speed changes. Linux's existing R2 path stops on a
+   for SDSC and tries speed changes. Linux's 0034 R2 path stops on a
    failed CMD8/echo byte, uses 40300000, then CMD2 (0502 with IDRT).
    Stock 100109f4 uses 0502 and the legacy template inventory lists 0303
-   for R6. No RCA, CSD, speed or capacity validation in Linux.
+   for R6. 0037 adds RCA, CSD, CMD7 and CMD13 checking on the inherited path.
 8. Legacy hal/sd.c:166–213 uses sector addresses for SDHC, byte offsets
-   for SDSC, CMD17 and 128 FIFO words under guards. Validate data-ready,
-   timeout, CRC and FIFO count before proposing a bounded PIO host. No
-   block, mount, write or DMA tests were run.
+   for SDSC, CMD17 and 128 FIFO words under guards. 0038 uses
+   Linux's address conversion (drivers/mmc/card/block.c, mmc_blk_rw_rq_prep),
+   checks ready TRAN via CMD13 and uses CMD16 for byte-addressed cards.
+   For single-block CMD17 (0891) set +20[11:0] to 512, drain +10 on
+   !STA[1], accumulate read-clear DATSTA and require BLKDONE, no error,
+   FIFO empty and SDC_STA[0] clear before copying. Timeout 500 ms for PIO.
+   SCR, SD status and function query use 8/64-byte transfers. Disable
+   further I/O on transfer failure until fresh RAM boot. No DMA or hotplug.
 
 ## Response, interrupt and model handoff
 
 Stock 10010a04–12 copies +30 through +3c in ascending order. Decoder
 10012134 reads buffer byte 15 first, then 14 and 13, consistent with MID
 in RESP3[31:24]. Manual pp. 456–457 assigns RESP0 the low 32 bits,
-RESP3 the high 32, and short responses bits 39:8 in RESP0. Retain raw
-words and require independent physical CID/CSD comparison before enabling
-a default mapping. C argument evaluation order does not guarantee the old
+RESP3 the high 32, and short responses bits 39:8 in RESP0. The SD-001C
+physical CID and CSD independently support this placement. Both CRC7/end
+bits pass together only in RESP3..0 order (MSB first per word). Linux
+therefore uses +3c,+38,+34,+30 as resp[0..3], without a byte shift.
+CSD v2 C_SIZE edc8 yields 62,333,952 sectors. No independent reader
+comparison. C argument evaluation order does not guarantee the old
 printk reads in display order.
 
 The [Ultra700 reference](https://github.com/ronenkr/ultra700/blob/b9b5bd3a167fd4dad622eedc7520e21b66bbf16e/src/Application/Drivers/sd_minimal.c#L117-L187)
@@ -177,7 +190,9 @@ separate clock/reset state, SIEN and launch on zero. Preserve a stuck
 backend profile independently of card absence. Model latched read-clear
 CMDSTA, DATSTA (block done 0, timeout 1, CRC 9:2), and separate read-clear
 INT (+08, command/data sources 2/3 subject to enables and masks). IRQ 26
-is a legacy assignment without Linux delivery evidence. Preserve unknown
-card detection and R2 defaults. Model FIFO +10 and STA count 7:4, empty 1,
+is a legacy assignment without Linux delivery evidence. Keep card
+detection unknown. For the A3 profile use the measured R2 mapping and
+separate RCA, selection and TRANSFER state. Support 8/64/512-byte reads
+with independent FIFO drain and BLKDONE timing. Model FIFO +10 and STA count 7:4, empty 1,
 full 0 separately from NOCRC. Manual p. 445 contradicts itself on STA[15]
 polarity. Keep that bit raw. No Stage 2 code changes.

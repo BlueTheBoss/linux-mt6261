@@ -990,10 +990,11 @@ hash is claimed.
 
 ## SD-001 — Read-only CMD2/R2 raw response capture
 
-**BLOCKED** at CMD0. [Dedicated investigation](SD_INVESTIGATION.md)
-supersedes the archived commands below. SD-001A physically observed a
-backend busy transition, disabled MPLL and no command status. SD-001B
-isolates the inherited CONDD setting. No R2, MMC or sector evidence.
+**HARDWARE_VERIFIED** for command completion and SDHC identification.
+[Dedicated investigation](SD_INVESTIGATION.md) supersedes the archived
+commands below. B left CONDD=0 and saw CMDRDY. C captured CID/CSD,
+established RESP3 first, obtained RCA aaaa and reached ready TRAN.
+See SD-002 separately for Linux block access.
 
 ### Stage 1 archive · do not repeat
 
@@ -1130,7 +1131,7 @@ ready. No persistent installation action is exposed.
 | USB-010 | E05 / 5.2–5.3 | Verify EP1 help/txprobe payload integrity | USB-009 physical enumeration | `HARDWARE_PENDING` | No |
 | LCD-001 | 7 | GPIO table and black fill | Both variants stayed white | `BLOCKED` | No |
 | LCD-002 | 7 | Serial progress and raw panel ID | Backlit black screen, step 13 and two 0x13c0 reads | `HARDWARE_VERIFIED` (CPU writes and readback) | No |
-| SD-001 | 6 | CMD0 completion | [Dedicated campaign](SD_INVESTIGATION.md), A timed out with backend busy | `BLOCKED` | No |
+| SD-001 | 6 | CMD0, R2 and card selection | [Dedicated campaign](SD_INVESTIGATION.md), B and C | `HARDWARE_VERIFIED` | No |
 | MEM-002 | 8 | Matched no-PTY SLAB/SLOB runtime comparison | Both isolated images booted; metrics and progressing GPT1/USB/uptime captured; PTY-enabled behavior remains separate | `HARDWARE_VERIFIED` (no-PTY scope) | No |
 | INPUT-001 | 7 | Keypad press/release and debounce validation | All 20 individual mappings have press/release evidence; repeated simultaneous physical 1+2 produced Linux codes 2+4; cause/support unresolved | `HARDWARE_PENDING` (single-key mapping verified) | No |
 | RTC-001 | 7 | RTC read/progression and valid calendar | Stable raw reads and advancing seconds observed; month remains zero and calendar validation returns `-EINVAL` | `HARDWARE_PENDING` (partial read/progression verified) | No |

@@ -82,7 +82,7 @@
       "width_bits": 32,
       "evidence": "HARDWARE_OBSERVED",
       "source": "docs/MSDC_FINDINGS.md; docs/SD_INVESTIGATION.md",
-      "semantics": "0x04000020 before setup, 0x04000023 at reset sample, 0x0000ff21 after timeout on SD-001A. Manual identifies bit 5 as standby and bit 2 as NOCRC."
+      "semantics": "0x04000020 before setup, 0x04000023 at reset sample on A vs 0x04000021 on B, final 0x0000ff21 on both. Manual identifies bit 5 as standby and bit 2 as NOCRC."
     },
     {
       "name": "MSDC_STA",
@@ -131,6 +131,38 @@
       "evidence": "HARDWARE_OBSERVED",
       "source": "docs/MSDC_FINDINGS.md; docs/SD_INVESTIGATION.md",
       "semantics": "SD-001A sampled 0x8000 before CMD0, 0x8003 after launch and at deadline. SD-001B saw 0x800b at CMDRDY. Backend busy bits 1:0, frontend CMD bit 3."
+    },
+    {
+      "name": "SDC_RESP0",
+      "address": "0xA0130030",
+      "width_bits": 32,
+      "evidence": "HARDWARE_OBSERVED",
+      "source": "docs/MSDC_FINDINGS.md; docs/SD_INVESTIGATION.md",
+      "semantics": "SD-001C R2 bits 31:0, Linux resp[3]. Short responses here."
+    },
+    {
+      "name": "SDC_RESP1",
+      "address": "0xA0130034",
+      "width_bits": 32,
+      "evidence": "HARDWARE_OBSERVED",
+      "source": "docs/MSDC_FINDINGS.md; docs/SD_INVESTIGATION.md",
+      "semantics": "SD-001C R2 bits 63:32, Linux resp[2]."
+    },
+    {
+      "name": "SDC_RESP2",
+      "address": "0xA0130038",
+      "width_bits": 32,
+      "evidence": "HARDWARE_OBSERVED",
+      "source": "docs/MSDC_FINDINGS.md; docs/SD_INVESTIGATION.md",
+      "semantics": "SD-001C R2 bits 95:64, Linux resp[1]."
+    },
+    {
+      "name": "SDC_RESP3",
+      "address": "0xA013003C",
+      "width_bits": 32,
+      "evidence": "HARDWARE_OBSERVED",
+      "source": "docs/MSDC_FINDINGS.md; docs/SD_INVESTIGATION.md",
+      "semantics": "SD-001C R2 bits 127:96, Linux resp[0]."
     },
     {
       "name": "SDC_CMDSTA",

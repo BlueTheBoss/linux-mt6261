@@ -1,5 +1,13 @@
 # Physical hardware bring-up log
 
+## 2026-12-26 — SD-001B and C · SDHC identification verified
+
+B left CLK_CONDD alone. CFG at reset+1ms was 04000021 and CMD0
+returned 0 with CMDSTA=1. C used this handoff for CMD8 through CMD13,
+including two independently CRC-checked R2s. The selected SD32G reported
+ready TRAN and 62,333,952 sectors. Both boots reported 1892 KiB available
+and Err 0. See [tests, transcripts and artifacts](SD_INVESTIGATION.md).
+
 ## 2026-12-26 — SD-001A clock and command trace
 
 [Full evidence and hashes](SD_INVESTIGATION.md). First handshake failed.

@@ -35,3 +35,4 @@
 0035-mmc-observe-msdc-clock-and-cmd0.patch
 0036-mmc-preserve-bootrom-msdc-clock-selection.patch
 0037-mmc-identify-card-on-inherited-msdc-clock.patch
+0038-mmc-mt6261-read-only-pio-acceptance.patch
