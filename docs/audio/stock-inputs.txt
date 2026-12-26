@@ -1,0 +1,21 @@
+SELECTOR id=0 stock=0x8001 legacy=0x8001
+SELECTOR id=5 stock=0x8020 legacy=0x8020
+SELECTOR id=7 stock=0x8080 legacy=0x8080
+SELECTOR id=24 stock=0x8000 legacy=0x8100
+SELECTOR id=25 stock=0x8000 legacy=0x8200
+SELECTOR id=6001 stock=0x8000 legacy=0x8002
+TABLE selector=255 bank=4 table=0x1006ac50 offset=0x6ab80 input=207 declared=207 dest_word=0x400 input_sha256=4533fcc69b6f98ba0009c0c008563e3379e1b5a45a4b53f83fa0cd057325bc31
+TABLE selector=24 bank=4 table=0x1006ab74 offset=0x697a0 input=5073 declared=5073 dest_word=0x460 input_sha256=071c6b7d21869208abe88ead9f79bc93be9ef3cd1943ae57a7a8e578169370fd
+TABLE selector=5 bank=4 table=0x10069794 offset=0x67074 input=10002 declared=15855 dest_word=0xc00 input_sha256=124de20b87d55a556039f89b55d3b994630e25522c37e5b2b2867aedf8e1bfc8
+TABLE selector=7 bank=4 table=0x1006e620 offset=0x6adf8 input=14363 declared=20364 dest_word=0x460 input_sha256=ac92a33cb43bae401cca6d51972a290a73d4cc8722836819e1241b7df4ec0dae
+TABLE selector=25 bank=4 table=0x1006adec offset=0x6ac5c input=388 declared=438 dest_word=0xc00 input_sha256=e9c07895a2e09ffb42e98d86ae9ca4067b98ebbc1bea5088710027929ca25325
+TABLE selector=6001 bank=4 table=0x10072ae8 offset=0x6e62c input=17581 declared=24990 dest_word=0x460 input_sha256=c4aa7e01c7066cb87d2c0ad6ae94e2d8361b2cb403b9b9074d547365c1c69b7a
+TABLE selector=6002 bank=4 table=0x10077184 offset=0x72af4 input=18049 declared=25638 dest_word=0x460 input_sha256=bc7e9ea3e895529e31a85e1e16bcfc53d20dd0acc69b223c1afdb2795ca03872
+TABLE selector=6003 bank=4 table=0x10078ffc offset=0x77190 input=7775 declared=9825 dest_word=0x460 input_sha256=776455ff1f2309ec54749c6d9d63b9788a225a0cb041d9f512698cd3bb790b90
+TABLE selector=5 bank=6 table=0x10079424 offset=0x79008 input=1038 declared=1028 dest_word=0x1400 input_sha256=28bfd166fc84d9c21ce9cf075f2deefd23f8316c475dfcd46925e3a76c50df31
+TABLE selector=5 bank=3 table=0x1007a14c offset=0x79430 input=3341 declared=5862 dest_word=0x200 input_sha256=293323c3334a2ddff240e1e67c636100240caa0c00d555275205b33baf2455f1
+TABLE selector=7 bank=3 table=0x1007ac40 offset=0x7a158 input=2779 declared=3598 dest_word=0x400 input_sha256=a45baf8c79c3ce9b63367fef568b53a0f33fdc0eda60e8d41e21281d13d4e9f9
+TABLE selector=30 bank=3 table=0x1007c4fc offset=0x7c4a4 input=75 declared=66 dest_word=0x3f00 input_sha256=ab7448b5650e03df058162e0e5501ba1c66b269cecda82b08ead4074b3542981
+TABLE selector=6001 bank=3 table=0x1007b590 offset=0x7ac4c input=2359 declared=3066 dest_word=0x400 input_sha256=d88a17f427f369b07cd481c18d5eec142c827c4d22a846d5958c21128f87c90f
+TABLE selector=6002 bank=3 table=0x1007be78 offset=0x7b59c input=2256 declared=2782 dest_word=0x400 input_sha256=070a65b241b80c78ea400963cbe85fb4dffcd84ae964467a9635956222818dc2
+TABLE selector=6003 bank=3 table=0x1007c498 offset=0x7be84 input=1541 declared=1894 dest_word=0x400 input_sha256=cf43c1625f6b6d9854427622bae878839eb0113ef0dc5399ecb8308d533fce30
