@@ -280,6 +280,16 @@ class ScriptedUsbDeviceTests(unittest.TestCase):
         self.assertEqual(usb.serial_verified_commands, 4)
         self.assertEqual(usb.serial_integrity_errors, [])
 
+    def test_usb_pullup_schedules_reset_and_rejects_bad_width(self):
+        from lavemu.bus import MmioFault
+        usb = ScriptedUsbDevice(host_serial=True)
+        usb.write(0xA0900240, 4, usb.DPPULLUP)
+        self.assertEqual(usb.value, usb.DPPULLUP)
+        self.assertEqual(usb.host_action, "bus_reset")
+        self.assertIsNotNone(usb.host_due)
+        with self.assertRaises(MmioFault):
+            usb.write(0xA0900240, 2, usb.DPPULLUP)
+
 
 if __name__ == "__main__":
     unittest.main()

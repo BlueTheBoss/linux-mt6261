@@ -543,26 +543,35 @@ class VirtualLcdClock:
 
 
 class UpllCon0:
-    """Single UPLL_CON0 halfword, with an explicit virtual reset value."""
+    """Single UPLL_CON0 register, with an explicit virtual reset value.
+
+    The pinned legacy header declares 16-bit access (default strict mode).
+    Physically verified ``mt6261_usb_dev_*`` kernels use 32-bit
+    ``readl``/``writel`` on ``0xA0170140``, enabled via ``allow_word_access``.
+    """
 
     base = 0xA0170000
     size = 0x1000
     register = base + 0x140
 
-    def __init__(self):
+    def __init__(self, allow_word_access=False):
         # Zero is only the deterministic emulator reset profile, not silicon
         # reset evidence. The modeled Linux path reads then sets bit zero.
         self.value = 0
+        self.allow_word_access = allow_word_access
         self.events = []
 
+    def _width_ok(self, size):
+        return size == 2 or (self.allow_word_access and size == 4)
+
     def read(self, address, size):
-        if address != self.register or size != 2:
+        if address != self.register or not self._width_ok(size):
             raise MmioFault("unmodelled PLL read 0x%08x width=%d" %
                             (address, size))
         return self.value
 
     def write(self, address, size, value):
-        if address != self.register or size != 2 or value not in (0, 1):
+        if address != self.register or not self._width_ok(size) or value not in (0, 1):
             raise MmioFault("unmodelled PLL write 0x%08x width=%d value=0x%x" %
                             (address, size, value))
         self.value = value
@@ -656,6 +665,8 @@ class ScriptedUsbDevice(UsbDeviceControl):
 
     EXPECTED_HELP = (b"Commands: help uname meminfo interrupts uptime dmesg "
                      b"rtc ledon ledoff txprobe keys")
+    EXPECTED_HELP_FB_SUFFIX = (
+        b"\r\nFramebuffer: fbr fbg fbb fbk fbw fbt (full RGB565 frame)")
     SERIAL_COMMANDS = (b"help\n", b"txprobe\n", b"txprobe\n", b"txprobe\n")
     SERIAL_RESPONSES = (EXPECTED_HELP, b"A" * 64 + b"B" * 48,
                         b"A" * 64 + b"B" * 48, b"A" * 64 + b"B" * 48)
@@ -1167,18 +1178,20 @@ class ScriptedUsbDevice(UsbDeviceControl):
             if prompt < 0:
                 return
             # The diagnostic command loop appends one CRLF to the help text,
-            # while txprobe writes its fixed payload without a newline. Allow
-            # only that known terminator; all other bytes are integrity errors.
+            # while txprobe writes its fixed payload without a newline.
+            # Integrated framebuffer kernels also print one exact second line.
             terminator = (b"\r\n" if command in
                           (b"help\n", b"ledon\n", b"ledoff\n") else b"")
-            expected_prompt = position + len(expected) + len(terminator)
-            if (normalized[position + len(expected):prompt] != terminator or
-                    prompt != expected_prompt):
+            trailing = normalized[position + len(expected):prompt]
+            valid_trailers = (terminator,)
+            if command == b"help\n":
+                valid_trailers = (terminator,
+                                  self.EXPECTED_HELP_FB_SUFFIX + terminator)
+            if trailing not in valid_trailers:
                 self.serial_integrity_errors.append({
                     "command": command.decode("ascii", "replace"),
                     "reason": "unexpected bytes between response and prompt",
-                    "extra_bytes_hex": normalized[
-                        position + len(expected):prompt].hex()})
+                    "extra_bytes_hex": trailing.hex()})
                 return
             self.serial_scan_offset = prompt + len(b"lavos> ")
             self.serial_verified_commands += 1
@@ -1411,11 +1424,33 @@ class Gpt:
         self.events = []
         self.timer_events = 0
 
-    def _advance_gpt4_coherent(self):
-        # Exact rational step: GPT4_TICKS_PER_GPT1_TICK / instructions_per_tick.
-        total = self.gpt4_frac_remainder + self.GPT4_TICKS_PER_GPT1_TICK
+    def _advance_gpt4_coherent(self, count=1):
+        # Exact rational step: count * GPT4_TICKS_PER_GPT1_TICK / instructions_per_tick.
+        total = self.gpt4_frac_remainder + count * self.GPT4_TICKS_PER_GPT1_TICK
         delta, self.gpt4_frac_remainder = divmod(total, self.instructions_per_tick)
         self.gpt4_dat = (self.gpt4_dat + delta) & 0xffffffff
+
+    def advance_instructions(self, count):
+        """Advance coherent GPT1/GPT4 virtual time by ``count`` instructions."""
+        if count <= 0 or not self.clock_gate.gpt_enabled or not (self.gpt4_con & 1):
+            return
+        self.instruction_remainder += count
+        if self.gpt4_instructions_per_step is None:
+            self._advance_gpt4_coherent(count)
+        else:
+            self.gpt4_instruction_remainder += count
+            steps, self.gpt4_instruction_remainder = divmod(
+                self.gpt4_instruction_remainder, self.gpt4_instructions_per_step)
+            if steps:
+                self.gpt4_dat = (
+                    self.gpt4_dat + steps * self.GPT4_TICKS_PER_GPT1_TICK
+                ) & 0xffffffff
+        ticks, self.instruction_remainder = divmod(
+            self.instruction_remainder, self.instructions_per_tick)
+        if ticks and (self.gpt1_con & 0xc000) == 0xc000 and self.gpt1_dat:
+            self.gpt1_status |= 1
+            self.timer_events += ticks
+            self.cirq.raise_irq(0x17)
 
     def read(self, address, size):
         if size != 4 or not self.clock_gate.gpt_enabled:

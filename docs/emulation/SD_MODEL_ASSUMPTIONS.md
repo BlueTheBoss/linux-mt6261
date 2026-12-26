@@ -61,7 +61,21 @@ Files: `emulator/lavemu/sdcard.py`, `emulator/lavemu/storage.py`,
 - Host-side `VirtualSdCard` + `storage.py` support disposable read-only and
   copy-on-write 512-byte sector operations with fault injection.
 
-## 3. Unresolved register semantics
+## 3. Unresolved register semantics & reported source findings (Astra)
+
+Reported source-derived findings from parallel agent **Astra** (`fix/msdc-sd`,
+treated as **unverified source findings** until backed by physical logs):
+
+- `MSDC_CFG` bit 5 is reportedly standby for card detection.
+- `MSDC_CFG` bit 2 is reportedly `NOCRC`.
+- `CMD0` should reportedly assert `CMDRDY` without a card response.
+- `GPIO32–36` use dedicated `PUPD` and `R0`/`R1` pull configuration.
+- Previous `PULLEN1`/`PULLSEL1` readback values appear consistent with
+  documented register masks.
+- Parent clock and reset dependencies remain under investigation.
+
+Do **not** promote any of these to `HARDWARE_VERIFIED` or modify
+`MsdcController` assumptions until Astra provides physical register logs.
 
 The following remain **unknown** on MT6261 silicon:
 

@@ -2,7 +2,7 @@
 
 from unicorn import Uc, UcError, UC_ARCH_ARM, UC_MODE_ARM, UC_MODE_THUMB
 from unicorn import UC_PROT_READ, UC_PROT_WRITE, UC_PROT_EXEC
-from unicorn import UC_HOOK_CODE, UC_HOOK_INTR, UC_HOOK_MEM_INVALID, UC_HOOK_MEM_WRITE
+from unicorn import UC_HOOK_BLOCK, UC_HOOK_CODE, UC_HOOK_INTR, UC_HOOK_MEM_INVALID, UC_HOOK_MEM_WRITE
 from unicorn.arm_const import UC_CPU_ARM_926, UC_ARM_REG_CPSR, UC_ARM_REG_PC
 from unicorn.arm_const import UC_ARM_REG_SPSR
 from unicorn.arm_const import UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2
@@ -37,6 +37,7 @@ class ArmCpu:
                  UC_ARM_REG_R8, UC_ARM_REG_R9, UC_ARM_REG_R10, UC_ARM_REG_R11,
                  UC_ARM_REG_R12, UC_ARM_REG_SP, UC_ARM_REG_LR, UC_ARM_REG_PC)
     ARM7EJS_MODES = frozenset((0x10, 0x11, 0x12, 0x13, 0x17, 0x1b, 0x1f))
+    EXECUTION_PROFILES = ("strict", "accelerated")
 
     def __init__(self, memory=None, mmio=None, instructions_per_tick=10000,
                  sample_every=250000, usb_host_reset=False,
@@ -48,7 +49,12 @@ class ArmCpu:
                  usb_host_memory=False,
                  stop_on_usb_complete=False,
                  msdc_controller=None, lcd_panel=None,
-                 gpt4_instructions_per_step=None):
+                 gpt4_instructions_per_step=None,
+                 execution_profile="strict",
+                 allow_upll_word_access=False):
+        if execution_profile not in self.EXECUTION_PROFILES:
+            raise ValueError("unknown execution profile: %s" % execution_profile)
+        self.execution_profile = execution_profile
         self.memory = memory or AddressSpace.mt6261()
         if lcd_panel is not None and lcd_panel not in VirtualLcdPanel.IDS:
             raise ValueError("unknown virtual LCD panel profile")
@@ -76,7 +82,7 @@ class ArmCpu:
                 gpt4_instructions_per_step),
             PmuKeypadLed(virtual_reset_value=0 if usb_host_led else None,
                          lcd_enabled=lcd_panel is not None),
-            UpllCon0(), usb, UsbPhyInit()
+            UpllCon0(allow_word_access=allow_upll_word_access), usb, UsbPhyInit()
         ]
         # Memory-profile runs can use the established RTC-enabled emulator
         # image as their matched control; its read-only driver probes at boot.
@@ -119,8 +125,12 @@ class ArmCpu:
         self.fault = None
         self.disasm_arm = Cs(CS_ARCH_ARM, CS_MODE_ARM | CS_MODE_LITTLE_ENDIAN)
         self.disasm_thumb = Cs(CS_ARCH_ARM, CS_MODE_THUMB | CS_MODE_LITTLE_ENDIAN)
+        self._next_sample_instruction = sample_every if sample_every else None
         self.uc.hook_add(UC_HOOK_MEM_INVALID, self._invalid_access)
-        self.code_hook = self.uc.hook_add(UC_HOOK_CODE, self._check_instruction)
+        if self.execution_profile == "accelerated":
+            self.code_hook = self.uc.hook_add(UC_HOOK_BLOCK, self._check_block)
+        else:
+            self.code_hook = self.uc.hook_add(UC_HOOK_CODE, self._check_instruction)
         self.uc.hook_add(UC_HOOK_INTR, self._interrupt)
         self.uc.hook_add(UC_HOOK_MEM_WRITE, self._trace_write,
                          begin=0x3008, end=0x300b)
@@ -318,6 +328,35 @@ class ArmCpu:
                            self.reg(UC_ARM_REG_PC))
         return {reg: self.reg(reg) for reg in self.REGISTERS[:15]}
 
+    def _check_block(self, uc, address, size, _user):
+        # Basic-block hook for the explicit accelerated development profile.
+        # Preserves coherent GPT1/GPT4 timing, MMIO callbacks, memory bounds,
+        # and IRQ/exception routing while avoiding per-instruction Python cost.
+        count = (size >> 2) if size >= 4 else 1
+        self.instruction_count += count
+        if (self._next_sample_instruction is not None and
+                self.instruction_count >= self._next_sample_instruction):
+            cpsr = uc.reg_read(UC_ARM_REG_CPSR)
+            self.pc_samples.append({"instruction": self.instruction_count,
+                                    "pc": address,
+                                    "r0": uc.reg_read(UC_ARM_REG_R0),
+                                    "lr": uc.reg_read(UC_ARM_REG_LR),
+                                    "cpsr": cpsr})
+            while self.instruction_count >= self._next_sample_instruction:
+                self._next_sample_instruction += self.sample_every
+        if self.gpt:
+            self.gpt.advance_instructions(count)
+        if self.usb:
+            self.usb.advance_instruction(self.instruction_count)
+            if (self.stop_on_usb_complete and
+                    getattr(self.usb, "serial_test_complete", False)):
+                uc.emu_stop()
+                return
+        if self.keypad:
+            self.keypad.advance_instruction(self.instruction_count)
+        if self.cirq and self.cirq.active_source() is not None:
+            self._maybe_take_irq(address)
+
     def run_untraced_to(self, entry, until, count):
         """Run guest code without Python instruction hooks to a fixed boundary.
 
@@ -333,7 +372,10 @@ class ArmCpu:
             raise CpuFault(self.fault or "CPU execution fault at PC 0x%08x: %s" %
                            (self.reg(UC_ARM_REG_PC), exc)) from exc
         finally:
-            self.code_hook = self.uc.hook_add(UC_HOOK_CODE, self._check_instruction)
+            if self.execution_profile == "accelerated":
+                self.code_hook = self.uc.hook_add(UC_HOOK_BLOCK, self._check_block)
+            else:
+                self.code_hook = self.uc.hook_add(UC_HOOK_CODE, self._check_instruction)
         if self.fault:
             raise CpuFault(self.fault)
         if self.reg(UC_ARM_REG_PC) != until:

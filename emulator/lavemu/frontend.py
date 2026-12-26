@@ -10,9 +10,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 import struct
+import threading
 import time
 
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtGui import QFont, QImage, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
@@ -45,6 +46,30 @@ VIRTUAL_KEYS = (
     ("7", 2, 2, 8), ("8", 2, 8, 9), ("9", 1, 15, 10),
     ("*", 4, 0, 55), ("0", 3, 13, 523),
 )
+
+HOST_KEY_MAP = {
+    Qt.Key.Key_F1: (3, 7),
+    Qt.Key.Key_F2: (2, 14),
+    Qt.Key.Key_Up: (4, 3),
+    Qt.Key.Key_Down: (0, 7),
+    Qt.Key.Key_Left: (2, 5),
+    Qt.Key.Key_Right: (3, 4),
+    Qt.Key.Key_Return: (1, 6),
+    Qt.Key.Key_Enter: (1, 6),
+    Qt.Key.Key_Escape: (4, 6),
+    Qt.Key.Key_Backspace: (4, 6),
+    Qt.Key.Key_1: (1, 3),
+    Qt.Key.Key_2: (1, 9),
+    Qt.Key.Key_3: (1, 0),
+    Qt.Key.Key_4: (0, 4),
+    Qt.Key.Key_5: (0, 10),
+    Qt.Key.Key_6: (0, 1),
+    Qt.Key.Key_7: (2, 2),
+    Qt.Key.Key_8: (2, 8),
+    Qt.Key.Key_9: (1, 15),
+    Qt.Key.Key_Asterisk: (4, 0),
+    Qt.Key.Key_0: (3, 13),
+}
 
 BRUTALIST_QSS = """
 QWidget {
@@ -116,8 +141,9 @@ def rgb565_be_to_qimage(framebuffer: bytes | bytearray,
 class SessionConfig:
     image_path: str = ""
     lcd_panel: str = "lcd-002"
+    execution_profile: str = "accelerated"
     instructions_per_tick: int = 10000
-    step_quantum: int = 25000
+    step_quantum: int = 50000
     sd_image_path: str = ""
     nor_image_path: str = ""
     nor_overlay_path: str = ""
@@ -129,6 +155,7 @@ class LavEmuWindow(QMainWindow):
     """Interactive monochrome development frontend for LavEmu."""
 
     DISPLAY_SCALE = 2
+    fault_signal = Signal(str)
 
     def __init__(self, initial_image: str | None = None):
         super().__init__()
@@ -137,15 +164,20 @@ class LavEmuWindow(QMainWindow):
         self.cpu: ArmCpu | None = None
         self.lcd: VirtualLcdPanel | None = None
         self.led: PmuKeypadLed | None = None
+        self._cpu_lock = threading.Lock()
+        self._stop_event = threading.Event()
+        self._worker: threading.Thread | None = None
+        self._seen_rx_packets = 0
         self.running = False
         self.started_at = 0.0
         self.current_pc = IMAGE_BASE
         self.last_error = ""
         self.config = SessionConfig(image_path=initial_image or "")
+        self.fault_signal.connect(self._on_worker_fault)
 
         self.timer = QTimer(self)
-        self.timer.setInterval(20)
-        self.timer.timeout.connect(self._step_guest)
+        self.timer.setInterval(50)
+        self.timer.timeout.connect(self._refresh_ui)
 
         self._build_ui()
         if initial_image:
@@ -209,12 +241,16 @@ class LavEmuWindow(QMainWindow):
         self.btn_pause.clicked.connect(self.pause_guest)
         self.btn_reset.clicked.connect(self.reset_guest)
 
+        self.profile_box = QComboBox()
+        self.profile_box.addItems(["accelerated", "strict"])
         self.state_label = QLabel("STATE: IDLE")
         self.led_label = QLabel("KPLED: UNKNOWN")
         controls.addWidget(self.btn_load)
         controls.addWidget(self.btn_start)
         controls.addWidget(self.btn_pause)
         controls.addWidget(self.btn_reset)
+        controls.addWidget(QLabel("PROFILE"))
+        controls.addWidget(self.profile_box)
         controls.addStretch(1)
         controls.addWidget(self.led_label)
         controls.addWidget(self.state_label)
@@ -308,11 +344,14 @@ class LavEmuWindow(QMainWindow):
             usb_host_serial=True,
             usb_host_led=True,
             lcd_panel=self.panel_box.currentText(),
+            execution_profile=self.profile_box.currentText(),
+            allow_upll_word_access=True,
         )
         self.lcd = next((d for d in self.cpu.mmio.devices
                          if isinstance(d, VirtualLcdPanel)), None)
         self.led = next((d for d in self.cpu.mmio.devices
                          if isinstance(d, PmuKeypadLed)), None)
+        self._seen_rx_packets = 0
         self.cpu.write(IMAGE_BASE, image)
         tags = (5, 0x54410001, 1, 4096, 0,
                 4, 0x54410002, RAM_END, 0,
@@ -336,44 +375,94 @@ class LavEmuWindow(QMainWindow):
         self._refresh_stats()
 
     def start_guest(self):
-        if self.cpu is None:
+        if self.cpu is None or self.running:
             return
         self.running = True
+        self._stop_event.clear()
         self.btn_start.setEnabled(False)
         self.btn_pause.setEnabled(True)
-        self.state_label.setText("STATE: RUNNING")
+        self.state_label.setText("STATE: RUNNING (%s)" % self.cpu.execution_profile.upper())
+        self._worker = threading.Thread(target=self._worker_loop, daemon=True)
+        self._worker.start()
         self.timer.start()
 
     def pause_guest(self):
         self.running = False
+        self._stop_event.set()
         self.timer.stop()
+        if self._worker is not None and self._worker.is_alive():
+            self._worker.join(timeout=2.0)
+        self._worker = None
         self.btn_start.setEnabled(self.cpu is not None)
         self.btn_pause.setEnabled(False)
-        self.state_label.setText("STATE: PAUSED")
-        self._refresh_stats()
+        if not self.last_error:
+            self.state_label.setText("STATE: PAUSED")
+        self._refresh_ui()
 
     def reset_guest(self):
         self.pause_guest()
         self.load_guest()
 
-    def _step_guest(self):
-        if not self.running or self.cpu is None:
-            return
+    def _worker_loop(self):
         from unicorn.arm_const import UC_ARM_REG_PC
-        try:
-            self.cpu.run(self.current_pc, count=self.config.step_quantum)
-            self.current_pc = self.cpu.reg(UC_ARM_REG_PC)
-        except CpuFault as exc:
-            self._set_error(str(exc))
-            self.pause_guest()
-            self.state_label.setText("STATE: FAULT")
+        while not self._stop_event.is_set() and self.cpu is not None:
+            try:
+                with self._cpu_lock:
+                    if self._stop_event.is_set() or self.cpu is None:
+                        break
+                    self.cpu.run(self.current_pc, count=self.config.step_quantum)
+                    self.current_pc = self.cpu.reg(UC_ARM_REG_PC)
+            except CpuFault as exc:
+                self.fault_signal.emit(str(exc))
+                break
+
+    def _on_worker_fault(self, message: str):
+        self._set_error(message)
+        self.pause_guest()
+        self.state_label.setText("STATE: FAULT")
+
+    def _refresh_ui(self):
         self._refresh_screen()
+        self._refresh_serial()
         self._refresh_stats()
+
+    def _refresh_serial(self):
+        if self.cpu is None or self.cpu.usb is None:
+            return
+        packets = getattr(self.cpu.usb, "host_ep1_in_packets", None)
+        if not packets:
+            return
+        while self._seen_rx_packets < len(packets):
+            chunk = packets[self._seen_rx_packets].decode("utf-8", errors="replace")
+            self._seen_rx_packets += 1
+            self.serial_log.insertPlainText(chunk.replace("\r\n", "\n").replace("\r", ""))
+            self.serial_log.ensureCursorVisible()
 
     def _key_event(self, word: int, bit: int, pressed: bool):
         if self.cpu is None or self.cpu.keypad is None:
             return
-        self.cpu.keypad.schedule_key(word, bit, pressed, self.cpu.instruction_count)
+        with self._cpu_lock:
+            self.cpu.keypad.schedule_key(word, bit, pressed, self.cpu.instruction_count)
+
+    def keyPressEvent(self, event):
+        coord = HOST_KEY_MAP.get(event.key())
+        if coord is not None and not event.isAutoRepeat() and not self.tx_input.hasFocus():
+            self._key_event(coord[0], coord[1], True)
+            event.accept()
+            return
+        super().keyPressEvent(event)
+
+    def keyReleaseEvent(self, event):
+        coord = HOST_KEY_MAP.get(event.key())
+        if coord is not None and not event.isAutoRepeat() and not self.tx_input.hasFocus():
+            self._key_event(coord[0], coord[1], False)
+            event.accept()
+            return
+        super().keyReleaseEvent(event)
+
+    def closeEvent(self, event):
+        self.pause_guest()
+        super().closeEvent(event)
 
     def _send_serial(self):
         text = self.tx_input.text()

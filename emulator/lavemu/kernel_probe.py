@@ -48,6 +48,8 @@ def direct_image_probe(image_path, instruction_count=100000,
                        usb_host_rtc=False,
                        usb_host_memory=False,
                        gpt4_instructions_per_step=None,
+                       execution_profile="strict",
+                       allow_upll_word_access=False,
                        msdc_profile="none",
                        lcd_panel=None,
                        lcd_ppm_path=None,
@@ -82,7 +84,9 @@ def direct_image_probe(image_path, instruction_count=100000,
                  stop_on_usb_complete=(usb_host_serial or usb_host_serial_race or usb_host_keypad or usb_host_led or
                                        usb_host_rtc or usb_host_memory),
                  msdc_controller=msdc, lcd_panel=lcd_panel,
-                 gpt4_instructions_per_step=gpt4_instructions_per_step)
+                 gpt4_instructions_per_step=gpt4_instructions_per_step,
+                 execution_profile=execution_profile,
+                 allow_upll_word_access=allow_upll_word_access)
     cpu.write(IMAGE_BASE, image)
     # Same CORE/MEM/NONE ATAG sequence as the existing volatile loader.
     tags = (5, 0x54410001, 1, 4096, 0,
@@ -141,6 +145,8 @@ def direct_image_probe(image_path, instruction_count=100000,
     return {
         "mode": "direct-image; skips SYSRAM stage and BootROM protocol",
         "backend": "Unicorn 2.1.4 ARM926 candidate with LavEmu CP15 guard",
+        "execution_profile": execution_profile,
+        "accelerated_block_hook": execution_profile == "accelerated",
         "image": str(image_path),
         "image_bytes": len(image),
         "image_sha256": hashlib.sha256(image).hexdigest(),

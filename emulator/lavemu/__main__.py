@@ -16,6 +16,11 @@ def main():
     probe.add_argument("--instructions-per-tick", type=int, default=10000)
     probe.add_argument("--gpt4-instructions-per-step", type=int,
                        help="accelerated virtual GPT4 counter step; does not change GPT1 IRQ cadence")
+    probe.add_argument("--execution-profile", choices=("strict", "accelerated"),
+                       default="strict",
+                       help="strict checks every instruction; accelerated batches basic blocks with coherent GPT1/GPT4 timing")
+    probe.add_argument("--allow-upll-word-access", action="store_true",
+                       help="allow 32-bit UPLL_CON0 readl/writel used by physically verified mt6261_usb_dev_* kernels")
     probe.add_argument("--usb-host-reset", action="store_true",
                        help="script one virtual USB bus reset after pull-up")
     probe.add_argument("--usb-host-enumerate", action="store_true",
@@ -108,6 +113,8 @@ def main():
                                     usb_host_rtc=args.usb_host_rtc,
                                     usb_host_memory=args.usb_host_memory,
                                     gpt4_instructions_per_step=args.gpt4_instructions_per_step,
+                                    execution_profile=args.execution_profile,
+                                    allow_upll_word_access=args.allow_upll_word_access,
                                     msdc_profile=args.msdc_profile,
                                     lcd_panel=args.lcd_panel,
                                     lcd_ppm_path=args.lcd_ppm,

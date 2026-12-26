@@ -31,6 +31,14 @@ class FrontendTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             rgb565_be_to_qimage(b"\x00\x00", width=2, height=2)
 
+    def test_host_key_map_covers_verified_keypad_subset(self):
+        from lavemu.frontend import HOST_KEY_MAP
+        coords = set(HOST_KEY_MAP.values())
+        self.assertGreaterEqual(len(coords), 19)
+        for label, word, bit, _code in VIRTUAL_KEYS:
+            if label != "CALL":
+                self.assertIn((word, bit), coords, "missing host binding for %s" % label)
+
 
 if __name__ == "__main__":
     unittest.main()
