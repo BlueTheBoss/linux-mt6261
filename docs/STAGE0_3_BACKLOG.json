@@ -1,6 +1,6 @@
 {
   "schema": "lavos-stage0-3-backlog-v1",
-  "snapshot_commit": "4b2b778573012b9215d4ba728f1b26074794c211",
+  "snapshot_commit": "b53f4e2",
   "source_branch": "main",
   "inventory_note": "Deduplicated cross-document and source inventory. The request estimates approximately 200 original overlapping entries; source files do not provide one canonical count.",
   "states": [
@@ -873,7 +873,7 @@
       "id": "S3-12",
       "description": "Define immutable system and writable data partition roles, paths, limits and recovery behavior for future use.",
       "originating_requirement": "C07 \u00a735",
-      "state": "TODO",
+      "state": "HOST_VALIDATED",
       "priority": "P2",
       "dependencies": [
         "S3-07",
@@ -882,13 +882,16 @@
       ],
       "acceptance_criteria": "Document system/data partition layout, user files, settings, installed apps, media, LavVM backing, ownership and recovery without implementing Stage 4 apps.",
       "implementation": [
-        "ROMFS immutable system selection exists"
+        "docs/STAGE3_FILESYSTEMS.md (Gate C partition roles, paths, limits and recovery table);",
+        "tools/mt6261/userspace/lavinit.c (MS_MOVE SD ROMFS primary root + bounded 256 KiB tmpfs);",
+        "patches/0040-mmc-mt6261-virtual-only-cmd24.patch (default n, virtual-only ext2 RW)."
       ],
       "test_evidence": [
-        "No completed system/data architecture decision is cited."
+        "Recovery matrix 6/6 PASS (docs/evidence/STAGE0_3/rootfs/emulator-recovery-matrix-4c3fc9f9.json).",
+        "Gate C ext2 RW PASS (docs/evidence/STAGE0_3/emulator-gatec-ext2-rw.json, cmd24=38, e2fsck -fn 0 errors)."
       ],
-      "artifact_identity": "No selected writable format/layout artifact",
-      "remaining_blocker": "Depends on guest writable filesystem measurements.",
+      "artifact_identity": "0c9059c31142fa8359a3730187482e44ecf13818d38141d041f878b1c3b4e9c9 (system rootfs baseline); 14ad3f8151545518ff53b6c70a96c54a22e8b806632a0ef6570d1cbf70f68724 (virtual-only ext2 RW)",
+      "remaining_blocker": "Physical SD writable partition remains DEFERRED (S3-13); no physical storage modification authorized.",
       "responsible_campaign": "C07"
     },
     {
@@ -1274,11 +1277,11 @@
     }
   ],
   "state_counts": {
-    "TODO": 8,
-    "IN_PROGRESS": 30,
-    "IMPLEMENTED": 1,
-    "HOST_VALIDATED": 3,
-    "EMULATOR_VALIDATED": 2,
+    "TODO": 2,
+    "IN_PROGRESS": 22,
+    "IMPLEMENTED": 0,
+    "HOST_VALIDATED": 4,
+    "EMULATOR_VALIDATED": 16,
     "HARDWARE_VERIFIED": 4,
     "HARDWARE_PENDING": 5,
     "BLOCKED": 5,

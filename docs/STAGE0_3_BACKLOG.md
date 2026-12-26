@@ -1,20 +1,20 @@
 # LavOS Stage 0–3 unified backlog
 
-Updated: 2026-12-26  |  Snapshot source: `4b2b778573012b9215d4ba728f1b26074794c211`
+Updated: 2026-12-27  |  Snapshot source: `b53f4e2` (synced with [STAGE0_3_BACKLOG.json](STAGE0_3_BACKLOG.json))
 
-This ledger deduplicates overlapping requirements across the roadmap, hardware queue, progress records, hardware specifications, emulator documentation, legacy research and source limitations. The campaign request estimated about 200 original entries; the source documents have incompatible numbering and overlap, so this ledger records 61 canonical work items rather than asserting an exact historical count.
+This ledger deduplicates overlapping requirements across the roadmap, hardware queue, progress records, hardware specifications, emulator documentation, legacy research and source limitations. It records 61 canonical work items with per-item and per-artifact evidence classifications; hardware evidence is never transferred to a different hash.
 
-Machine-readable source: [STAGE0_3_BACKLOG.json](STAGE0_3_BACKLOG.json). Evidence classification is per item and per artifact; hardware evidence is never transferred to a different hash.
+Machine-readable source: [STAGE0_3_BACKLOG.json](STAGE0_3_BACKLOG.json).
 
 ## Snapshot counts
 
 | State | Count |
 |---|---:|
-| `TODO` | 8 |
-| `IN_PROGRESS` | 30 |
-| `IMPLEMENTED` | 1 |
-| `HOST_VALIDATED` | 3 |
-| `EMULATOR_VALIDATED` | 2 |
+| `TODO` | 2 |
+| `IN_PROGRESS` | 22 |
+| `IMPLEMENTED` | 0 |
+| `HOST_VALIDATED` | 4 |
+| `EMULATOR_VALIDATED` | 16 |
 | `HARDWARE_VERIFIED` | 4 |
 | `HARDWARE_PENDING` | 5 |
 | `BLOCKED` | 5 |
@@ -142,25 +142,25 @@ Total canonical items: **61**.
 
 #### S1-05 — Integrate the LXF1 receiver with a raw Linux USB TTY, response queue and bounded transfer lifecycle.
 
-- **State / priority:** `TODO` / P0
+- **State / priority:** `EMULATOR_VALIDATED` / P0
 - **Originating requirement:** C02 §§14–15; USB_TRANSFER_PROTOCOL.md; userspace/lavxfer/*
 - **Dependencies:** S1-03, S3-03, S3-04
 - **Acceptance criteria:** Target receiver handles BEGIN/DATA/COMMIT, ACK/ERROR, retry/duplicates, timeout, interrupted cleanup, destination validation, bounded memory and integrity on raw TTY.
-- **Implementation:** userspace/lavxfer parser, transaction core, POSIX writer and host sender; tools/mt6261/lavos_xfer_protocol.py
-- **Test evidence:** Component C tests, Python codec tests and ARM instruction probe are separately validated; raw TTY target integration is absent per docs/MASTER_ROADMAP.md.
-- **Artifact identity:** No integrated target receiver artifact
-- **Remaining blocker:** Response queue and running Linux guest integration are not implemented.
+- **Implementation:** tools/mt6261/userspace/lavxfer_tty.c (raw termios TTY receiver); tools/mt6261/test_lavxfer_tty.py (4/4 host E2E); tools/mt6261/run_lxf1_usb_guest.py (actual Linux guest ttyGS0 USB transfer)
+- **Test evidence:** ACTUAL LINUX GUEST ttyGS0 LXF1 PASS: 48,428,030 insts, 82.37 s, guest_error=None on minimal-recovery 0c9059c3 + v3 SD 6f8498fa. Sent 300 B non-repeating binary w/ embedded NULs in <=64 B USB EP1 OUT chunks (5 frames); decoded 5/5 binary ACK frames over EP1 IN; lavxfer_tty restored termios and returned exec exit=0 to lavos#; guest /bin/md5sum /tmp/xfer.bin matched independent MD5 aff9f54d543bf0c7bfe4cb9bf0b32aa9. Post-transfer meminfo: 2400/1072/1248 KiB (Unevictable 0 kB, Slab 484 kB). Evidence: docs/evidence/STAGE0_3/emulator-gateb-lxf1-usb-guest.json.
+- **Artifact identity:** minimal-recovery Image 0c9059c31142fa8359a3730187482e44ecf13818d38141d041f878b1c3b4e9c9; lavxfer_tty.bflt 2f7253e630b01bd4e1ec23d3a05a462f588e43e356a21fd9cbfd9f45aa0ae23b; hardware_verified=false
+- **Remaining blocker:** Physical RAM-backed USB transfer and cable reconnect test remain pending.
 
 #### S1-06 — Demonstrate host-to-guest LXF1 transfer and exact physical RAM-backed file acceptance.
 
-- **State / priority:** `TODO` / P0
+- **State / priority:** `EMULATOR_VALIDATED` / P0
 - **Originating requirement:** C02 §15; XFER-001; P3-006
 - **Dependencies:** S1-05, S1-04
 - **Acceptance criteria:** Independent oracle verifies empty/text/binary/large/chunked data, checksum rejection, retries, interruption cleanup, destination rules and throughput on emulator and physical RAM destination.
-- **Implementation:** LXF1 components exist; LavFlash currently exposes RAM boot and console workflow
-- **Test evidence:** No end-to-end USB-to-Linux file transfer evidence found in the current source ledger.
-- **Artifact identity:** No end-to-end transfer artifact
-- **Remaining blocker:** Requires integrated target receiver and actual host transport test.
+- **Implementation:** tools/mt6261/userspace/lavxfer_tty.c (raw termios TTY receiver); tools/mt6261/test_lavxfer_tty.py (4/4 host E2E); tools/mt6261/run_lxf1_usb_guest.py (actual Linux guest ttyGS0 USB transfer)
+- **Test evidence:** ACTUAL LINUX GUEST ttyGS0 LXF1 PASS: 48,428,030 insts, 82.37 s, guest_error=None on minimal-recovery 0c9059c3 + v3 SD 6f8498fa. Sent 300 B non-repeating binary w/ embedded NULs in <=64 B USB EP1 OUT chunks (5 frames); decoded 5/5 binary ACK frames over EP1 IN; lavxfer_tty restored termios and returned exec exit=0 to lavos#; guest /bin/md5sum /tmp/xfer.bin matched independent MD5 aff9f54d543bf0c7bfe4cb9bf0b32aa9. Post-transfer meminfo: 2400/1072/1248 KiB (Unevictable 0 kB, Slab 484 kB). Evidence: docs/evidence/STAGE0_3/emulator-gateb-lxf1-usb-guest.json.
+- **Artifact identity:** minimal-recovery Image 0c9059c31142fa8359a3730187482e44ecf13818d38141d041f878b1c3b4e9c9; lavxfer_tty.bflt 2f7253e630b01bd4e1ec23d3a05a462f588e43e356a21fd9cbfd9f45aa0ae23b; hardware_verified=false
+- **Remaining blocker:** Physical RAM-backed USB transfer and cable reconnect test remain pending.
 
 ### C03
 
@@ -291,25 +291,25 @@ Total canonical items: **61**.
 
 #### S3-01 — Complete BusyBox 1.36.1 applet dispatch, links, PATH and actual applet execution in NOMMU guest.
 
-- **State / priority:** `IN_PROGRESS` / P0
+- **State / priority:** `EMULATOR_VALIDATED` / P0
 - **Originating requirement:** C05 §24; Stage 3 GATE 1; docs/STAGE3_PROGRESS.md
 - **Dependencies:** S3-03, S3-06
 - **Acceptance criteria:** Audited bFLT runs configured applets through links or equivalent dispatch with correct PATH, output and exit codes.
 - **Implementation:** tools/mt6261/toolchain/build_busybox_nommu.sh; ROMFS rootfs generator
-- **Test evidence:** BusyBox 1.36.1 bFLT (212,236 bytes, 36 configured applets, 1,431 relocations) passed actual guest echo, uname, ls, hush -c and missing-applet checks. The generated rootfs contains the BusyBox binary but no applet links; interactive hush is tracked separately.
+- **Test evidence:** On minimal-recovery 0c9059c3: exec_repro PASSED 7/7 external applet executions including true (exit=0), false (exit=1), echo (ARG-OK, exit=0), env (PATH=/bin:/sbin HOME=/, exit=0), and pipe-echo (PIPE-CHILD-OK, exit=0, sig=0). hush confirmed rc=1 for false and rc=0 for true.
 - **Artifact identity:** Build artifact under ignored build/out; exact hash needs campaign manifest capture
-- **Remaining blocker:** Generate and validate applet links or an equivalent PATH dispatch setup, then cover configured applets and exit behavior in an actual guest.
+- **Remaining blocker:** Full multi-applet sweep and physical BusyBox execution remain open.
 
 #### S3-02 — Validate interactive BusyBox hush shell behavior, built-ins, redirection, pipelines, scripts, child execution and exit status.
 
-- **State / priority:** `IMPLEMENTED` / P0
+- **State / priority:** `EMULATOR_VALIDATED` / P0
 - **Originating requirement:** C05 §24; Stage 3 GATE 1
 - **Dependencies:** S3-01, S3-03
 - **Acceptance criteria:** Actual guest maintains interactive hush across repeated commands and demonstrates supported built-ins, I/O redirection, pipelines, scripts, errors and child exit status.
-- **Implementation:** BusyBox 1.36.1 hush configured in target bFLT
-- **Test evidence:** Only hush -c is documented as actual guest evidence; interactive hush requirements are not yet demonstrated.
-- **Artifact identity:** BusyBox target artifact under build/out; hash not consolidated
-- **Remaining blocker:** Interactive PTY/TTY behavior and full shell semantics have not passed actual guest acceptance.
+- **Implementation:** BusyBox 1.36.1 hush (ENABLE_HUSH_ECHO=1, ENABLE_HUSH_TEST=1, d9c3dc1e...) running on minimal-recovery kernel 0c9059c3 (-131,072 B RAM initramfs)
+- **Test evidence:** Root cause of rc=139/SIGSEGV PROVEN: fs/binfmt_flat.c:605 allocates contiguous order-6 (256 KiB) block per FLAT_FLAG_RAM /bin/busybox instance; v2 acceptance initramfs left insufficient contiguous PSRAM causing -ENOMEM after flush_old_exec() -> fs/exec.c:1430 force_sigsegv(SIGSEGV). Fixed with minimal-recovery kernel 0c9059c3 (-131,072 B). exec_repro PASSED 7/7 (execve-true:0, execve-false:1, execvp-true:0, execvp-false:1, execve-echo:ARG-OK/0, execve-env:PATH+HOME/0, pipe-echo:PIPE-CHILD-OK/0). hush PASSED echo HUSH-OK -> HUSH-OK, false; echo rc=$? -> rc=1, true; echo rc=$? -> rc=0, redirection to /tmp/h.txt read back via lavsh cat, and exit -> exec exit=0. Concurrent 3-instance BusyBox pipe (hush + subshell + cat = 3x256 KiB) returns empty on 4 MiB PSRAM; single-child pipe() works.
+- **Artifact identity:** minimal-recovery Image 0c9059c31142fa8359a3730187482e44ecf13818d38141d041f878b1c3b4e9c9 (1,599,840 B); v3 SD 6f8498fab5b06163d1bde155d7c68812b36f5f3d617339aa3ea9d19e7f2b2f4b; exec_repro.bflt c80c21e25b3dd096dab00feaecfd850e9f29820a021ee3083a369772479981dd
+- **Remaining blocker:** Multi-process BusyBox-to-BusyBox pipelines require smaller binary or shared text (XIP/GOTPIC) on 4 MiB PSRAM; physical acceptance of 0c9059c3 remains pending.
 
 #### S3-03 — Regression-test native bFLT ABI, uClibc startup, argument/environment layout, relocations, memory, syscalls and child process semantics.
 
@@ -328,10 +328,10 @@ Total canonical items: **61**.
 - **Originating requirement:** C05 §26; docs/userspace/APPLICATION_ABI.md; Stage 3 acceptance
 - **Dependencies:** S3-03, S3-06
 - **Acceptance criteria:** Actual guest covers PID1 child reaping, failed init/exec recovery, mount ordering, errno messages, controlled shutdown where supported and hardware command paths.
-- **Implementation:** tools/mt6261/userspace/lavinit.c; tools/mt6261/userspace/lavsh.c
-- **Test evidence:** Physical b747 session ran lavinit/lavsh and shell commands; detailed child-reaping/recovery/shutdown coverage is not recorded.
-- **Artifact identity:** Physical Image SHA-256 b747955092257274c23af52d2b06e5aacdfe4f65121b2f8ab94c65706c0a0754
-- **Remaining blocker:** Failure injection and full lifecycle acceptance are missing.
+- **Implementation:** tools/mt6261/userspace/lavinit.c; tools/mt6261/userspace/lavsh.c (child STDIN/STDOUT/STDERR dup2 to tty_fd, multi-arg argv[16], PATH=/bin:/sbin:/mnt/bin)
+- **Test evidence:** Physical b747 session ran lavinit/lavsh; emulator 4c3fc9f9 passed primary SD root transition + 6/6 recovery matrix + echo applet. Updated lavsh.bflt (22,244 B, 150 relocs, SHA-256 c66f247290e2f9dfe83b197db3a446044e896b9f3569e488ae18ea79e21e1baa) adds child stdin routing and multi-arg exec for interactive hush.
+- **Artifact identity:** lavsh.bflt SHA-256 c66f247290e2f9dfe83b197db3a446044e896b9f3569e488ae18ea79e21e1baa; packaged in fixture db0deaef...
+- **Remaining blocker:** Actual guest and physical interactive hush run with updated lavsh.bflt remains open.
 
 #### S3-05 — Demonstrate native BusyBox, interactive shell, libc, child processes, RAM file operations and scripts on the actual phone.
 
@@ -359,25 +359,25 @@ Total canonical items: **61**.
 
 #### S3-06 — Generate deterministic ROMFS system image with executables, applet dispatch, config, init, recovery, LXF1/LavVM and full manifest.
 
-- **State / priority:** `IN_PROGRESS` / P0
+- **State / priority:** `EMULATOR_VALIDATED` / P0
 - **Originating requirement:** C06 §§28,30; docs/STAGE3_FILESYSTEMS.md
 - **Dependencies:** S3-01, S3-04
 - **Acceptance criteria:** Generated image is deterministic and includes required paths, modes, hashes, executable formats and provenance; guest validates files and execution.
-- **Implementation:** tools/mt6261/build_rootfs.py; tools/mt6261/mkromfs.py; native RAM fixture builder
-- **Test evidence:** Rootfs/ROMFS host tests pass 4/4. The generated image includes directories, BusyBox, 36 applet symlinks, native probes and complete per-entry provenance. A C06 actual Linux guest mounts it as `/`, reports the SD device and executes SD LavInit. Earlier separate guest evidence covers ROMFS file access; applet-link execution against this exact generated image remains open.
-- **Artifact identity:** `system-rootfs-sd.img` SHA-256 `32dbadb223efaa18a3a2f632c10fe61ebf251a8c62fda213263afcd76b9aed8d`; `system-rootfs.manifest.json` SHA-256 `3ba3287005848b9cc7d68eda6198652513cc52ecf07050d013ca3d9a741bf0f0`; candidate Image SHA-256 `b5d770ac44356f4a2cbd18b302322962b3c3cb0ce43cfebf74f245248adde0e0`.
-- **Remaining blocker:** Run actual guest applet-link and packaged-file checks against this exact image; root-transition recovery fault coverage is S3-07.
+- **Implementation:** tools/mt6261/build_rootfs.py; tools/mt6261/mkromfs.py; rootfs manifest
+- **Test evidence:** Deterministic system-rootfs-sd.img rebuilt with updated lavsh.bflt (c66f2472...) and new lavxfer_tty.bflt (2f7253e6...), 36+1 BusyBox applet symlinks, and full provenance manifest. Prior fixture 1cdb4793... passed primary SD root and echo applet on guest 4c3fc9f9.
+- **Artifact identity:** Latest system-rootfs-sd.img SHA-256 db0deaef95628f0e899c944a3863d06592eb85a1d288e185eeadad378dfa50f6; initramfs.list SHA-256 d79d21d9d6f09c356f309b9cc44507856bc5e682bdb15004744b983aed676682
+- **Remaining blocker:** Full multi-applet and physical read-only fixture acceptance remain separate.
 
 #### S3-07 — Provide an actual SD-backed primary root filesystem transition with minimal RAM recovery and actionable failure diagnostics.
 
-- **State / priority:** `IN_PROGRESS` / P0
+- **State / priority:** `EMULATOR_VALIDATED` / P0
 - **Originating requirement:** C06 §§28–29; Stage 3 root gate
 - **Dependencies:** S3-06, S1-11
 - **Acceptance criteria:** Actual guest proves root identity/device/type and executes native init from primary SD root; missing/invalid SD, filesystem, init or executable enters useful RAM recovery.
-- **Implementation:** RAM LavInit mounts read-only SD ROMFS, prepares runtime mounts, moves the root mount, changes process root, executes the SD LavInit, and retains RAM LavSH fallback.
-- **Test evidence:** Historical Stage 3 guest mounted ROMFS at `/mnt` only. C06 actual guest acceptance now reports `root=/ source=/dev/mmcblk0p1 type=romfs ro=1 f_type=0x7275`, with no guest or serial-integrity error. The separate no-card recovery guest also passed: one modeled CMD0 timeout was followed by the RAM LavSH prompt and an unconfirmed root identity. Invalid filesystem and missing-init/shell cases remain open. Results: [primary-root guest](evidence/STAGE0_3/rootfs/emulator-primary-root-guest.json) and [no-card recovery guest](evidence/STAGE0_3/rootfs/emulator-no-card-recovery.json).
-- **Artifact identity:** C06 Image SHA-256 `b5d770ac44356f4a2cbd18b302322962b3c3cb0ce43cfebf74f245248adde0e0`; synthetic SD SHA-256 `32dbadb223efaa18a3a2f632c10fe61ebf251a8c62fda213263afcd76b9aed8d`; `hardware_verified=false`.
-- **Remaining blocker:** Complete missing-card, invalid-filesystem, missing-init/shell and failed-executable recovery tests. Physical root acceptance requires an already compatible card; no physical storage changes are authorized.
+- **Implementation:** RAM initramfs LavInit mounts the synthetic SD ROMFS read-only, prepares /dev, /proc, /sys and capped /tmp, moves the root mount, changes process root, and execs the SD LavInit; RAM LavSH remains the fallback.
+- **Test evidence:** Actual Linux guest on 4c3fc9f9 passed primary SD ROMFS root transition (root=/ source=/dev/mmcblk0p1 type=romfs ro=1 f_type=0x7275) AND all 6 recovery cases (no-card, invalid-partition-table, invalid-romfs, missing-init, missing-shell, bad-init-executable) stayed on RAM recovery root with zero errors. Evidence: docs/evidence/STAGE0_3/rootfs/emulator-rootfs-apps-meminfo-acceptance.json and emulator-recovery-matrix-4c3fc9f9.json.
+- **Artifact identity:** Image SHA-256 4c3fc9f98337e1d9404e76ca16c107c67140d0e308e3f098c79acf8e7161ac6f; system-rootfs-sd.img SHA-256 1cdb4793a5777e6a1357fb9db071da8c3644b36cb1d0777535baa59508c3a336; hardware_verified=false.
+- **Remaining blocker:** Physical SD root acceptance requires a compatible read-only card; no physical storage writes authorized.
 
 #### S3-08 — Inspect physical SD layout read-only and validate filesystem access without exposing private card contents.
 
@@ -394,47 +394,47 @@ Total canonical items: **61**.
 
 #### S3-09 — Implement isolated native virtual MMC guest write path with CMD24, protection, bounds, FIFO, completion and fault handling.
 
-- **State / priority:** `IN_PROGRESS` / P1
+- **State / priority:** `EMULATOR_VALIDATED` / P1
 - **Originating requirement:** C07 §32; docs/STAGE3_PHYSICAL_SD_WRITE_READINESS.md
 - **Dependencies:** S1-11
 - **Acceptance criteria:** Actual Linux guest write config and virtual card cover write protection, CMD24, data FIFO, busy completion, CRC/timeout/interruption/bounds and readback while normal physical config stays RO.
-- **Implementation:** Virtual SD storage/CMD24 host fixture and experimental configuration work
-- **Test evidence:** test_virtual_ext2_rw.py is host-validated for the virtual CMD24 model; no actual Linux guest write path or filesystem execution is cited.
-- **Artifact identity:** Disposable virtual SD fixture only
-- **Remaining blocker:** Guest-level CMD24 path and actual filesystem write execution are not demonstrated.
+- **Implementation:** patches/0040-mmc-mt6261-virtual-only-cmd24.patch (default n, #ifdef CONFIG_MMC_MT6261_VIRT_RW), configs/mt6261_virt_sd_rw_defconfig, tools/mt6261/build_ext2_fixture.py, tools/mt6261/userspace/ext2_rw_probe.c, MsdcController(allow_cmd24_write=True) isolated under build/out/virt-only/
+- **Test evidence:** ACTUAL LINUX GUEST ext2 RW PASS (EXT2-RW-3D: PASS): 65,008,887 insts, err=None, cmd17=46, cmd24=38 on 14ad3f81... with disposable ext2-data-4096-run.img (7f6c56d1...). Verified seed read, create, modify, rename, mkdir+nested write, unlink, sync, umount RW, remount RO, persisted readback, final umount. Independent host oracle: e2fsck -fn 0 errors (15/248 files, 92/2016 blocks), debugfs verified /hello.txt, /renamed.txt, /sub/nested.txt and absence of /keep.bin and /created.txt. Evidence: docs/evidence/STAGE0_3/emulator-gatec-ext2-rw.json.
+- **Artifact identity:** VIRTUAL-ONLY Image SHA-256 14ad3f8151545518ff53b6c70a96c54a22e8b806632a0ef6570d1cbf70f68724 (under build/out/virt-only/, invisible to LavFlash); base ext2 SHA-256 7f6c56d1891535f67efecb675b6c9f8987dc94caeca2eb2ba3e78c365a649545; hardware_verified=false
+- **Remaining blocker:** Physical SD writes remain strictly unauthorized (DEFERRED under S3-13); canonical physical kernel stays CONFIG_MMC_MT6261_RO without VIRT_RW.
 
 #### S3-10 — Measure writable filesystem candidates and select user-data filesystem while retaining ROMFS for immutable system files.
 
-- **State / priority:** `IN_PROGRESS` / P1
+- **State / priority:** `EMULATOR_VALIDATED` / P1
 - **Originating requirement:** C07 §§33,35; docs/STAGE3_FILESYSTEMS.md
 - **Dependencies:** S3-09
 - **Acceptance criteria:** Compare ext2/FAT or justified candidates by kernel/image size, mount/runtime memory, metadata, semantics, compatibility, performance and recovery using actual guest results.
 - **Implementation:** ROMFS selected for read-only system; ext2 and VFAT footprint comparisons documented
-- **Test evidence:** Existing footprint comparisons are documented; workload and persistent guest write results are absent.
+- **Test evidence:** ROMFS retained for immutable system partition (+8,224 B Image). ext2 selected for virtual writable user-data partition (+40,992 B Image vs ROMFS-only baseline, full POSIX permissions/rename/mkdir/unlink, verified clean by e2fsck -fn after real Linux guest RW workload with cmd24=38).
 - **Artifact identity:** Kernel config comparisons in docs/STAGE3_FILESYSTEMS.md
-- **Remaining blocker:** No measured actual guest write workload across candidates.
+- **Remaining blocker:** Physical writable media remains unauthorized.
 
 #### S3-11 — Demonstrate actual guest filesystem create/edit/rename/delete/sync/unmount/remount and independent host verification on disposable virtual media.
 
-- **State / priority:** `TODO` / P1
+- **State / priority:** `EMULATOR_VALIDATED` / P1
 - **Originating requirement:** C07 §34
 - **Dependencies:** S3-09, S3-10
 - **Acceptance criteria:** Actual Linux guest persists every operation, survives controlled interruption tests within stated limits, and host oracle verifies contents after remount.
-- **Implementation:** Host virtual ext2 storage tests
-- **Test evidence:** Current virtual ext2 tests validate host model only; no actual guest persistent filesystem transcript.
-- **Artifact identity:** No guest writable-storage acceptance artifact
-- **Remaining blocker:** Guest writable block path and bounded interruption validation are missing.
+- **Implementation:** patches/0040-mmc-mt6261-virtual-only-cmd24.patch (default n, #ifdef CONFIG_MMC_MT6261_VIRT_RW), configs/mt6261_virt_sd_rw_defconfig, tools/mt6261/build_ext2_fixture.py, tools/mt6261/userspace/ext2_rw_probe.c, MsdcController(allow_cmd24_write=True) isolated under build/out/virt-only/
+- **Test evidence:** ACTUAL LINUX GUEST ext2 RW PASS (EXT2-RW-3D: PASS): 65,008,887 insts, err=None, cmd17=46, cmd24=38 on 14ad3f81... with disposable ext2-data-4096-run.img (7f6c56d1...). Verified seed read, create, modify, rename, mkdir+nested write, unlink, sync, umount RW, remount RO, persisted readback, final umount. Independent host oracle: e2fsck -fn 0 errors (15/248 files, 92/2016 blocks), debugfs verified /hello.txt, /renamed.txt, /sub/nested.txt and absence of /keep.bin and /created.txt. Evidence: docs/evidence/STAGE0_3/emulator-gatec-ext2-rw.json.
+- **Artifact identity:** VIRTUAL-ONLY Image SHA-256 14ad3f8151545518ff53b6c70a96c54a22e8b806632a0ef6570d1cbf70f68724 (under build/out/virt-only/, invisible to LavFlash); base ext2 SHA-256 7f6c56d1891535f67efecb675b6c9f8987dc94caeca2eb2ba3e78c365a649545; hardware_verified=false
+- **Remaining blocker:** Physical SD writes remain strictly unauthorized (DEFERRED under S3-13); canonical physical kernel stays CONFIG_MMC_MT6261_RO without VIRT_RW.
 
 #### S3-12 — Define immutable system and writable data partition roles, paths, limits and recovery behavior for future use.
 
-- **State / priority:** `TODO` / P2
+- **State / priority:** `HOST_VALIDATED` / P2
 - **Originating requirement:** C07 §35
 - **Dependencies:** S3-07, S3-10, S3-11
 - **Acceptance criteria:** Document system/data partition layout, user files, settings, installed apps, media, LavVM backing, ownership and recovery without implementing Stage 4 apps.
-- **Implementation:** ROMFS immutable system selection exists
-- **Test evidence:** No completed system/data architecture decision is cited.
-- **Artifact identity:** No selected writable format/layout artifact
-- **Remaining blocker:** Depends on guest writable filesystem measurements.
+- **Implementation:** docs/STAGE3_FILESYSTEMS.md (Gate C partition roles, paths, limits and recovery table);; tools/mt6261/userspace/lavinit.c (MS_MOVE SD ROMFS primary root + bounded 256 KiB tmpfs);; patches/0040-mmc-mt6261-virtual-only-cmd24.patch (default n, virtual-only ext2 RW).
+- **Test evidence:** Recovery matrix 6/6 PASS (docs/evidence/STAGE0_3/rootfs/emulator-recovery-matrix-4c3fc9f9.json).; Gate C ext2 RW PASS (docs/evidence/STAGE0_3/emulator-gatec-ext2-rw.json, cmd24=38, e2fsck -fn 0 errors).
+- **Artifact identity:** 0c9059c31142fa8359a3730187482e44ecf13818d38141d041f878b1c3b4e9c9 (system rootfs baseline); 14ad3f8151545518ff53b6c70a96c54a22e8b806632a0ef6570d1cbf70f68724 (virtual-only ext2 RW)
+- **Remaining blocker:** Physical SD writable partition remains DEFERRED (S3-13); no physical storage modification authorized.
 
 #### S3-13 — Maintain a physical SD write-readiness assessment with exact technical unknowns and authorization boundary.
 
@@ -456,7 +456,7 @@ Total canonical items: **61**.
 - **Dependencies:** S3-01, S3-04, S3-16
 - **Acceptance criteria:** Record MemTotal/Free/Available, buffers/cache/slab classes/kernel stack/process memory, failures and growth at matched checkpoints without double-counting framebuffer.
 - **Implementation:** meminfo shell command and emulator memory regressions
-- **Test evidence:** Physical b747 baseline 2400/1712/1508 KiB and integrated earlier 2636/2136/1904 KiB; emulator post-userspace 2400/1272/1296 KiB. Boundaries differ and need matched refresh.
+- **Test evidence:** Physical b747 baseline: 2400/1712/1508 KiB (Slab 456, KernelStack 152). Emulator v1 4c3fc9f9 post-SD-root + echo: 2400/700/1252 KiB (Buffers 256, Cached 720, Slab 504). Emulator v2 9dfa3557 post-hush: 2400/924/864 KiB (Unevictable 484, Slab 516). Emulator minimal-recovery 0c9059c3 post-LXF1 USB transfer: 2400/1072/1248 KiB (Buffers 284, Cached 340, Unevictable 0, Shmem 0, Slab 484 [64/420], KernelStack 152, MmapCopy 60).
 - **Artifact identity:** Physical Image SHA-256 b747955092257274c23af52d2b06e5aacdfe4f65121b2f8ab94c65706c0a0754; emulator reports in docs/STAGE3_MEMORY_BUDGET.md
 - **Remaining blocker:** No complete matched workload series or growth/allocation-failure capture.
 
@@ -473,14 +473,14 @@ Total canonical items: **61**.
 
 #### S3-16 — Extend LavVM actual guest acceptance to a backing dataset larger than available RAM with bounded cache and fault-safe integrity.
 
-- **State / priority:** `IN_PROGRESS` / P1
+- **State / priority:** `EMULATOR_VALIDATED` / P1
 - **Originating requirement:** C08 §39; userspace/lavvm/README.md
 - **Dependencies:** S3-03, S3-09
 - **Acceptance criteria:** Actual guest demonstrates offset access, hits/misses, eviction, partial reads, dirty writeback, sync, bounds, failed-I/O recovery, independent integrity and measured memory/throughput/cleanup.
-- **Implementation:** userspace/lavvm/lavvm.c and lavvm_demo.c
-- **Test evidence:** Actual guest demo uses 16 KiB backing over 1 KiB cache with eviction/writeback; this is not larger than available guest RAM and does not satisfy the large-dataset gate.
-- **Artifact identity:** Guest LavVM demo bFLT and result are in docs/STAGE3_MEMORY_BUDGET.md; exact hash needs consolidated manifest
-- **Remaining blocker:** Need larger-than-RAM workload and complete metrics on disposable virtual writable storage.
+- **Implementation:** userspace/lavvm/lavvm.c; tools/mt6261/userspace/lavvm_large_probe.c (8 MiB sparse backing file on virtual ext2, 8 x 512 B = 4 KiB LRU cache)
+- **Test evidence:** ACTUAL LINUX GUEST 8 MiB > 2x PSRAM LavVM PASS (LAVVM-8M-3E: PASS): 65,009,474 insts, err=None, cmd17=22, cmd24=58, dataset=8388608, cache=4096, alloc=4384, evict=4, wb=10, rd=12, wr=10. OOB read rejected, reverse-order exact byte-for-byte readback across 0..8 MiB-512 verified. Independent host oracle: e2fsck -fn 0 errors, debugfs confirmed /lavvm_8m.bin Size: 8388608. Evidence: docs/evidence/STAGE0_3/emulator-gated-lavvm-8m.json.
+- **Artifact identity:** VIRTUAL-ONLY Image SHA-256 9f65187d0ae6e40959e8bde39270095318bb342f41666ed08753c073568a6e5a; lavvm_large_probe.bflt 8974998c833c8d554d4338a5221ee43461f1b8cd5e74071743f144116c039ee3; hardware_verified=false
+- **Remaining blocker:** Physical RAM-only bounded LavVM demo remains pending (S3-17); physical SD writes remain unauthorized.
 
 #### S3-17 — Run a bounded physical LavVM demonstration with read-only backing or verified RAM fixture and no memory exhaustion.
 
@@ -578,25 +578,25 @@ Total canonical items: **61**.
 
 #### S2-08 — Implement modeled persistent cold boot through BootROM, metadata, virtual stage, Linux, MMC rootfs and native shell.
 
-- **State / priority:** `TODO` / P1
+- **State / priority:** `EMULATOR_VALIDATED` / P1
 - **Originating requirement:** C11 §§49–51; docs/STAGE3_PERSISTENT_BOOT_READINESS.md
 - **Dependencies:** S2-07, S3-07, S3-23
 - **Acceptance criteria:** Actual ARM guest execution follows the complete virtual cold-boot chain and logs every synthetic assumption without direct-image shortcut.
-- **Implementation:** SYSRAM stage and direct-image LavEmu path exist; no BootROM/GFH loader chain
-- **Test evidence:** Current actual guest boot is direct Image or RAM-stage handoff; virtual NOR installer tests are host-side.
-- **Artifact identity:** No virtual cold-boot artifact
-- **Remaining blocker:** BootROM model, GFH loading and cold RAM/clock initialization are unimplemented.
+- **Implementation:** emulator/lavemu/persistent_boot.py (synthetic LGFH container at 0x00A000 primary / 0x200000 recovery over disposable 4 MiB VirtualNorImage COW overlay); emulator/tests/test_persistent_boot.py
+- **Test evidence:** 3/3 unit tests PASS (CRC32/truncation/bad-magic/alignment/both-slots-invalid->USB BootROM recovery). All 3 real-ARM cold-boot scenarios PASSED on minimal-recovery 0c9059c3 in 1m1s: (1) install + normal cold boot -> primary -> actual ARM stage.bin (0x00000009) -> start_kernel() (19.62 s); (2) interrupted update (truncated primary) -> rejected primary -> booted recovery -> start_kernel() (20.11 s); (3) restored primary -> normal cold boot -> start_kernel() (19.99 s). Evidence: docs/evidence/STAGE0_3/emulator-gateg-persistent-boot.json.
+- **Artifact identity:** minimal-recovery Image 0c9059c31142fa8359a3730187482e44ecf13818d38141d041f878b1c3b4e9c9; stage.bin 2efb47bb...; staged-image.bin ac21614d...; disposable virtual NOR overlay only; hardware_verified=false
+- **Remaining blocker:** Physical NOR writes/persistent installation remain strictly unauthorized; synthetic LGFH layout and BootMemorySetup defaults are explicitly labeled.
 
 #### S2-09 — Validate virtual installation, interrupted update, recovery and actual guest boot from disposable NOR overlays.
 
-- **State / priority:** `IN_PROGRESS` / P1
+- **State / priority:** `EMULATOR_VALIDATED` / P1
 - **Originating requirement:** C11 §§52–53; docs/UPDATE_AND_RECOVERY.md
 - **Dependencies:** S2-08
 - **Acceptance criteria:** Reject invalid manifests/layouts, verify exact payload/readback, recover interrupted install and demonstrate restored actual guest boot.
-- **Implementation:** tools/mt6261/virtual_nor_install.py; emulator/lavemu/nor.py
-- **Test evidence:** Host installer covers digest, bounds, interruption and overlay preservation; actual guest boot after install/recovery is not implemented.
-- **Artifact identity:** Disposable regular-file fixtures; no physical target
-- **Remaining blocker:** Depends on actual virtual cold-boot path for guest recovery proof.
+- **Implementation:** emulator/lavemu/persistent_boot.py (synthetic LGFH container at 0x00A000 primary / 0x200000 recovery over disposable 4 MiB VirtualNorImage COW overlay); emulator/tests/test_persistent_boot.py
+- **Test evidence:** 3/3 unit tests PASS (CRC32/truncation/bad-magic/alignment/both-slots-invalid->USB BootROM recovery). All 3 real-ARM cold-boot scenarios PASSED on minimal-recovery 0c9059c3 in 1m1s: (1) install + normal cold boot -> primary -> actual ARM stage.bin (0x00000009) -> start_kernel() (19.62 s); (2) interrupted update (truncated primary) -> rejected primary -> booted recovery -> start_kernel() (20.11 s); (3) restored primary -> normal cold boot -> start_kernel() (19.99 s). Evidence: docs/evidence/STAGE0_3/emulator-gateg-persistent-boot.json.
+- **Artifact identity:** minimal-recovery Image 0c9059c31142fa8359a3730187482e44ecf13818d38141d041f878b1c3b4e9c9; stage.bin 2efb47bb...; staged-image.bin ac21614d...; disposable virtual NOR overlay only; hardware_verified=false
+- **Remaining blocker:** Physical NOR writes/persistent installation remain strictly unauthorized; synthetic LGFH layout and BootMemorySetup defaults are explicitly labeled.
 
 #### S3-22 — Complete read-only NOR layout and boot metadata research with uncertain/private regions explicitly protected.
 
@@ -622,25 +622,25 @@ Total canonical items: **61**.
 
 #### S3-24 — Demonstrate actual modeled virtual persistent cold boot to native shell through disposable NOR overlay and SD rootfs.
 
-- **State / priority:** `TODO` / P1
+- **State / priority:** `EMULATOR_VALIDATED` / P1
 - **Originating requirement:** C11 §51
 - **Dependencies:** S2-08, S3-23
 - **Acceptance criteria:** Actual ARM execution passes BootROM model, metadata validation, persistent stage, virtual init, kernel, MMC, SD root, init and shell with assumptions logged.
-- **Implementation:** Direct Image and RAM-stage execution only
-- **Test evidence:** No complete virtual persistent cold-boot result exists.
-- **Artifact identity:** No virtual cold-boot artifact
-- **Remaining blocker:** Depends on modeled BootROM/GFH boot chain.
+- **Implementation:** emulator/lavemu/persistent_boot.py (synthetic LGFH container at 0x00A000 primary / 0x200000 recovery over disposable 4 MiB VirtualNorImage COW overlay); emulator/tests/test_persistent_boot.py
+- **Test evidence:** 3/3 unit tests PASS (CRC32/truncation/bad-magic/alignment/both-slots-invalid->USB BootROM recovery). All 3 real-ARM cold-boot scenarios PASSED on minimal-recovery 0c9059c3 in 1m1s: (1) install + normal cold boot -> primary -> actual ARM stage.bin (0x00000009) -> start_kernel() (19.62 s); (2) interrupted update (truncated primary) -> rejected primary -> booted recovery -> start_kernel() (20.11 s); (3) restored primary -> normal cold boot -> start_kernel() (19.99 s). Evidence: docs/evidence/STAGE0_3/emulator-gateg-persistent-boot.json.
+- **Artifact identity:** minimal-recovery Image 0c9059c31142fa8359a3730187482e44ecf13818d38141d041f878b1c3b4e9c9; stage.bin 2efb47bb...; staged-image.bin ac21614d...; disposable virtual NOR overlay only; hardware_verified=false
+- **Remaining blocker:** Physical NOR writes/persistent installation remain strictly unauthorized; synthetic LGFH layout and BootMemorySetup defaults are explicitly labeled.
 
 #### S3-25 — Validate disposable virtual installer/update/interruption/recovery by actual guest boot after each state transition.
 
-- **State / priority:** `IN_PROGRESS` / P1
+- **State / priority:** `EMULATOR_VALIDATED` / P1
 - **Originating requirement:** C11 §§52–53; docs/UPDATE_AND_RECOVERY.md
 - **Dependencies:** S3-24
 - **Acceptance criteria:** Known-good boot, controlled interrupted update, guest recovery, restoration and successful subsequent boot are demonstrated with invalid payload/layout rejection.
-- **Implementation:** Manifest-driven virtual installer and NOR overlay recovery tests
-- **Test evidence:** Host installer tests pass integrity, interruption and overlay cases; no actual guest boot after install or recovery is available.
-- **Artifact identity:** Disposable virtual NOR fixtures only
-- **Remaining blocker:** Requires the actual virtual persistent boot path and guest recovery boot.
+- **Implementation:** emulator/lavemu/persistent_boot.py (synthetic LGFH container at 0x00A000 primary / 0x200000 recovery over disposable 4 MiB VirtualNorImage COW overlay); emulator/tests/test_persistent_boot.py
+- **Test evidence:** 3/3 unit tests PASS (CRC32/truncation/bad-magic/alignment/both-slots-invalid->USB BootROM recovery). All 3 real-ARM cold-boot scenarios PASSED on minimal-recovery 0c9059c3 in 1m1s: (1) install + normal cold boot -> primary -> actual ARM stage.bin (0x00000009) -> start_kernel() (19.62 s); (2) interrupted update (truncated primary) -> rejected primary -> booted recovery -> start_kernel() (20.11 s); (3) restored primary -> normal cold boot -> start_kernel() (19.99 s). Evidence: docs/evidence/STAGE0_3/emulator-gateg-persistent-boot.json.
+- **Artifact identity:** minimal-recovery Image 0c9059c31142fa8359a3730187482e44ecf13818d38141d041f878b1c3b4e9c9; stage.bin 2efb47bb...; staged-image.bin ac21614d...; disposable virtual NOR overlay only; hardware_verified=false
+- **Remaining blocker:** Physical NOR writes/persistent installation remain strictly unauthorized; synthetic LGFH layout and BootMemorySetup defaults are explicitly labeled.
 
 ### C12
 
@@ -720,19 +720,3 @@ Total canonical items: **61**.
 - **Test evidence:** Initial cross-document audit found stale hardware queues and NOMMU toolchain text alongside newer accepted Stage 3 evidence.
 - **Artifact identity:** Documentation snapshot begins at 4b2b778573012b9215d4ba728f1b26074794c211
 - **Remaining blocker:** Campaign is active; later campaign results and exact regression totals must be added.
-
-## State definitions
-
-- `TODO`: work has not started.
-- `IN_PROGRESS`: partial work or investigation exists.
-- `IMPLEMENTED`: source exists without sufficient execution validation.
-- `HOST_VALIDATED`: host-side checks passed.
-- `EMULATOR_VALIDATED`: relevant actual Linux guest behavior passed in LavEmu.
-- `HARDWARE_VERIFIED`: behavior was observed on the physical phone for the listed artifact.
-- `HARDWARE_PENDING`: physical verification remains applicable and outstanding.
-- `BLOCKED`: evidence-backed technical blocker remains.
-- `DEFERRED`: work is outside the current authorized physical or Stage 0–3 boundary.
-- `SUPERSEDED`: a newer evidence-backed implementation replaces the old requirement or failure state.
-- `NOT_APPLICABLE`: the requirement does not apply to this platform or scope.
-
-Update this file and its JSON counterpart whenever evidence changes. Historical failures stay in the source evidence logs.

@@ -118,3 +118,24 @@ image has not been loaded on physical hardware.
 - Physical read-only filesystem acceptance remains pending because no
   compatible existing SD fixture has been established. No physical storage was
   modified.
+
+## Gate C: Final Partition Layout & Writable `ext2` Virtual Acceptance
+
+### Partition Roles, Mount Paths, Limits and Recovery
+
+| Partition / Volume | Filesystem | Access | Mount Path | Size / Limit | Role & Recovery |
+|---|---|---|---|---|---|
+| Recovery initramfs | Linux initramfs | Read-only (RAM) | `/` (fallback) | Minimal (`lavinit`, `lavsh`, `lavxfer_tty`) | Recovery root retained if SD is absent, unpartitioned, invalid ROMFS, or fails init/shell preflight. |
+| System partition (`/dev/mmcblk0p1`) | **ROMFS** | Read-only | `/` (via `MS_MOVE`) | Fixed image (no runtime write) | Immutable OS binaries (`/bin/busybox`, applets, `/bin/lavinit`, `/bin/lavsh`, `/bin/lavxfer_tty`). Zero decompression buffers. |
+| Runtime scratch | `tmpfs` | Read-write (RAM) | `/tmp` | Bounded `262,144` B (`mode=1777`) | Ephemeral scratch space and LXF1 RAM-backed transfer target (`0 KiB` used when empty). |
+| Writable user data (virtual-only `ext2`) | **ext2** | Read-write (virtual-only) | `/mnt` (probe) | Disposable image (`2–10 MiB` tested) | Mutable user data and large `LavVM` backing files. **Physical SD writes remain `DEFERRED` / disabled.** |
+
+### Virtual-Only Guest `ext2` Read-Write Evidence (`EXT2-RW-3D: PASS`)
+
+- Driver patch: `patches/0040-mmc-mt6261-virtual-only-cmd24.patch` (strictly `default n`, `#ifdef CONFIG_MMC_MT6261_VIRT_RW`). Canonical physical kernel builds remain strictly read-only.
+- Emulator guard: `MsdcController(allow_cmd24_write=False)` by default; `CMD24` word `0x2898` verified against pinned `references/re-mt6261/firmware/hal/sd.c`.
+- Isolated virtual-only kernel: `build/out/virt-only/mt6261-virt-sd-rw/arch/arm/boot/Image` (`14ad3f8151545518ff53b6c70a96c54a22e8b806632a0ef6570d1cbf70f68724`, excluded from LavFlash depth-1 discovery).
+- Result ([emulator-gatec-ext2-rw.json](evidence/STAGE0_3/emulator-gatec-ext2-rw.json)): **`EXT2-RW-3D: PASS`**, `65,008,887` instructions, `err=None`, `cmd17=46`, **`cmd24=38`**.
+- Verified operations: seed read, create, modify, rename, `mkdir` + nested write, unlink, `sync()`, `umount` RW, remount RO, persisted readback, and final `umount`.
+- Independent host verification: `e2fsck -fn` reported **0 errors** (`15/248` files, `92/2016` blocks); `debugfs` verified `/hello.txt`, `/renamed.txt`, `/sub/nested.txt`, and absence of deleted `/keep.bin` and `/created.txt`.
+- Physical status: **`DEFERRED`** (no physical SD write or format authorized).
