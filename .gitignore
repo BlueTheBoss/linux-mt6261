@@ -11,5 +11,13 @@ modules.order
 .config.old
 
 /userspace/lavvm/test_lavvm
+/userspace/lavxfer/test_file_txn
+/userspace/lavxfer/test_file_txn-sanitize
+/userspace/lavxfer/test_lavxfer
+/userspace/lavxfer/test_lavxfer-sanitize
+/userspace/lavxfer/test_posix_writer
+/userspace/lavxfer/test_posix_writer-sanitize
+/userspace/lavxfer/test_transfer
+/userspace/lavxfer/test_transfer-sanitize
 
 __pycache__/

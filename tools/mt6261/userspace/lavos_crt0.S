@@ -13,7 +13,7 @@ _start:
 	mov	fp, #0
 	mov	lr, #0
 	pop	{r1}			@ r1 = argc
-	mov	r2, sp			@ r2 = argv
+	ldr	r2, [sp]		@ r2 = argv (Linux binfmt_flat pushes argv pointer, not argv[0])
 	push	{r2}			@ stack_end (arg7)
 	push	{r0}			@ rtld_fini (arg6)
 	ldr	ip, =_fini		@ fini (arg5)
