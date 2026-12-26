@@ -59,7 +59,7 @@ def direct_image_probe(image_path, instruction_count=100000,
                        lcd_panel=None,
                        lcd_ppm_path=None,
                        nor_image_path=None, nor_overlay_path=None,
-                       nor_erase_size=None, nor_page_size=None):
+                       nor_erase_size=None, nor_page_size=None, audio_probe=None):
     image_path = Path(image_path)
     image = image_path.read_bytes()
     if not image:
@@ -119,6 +119,9 @@ def direct_image_probe(image_path, instruction_count=100000,
     cpu.set_reg(UC_ARM_REG_R0, 0)
     cpu.set_reg(UC_ARM_REG_R1, MACHINE_ID)
     cpu.set_reg(UC_ARM_REG_R2, ATAGS_BASE)
+
+    if audio_probe is not None:
+        audio_probe.attach(cpu)
 
     started = time.monotonic()
     error = None

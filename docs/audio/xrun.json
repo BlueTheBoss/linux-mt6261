@@ -1,0 +1,96 @@
+{
+  "instruction_count": 4712050,
+  "pc_after_run": "0x000ae210",
+  "initcall_trace": {
+    "sequence": 91,
+    "function_address": "0x000aa554",
+    "completed": true,
+    "result": 0
+  },
+  "error": null,
+  "synthetic": true,
+  "inject_xruns": true,
+  "passed": true,
+  "protocol_error": null,
+  "image_sha256": "406552766e0fde48e0aecd06f1c5b7750fe728b0af88f80061d457fc78d453d3",
+  "playback_sha256": "2afae8caf66500a855f7d67848e93cdd745a492550db2f0300e34832e6339dba",
+  "playback_bytes": 960,
+  "capture_bytes": 320,
+  "events_op_instruction_free_pages": [
+    [
+      1,
+      4653936,
+      645
+    ],
+    [
+      2,
+      4661544,
+      646
+    ],
+    [
+      2,
+      4661849,
+      646
+    ],
+    [
+      2,
+      4662642,
+      646
+    ],
+    [
+      2,
+      4663436,
+      646
+    ],
+    [
+      3,
+      4663675,
+      646
+    ],
+    [
+      3,
+      4663903,
+      646
+    ],
+    [
+      4,
+      4665059,
+      646
+    ],
+    [
+      1,
+      4675254,
+      645
+    ],
+    [
+      2,
+      4707281,
+      645
+    ],
+    [
+      2,
+      4708075,
+      645
+    ],
+    [
+      2,
+      4710380,
+      645
+    ],
+    [
+      3,
+      4710619,
+      645
+    ],
+    [
+      4,
+      4711621,
+      645
+    ],
+    [
+      5,
+      4712050,
+      645
+    ]
+  ]
+}

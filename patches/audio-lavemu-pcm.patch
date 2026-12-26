@@ -1,0 +1,170 @@
+--- a/drivers/misc/Kconfig
++++ b/drivers/misc/Kconfig
+@@ -529,3 +529,10 @@
+ source "drivers/misc/echo/Kconfig"
+ source "drivers/misc/cxl/Kconfig"
++
++config LAVEMU_PCM
++	bool "LavEmu synthetic PCM diagnostic"
++	depends on ARCH_MT6261 && !MMU
++	help
++	  Enable a virtual RAM handshake with an instrumented host.
++	  Only for LavEmu diagnostic images. Leave disabled for hardware.
+ endmenu
+--- a/drivers/misc/Makefile
++++ b/drivers/misc/Makefile
+@@ -57,2 +57,3 @@
+ obj-$(CONFIG_VEXPRESS_SYSCFG)	+= vexpress-syscfg.o
+ obj-$(CONFIG_CXL_BASE)		+= cxl/
++obj-$(CONFIG_LAVEMU_PCM) += lavemu_pcm.o
+--- /dev/null
++++ b/drivers/misc/lavemu_pcm.c
+@@ -0,0 +1,148 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/* Synthetic LavEmu diagnostic only. No hardware addresses or microphone. */
++#include <linux/fs.h>
++#include <linux/init.h>
++#include <linux/miscdevice.h>
++#include <linux/mutex.h>
++#include <linux/uaccess.h>
++#include <linux/sysinfo.h>
++#include <linux/mm.h>
++
++#define PERIOD 160 /* 80 mono S16_LE samples, synthetic 8 kHz */
++enum { BEGIN = 1, PLAY, CAPTURE, STOP, FINISH };
++#define FORMAT _IOR('L', 1, unsigned int[4])
++#define COMPLETE _IO('L', 2)
++
++/* The optional emulator watches a write to request in ordinary guest BSS.
++ * It responds synchronously in ack. Without the hook every open fails. */
++static struct {
++	volatile u32 request, ack;
++	u32 free_pages;
++	u8 data[PERIOD];
++} lavemu_pcm_port;
++
++static DEFINE_MUTEX(port_lock);
++static bool opened, running, test_complete;
++
++static int exchange(u32 op)
++{
++	struct sysinfo info;
++
++	si_meminfo(&info);
++	lavemu_pcm_port.free_pages = info.freeram;
++	lavemu_pcm_port.ack = 0;
++	barrier();
++	lavemu_pcm_port.request = op;
++	barrier();
++	if (!lavemu_pcm_port.ack)
++		return -ETIMEDOUT;
++	/* Only the synthetic test harness can inject an xrun. */
++	if (lavemu_pcm_port.ack == 0x100 + op && (op == PLAY || op == CAPTURE))
++		return -EPIPE;
++	return lavemu_pcm_port.ack == op ? 0 : -EIO;
++}
++
++static int pcm_open(struct inode *inode, struct file *file)
++{
++	int rc = -EBUSY;
++
++	mutex_lock(&port_lock);
++	if (!opened) {
++		rc = exchange(BEGIN);
++		if (!rc)
++			opened = running = true;
++	}
++	mutex_unlock(&port_lock);
++	return rc;
++}
++
++static int pcm_release(struct inode *inode, struct file *file)
++{
++	mutex_lock(&port_lock);
++	if (running && exchange(STOP))
++		pr_warn("lavemu-pcm: missing STOP acknowledgement\n");
++	opened = running = false;
++	memset(lavemu_pcm_port.data, 0, PERIOD);
++	if (test_complete) {
++		test_complete = false;
++		if (exchange(FINISH))
++			pr_warn("lavemu-pcm: missing FINISH acknowledgement\n");
++	}
++	mutex_unlock(&port_lock);
++	return 0;
++}
++
++static ssize_t pcm_write(struct file *file, const char __user *buf,
++			 size_t count, loff_t *pos)
++{
++	int rc;
++
++	if (count != PERIOD)
++		return -EINVAL;
++	mutex_lock(&port_lock);
++	if (!running)
++		rc = -EPIPE;
++	else if (copy_from_user(lavemu_pcm_port.data, buf, PERIOD))
++		rc = -EFAULT;
++	else
++		rc = exchange(PLAY);
++	mutex_unlock(&port_lock);
++	return rc ? rc : PERIOD;
++}
++
++static ssize_t pcm_read(struct file *file, char __user *buf,
++			size_t count, loff_t *pos)
++{
++	int rc;
++
++	if (count != PERIOD)
++		return -EINVAL;
++	mutex_lock(&port_lock);
++	rc = running ? exchange(CAPTURE) : -EPIPE;
++	if (!rc && copy_to_user(buf, lavemu_pcm_port.data, PERIOD))
++		rc = -EFAULT;
++	mutex_unlock(&port_lock);
++	return rc ? rc : PERIOD;
++}
++
++static long pcm_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
++{
++	const unsigned int format[] = { 8000, 1, 16, PERIOD };
++	int rc;
++
++	if (cmd == FORMAT)
++		return copy_to_user((void __user *)arg, format, sizeof(format)) ?
++			-EFAULT : 0;
++	if (cmd != COMPLETE)
++		return -ENOTTY;
++	mutex_lock(&port_lock);
++	rc = running ? exchange(STOP) : -EPIPE;
++	if (!rc) {
++		running = false;
++		test_complete = true;
++	}
++	mutex_unlock(&port_lock);
++	return rc;
++}
++
++static const struct file_operations pcm_ops = {
++	.open = pcm_open,
++	.release = pcm_release,
++	.write = pcm_write,
++	.read = pcm_read,
++	.unlocked_ioctl = pcm_ioctl,
++	.llseek = no_llseek,
++};
++
++static struct miscdevice pcm_device = {
++	.minor = MISC_DYNAMIC_MINOR,
++	.name = "lavemu-pcm",
++	.fops = &pcm_ops,
++	.mode = 0600,
++};
++
++static int __init lavemu_pcm_init(void)
++{
++	return misc_register(&pcm_device);
++}
++device_initcall(lavemu_pcm_init);
