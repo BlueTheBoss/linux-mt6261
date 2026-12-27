@@ -3,13 +3,14 @@ Subject: [PATCH] usb: mt6261_udc: harden bus-reset state for cable reconnect (CL
 
 On USB bus reset (disconnect/replug), flush stale ep0 requests, clear
 SOUTPKTRDY along with SSETUPEND, restore SWRSTENAB (POWER=0x10) and
-interrupt-enable masks, and keep D+ pullup asserted, matching
-references/re-mt6261/firmware/hal/usb_serial.c:244-271.
+interrupt-enable masks, keep D+ pullup asserted, and return immediately
+without processing stale tx/rx bits, matching
+references/re-mt6261/firmware/hal/usb_serial.c:244-271,563.
 
 ---
 --- a/drivers/usb/gadget/udc/mt6261_udc.c
 +++ b/drivers/usb/gadget/udc/mt6261_udc.c
-@@ -279,8 +279,11 @@ static irqreturn_t mt_irq(int irq,void *data)
+@@ -279,8 +279,13 @@ static irqreturn_t mt_irq(int irq,void *data)
  {
  	struct mt_udc *u=data;unsigned long f;u8 bus,tx,rx,csr;
  	spin_lock_irqsave(&u->lock,f);bus=R(6);tx=R(2);rx=R(4);
@@ -19,7 +20,9 @@ references/re-mt6261/firmware/hal/usb_serial.c:244-271.
 +	 list_for_each_entry_safe(q,n,&u->ep0.q,r.list)finish(&u->ep0,q,-ECONNRESET);
 +	 W(0,0);W(0x0e,0);W(0x11,SOUTPKTRDY|SSETUPEND);W(0x10,64);
 +	 W(1,0x10);W(7,BIT(0)|BIT(1));W(9,BIT(1));W(0x0b,RESET);pullup(&u->g,1);
-+	 if(u->driver&&u->driver->disconnect){spin_unlock_irqrestore(&u->lock,f);u->driver->disconnect(&u->g);spin_lock_irqsave(&u->lock,f);}}
++	 if(u->driver&&u->driver->disconnect){spin_unlock_irqrestore(&u->lock,f);u->driver->disconnect(&u->g);spin_lock_irqsave(&u->lock,f);}
++	 pr_info("mt6261-udc: reset bus=%02x tx=%02x rx=%02x faddr=%u\n",bus,tx,rx,R(0));
++	 spin_unlock_irqrestore(&u->lock,f);return IRQ_HANDLED;}
  	if(tx&BIT(0)){W(0x0e,0);csr=R(0x11);if(csr&SETUPEND)W(0x11,SSETUPEND);
  	 if(csr&RXREADY){
  	 if(R(0x16)==8)setup_packet(u);
