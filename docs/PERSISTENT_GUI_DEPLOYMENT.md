@@ -1,76 +1,49 @@
-# LavOS Unified Persistent GUI Deployment Candidate
+# LavOS Persistent GUI Deployment Guide
 
 > [!IMPORTANT]
-> **Classification**: **Experimental persistent GUI development candidate** (NOT a production release). Physical hardware flashing must be performed by the owner using the guarded LavFlash workflow after verifying their local 4 MiB NOR backup.
+> **Classification**: Experimental persistent GUI development artifacts (not a production release). All flashing is owner-operated via `tools/lavflash.py`.
 
-## 1. Branch & Recovery Summary
+## 1. Reviewed NOR Installation Window (`0x00A000–0x1FC000`)
 
-| Item | Value |
-|---|---|
-| Codex recovery checkpoint | `recovery/codex-takeover` (`306dd65`, 83 files / 12,842 insertions preserved) |
-| Stage 4–5 GUI branch | `stage4/gui` (`2016c68`, preserved intact) |
-| Unified integration branch | `integration/lavos-unified` (clean `ort` merge, 0 conflicts) |
-| Upstream base | `main` (`da31cc7`, preserved intact) |
+| Region | Range | Size | Status |
+|---|---|---|---|
+| Protected bootloader | `0x000000–0x00A000` | `40,960` B (`40.0 KiB`) | **UNTOUCHED** |
+| Reviewed LavOS slot | `0x00A000–0x1FC000` | `2,039,808` B (`1,992.0 KiB`) | Target slot |
+| Protected settings pool | `0x1FC000–0x200000` | `16,384` B (`16.0 KiB`) | **UNTOUCHED** |
+| Preserved PSL/FTL/NVRAM | `0x200000–0x400000` | `2,097,152` B (`2,048.0 KiB`) | **UNTOUCHED** |
 
-## 2. Persistent GUI Artifact Manifest
+## 2. Retained Persistent GUI Artifacts (Exact Measurements)
 
-| Property | Value |
-|---|---|
-| Persistent GFH artifact | `build/out/lavos-persistent-gui/lavos-gfh-gui-0x00a000.bin` |
-| Persistent artifact SHA-256 | `ed2cbaa2ff7c07f094a9181a973bce6baf2ed78c1e7c80c9fcba1559ce92a652` |
-| Persistent manifest | `build/out/lavos-persistent-gui/lavos-gfh-gui-0x00a000.json` |
-| Embedded Linux Image | `/home/armevox/linux-mt6261-gui/build/out/mt6261-gui-dev/arch/arm/boot/Image` |
-| Image SHA-256 | `01fe6a98778af9c308b717332531243dd39c1ec99887e57d08321cce1c0cc1ed` |
-| Embedded `lavshell.bflt` | `324,808` B — SHA-256 `c1257a42efa29add652e3c1efaeae8c9b627b51f6b395fc9e81af70fc40dc6e3` |
-| Embedded `gui_run_init.bflt` | `21,396` B — SHA-256 `cc4fc2e720f50d362ffe746cdd2452f00c0bdd5845bfbc73cc9987df7522205c` |
-| Cold boot stub | `build/out/lavos-persistent/nor_boot_stub.bin` (`432` B, 16-retry `RTC_BBPU` latch) |
-| GFH entry address | `0x1000A5B0` (`268477872`), ARM branch `0xEA000006` |
-| `lavflash.core.inspect_persistent_gfh()` | **PASS** |
-
-## 3. Exact Reviewed NOR Flash Budget (`0x00A000..0x1FC000`)
-
-| Region / Field | Value |
-|---|---|
-| Protected bootloader | `0x000000–0x00A000` (**UNTOUCHED**) |
-| Reviewed LavOS slot | `0x00A000–0x1FC000` (`2,039,808` B = `1,992.0 KiB`) |
-| Persistent GUI payload | `1,218,848` B (`1,190.3 KiB`) |
-| Payload end | `0x133920` |
-| Erase-rounded length (4 KiB) | `1,220,608` B (`1,192.0 KiB`) |
-| Erase-rounded end | `0x134000` |
-| **Remaining headroom below `0x1FC000`** | **`819,200` B (`800.0 KiB`)** |
-| Protected settings pool | `0x1FC000–0x200000` (**UNTOUCHED**) |
-| Preserved PSL/FTL/NVRAM | `0x200000–0x400000` (**UNTOUCHED**) |
+| Artifact | Canonical Path | Payload Size | Payload End | 4 KiB Erase Size | Erase End | Headroom | SHA-256 | Physical Status |
+|---|---|---:|---|---:|---|---:|---|---|
+| **GUI v5** (first physically working GUI) | `build/out/lavos-persistent-gui/lavos-gfh-gui-v5-0x00a000.bin` | `1,186,080` B (`1,158.3 KiB`) | `0x12B920` | `1,187,840` B (`1,160.0 KiB`) | `0x12C000` | `851,968` B (`832.0 KiB`) | `edfb28471f7a6ce06b01da9f8283f37a907b46e43440c2f109e5e78bb942dea9` | **HARDWARE_DISPLAYED** (slow input, fast clock) |
+| **GUI v6** (redraw throttle, clean) | `build/out/lavos-persistent-gui/lavos-gfh-gui-v6-0x00a000.bin` | `1,186,080` B (`1,158.3 KiB`) | `0x12B920` | `1,187,840` B (`1,160.0 KiB`) | `0x12C000` | `851,968` B (`832.0 KiB`) | `d706022bd094cd1ebd2360ddce939a946e2ea6cf5fbb802e680060ca2b6c1613` | **HARDWARE_PENDING** (staged at default slot path) |
+| **Boot stub** | `build/out/lavos-persistent/nor_boot_stub.bin` | `432` B | — | — | — | — | `0cbdc67b85e9e840efb1026712c2f340041ebc547ea395f13205659d0986916d` | **HARDWARE_VERIFIED** (16-retry `RTC_BBPU` latch) |
 
 > [!NOTE]
-> The persistent image embeds `gui_run_init.bflt`, `lavshell.bflt` (10 apps + LVGL 8.3.11 + 16-byte ARM32 evdev fix), and `/apps/hello_lavos/manifest.kv` inside the kernel's initramfs. They are **not** double-counted.
+> The packaged v5/v6 kernel was built from the earlier prepared tree (`mt6261-gui-dev`), **not** rebuilt yet from the complete unified `configs/mt6261_lavos_gui_dev_defconfig` (patches `0050–0052`). A clean unified rebuild is the top priority for the next session.
 
-## 4. Exact Owner-Operated Commands (fish)
+> [!WARNING]
+> `build/out/lavos-persistent/lavos-gfh-0x00a000.bin` currently holds **GUI v6** (`d706022b...`). Keep your verified private 4 MiB NOR backup available for recovery; do **not** commit private backups to Git.
+
+## 3. Retained Supporting Artifacts (`build/out/gui-retained/`)
+
+- `lavshell.bflt` (v6, compact `<256 KiB` order-6 profile): `51dcab3f726dcc6563600d065d2423a469cba4558adb27cdf1c7476bb8670d92`
+- `gui_run_init.bflt` (v3 summary + `/bin/lavsh` on `/dev/ttyGS0`): `dac9f296d8f19c5b44745773217e911bbd9a9ba87efa610b26bff2de55863a01`
+- `Image-mt6261-gui-dev`: `2703133d67e587a46e1bd1e45ff239a19419107d0e0847d0fbfa7f31d5ff7f9d`
+- `hello_native.lavpkg`: `0aa446e5181422c91b2e6ab8ad0c02fdd703b0734b1f29a2bbf3a3427aa12c40`
+- `hello_lavos.lavpkg`: `aa7098b0d71ce12450e96be56ff6daea4e3d4e1ba8f8907311c9b501e73128c4`
+- `shots/` (15 refined PNG/PPMs), `shots-baseline/`, `acceptance-gui/` (LavEmu native LCD captures + keypad injection captures)
+
+## 4. Short Owner-Operated Commands (fish)
 
 ```fish
 cd /home/armevox/linux-mt6261
-
-# 1. Verify the persistent GUI GFH container before flashing
-env PYTHONPATH=tools python3 -c "from pathlib import Path; from lavflash import core; print(core.inspect_persistent_gfh(Path('build/out/lavos-persistent-gui/lavos-gfh-gui-0x00a000.bin')))"
-
-# 2. Launch LavFlash pointing at the persistent GUI candidate
+set G6 build/out/lavos-persistent-gui/lavos-gfh-gui-v6-0x00a000.bin
+set P build/out/lavos-persistent/lavos-gfh-0x00a000.bin
+sha256sum $G6
+cp $G6 $P
 python3 tools/lavflash.py
-
-# In LavFlash:
-#   - Press R first if you need a fresh 2-pass verified 4 MiB NOR backup.
-#   - Press F to flash build/out/lavos-persistent-gui/lavos-gfh-gui-0x00a000.bin
-#     into 0x00A000..0x1FC000 (requires typing FLASH and verifies readback SHA-256).
-#   - Alternatively, to copy it to the default slot path first:
-#       cp build/out/lavos-persistent/lavos-gfh-0x00a000.bin build/out/lavos-persistent/lavos-gfh-0x00a000.recovery.bak
-#       cp build/out/lavos-persistent-gui/lavos-gfh-gui-0x00a000.bin build/out/lavos-persistent/lavos-gfh-0x00a000.bin
 ```
 
-## 5. First Physical GUI Acceptance Checklist
-
-1. **Cold boot**: Disconnect USB, power on normally — confirm Linux boots without host RAM injection.
-2. **LavShell home screen**: Confirm Modern Monochrome Brutalist Home renders (`Files`, `Terminal`, `System`, `Settings`, `APPS`, `LOCK`, dashed `--` battery).
-3. **Orientation & RGB565**: Confirm upright 128×160 orientation and crisp black/white monochrome contrast (no red/blue swap or garbled stripes).
-4. **Font readability**: Confirm clock, tile labels, and soft keys are legible on the physical panel.
-5. **Keypad navigation**: Press `RIGHT`, `DOWN`, `LEFT`, `UP`, `F1` (`Apps` launcher), `OK` (open an app), `F2` (`BACK`).
-6. **App spot-check**: Open `System` (real MT6261 `MemAvailable`, `MemFree`, `Kernel`, `Uptime`), `Calc`, `Clock` (stopwatch), and `Settings → Appearance → Paper theme`.
-7. **USB diagnostics**: Verify USB gadget serial enumerates cleanly while GUI is running.
-8. **Recovery**: Keep `build/out/lavos-persistent/lavos-gfh-0x00a000.recovery.bak` (`1,601,728` B recovery image) and verified 4 MiB NOR backup available.
+Inside `LavFlash`: press **`F`**, type **`FLASH`**, and verify readback SHA-256 matches `d706022bd094cd1ebd2360ddce939a946e2ea6cf5fbb802e680060ca2b6c1613`.
