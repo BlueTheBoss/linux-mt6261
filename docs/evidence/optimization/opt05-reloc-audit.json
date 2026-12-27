@@ -1,0 +1,37 @@
+{
+  "schema": "lavos-opt05-reloc-audit-v1",
+  "file": "build/out/userspace/xip_smoke_xip.bflt",
+  "flags": "0x0",
+  "text_bytes": 15532,
+  "data_bytes": 152,
+  "total_relocs": 94,
+  "relocs_in_text": 69,
+  "relocs_in_data": 25,
+  "relocs_out_of_bounds": 0,
+  "xip_ro_text_clean": false,
+  "sample_in_text_hex": [
+    "0x34",
+    "0x38",
+    "0x3c",
+    "0x94",
+    "0x98",
+    "0x9c",
+    "0xd0",
+    "0x100",
+    "0x150",
+    "0x154"
+  ],
+  "sample_in_data_hex": [
+    "0x3cac",
+    "0x3cb8",
+    "0x3cbc",
+    "0x3cc0",
+    "0x3cc4",
+    "0x3cc8",
+    "0x3ccc",
+    "0x3cd0",
+    "0x3cdc",
+    "0x3ce0"
+  ],
+  "hardware_verified": false
+}

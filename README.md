@@ -78,13 +78,13 @@ Progress bars are generated deterministically from [`docs/STAGE0_3_BACKLOG.json`
 <!-- BEGIN:GENERATED:OPTIMIZATION -->
 | ID | Workstream | Status | Physical Status | Key Blocker / Note |
 |---|---|---|---|---|
-| **OPT-01** (`S3-13`) | Physical-capable SD write driver (CONFIG_MMC_MT6261_PHYS_RW) | `EMULATOR_VALIDATED` | `DEFERRED_AWAITING_DISPOSABLE_CARD` | Physical SD write testing requires a separately approved disposable test card (existing 32 GB card must not be modified). |
-| **OPT-02** (`S3-19`) | External AHB cache (0xA0530000) + Linux Config C/D | `EMULATOR_VALIDATED` | `HARDWARE_PENDING` | Physical DMA coherency & matched physical NOR-cache speedup measurement remain pending. |
+| **OPT-01** (`S3-13`) | Physical-capable SD write driver (CONFIG_MMC_MT6261_PHYS_RW) | `EMULATOR_VALIDATED` | `DEFERRED_AWAITING_DISPOSABLE_CARD` | Physical CMD24 write testing requires a separately approved disposable microSD card (existing 32 GB card must not be modified). |
+| **OPT-02** (`S3-19`) | External AHB cache (0xA0530000) + Linux Config C & D | `EMULATOR_VALIDATED` | `HARDWARE_PENDING` | Physical DMA coherency & matched physical NOR-cache speedup measurement remain pending. |
 | **OPT-03** (`S3-19`) | External AHB static MPU (0xA0540000) + Linux region 1 | `EMULATOR_VALIDATED` | `HARDWARE_PENDING` | Hardware supports static bus-level protection only (no CP15 MMU/per-process isolation). |
 | **OPT-04** (`S3-20`) | Kernel Execute In Place (XIP from NOR) | `EMULATOR_VALIDATED` | `HARDWARE_PENDING` | Physical XIP deployment awaits supervised acceptance. |
-| **OPT-05** (`S3-21`) | Native application Execute In Place (non-FLAT_FLAG_RAM bFLT XIP) | `IMPLEMENTED` | `HARDWARE_PENDING` | Linear NOR ROMFS MTD window for direct runtime guest execution not yet wired; ordinary SD is block-addressed. |
-| **OPT-06** (`S3-15`) | PTY-enabled SLOB allocator | `BLOCKED` | `HARDWARE_PENDING` | SLAB remains canonical baseline (XIP saves 1,408 KiB vs SLOB's +20 KiB); SLOB PTY boot takes ~9.4x more init instructions than no-PTY. |
-| **OPT-07** (`OPT-I`) | LCD burst PIO + rectangular dirty-region ioctl + bFLT benchmark | `EMULATOR_VALIDATED` | `HARDWARE_PENDING` | Awaiting physical benchmark latency measurement on Lava A3. |
+| **OPT-05** (`S3-21`) | Native application Execute In Place (non-FLAT_FLAG_RAM bFLT XIP) | `BLOCKED` | `HARDWARE_PENDING` | Current non-PIC (-fno-pic) toolchain emits 69 absolute literal-pool relocations inside .text; genuine RO NOR app XIP requires -fPIC/-msingle-pic-base GOT or fixed-address NOR linking plus linear NOR ROMFS MTD window. |
+| **OPT-06** (`S3-15`) | PTY-enabled SLOB allocator | `BLOCKED` | `HARDWARE_PENDING` | SLAB remains canonical baseline (XIP saves 1,408 KiB vs SLOB's +20 KiB); SLOB PTY init instruction count is ~9.4x higher. |
+| **OPT-07** (`OPT-I`) | LCD burst PIO + rectangular dirty-region ioctl + bFLT benchmarks | `EMULATOR_VALIDATED` | `HARDWARE_PENDING` | Awaiting physical benchmark latency measurement on Lava A3. |
 <!-- END:GENERATED:OPTIMIZATION -->
 
 ## Verified Memory & Performance Metrics

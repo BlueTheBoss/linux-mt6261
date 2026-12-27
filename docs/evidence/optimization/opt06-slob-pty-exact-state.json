@@ -1,0 +1,22 @@
+{
+  "schema": "lavos-opt06-slob-pty-exact-state-v1",
+  "hardware_verified": false,
+  "runs": {
+    "slob_with_pty_trace": {
+      "instructions": 43291058,
+      "pc": "0x2f4ac",
+      "pc_symbol": "rcu_idle_exit+0x0",
+      "error": null,
+      "serial_tail": "",
+      "reached_userspace_prompt": false
+    },
+    "slob_no_pty": {
+      "instructions": 4598922,
+      "pc": "0x26f6c",
+      "pc_symbol": "cpu_startup_entry+0xac",
+      "error": null,
+      "serial_tail": "",
+      "reached_userspace_prompt": false
+    }
+  }
+}

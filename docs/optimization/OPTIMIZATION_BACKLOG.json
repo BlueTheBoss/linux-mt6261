@@ -11,25 +11,25 @@
       "status": "EMULATOR_VALIDATED",
       "physical_status": "DEFERRED_AWAITING_DISPOSABLE_CARD",
       "evidence": [
-        "patches/0045-mmc-mt6261-physical-capable-cmd24-rw.patch (default n, strict 512B single-block, sd_clear_fifo(), 250ms entry/post-write SDCBUSY, 100ms CMD24 timeout, write_errors accounting)",
-        "build/out/mt6261-phys-rw/arch/arm/mach-mt6261/msdc_host.o (clean compile, 0 warnings)",
+        "patches/0045-mmc-mt6261-physical-capable-cmd24-rw.patch (default n, strict 512B, sd_clear_fifo(), 250ms SDCBUSY, 100ms CMD24 timeout)",
+        "build/out/mt6261-phys-rw/arch/arm/boot/Image (1,599,840 B, sha256=6b49be8ae61d4335e33b7e44fd89e4764a8fb408f4af2425cc01ed7d28a074c1)",
+        "docs/evidence/optimization/opt01-phys-rw-guest-boot.json (passed=true, 75,009,474 insts, 4,611 MSDC events, error=null)",
         "docs/evidence/STAGE0_3/emulator-gatec-ext2-rw.json (EXT2-RW-3D: PASS, cmd24=38, e2fsck clean)"
       ],
-      "blocker": "Physical SD write testing requires a separately approved disposable test card (existing 32 GB card must not be modified)."
+      "blocker": "Physical CMD24 write testing requires a separately approved disposable microSD card (existing 32 GB card must not be modified)."
     },
     {
       "id": "OPT-02",
       "canonical_id": "S3-19",
       "sub_objective": "cache",
-      "title": "External AHB cache (0xA0530000) + Linux Config C/D",
+      "title": "External AHB cache (0xA0530000) + Linux Config C & D",
       "priority": "Very high",
       "status": "EMULATOR_VALIDATED",
       "physical_status": "HARDWARE_PENDING",
       "evidence": [
         "patches/0047-arm-mt6261-opt-in-ahb-nor-cache-mpu.patch (CONFIG_MT6261_AHB_CACHE_MPU, default n, NOR-only, PSRAM uncached)",
-        "build/out/virt-only/mt6261-config-c/arch/arm/boot/Image (RAM-copy + cache/MPU, built cleanly)",
-        "build/out/virt-only/mt6261-config-d/arch/arm/boot/xipImage (XIP + cache/MPU, built cleanly)",
-        "docs/evidence/optimization/config-c-linux-boot.json (real Linux arch_initcall configured 0xA0530000/0xA0540000, NOR cacheable, PSRAM uncached, lcd_on=true)"
+        "docs/evidence/optimization/config-c-linux-boot.json (passed=true, RAM-copy+cache, 90M insts, lcd_on=true)",
+        "docs/evidence/optimization/config-d-xip-cache-boot.json (passed=true, XIP+cache from 0x1000a5b0->0x10034b00, 90M insts, nor_pc_confirmed=true, lcd_on=true)"
       ],
       "blocker": "Physical DMA coherency & matched physical NOR-cache speedup measurement remain pending."
     },
@@ -43,9 +43,8 @@
       "physical_status": "HARDWARE_PENDING",
       "evidence": [
         "emulator/lavemu/cache.py (AhbMpuMmioDevice at 0xA0540000, 16 static regions, overlap detection)",
-        "patches/0047-arm-mt6261-opt-in-ahb-nor-cache-mpu.patch (region1=0x10000000..0x10200000 attr=0x180)",
-        "docs/evidence/optimization/config-c-d-cache-mpu-arm-probe.json",
-        "docs/evidence/optimization/config-c-linux-boot.json"
+        "docs/evidence/optimization/config-c-linux-boot.json (region1=0x10000000..0x10200000 attr=0x180, overlaps=[])",
+        "docs/evidence/optimization/config-d-xip-cache-boot.json (region1=0x10000000..0x10200000 attr=0x180, overlaps=[])"
       ],
       "blocker": "Hardware supports static bus-level protection only (no CP15 MMU/per-process isolation)."
     },
@@ -58,10 +57,9 @@
       "physical_status": "HARDWARE_PENDING",
       "evidence": [
         "patches/0043-arm-mt6261-allow-xip-kernel-lds.patch",
-        "tools/mt6261/xip_boot_stub.S (512 B at 0x1000a5b0, WDT off, RTC_BBPU=0x430c, CACHE_OP=3, EMI_REMAP=3, 59 insts)",
-        "build/out/virt-only/lavos-xip-gfh-0x00a000.bin (1,597,628 B, sha256=53932523c7211cf8116938d9907a801aedade3d7579d38b7a5b087f0795f4008, 442,180 B headroom)",
-        "docs/evidence/optimization/config-b-persistent-gfh-boot.json (passed=true, nor_pc_confirmed=true, MemTotal=3,808 KiB [+1,408 KiB], MemFree=3,012 KiB [+1,352 KiB])",
-        "docs/evidence/optimization/opt04-xip-recovery-matrix.json (all_passed=true, 6/6 recovery scenarios + bounds audit)"
+        "build/out/virt-only/lavos-xip-gfh-0x00a000.bin (1,597,628 B, sha256=53932523c7211cf8116938d9907a801aedade3d7579d38b7a5b087f0795f4008)",
+        "docs/evidence/optimization/config-b-persistent-gfh-boot.json (MemTotal=3,808 KiB [+1,408 KiB], MemFree=3,012 KiB [+1,352 KiB])",
+        "docs/evidence/optimization/opt04-xip-recovery-matrix.json (all_passed=true, 6/6 recovery scenarios)"
       ],
       "blocker": "Physical XIP deployment awaits supervised acceptance."
     },
@@ -70,15 +68,13 @@
       "canonical_id": "S3-21",
       "title": "Native application Execute In Place (non-FLAT_FLAG_RAM bFLT XIP)",
       "priority": "High",
-      "status": "IMPLEMENTED",
+      "status": "BLOCKED",
       "physical_status": "HARDWARE_PENDING",
       "evidence": [
-        "tools/mt6261/elf2bflt.py (--xip flag clears BFLT_FLAG_RAM)",
-        "tools/mt6261/userspace/xip_smoke.c -> build/out/userspace/xip_smoke_xip.bflt (16,124 B, flags=0x0, is_xip_non_ram=true, text=15,532 B, data=152 B, bss=2,256 B)",
-        "docs/evidence/optimization/opt05-xip-bflt-prototype.json",
-        "docs/optimization/APPLICATION_XIP_NOR_BUDGET.md (438,272 B 4 KiB-aligned NOR headroom)"
+        "tools/mt6261/elf2bflt.py --xip -> build/out/userspace/xip_smoke_xip.bflt (16,124 B, flags=0x0)",
+        "docs/evidence/optimization/opt05-reloc-audit.json (69/94 relocations in .text, xip_ro_text_clean=false)"
       ],
-      "blocker": "Linear NOR ROMFS MTD window for direct runtime guest execution not yet wired; ordinary SD is block-addressed."
+      "blocker": "Current non-PIC (-fno-pic) toolchain emits 69 absolute literal-pool relocations inside .text; genuine RO NOR app XIP requires -fPIC/-msingle-pic-base GOT or fixed-address NOR linking plus linear NOR ROMFS MTD window."
     },
     {
       "id": "OPT-06",
@@ -89,21 +85,22 @@
       "physical_status": "HARDWARE_PENDING",
       "evidence": [
         "Historical matched no-PTY SLOB saved only 20 KiB MemAvailable vs SLAB (2,360 vs 2,340 KiB)",
-        "docs/evidence/optimization/opt06-slob-pty-trace.json (slob_with_pty_trace: 43.3M insts to rcu_idle_exit+0x0 vs slob_no_pty: 4.6M insts to cpu_startup_entry+0xac)"
+        "docs/evidence/optimization/opt06-slob-pty-exact-state.json (slob_with_pty_trace: 43,291,058 insts rcu_idle_exit+0x0 error=null vs slob_no_pty: 4,598,922 insts cpu_startup_entry+0xac error=null)"
       ],
-      "blocker": "SLAB remains canonical baseline (XIP saves 1,408 KiB vs SLOB's +20 KiB); SLOB PTY boot takes ~9.4x more init instructions than no-PTY."
+      "blocker": "SLAB remains canonical baseline (XIP saves 1,408 KiB vs SLOB's +20 KiB); SLOB PTY init instruction count is ~9.4x higher."
     },
     {
       "id": "OPT-07",
       "canonical_id": "OPT-I",
-      "title": "LCD burst PIO + rectangular dirty-region ioctl + bFLT benchmark",
+      "title": "LCD burst PIO + rectangular dirty-region ioctl + bFLT benchmarks",
       "priority": "Very high",
       "status": "EMULATOR_VALIDATED",
       "physical_status": "HARDWARE_PENDING",
       "evidence": [
         "patches/0044-lcd-optimize-pio-burst-and-dirty-region-fb.patch (committed 91d7f09)",
-        "patches/0046-lcd-add-rectangular-dirty-region-ioctl.patch (MT6261_FB_IOCTL_FLUSH_RECT, compiled cleanly)",
-        "build/out/userspace/lavfb_bench.bflt (18,268 B audited ARMv5TEJ bFLT v4)",
+        "patches/0046-lcd-add-rectangular-dirty-region-ioctl.patch (MT6261_FB_IOCTL_FLUSH_RECT, active in Config C/D)",
+        "build/out/userspace/lavfb_bench.bflt (18,268 B audited bFLT v4)",
+        "build/out/userspace/fb_rect_test.bflt (16,980 B audited bFLT v4)",
         "emulator/tests/test_lcd.py (14/14 PASS)"
       ],
       "blocker": "Awaiting physical benchmark latency measurement on Lava A3."

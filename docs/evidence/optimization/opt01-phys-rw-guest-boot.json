@@ -1,0 +1,15 @@
+{
+  "schema": "lavos-opt01-phys-rw-guest-boot-v1",
+  "image": "build/out/mt6261-phys-rw/arch/arm/boot/Image",
+  "image_bytes": 1599840,
+  "image_sha256": "6b49be8ae61d4335e33b7e44fd89e4764a8fb408f4af2425cc01ed7d28a074c1",
+  "instructions": 75009474,
+  "final_pc": "0x32760",
+  "error": null,
+  "msdc_cmd_count": 4611,
+  "sd_cmd17_reads": null,
+  "sd_cmd24_writes": null,
+  "passed": true,
+  "hardware_verified": false,
+  "note": "Disposable virtual copy of lavos-rootfs-sd.img (RO ROMFS); physical CMD24 still awaits approved disposable microSD card."
+}
