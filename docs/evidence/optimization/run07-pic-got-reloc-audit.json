@@ -1,0 +1,14 @@
+{
+  "schema": "lavos-run07-pic-got-reloc-audit-v1",
+  "file": "build/out/userspace/xip_smoke_pic_xip.bflt",
+  "bytes": 16128,
+  "flags": "0x0",
+  "text_bytes": 15548,
+  "data_bytes": 152,
+  "total_relocs": 91,
+  "relocs_in_text": 66,
+  "relocs_in_data": 25,
+  "xip_ro_text_clean": false,
+  "note": "xip_smoke.c compiled with -fPIC -msingle-pic-base -mpic-register=r9 against existing non-PIC uClibc-ng libc.a",
+  "hardware_verified": false
+}

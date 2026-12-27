@@ -1,0 +1,18 @@
+{
+  "schema": "lavos-run04-05-cache-mpu-audit-v1",
+  "hardware_verified": false,
+  "cache_opt02": {
+    "guest_register_programming": "EMULATOR_VALIDATED (Config C & Config D arch_initcall configured 0xA0530000/0xA0540000)",
+    "data_access_model": "HOST_VALIDATED (AhbCacheMpuModel detects stale data after mutation, clears on CACHE_OP=3, bypasses uncached PSRAM/MMIO)",
+    "instruction_fetch_modeling": "NOT_MODELED_BY_UNICORN (Unicorn translates ARM instructions into host TCG cache without per-fetch Python cache hook; do not claim I-cache speedup or I-cache coherency from emulator runs)",
+    "physical_cache_behavior": "HARDWARE_PENDING",
+    "config_c_artifact": "build/out/virt-only/mt6261-config-c/arch/arm/boot/Image",
+    "config_d_artifact": "build/out/virt-only/mt6261-config-d/arch/arm/boot/xipImage"
+  },
+  "mpu_opt03": {
+    "guest_register_programming": "EMULATOR_VALIDATED (region1=0x10000000..0x10200000 attr=0x180, overlaps=[])",
+    "overlap_and_width_checks": "HOST_VALIDATED (test_cache_mpu.py 5/5 PASS)",
+    "per_process_isolation": "NOT_SUPPORTED_BY_HARDWARE (MT6261 ARM7EJ-S has no CP15 MMU/MPU; static bus-level regions only)",
+    "physical_fault_contract": "HARDWARE_PENDING (exact fault abort vector/FSR on prohibited bus access is not yet recovered from silicon)"
+  }
+}

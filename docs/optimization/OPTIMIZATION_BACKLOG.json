@@ -12,9 +12,8 @@
       "physical_status": "DEFERRED_AWAITING_DISPOSABLE_CARD",
       "evidence": [
         "patches/0045-mmc-mt6261-physical-capable-cmd24-rw.patch (default n, strict 512B, sd_clear_fifo(), 250ms SDCBUSY, 100ms CMD24 timeout)",
-        "build/out/mt6261-phys-rw/arch/arm/boot/Image (1,599,840 B, sha256=6b49be8ae61d4335e33b7e44fd89e4764a8fb408f4af2425cc01ed7d28a074c1)",
-        "docs/evidence/optimization/opt01-phys-rw-guest-boot.json (passed=true, 75,009,474 insts, 4,611 MSDC events, error=null)",
-        "docs/evidence/STAGE0_3/emulator-gatec-ext2-rw.json (EXT2-RW-3D: PASS, cmd24=38, e2fsck clean)"
+        "build/out/virt-only/mt6261-phys-sd-rw/arch/arm/boot/Image (1,632,640 B, sha256=f964b642807dbef828f447b90030d9bd30d03a4061495c5745dfdc1bd0a60ccc)",
+        "docs/evidence/optimization/run01-phys-rw-ext2-guest.json (passed=true, cmd17=46, cmd24=38, e2fsck_rc=0, 19->22 files, 63->66 blocks, VIRT_RW disabled)"
       ],
       "blocker": "Physical CMD24 write testing requires a separately approved disposable microSD card (existing 32 GB card must not be modified)."
     },
@@ -72,9 +71,11 @@
       "physical_status": "HARDWARE_PENDING",
       "evidence": [
         "tools/mt6261/elf2bflt.py --xip -> build/out/userspace/xip_smoke_xip.bflt (16,124 B, flags=0x0)",
-        "docs/evidence/optimization/opt05-reloc-audit.json (69/94 relocations in .text, xip_ro_text_clean=false)"
+        "docs/evidence/optimization/opt05-reloc-audit.json (69/94 relocations in .text, xip_ro_text_clean=false)",
+        "docs/evidence/optimization/run07-pic-got-reloc-audit.json (-fPIC -msingle-pic-base dropped .text relocs 69->66; remaining 66 in prebuilt non-PIC uClibc-ng libc.a)",
+        "docs/evidence/optimization/run07-freestanding-pic-xip.json (xip_tiny_pic_xip.bflt: 156 B, relocs_in_text=0, xip_ro_text_clean=true)"
       ],
-      "blocker": "Current non-PIC (-fno-pic) toolchain emits 69 absolute literal-pool relocations inside .text; genuine RO NOR app XIP requires -fPIC/-msingle-pic-base GOT or fixed-address NOR linking plus linear NOR ROMFS MTD window."
+      "blocker": "Prebuilt uClibc-ng libc.a is non-PIC (66 .text relocs); freestanding -fPIC/-msingle-pic-base emits 0 .text relocs (xip_ro_text_clean=true). Full libc app XIP requires rebuilding uClibc-ng with -fPIC plus a linear NOR ROMFS MTD window."
     },
     {
       "id": "OPT-06",

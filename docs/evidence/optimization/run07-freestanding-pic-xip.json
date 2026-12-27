@@ -1,0 +1,14 @@
+{
+  "schema": "lavos-run07-freestanding-pic-xip-v1",
+  "file": "build/out/userspace/xip_tiny_pic_xip.bflt",
+  "bytes": 156,
+  "flags": "0x0",
+  "text_bytes": 92,
+  "data_bytes": 0,
+  "bss_bytes": 4,
+  "total_relocs": 0,
+  "relocs_in_text": 0,
+  "relocs_in_data": 0,
+  "xip_ro_text_clean": true,
+  "hardware_verified": false
+}

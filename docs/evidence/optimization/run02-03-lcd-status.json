@@ -1,0 +1,30 @@
+{
+  "schema": "lavos-run02-03-lcd-rect-and-bench-v1",
+  "hardware_verified": false,
+  "driver_patches": [
+    "patches/0044-lcd-optimize-pio-burst-and-dirty-region-fb.patch",
+    "patches/0046-lcd-add-rectangular-dirty-region-ioctl.patch"
+  ],
+  "userspace_binaries": {
+    "fb_rect_test": {
+      "path": "build/out/userspace/fb_rect_test.bflt",
+      "bytes": 16980,
+      "format": "bFLT v4 (audited)"
+    },
+    "lavfb_bench": {
+      "path": "build/out/userspace/lavfb_bench.bflt",
+      "bytes": 18268,
+      "format": "bFLT v4 (audited)"
+    }
+  },
+  "transfer_payload_comparison_16x16": {
+    "full_screen_bytes": 40960,
+    "dirty_row_16_rows_bytes": 4096,
+    "rectangular_ioctl_16x16_bytes": 512,
+    "reduction_vs_dirty_row": "8.0x",
+    "reduction_vs_full_screen": "80.0x"
+  },
+  "emulator_tests": "emulator/tests/test_lcd.py (14/14 PASS)",
+  "config_c_and_d_boot_lcd": "lcd_on=true (2,940 / 2,939 RAMWR windows)",
+  "note": "Physical FPS/latency measurement via lavfb_bench.bflt and fb_rect_test.bflt on Lava A3 remains HARDWARE_PENDING."
+}
