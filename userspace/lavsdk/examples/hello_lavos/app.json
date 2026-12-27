@@ -1,0 +1,9 @@
+{
+  "app_id": "lavos.hello",
+  "version": "1.0.0",
+  "name": "Hello",
+  "entry": "bin/hello.bflt",
+  "license": "GPL-2.0-only",
+  "minimum_system": "0.1",
+  "memory_limit_kib": 64
+}

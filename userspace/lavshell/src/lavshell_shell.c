@@ -1,0 +1,509 @@
+/* SPDX-License-Identifier: GPL-2.0-only
+ * lavshell_shell.c - LavShell canonical Home, Launcher, Lock, Quick Settings,
+ *                    Notifications, and Power Menu.
+ *
+ * Follows docs/design/DESIGN_LANGUAGE.md and docs/design/references/*.svg strictly:
+ *   - Home clock baseline y~43 (~30px bold), main divider y=49 (2px)
+ *   - Date left (x=6), connectivity right (x=122) at y~59
+ *   - 2x2 grid: Files (6,65), Terminal (65,65), System (6,104), Settings (65,104), 57x36
+ *   - Footer divider y=146, soft keys left/right
+ */
+#include "lavshell.h"
+#include <stdio.h>
+#include <string.h>
+
+struct lav_app_ctx {
+    lav_sys_info_t sys;
+    int dirty;
+};
+
+static const lav_app_desc_t *g_apps[6];
+static int g_app_count = 0;
+
+static lav_screen_t g_screen = LAV_SCREEN_HOME;
+static lav_screen_t g_prev_screen = LAV_SCREEN_HOME;
+static int g_home_focus = 0;       /* 0=Files, 1=Terminal, 2=System, 3=Settings */
+static int g_launcher_focus = 0;
+static int g_qs_focus = 0;
+static int g_power_focus = 0;      /* Safe default: 0 = Cancel */
+static int g_notif_focus = 0;
+static int g_active_app = -1;
+static int g_dirty = 1;
+static int g_brightness = 80;
+static uint32_t g_last_sys_poll_ms = 0;
+
+static lav_notif_t g_notifs[LAVSHELL_MAX_NOTIFS];
+static int g_notif_count = 0;
+
+static char g_err_heading[32];
+static char g_err_detail[96];
+
+static struct lav_app_ctx g_ctx;
+static lv_obj_t *g_root = NULL;
+static lv_obj_t *g_home_tiles[4];
+static lv_obj_t *g_home_icons[4];
+static lv_obj_t *g_home_labels[4];
+
+static void update_home_tile_style(int idx, int focused)
+{
+    const lav_palette_t *p = lavui_theme_palette();
+    lv_color_t bg = focused ? p->sel_bg : p->bg;
+    lv_color_t fg = focused ? p->sel_fg : p->fg;
+    if (!g_home_tiles[idx])
+        return;
+    lv_obj_set_style_bg_color(g_home_tiles[idx], bg, 0);
+    lv_obj_set_style_border_width(g_home_tiles[idx], focused ? 0 : 1, 0);
+    lv_obj_set_style_border_opa(g_home_tiles[idx], focused ? LV_OPA_TRANSP : LV_OPA_COVER, 0);
+    if (g_home_icons[idx]) {
+        lv_obj_set_style_img_recolor(g_home_icons[idx], fg, 0);
+        lv_obj_set_pos(g_home_icons[idx], focused ? 5 : 4, focused ? 5 : 4);
+    }
+    if (g_home_labels[idx]) {
+        lv_obj_set_style_text_color(g_home_labels[idx], fg, 0);
+        lv_obj_set_pos(g_home_labels[idx], focused ? 5 : 4, focused ? 22 : 21);
+    }
+}
+
+static void move_home_focus(int new_idx)
+{
+    if (new_idx == g_home_focus || new_idx < 0 || new_idx > 3)
+        return;
+    if (g_home_tiles[g_home_focus] && g_home_tiles[new_idx]) {
+        update_home_tile_style(g_home_focus, 0);
+        update_home_tile_style(new_idx, 1);
+        g_home_focus = new_idx;
+    } else {
+        g_home_focus = new_idx;
+        g_dirty = 1;
+    }
+}
+
+static const char *const k_weekdays[7] = {
+    "SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"
+};
+static const char *const k_months[12] = {
+    "JAN", "FEB", "MAR", "APR", "MAY", "JUN",
+    "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"
+};
+
+void lavsdk_request_redraw(lav_app_ctx_t *ctx)
+{
+    (void)ctx;
+    g_dirty = 1;
+}
+
+void lavsdk_go_back(lav_app_ctx_t *ctx)
+{
+    (void)ctx;
+    if (g_active_app >= 0 && g_apps[g_active_app]->on_exit)
+        g_apps[g_active_app]->on_exit(&g_ctx);
+    g_active_app = -1;
+    g_screen = LAV_SCREEN_HOME;
+    g_dirty = 1;
+}
+
+void lavsdk_notify(lav_app_ctx_t *ctx, const char *source, const char *title)
+{
+    (void)ctx;
+    if (g_notif_count < LAVSHELL_MAX_NOTIFS) {
+        lav_notif_t *n = &g_notifs[g_notif_count++];
+        snprintf(n->source, sizeof(n->source), "%s", source ? source : "SYS");
+        snprintf(n->title, sizeof(n->title), "%s", title ? title : "");
+        n->timestamp_s = g_ctx.sys.uptime_valid ? g_ctx.sys.uptime_s : 0;
+    }
+    g_dirty = 1;
+}
+
+const lav_sys_info_t *lavsdk_sys_info(lav_app_ctx_t *ctx)
+{
+    return ctx ? &ctx->sys : &g_ctx.sys;
+}
+
+void lavsdk_set_error(lav_app_ctx_t *ctx, const char *heading, const char *detail)
+{
+    (void)ctx;
+    snprintf(g_err_heading, sizeof(g_err_heading), "%s", heading ? heading : "ERROR");
+    snprintf(g_err_detail, sizeof(g_err_detail), "%s", detail ? detail : "");
+    g_screen = LAV_SCREEN_ERROR;
+    g_dirty = 1;
+}
+
+void lavshell_register_builtin_apps(void)
+{
+    g_app_count = 0;
+    g_apps[g_app_count++] = &g_app_files;
+    g_apps[g_app_count++] = &g_app_terminal;
+    g_apps[g_app_count++] = &g_app_system;
+    g_apps[g_app_count++] = &g_app_settings;
+    g_apps[g_app_count++] = &g_app_processes;
+    g_apps[g_app_count++] = &g_app_notes;
+}
+
+void lavshell_init(void)
+{
+    memset(&g_ctx, 0, sizeof(g_ctx));
+    lavui_pal_sys_query(&g_ctx.sys);
+    lavshell_register_builtin_apps();
+    g_screen = LAV_SCREEN_HOME;
+    g_home_focus = 0;
+    g_dirty = 1;
+    g_root = lv_scr_act();
+    lavsdk_notify(&g_ctx, "LAV", "LavShell initialized");
+}
+
+void lavshell_set_screen(lav_screen_t scr)
+{
+    if (scr != g_screen)
+        g_prev_screen = g_screen;
+    g_screen = scr;
+    g_dirty = 1;
+}
+
+lav_screen_t lavshell_get_screen(void)
+{
+    return g_screen;
+}
+
+static void launch_app_index(int idx)
+{
+    int rc;
+    if (idx < 0 || idx >= g_app_count)
+        return;
+    g_active_app = idx;
+    g_prev_screen = g_screen;
+    if (g_apps[idx]->on_enter) {
+        rc = g_apps[idx]->on_enter(&g_ctx, g_root);
+        if (rc != 0) {
+            char msg[64];
+            snprintf(msg, sizeof(msg), "App failed to start (err %d)", rc);
+            lavsdk_set_error(&g_ctx, g_apps[idx]->name, msg);
+            g_active_app = -1;
+            return;
+        }
+    }
+    g_screen = LAV_SCREEN_APP;
+    g_dirty = 1;
+}
+
+void lavshell_launch_app_by_id(const char *app_id)
+{
+    int i;
+    if (!app_id) return;
+    for (i = 0; i < g_app_count; i++) {
+        if (strcmp(g_apps[i]->app_id, app_id) == 0) {
+            launch_app_index(i);
+            return;
+        }
+    }
+}
+
+static void format_clock(char *buf, size_t cap)
+{
+    if (g_ctx.sys.time_valid)
+        snprintf(buf, cap, "%02u:%02u", g_ctx.sys.hour, g_ctx.sys.minute);
+    else
+        snprintf(buf, cap, "--:--");
+}
+
+static void format_date(char *buf, size_t cap)
+{
+    if (g_ctx.sys.time_valid && g_ctx.sys.weekday < 7 &&
+        g_ctx.sys.month >= 1 && g_ctx.sys.month <= 12) {
+        snprintf(buf, cap, "%s %02u %s",
+                 k_weekdays[g_ctx.sys.weekday],
+                 g_ctx.sys.day,
+                 k_months[g_ctx.sys.month - 1]);
+    } else {
+        snprintf(buf, cap, "DATE --");
+    }
+}
+
+static void render_home(lv_obj_t *scr)
+{
+    const lav_palette_t *p = lavui_theme_palette();
+    char clk[16], date[24];
+    format_clock(clk, sizeof(clk));
+    format_date(date, sizeof(date));
+
+    lav_create_status_bar(scr, 1, "LAV", g_ctx.sys.bat_valid, g_ctx.sys.bat_pct);
+
+    lv_obj_t *clock_lbl = lv_label_create(scr);
+    lv_label_set_text(clock_lbl, clk);
+    lv_obj_set_style_text_font(clock_lbl, &lv_font_montserrat_30, 0);
+    lv_obj_set_style_text_color(clock_lbl, p->fg, 0);
+    lv_obj_set_pos(clock_lbl, 5, 16);
+
+    lav_create_divider(scr, LAV_MARGIN_X, 49, LAV_CONTENT_W, LAV_MAJOR_DIV_W, p->border);
+
+    lv_obj_t *dlbl = lv_label_create(scr);
+    lv_label_set_text(dlbl, date);
+    lv_obj_set_style_text_font(dlbl, &lv_font_montserrat_8, 0);
+    lv_obj_set_style_text_color(dlbl, p->fg, 0);
+    lv_obj_set_pos(dlbl, LAV_MARGIN_X, 53);
+
+    lv_obj_t *nlbl = lv_label_create(scr);
+    lv_label_set_text(nlbl, g_ctx.sys.net_label[0] ? g_ctx.sys.net_label : "OFFLINE");
+    lv_obj_set_width(nlbl, 54);
+    lv_obj_set_style_text_align(nlbl, LV_TEXT_ALIGN_RIGHT, 0);
+    lv_obj_set_style_text_font(nlbl, &lv_font_montserrat_8, 0);
+    lv_obj_set_style_text_color(nlbl, p->fg_secondary, 0);
+    lv_obj_set_pos(nlbl, 68, 53);
+
+    /* Canonical 2x2 tile grid matching docs/design/references/home.svg */
+    g_home_tiles[0] = lav_create_home_tile(scr, 6,  65,  LAV_ICON_FILES,    "Files",    g_home_focus == 0);
+    g_home_tiles[1] = lav_create_home_tile(scr, 65, 65,  LAV_ICON_TERMINAL, "Terminal", g_home_focus == 1);
+    g_home_tiles[2] = lav_create_home_tile(scr, 6,  104, LAV_ICON_SYSTEM,   "System",   g_home_focus == 2);
+    g_home_tiles[3] = lav_create_home_tile(scr, 65, 104, LAV_ICON_SETTINGS, "Settings", g_home_focus == 3);
+    for (int i = 0; i < 4; i++) {
+        g_home_icons[i]  = lv_obj_get_child(g_home_tiles[i], 0);
+        g_home_labels[i] = lv_obj_get_child(g_home_tiles[i], 1);
+    }
+
+    lav_create_softkeys(scr, "APPS", NULL, "LOCK");
+}
+
+static void render_launcher(lv_obj_t *scr)
+{
+    char clk[16];
+    int i;
+    format_clock(clk, sizeof(clk));
+    lav_create_status_bar(scr, 0, clk, g_ctx.sys.bat_valid, g_ctx.sys.bat_pct);
+    lav_create_header(scr, "Apps");
+
+    for (i = 0; i < g_app_count; i++) {
+        lv_coord_t x = (i % 2 == 0) ? 6 : 65;
+        lv_coord_t y = (lv_coord_t)(46 + (i / 2) * 27);
+        lav_create_launcher_tile(scr, x, y, g_apps[i]->icon, g_apps[i]->name,
+                                 i == g_launcher_focus);
+    }
+    lav_create_softkeys(scr, "OPEN", NULL, "BACK");
+}
+
+static void render_lock(lv_obj_t *scr)
+{
+    const lav_palette_t *p = lavui_theme_palette();
+    char clk[16], date[24];
+    format_clock(clk, sizeof(clk));
+    format_date(date, sizeof(date));
+
+    lav_create_status_bar(scr, 1, "LAV", g_ctx.sys.bat_valid, g_ctx.sys.bat_pct);
+
+    lv_obj_t *clock_lbl = lv_label_create(scr);
+    lv_label_set_text(clock_lbl, clk);
+    lv_obj_set_style_text_font(clock_lbl, &lv_font_montserrat_36, 0);
+    lv_obj_set_style_text_color(clock_lbl, p->fg, 0);
+    lv_obj_set_pos(clock_lbl, 6, 44);
+
+    lav_create_divider(scr, LAV_MARGIN_X, 86, LAV_CONTENT_W, LAV_MAJOR_DIV_W, p->border);
+
+    lv_obj_t *dlbl = lv_label_create(scr);
+    lv_label_set_text(dlbl, date);
+    lv_obj_set_style_text_font(dlbl, &lv_font_montserrat_10, 0);
+    lv_obj_set_style_text_color(dlbl, p->fg, 0);
+    lv_obj_set_pos(dlbl, LAV_MARGIN_X, 94);
+
+    lv_obj_t *hint = lv_label_create(scr);
+    lv_label_set_text(hint, "PRESS OK TO UNLOCK");
+    lv_obj_set_style_text_font(hint, &lv_font_montserrat_8, 0);
+    lv_obj_set_style_text_color(hint, p->fg_secondary, 0);
+    lv_obj_set_pos(hint, LAV_MARGIN_X, 118);
+
+    lav_create_softkeys(scr, NULL, NULL, "UNLOCK");
+}
+
+static void render_quick_settings(lv_obj_t *scr)
+{
+    char clk[16];
+    format_clock(clk, sizeof(clk));
+    lav_create_status_bar(scr, 0, clk, g_ctx.sys.bat_valid, g_ctx.sys.bat_pct);
+    lav_create_header(scr, "Quick");
+
+    lav_create_toggle_row(scr, 6, 46, 116, "Paper theme",
+                          lavui_theme_current() == LAV_THEME_PAPER, g_qs_focus == 0);
+    lav_create_slider(scr, 6, 68, 116, g_brightness, 10, 100, "%", g_qs_focus == 1);
+    lav_create_list_row(scr, 6, 92, 116, "Notifications", ">", g_qs_focus == 2);
+    lav_create_list_row(scr, 6, 110, 116, "Power menu", ">", g_qs_focus == 3);
+
+    lav_create_softkeys(scr, "SET", NULL, "BACK");
+}
+
+static void render_notifications(lv_obj_t *scr)
+{
+    char clk[16];
+    int i;
+    format_clock(clk, sizeof(clk));
+    lav_create_status_bar(scr, 0, clk, g_ctx.sys.bat_valid, g_ctx.sys.bat_pct);
+    lav_create_header(scr, "Inbox");
+
+    if (g_notif_count == 0) {
+        lav_create_state_view(scr, 46, 96, "No items", "System messages appear here.");
+    } else {
+        for (i = 0; i < g_notif_count && i < 5; i++) {
+            lav_create_list_row(scr, 6, (lv_coord_t)(46 + i * 19), 116,
+                                g_notifs[i].title, g_notifs[i].source,
+                                i == g_notif_focus);
+        }
+    }
+    lav_create_softkeys(scr, g_notif_count ? "CLEAR" : NULL, NULL, "BACK");
+}
+
+static void render_power_menu(lv_obj_t *scr)
+{
+    char clk[16];
+    format_clock(clk, sizeof(clk));
+    lav_create_status_bar(scr, 0, clk, g_ctx.sys.bat_valid, g_ctx.sys.bat_pct);
+    lav_create_header(scr, "Power");
+
+    lav_create_list_row(scr, 6, 46, 116, "Cancel",   NULL, g_power_focus == 0);
+    lav_create_list_row(scr, 6, 65, 116, "Lock",     NULL, g_power_focus == 1);
+    lav_create_list_row(scr, 6, 84, 116, "Restart",  "--", g_power_focus == 2);
+    lav_create_list_row(scr, 6, 103, 116, "Shutdown", "--", g_power_focus == 3);
+
+    lav_create_softkeys(scr, "OK", NULL, "BACK");
+}
+
+void lavshell_render_now(void)
+{
+    const lav_palette_t *p = lavui_theme_palette();
+    if (!g_root)
+        g_root = lv_scr_act();
+
+    lv_obj_clean(g_root);
+    memset(g_home_tiles, 0, sizeof(g_home_tiles));
+    memset(g_home_icons, 0, sizeof(g_home_icons));
+    memset(g_home_labels, 0, sizeof(g_home_labels));
+    lav_style_flat_box(g_root, p->bg, p->bg, 0);
+
+    switch (g_screen) {
+    case LAV_SCREEN_HOME:           render_home(g_root); break;
+    case LAV_SCREEN_LAUNCHER:       render_launcher(g_root); break;
+    case LAV_SCREEN_LOCK:           render_lock(g_root); break;
+    case LAV_SCREEN_QUICK_SETTINGS: render_quick_settings(g_root); break;
+    case LAV_SCREEN_NOTIFICATIONS:  render_notifications(g_root); break;
+    case LAV_SCREEN_POWER_MENU:     render_power_menu(g_root); break;
+    case LAV_SCREEN_APP:
+        if (g_active_app >= 0 && g_apps[g_active_app]->on_render)
+            g_apps[g_active_app]->on_render(&g_ctx, g_root);
+        break;
+    case LAV_SCREEN_ERROR:
+        lav_create_status_bar(g_root, 0, "ERR", g_ctx.sys.bat_valid, g_ctx.sys.bat_pct);
+        lav_create_header(g_root, g_err_heading);
+        lav_create_state_view(g_root, 46, 94, "Error", g_err_detail);
+        lav_create_softkeys(g_root, NULL, NULL, "BACK");
+        break;
+    }
+    g_dirty = 0;
+}
+
+void lavshell_handle_key(lav_key_t key, lav_key_ev_t ev, uint32_t now_ms)
+{
+    if (ev == LAV_KEY_EV_RELEASE)
+        return;
+
+    /* Global long-press shortcuts per docs/design/INTERACTION_GUIDELINES.md */
+    if (ev == LAV_KEY_EV_LONG && key == LAV_KEY_SOFT_LEFT) {
+        lavshell_set_screen(LAV_SCREEN_QUICK_SETTINGS);
+        return;
+    }
+    if (key == LAV_KEY_POWER && ev == LAV_KEY_EV_PRESS) {
+        if (g_screen == LAV_SCREEN_LOCK)
+            lavshell_set_screen(LAV_SCREEN_HOME);
+        else
+            lavshell_set_screen(LAV_SCREEN_LOCK);
+        return;
+    }
+
+    switch (g_screen) {
+    case LAV_SCREEN_HOME:
+        if (key == LAV_KEY_RIGHT && (g_home_focus % 2 == 0)) { move_home_focus(g_home_focus + 1); }
+        else if (key == LAV_KEY_LEFT && (g_home_focus % 2 == 1)) { move_home_focus(g_home_focus - 1); }
+        else if (key == LAV_KEY_DOWN && g_home_focus < 2) { move_home_focus(g_home_focus + 2); }
+        else if (key == LAV_KEY_UP && g_home_focus >= 2) { move_home_focus(g_home_focus - 2); }
+        else if (key == LAV_KEY_OK) { launch_app_index(g_home_focus); }
+        else if (key == LAV_KEY_SOFT_LEFT) { lavshell_set_screen(LAV_SCREEN_LAUNCHER); }
+        else if (key == LAV_KEY_SOFT_RIGHT) { lavshell_set_screen(LAV_SCREEN_LOCK); }
+        break;
+
+    case LAV_SCREEN_LAUNCHER:
+        if (key == LAV_KEY_RIGHT && g_launcher_focus + 1 < g_app_count) { g_launcher_focus++; g_dirty = 1; }
+        else if (key == LAV_KEY_LEFT && g_launcher_focus > 0) { g_launcher_focus--; g_dirty = 1; }
+        else if (key == LAV_KEY_DOWN && g_launcher_focus + 2 < g_app_count) { g_launcher_focus += 2; g_dirty = 1; }
+        else if (key == LAV_KEY_UP && g_launcher_focus >= 2) { g_launcher_focus -= 2; g_dirty = 1; }
+        else if (key == LAV_KEY_OK || key == LAV_KEY_SOFT_LEFT) { launch_app_index(g_launcher_focus); }
+        else if (key == LAV_KEY_SOFT_RIGHT) { lavshell_set_screen(LAV_SCREEN_HOME); }
+        break;
+
+    case LAV_SCREEN_LOCK:
+        if (key == LAV_KEY_OK || key == LAV_KEY_SOFT_RIGHT)
+            lavshell_set_screen(LAV_SCREEN_HOME);
+        break;
+
+    case LAV_SCREEN_QUICK_SETTINGS:
+        if (key == LAV_KEY_DOWN && g_qs_focus < 3) { g_qs_focus++; g_dirty = 1; }
+        else if (key == LAV_KEY_UP && g_qs_focus > 0) { g_qs_focus--; g_dirty = 1; }
+        else if (key == LAV_KEY_LEFT && g_qs_focus == 1 && g_brightness > 10) { g_brightness -= 10; g_dirty = 1; }
+        else if (key == LAV_KEY_RIGHT && g_qs_focus == 1 && g_brightness < 100) { g_brightness += 10; g_dirty = 1; }
+        else if (key == LAV_KEY_OK || key == LAV_KEY_SOFT_LEFT) {
+            if (g_qs_focus == 0) { lavui_theme_toggle(); g_dirty = 1; }
+            else if (g_qs_focus == 2) { lavshell_set_screen(LAV_SCREEN_NOTIFICATIONS); }
+            else if (g_qs_focus == 3) { g_power_focus = 0; lavshell_set_screen(LAV_SCREEN_POWER_MENU); }
+        } else if (key == LAV_KEY_SOFT_RIGHT) {
+            lavshell_set_screen(LAV_SCREEN_HOME);
+        }
+        break;
+
+    case LAV_SCREEN_NOTIFICATIONS:
+        if (key == LAV_KEY_DOWN && g_notif_focus + 1 < g_notif_count) { g_notif_focus++; g_dirty = 1; }
+        else if (key == LAV_KEY_UP && g_notif_focus > 0) { g_notif_focus--; g_dirty = 1; }
+        else if (key == LAV_KEY_SOFT_LEFT && g_notif_count > 0) { g_notif_count = 0; g_notif_focus = 0; g_dirty = 1; }
+        else if (key == LAV_KEY_SOFT_RIGHT) { lavshell_set_screen(LAV_SCREEN_HOME); }
+        break;
+
+    case LAV_SCREEN_POWER_MENU:
+        if (key == LAV_KEY_DOWN && g_power_focus < 3) { g_power_focus++; g_dirty = 1; }
+        else if (key == LAV_KEY_UP && g_power_focus > 0) { g_power_focus--; g_dirty = 1; }
+        else if (key == LAV_KEY_OK || key == LAV_KEY_SOFT_LEFT) {
+            if (g_power_focus == 0) lavshell_set_screen(LAV_SCREEN_HOME);
+            else if (g_power_focus == 1) lavshell_set_screen(LAV_SCREEN_LOCK);
+            else lavsdk_set_error(&g_ctx, "Power", "System power action unavailable");
+        } else if (key == LAV_KEY_SOFT_RIGHT) {
+            lavshell_set_screen(LAV_SCREEN_HOME);
+        }
+        break;
+
+    case LAV_SCREEN_APP:
+        if (g_active_app >= 0 && g_apps[g_active_app]->on_key) {
+            if (!g_apps[g_active_app]->on_key(&g_ctx, key, ev, now_ms)) {
+                if (key == LAV_KEY_SOFT_RIGHT)
+                    lavsdk_go_back(&g_ctx);
+            }
+        } else if (key == LAV_KEY_SOFT_RIGHT) {
+            lavsdk_go_back(&g_ctx);
+        }
+        break;
+
+    case LAV_SCREEN_ERROR:
+        if (key == LAV_KEY_SOFT_RIGHT || key == LAV_KEY_OK)
+            lavshell_set_screen(LAV_SCREEN_HOME);
+        break;
+    }
+}
+
+void lavshell_tick(uint32_t now_ms)
+{
+    /* Poll real telemetry at most once every 5 seconds (no unnecessary redraws). */
+    if ((uint32_t)(now_ms - g_last_sys_poll_ms) >= 5000U) {
+        g_last_sys_poll_ms = now_ms;
+        lavui_pal_sys_query(&g_ctx.sys);
+        if (g_screen == LAV_SCREEN_HOME || g_screen == LAV_SCREEN_LOCK ||
+            (g_screen == LAV_SCREEN_APP && g_active_app >= 0 &&
+             strcmp(g_apps[g_active_app]->app_id, "lavos.system") == 0)) {
+            g_dirty = 1;
+        }
+    }
+    if (g_screen == LAV_SCREEN_APP && g_active_app >= 0 && g_apps[g_active_app]->on_tick)
+        g_apps[g_active_app]->on_tick(&g_ctx, now_ms);
+
+    if (g_dirty)
+        lavshell_render_now();
+}

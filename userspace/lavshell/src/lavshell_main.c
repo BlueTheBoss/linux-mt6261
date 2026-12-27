@@ -1,0 +1,157 @@
+/* SPDX-License-Identifier: GPL-2.0-only
+ * lavshell_main.c - Shared entry point for MT6261 bFLT, SDL2 sim, and headless CI.
+ */
+#include "lavshell.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+static lv_color_t g_draw_buf[LAVUI_LCD_W * LAVUI_DRAW_BUF_ROWS];
+static lv_disp_draw_buf_t g_disp_buf;
+static lv_disp_drv_t g_disp_drv;
+
+static void lvgl_flush_cb(lv_disp_drv_t *drv, const lv_area_t *area, lv_color_t *color_p)
+{
+    uint16_t x = (uint16_t)area->x1;
+    uint16_t y = (uint16_t)area->y1;
+    uint16_t w = (uint16_t)(area->x2 - area->x1 + 1);
+    uint16_t h = (uint16_t)(area->y2 - area->y1 + 1);
+
+    (void)lavui_pal_disp_flush_rect(x, y, w, h, (const uint16_t *)color_p);
+    lv_disp_flush_ready(drv);
+}
+
+#ifdef LAVOS_HEADLESS_MODE
+extern void lavui_headless_set_tick(uint32_t ms);
+extern void lavui_headless_push_key(lav_key_t key, lav_key_ev_t ev, uint32_t ts_ms);
+
+static void render_and_shot(const char *path, uint32_t t_ms)
+{
+    lavui_headless_set_tick(t_ms);
+    lavshell_tick(t_ms);
+    lv_timer_handler();
+    if (path && lavui_pal_export_ppm(path) == 0)
+        printf("SHOT: %s\n", path);
+}
+#endif
+
+int main(int argc, char **argv)
+{
+    const char *fb_path = "/dev/fb0";
+    const char *evdev_path = "/dev/input/event0";
+    const char *out_dir = NULL;
+    int max_frames = 0;
+    int i;
+
+    for (i = 1; i < argc; i++) {
+        if (strcmp(argv[i], "--fb") == 0 && i + 1 < argc) fb_path = argv[++i];
+        else if (strcmp(argv[i], "--evdev") == 0 && i + 1 < argc) evdev_path = argv[++i];
+        else if (strcmp(argv[i], "--shots") == 0 && i + 1 < argc) out_dir = argv[++i];
+        else if (strcmp(argv[i], "--frames") == 0 && i + 1 < argc) max_frames = atoi(argv[++i]);
+        else if (strcmp(argv[i], "--paper") == 0) lavui_theme_set(LAV_THEME_PAPER);
+    }
+
+    if (lavui_pal_disp_init(fb_path) != 0) {
+        printf("lavshell: display init failed (%s)\n", fb_path);
+        return 1;
+    }
+    (void)lavui_pal_input_init(evdev_path);
+
+    lv_init();
+    lv_disp_draw_buf_init(&g_disp_buf, g_draw_buf, NULL,
+                          LAVUI_LCD_W * LAVUI_DRAW_BUF_ROWS);
+    lv_disp_drv_init(&g_disp_drv);
+    g_disp_drv.hor_res = LAVUI_LCD_W;
+    g_disp_drv.ver_res = LAVUI_LCD_H;
+    g_disp_drv.flush_cb = lvgl_flush_cb;
+    g_disp_drv.draw_buf = &g_disp_buf;
+    lv_disp_drv_register(&g_disp_drv);
+
+    lavshell_init();
+    lavshell_render_now();
+    (void)lv_timer_handler();
+
+#ifdef LAVOS_HEADLESS_MODE
+    {
+        lav_disp_stats_t st;
+        lavui_pal_disp_get_stats(&st);
+        printf("lavshell-headless: init flushes=%u bytes=%u draw_buf_rows=%d draw_buf_bytes=%u\n",
+               (unsigned)st.flush_count, (unsigned)st.bytes_transferred,
+               LAVUI_DRAW_BUF_ROWS, (unsigned)sizeof(g_draw_buf));
+
+        if (out_dir) {
+            char p[160];
+            snprintf(p, sizeof(p), "%s/home-obsidian.ppm", out_dir);
+            lavui_theme_set(LAV_THEME_OBSIDIAN);
+            lavshell_set_screen(LAV_SCREEN_HOME);
+            render_and_shot(p, 100);
+
+            snprintf(p, sizeof(p), "%s/home-paper.ppm", out_dir);
+            lavui_theme_set(LAV_THEME_PAPER);
+            render_and_shot(p, 200);
+
+            lavui_theme_set(LAV_THEME_OBSIDIAN);
+            snprintf(p, sizeof(p), "%s/launcher.ppm", out_dir);
+            lavshell_set_screen(LAV_SCREEN_LAUNCHER);
+            render_and_shot(p, 300);
+
+            snprintf(p, sizeof(p), "%s/lock.ppm", out_dir);
+            lavshell_set_screen(LAV_SCREEN_LOCK);
+            render_and_shot(p, 400);
+
+            snprintf(p, sizeof(p), "%s/quick-settings.ppm", out_dir);
+            lavshell_set_screen(LAV_SCREEN_QUICK_SETTINGS);
+            render_and_shot(p, 500);
+
+            snprintf(p, sizeof(p), "%s/system.ppm", out_dir);
+            lavshell_launch_app_by_id("lavos.system");
+            render_and_shot(p, 600);
+
+            snprintf(p, sizeof(p), "%s/files.ppm", out_dir);
+            lavshell_launch_app_by_id("lavos.files");
+            render_and_shot(p, 700);
+
+            snprintf(p, sizeof(p), "%s/settings.ppm", out_dir);
+            lavshell_launch_app_by_id("lavos.settings");
+            render_and_shot(p, 800);
+
+            snprintf(p, sizeof(p), "%s/notes.ppm", out_dir);
+            lavshell_launch_app_by_id("lavos.notes");
+            render_and_shot(p, 900);
+
+            /* Exercise partial redraw cost on single focus move */
+            lavui_theme_set(LAV_THEME_OBSIDIAN);
+            lavshell_set_screen(LAV_SCREEN_HOME);
+            render_and_shot(NULL, 1000);
+            lavui_pal_disp_reset_stats();
+            lavshell_handle_key(LAV_KEY_RIGHT, LAV_KEY_EV_PRESS, 1050);
+            render_and_shot(NULL, 1060);
+            lavui_pal_disp_get_stats(&st);
+            printf("lavshell-headless: focus_move flushes=%u pixels=%u bytes=%u\n",
+                   (unsigned)st.flush_count, (unsigned)st.pixels_transferred,
+                   (unsigned)st.bytes_transferred);
+        }
+    }
+#else
+    {
+        int frames = 0;
+        while (!lavui_pal_should_quit()) {
+            uint32_t now = lavui_pal_tick_ms();
+            lav_key_event_t kev;
+            while (lavui_pal_input_poll(&kev, now)) {
+                lavshell_handle_key(kev.key, kev.ev, kev.timestamp_ms);
+            }
+            lavshell_tick(now);
+            uint32_t wait = lv_timer_handler();
+            frames++;
+            if (max_frames > 0 && frames >= max_frames)
+                break;
+            lavui_pal_wait_ms(wait);
+        }
+    }
+#endif
+
+    lavui_pal_input_shutdown();
+    lavui_pal_disp_shutdown();
+    return 0;
+}
