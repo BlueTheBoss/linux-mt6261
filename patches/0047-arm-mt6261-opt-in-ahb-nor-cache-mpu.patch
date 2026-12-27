@@ -1,0 +1,56 @@
+From: LavOS contributors <lavos@local>
+Subject: [PATCH] arm: mt6261: add opt-in external AHB NOR cache + static MPU init (OPT-02/OPT-03)
+
+Adds CONFIG_MT6261_AHB_CACHE_MPU (default n) executing the source-verified
+references/re-mt6261/firmware/main.c:3637-3655 sequence for read-only NOR
+(0x10000000..0x10200000) while keeping writable PSRAM strictly uncached.
+
+---
+--- a/arch/arm/Kconfig
++++ b/arch/arm/Kconfig
+@@ -933,6 +933,17 @@
+ 	  Keep disabled for routine read-only builds; test only on an approved
+ 	  disposable microSD card.
+ 
++config MT6261_AHB_CACHE_MPU
++	bool "MT6261 opt-in external AHB NOR cache + static MPU region 1 (OPT-02/OPT-03)"
++	depends on ARCH_MT6261
++	default n
++	help
++	  Configures only the source-verified NOR XIP window (0x10000000..0x10200000)
++	  with static MPU region 1 (attr 0x180), CACHE_EN=BIT(1), CACHE_OP=3
++	  invalidate, and CACHE_CON|=0x0D (references/re-mt6261/firmware/main.c:3637).
++	  Leaves writable PSRAM strictly uncached.
++
+ menu "Multiple platform selection"
+ 	depends on ARCH_MULTIPLATFORM
+ 
+--- a/arch/arm/mach-mt6261/core.c
++++ b/arch/arm/mach-mt6261/core.c
+@@ -199,3 +199,26 @@
+ 		panic("MT6261: GPT1 IRQ setup failed");
+ 	GPT1_CON = GPT1_REPEAT_ENABLE;
+ }
++
++#ifdef CONFIG_MT6261_AHB_CACHE_MPU
++/* Source-verified NOR XIP cache + static MPU sequence (OPT-02 / OPT-03):
++ * references/re-mt6261/firmware/main.c:3637-3655.
++ * Covers ONLY read-only NOR (0x10000000..0x10200000); PSRAM stays uncached. */
++#define CACHE_CON   (*(volatile u16 *)0xa0530000)
++#define CACHE_OP    (*(volatile u32 *)0xa0530004)
++#define CACHE_EN    (*(volatile u32 *)0xa053002c)
++#define MPU_RSTART1 (*(volatile u32 *)0xa0540004)
++#define MPU_REND1   (*(volatile u32 *)0xa0540044)
++
++static int __init mt6261_init_ahb_cache_mpu(void)
++{
++	MPU_RSTART1 = 0x10000000U | 0x180U;
++	MPU_REND1 = 0x10200000U;
++	CACHE_EN |= BIT(1);
++	CACHE_OP = 3U;
++	CACHE_CON = (u16)(CACHE_CON | 0x0dU);
++	pr_info("MT6261: AHB NOR cache + static MPU region 1 enabled (0x10000000..0x10200000, PSRAM uncached)\n");
++	return 0;
++}
++arch_initcall(mt6261_init_ahb_cache_mpu);
++#endif

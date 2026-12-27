@@ -1,0 +1,82 @@
+From: LavOS contributors <lavos@local>
+Subject: [PATCH] lcd: add MT6261_FB_IOCTL_FLUSH_RECT arbitrary rectangular update (OPT-07 / LCD-C)
+
+Adds a true arbitrary rectangular dirty-region flush ioctl to /dev/fb0 so
+callers (including future LVGL flush_cb) can transfer ONLY the requested
+(x, y, w, h) pixel window instead of full 128-pixel rows. Strictly validates
+bounds, copies rows into lcd_fb_shadow before holding lcd_bus_lock, and
+uses a single pixel_window(x, y, w, h) + sif_wait() + sif_data_burst().
+
+---
+--- a/arch/arm/mach-mt6261/lcd_console.c
++++ b/arch/arm/mach-mt6261/lcd_console.c
+@@ -585,9 +585,68 @@
+ 	return ret ? ret : done;
+ }
+ 
++/* Arbitrary rectangular dirty-region flush ABI (OPT-07 / LCD-C).
++ * Transfers ONLY the requested (x, y, w, h) window instead of full screen width. */
++struct mt6261_fb_rect {
++	u16 x, y, w, h;
++	const u16 __user *pixels;
++};
++#define MT6261_FB_IOCTL_FLUSH_RECT _IOW('L', 1, struct mt6261_fb_rect)
++
++static int lcd_fb_ioctl(struct fb_info *info, unsigned int cmd, unsigned long arg)
++{
++	struct mt6261_fb_rect r;
++	u8 row_buf[LCD_FB_ROW_BYTES];
++	unsigned int row, col;
++	unsigned long flags;
++	int ret = 0;
++
++	if (cmd != MT6261_FB_IOCTL_FLUSH_RECT)
++		return -ENOTTY;
++	if (copy_from_user(&r, (const void __user *)arg, sizeof(r)))
++		return -EFAULT;
++	if (!r.w || !r.h || r.x >= LCD_W || r.y >= LCD_H ||
++	    r.w > LCD_W - r.x || r.h > LCD_H - r.y || !r.pixels)
++		return -EINVAL;
++
++	/* Copy all rows into lcd_fb_shadow before taking the bus lock for one burst. */
++	for (row = 0; row < r.h; row++) {
++		size_t row_bytes = (size_t)r.w * 2;
++		const u8 __user *src = (const u8 __user *)r.pixels + (size_t)row * row_bytes;
++		if (copy_from_user(row_buf, src, row_bytes))
++			return -EFAULT;
++		spin_lock_irqsave(&lcd_bus_lock, flags);
++		memcpy(lcd_fb_shadow + (r.y + row) * LCD_FB_ROW_BYTES + r.x * 2,
++		       row_buf, row_bytes);
++		spin_unlock_irqrestore(&lcd_bus_lock, flags);
++	}
++
++	spin_lock_irqsave(&lcd_bus_lock, flags);
++	if (!pixel_window(r.x, r.y, r.w, r.h) || !sif_wait()) {
++		lcd_live = false;
++		ret = -ETIMEDOUT;
++		goto out_unlock;
++	}
++	for (row = 0; row < r.h; row++) {
++		const u8 *px = lcd_fb_shadow + (r.y + row) * LCD_FB_ROW_BYTES + r.x * 2;
++		for (col = 0; col < r.w; col++) {
++			if (!sif_data_burst(px[col * 2 + 1]) ||
++			    !sif_data_burst(px[col * 2])) {
++				lcd_live = false;
++				ret = -ETIMEDOUT;
++				goto out_unlock;
++			}
++		}
++	}
++out_unlock:
++	spin_unlock_irqrestore(&lcd_bus_lock, flags);
++	return ret;
++}
++
+ static struct fb_ops lcd_fb_ops = {
+ 	.owner = THIS_MODULE,
+ 	.fb_read = fb_sys_read,
+ 	.fb_write = lcd_fb_write,
++	.fb_ioctl = lcd_fb_ioctl,
+ 	.fb_check_var = lcd_fb_check_var,
+ 	.fb_set_par = lcd_fb_set_par,
+ };

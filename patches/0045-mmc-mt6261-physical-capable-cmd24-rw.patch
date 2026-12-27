@@ -1,0 +1,188 @@
+From: LavOS contributors <lavos@local>
+Subject: [PATCH] mmc: mt6261: add opt-in physical-capable CMD24 write support (OPT-01)
+
+Adds CONFIG_MMC_MT6261_PHYS_RW (default n, mutually exclusive with
+CONFIG_MMC_MT6261_VIRT_RW) to arch/arm/mach-mt6261/msdc_host.c. Matches
+BareOS references/re-mt6261/firmware/hal/sd.c:67-115:
+  - strict 512-byte single-block validation
+  - sd_clear_fifo() (MSDC_CFG |= BIT(1)) on any TX/DATSTA/timeout error
+  - post-write 250 ms SDCBUSY wait after BLKDONE (CONFIG_MMC_MT6261_PHYS_RW)
+  - write_errors accounting and quarantine on incomplete transactions
+  - keeps physical read-only as default
+
+---
+--- a/arch/arm/Kconfig
++++ b/arch/arm/Kconfig
+@@ -922,6 +922,17 @@
+ 	  Enables single-block CMD24 PIO writes (word 0x2898) and marks the
+ 	  slot writable. NEVER enable for physical Lava A3 hardware.
+ 
++config MMC_MT6261_PHYS_RW
++	bool "MT6261 physical-capable CMD24 single-block write support (disposable card only)"
++	depends on MMC_MT6261_RO && !MMC_MT6261_VIRT_RW
++	default n
++	help
++	  Opt-in single-block CMD24 PIO write path matching BareOS hal/sd.c:
++	  250 ms entry/post-write SDCBUSY waits, 100 ms CMD24 response timeout,
++	  FIFO clear on error, and strict CRC/timeout/card-status propagation.
++	  Keep disabled for routine read-only builds; test only on an approved
++	  disposable microSD card.
++
+ menu "Multiple platform selection"
+ 	depends on ARCH_MULTIPLATFORM
+ 
+--- a/arch/arm/mach-mt6261/msdc_host.c
++++ b/arch/arm/mach-mt6261/msdc_host.c
+@@ -16,13 +16,18 @@
+ #define MSDC_STA (MSDC_BASE + 0x04)
+ #define MSDC_DAT (MSDC_BASE + 0x10)
+ 
++#if defined(CONFIG_MMC_MT6261_VIRT_RW) || defined(CONFIG_MMC_MT6261_PHYS_RW)
++#define MT6261_SD_RW 1
++#endif
++
+ struct mt6261_slot {
+ 	u32 buf[128];
+ 	bool app;
+ 	bool ready;
+ 	bool failed;
+ 	unsigned int reads;
+-#ifdef CONFIG_MMC_MT6261_VIRT_RW
++#ifdef MT6261_SD_RW
+ 	unsigned int writes;
++	unsigned int write_errors;
+ #endif
+ };
+ 
+@@ -48,7 +53,7 @@
+ 	if (len) {
+ 		if (c->opcode == 17 && len == 512)
+ 			return 0x0891;
+-#ifdef CONFIG_MMC_MT6261_VIRT_RW
++#ifdef MT6261_SD_RW
+ 		if (c->opcode == 24 && len == 512)
+ 			return 0x2898;
+ #endif
+@@ -116,32 +121,62 @@
+ 	return 0;
+ }
+ 
+-#ifdef CONFIG_MMC_MT6261_VIRT_RW
++#ifdef MT6261_SD_RW
++static void sd_clear_fifo(void)
++{
++	u32 cfg = reg_read(MSDC_CFG);
++	writel(cfg | BIT(1), (void __iomem *)MSDC_CFG);
++	cpu_relax();
++	writel(cfg & ~BIT(1), (void __iomem *)MSDC_CFG);
++}
++
+ static int sd_pio_write(struct mt6261_slot *slot, struct mmc_data *d)
+ {
+ 	u64 end = ktime_get_ns() + 500000000ULL;
+ 	u32 events = 0;
+ 	unsigned int i, words = d->blksz / 4;
+ 
++	if (d->blksz != 512 || d->blocks != 1)
++		return -EINVAL;
+ 	if (sg_copy_to_buffer(d->sg, d->sg_len, slot->buf, d->blksz) != d->blksz)
+ 		return -EIO;
+ 	for (i = 0; i < words; i++) {
+ 		while (reg_read(MSDC_STA) & BIT(0)) {
+-			if (ktime_get_ns() >= end)
++			if (ktime_get_ns() >= end) {
++				sd_clear_fifo();
++				slot->write_errors++;
+ 				return -ETIMEDOUT;
++			}
+ 		}
+ 		writel(slot->buf[i], (void __iomem *)MSDC_DAT);
+ 	}
+ 	for (;;) {
+ 		events |= reg_read(SDC_DATSTA);
+-		if (events & BIT(1))
++		if (events & BIT(1)) {
++			sd_clear_fifo();
++			slot->write_errors++;
+ 			return -ETIMEDOUT;
+-		if (events & 0x3fc)
++		}
++		if (events & 0x3fc) {
++			sd_clear_fifo();
++			slot->write_errors++;
+ 			return -EILSEQ;
++		}
+ 		if ((events & 1) && !(reg_read(SDC_STA) & 1))
+ 			break;
+-		if (ktime_get_ns() >= end)
++		if (ktime_get_ns() >= end) {
++			sd_clear_fifo();
++			slot->write_errors++;
+ 			return -ETIMEDOUT;
++		}
+ 	}
++#ifdef CONFIG_MMC_MT6261_PHYS_RW
++	/* Physical flash programming can hold SDCBUSY up to ~200 ms. */
++	if (sd_idle()) {
++		sd_clear_fifo();
++		slot->write_errors++;
++		return -EBUSY;
++	}
++#endif
+ 	d->bytes_xfered = d->blksz;
+ 	return 0;
+ }
+@@ -152,7 +187,7 @@
+ 	u32 r;
+ 	int ret;
+ 
+-#ifdef CONFIG_MMC_MT6261_VIRT_RW
++#ifdef MT6261_SD_RW
+ 	if (!card || !mmc_card_sd(card))
+ #else
+ 	if (!card || !mmc_card_sd(card) || !mmc_card_readonly(card))
+@@ -187,7 +222,7 @@
+ 	slot->app = false;
+ 	if (mrq->sbc || mrq->stop)
+ 		goto out;
+-#ifdef CONFIG_MMC_MT6261_VIRT_RW
++#ifdef MT6261_SD_RW
+ 	if (d && (((d->flags & (MMC_DATA_READ | MMC_DATA_WRITE)) != MMC_DATA_READ &&
+ 		   (d->flags & (MMC_DATA_READ | MMC_DATA_WRITE)) != MMC_DATA_WRITE) ||
+ 		  d->blocks != 1 || !d->blksz || !d->sg || !d->sg_len)) {
+@@ -212,7 +247,7 @@
+ 	}
+ 	if (c->opcode == 0 || c->opcode == 7)
+ 		slot->ready = false;
+-#ifdef CONFIG_MMC_MT6261_VIRT_RW
++#ifdef MT6261_SD_RW
+ 	if ((c->opcode == 17 || c->opcode == 24) && !slot->ready) {
+ #else
+ 	if (c->opcode == 17 && !slot->ready) {
+@@ -250,7 +285,7 @@
+ 	if (c->opcode == 55)
+ 		slot->app = !!(c->resp[0] & R1_APP_CMD);
+ 	if (d) {
+-#ifdef CONFIG_MMC_MT6261_VIRT_RW
++#ifdef MT6261_SD_RW
+ 		if (d->flags & MMC_DATA_WRITE)
+ 			d->error = R1_STATUS(c->resp[0]) ? -EIO : sd_pio_write(slot, d);
+ 		else
+@@ -262,7 +297,7 @@
+ 			goto fault;
+ 		if (c->opcode == 17)
+ 			slot->reads++;
+-#ifdef CONFIG_MMC_MT6261_VIRT_RW
++#ifdef MT6261_SD_RW
+ 		if (c->opcode == 24)
+ 			slot->writes++;
+ #endif
+@@ -284,7 +319,7 @@
+ 
+ static int sd_read_only(struct mmc_host *host)
+ {
+-#ifdef CONFIG_MMC_MT6261_VIRT_RW
++#ifdef MT6261_SD_RW
+ 	return 0;
+ #else
+ 	return 1;

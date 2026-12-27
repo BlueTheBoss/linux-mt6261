@@ -27,7 +27,7 @@ R_ARM_ABS32 = 2
 R_ARM_TARGET1 = 38
 
 
-def convert_elf_to_bflt(elf_bytes: bytes, stack_size: int = 8192) -> bytes:
+def convert_elf_to_bflt(elf_bytes: bytes, stack_size: int = 8192, xip: bool = False) -> bytes:
     if len(elf_bytes) < 52 or elf_bytes[:4] != b"\x7fELF":
         raise ValueError("input is not an ELF binary")
     if elf_bytes[EI_CLASS] != ELFCLASS32 or elf_bytes[EI_DATA] != ELFDATA2LSB:
@@ -168,7 +168,7 @@ def convert_elf_to_bflt(elf_bytes: bytes, stack_size: int = 8192) -> bytes:
         stack_size,
         reloc_start,
         len(sorted_relocs),
-        BFLT_FLAG_RAM,
+        0 if xip else BFLT_FLAG_RAM,
         0, 0, 0, 0, 0, 0,
     )
     reloc_bytes = b"".join(struct.pack(">I", off) for off in sorted_relocs)
@@ -180,8 +180,10 @@ def main(argv=None) -> int:
     parser.add_argument("elf", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--stack-size", type=int, default=8192)
+    parser.add_argument("--xip", action="store_true",
+                        help="clear FLAT_FLAG_RAM for ROM/NOR Execute-In-Place (OPT-05)")
     args = parser.parse_args(argv)
-    bflt = convert_elf_to_bflt(args.elf.read_bytes(), stack_size=args.stack_size)
+    bflt = convert_elf_to_bflt(args.elf.read_bytes(), stack_size=args.stack_size, xip=args.xip)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_bytes(bflt)
     args.output.chmod(0o755)

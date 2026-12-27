@@ -3,27 +3,24 @@
 Date: 2026-12-27
 
 ## Core Principle
-Progress metrics in `README.md` and `docs/assets/progress/*.svg` are generated **deterministically** from the canonical machine-readable ledgers:
+Every metric in `README.md` and `docs/assets/progress/*.svg` is derived **deterministically** from the canonical machine-readable ledgers:
 
 - [`docs/STAGE0_3_BACKLOG.json`](../STAGE0_3_BACKLOG.json) (61 deduplicated Stage 0–3 requirements)
 - [`docs/optimization/OPTIMIZATION_BACKLOG.json`](../optimization/OPTIMIZATION_BACKLOG.json) (7 optimization workstreams `OPT-01`–`OPT-07`)
 
-No external badge services are used. No hand-edited percentages are allowed inside generated markers.
+Validation coverage is **never** conflated with strict completion. Host validation, emulator validation, and physical silicon verification are **not** interchangeable.
 
-## Accepted vs Non-Accepted States
-- **Validated (host/emulator/hardware):** `HARDWARE_VERIFIED`, `EMULATOR_VALIDATED`, `HOST_VALIDATED`.
-  - Shown separately from **Physical-Verified** (`HARDWARE_VERIFIED`) so host/emulator success is never misrepresented as silicon acceptance.
-- **Not yet accepted:** `TODO`, `IN_PROGRESS`, `SOURCE_SUPPORTED`, `IMPLEMENTED`, `HARDWARE_PENDING`, `BLOCKED`, `DEFERRED`.
-- **Excluded (only with documented reason):** `SUPERSEDED`, `NOT_APPLICABLE`.
+## Requirement-Specific Acceptance
+- A **host-only** requirement is accepted when `state in {HOST_VALIDATED, EMULATOR_VALIDATED, HARDWARE_VERIFIED}`.
+- An **emulator** requirement requires `EMULATOR_VALIDATED` or `HARDWARE_VERIFIED`.
+- A **physical hardware** requirement requires `HARDWARE_VERIFIED`.
+- `IMPLEMENTED`, `SOURCE_SUPPORTED`, `IN_PROGRESS`, `TODO`, `HARDWARE_PENDING`, `BLOCKED`, and `DEFERRED` do **not** count as accepted.
+- `SUPERSEDED` and `NOT_APPLICABLE` are excluded only with documented justification.
 
-## Formula
-For any scoped ledger set `S`:
-
-```text
-validated_ratio = count(state in {HARDWARE_VERIFIED, EMULATOR_VALIDATED, HOST_VALIDATED}) / count(applicable)
-hardware_ratio  = count(state == HARDWARE_VERIFIED) / count(applicable)
-```
-
-- `IMPLEMENTED` and `SOURCE_SUPPORTED` do **not** count as validated.
-- `BLOCKED` and `DEFERRED` do **not** count as completed.
-- Unscoped future stages (**Stage 4–7**, **Phases 10–13**) are displayed as **Not Started / Unscoped** — never assigned a fabricated denominator or averaged into Stage 0–3 percentages.
+## Reported Metrics (Strictly Separate)
+1. **Strict acceptance progress:** accepted applicable mandatory requirements ÷ all applicable mandatory requirements.
+2. **Host validation coverage:** items reaching `HOST_VALIDATED` or higher ÷ applicable items.
+3. **Emulator validation coverage:** items reaching `EMULATOR_VALIDATED` or higher ÷ applicable items.
+4. **Physical verification coverage:** items reaching `HARDWARE_VERIFIED` ÷ applicable items.
+5. **Blocked / Deferred counts:** reported explicitly and never counted as complete.
+6. **Future unscoped stages (Stage 4–7, Phases 10–13):** reported as *Not started / Unscoped* — never assigned a fabricated denominator or averaged into Stage 0–3 percentages.

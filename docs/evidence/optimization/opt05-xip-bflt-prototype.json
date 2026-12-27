@@ -1,0 +1,30 @@
+{
+  "xip_smoke_ram.bflt": {
+    "bytes": 16124,
+    "sha256": "6d3a2e7e2486cbd256972cc13fa192856ea94a2f411913c29e17e0bb18262303",
+    "magic": "bFLT",
+    "rev": 4,
+    "entry": 64,
+    "text_bytes": 15532,
+    "data_bytes": 152,
+    "bss_bytes": 2256,
+    "stack_bytes": 4096,
+    "reloc_count": 94,
+    "flags": "0x1",
+    "is_xip_non_ram": false
+  },
+  "xip_smoke_xip.bflt": {
+    "bytes": 16124,
+    "sha256": "1918df4d8219aeac1e89f95ffc5b7430218b573db6c17748321cfc77352f5e8c",
+    "magic": "bFLT",
+    "rev": 4,
+    "entry": 64,
+    "text_bytes": 15532,
+    "data_bytes": 152,
+    "bss_bytes": 2256,
+    "stack_bytes": 4096,
+    "reloc_count": 94,
+    "flags": "0x0",
+    "is_xip_non_ram": true
+  }
+}

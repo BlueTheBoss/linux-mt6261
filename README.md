@@ -9,11 +9,12 @@
 Progress bars are generated deterministically from [`docs/STAGE0_3_BACKLOG.json`](docs/STAGE0_3_BACKLOG.json) and [`docs/optimization/OPTIMIZATION_BACKLOG.json`](docs/optimization/OPTIMIZATION_BACKLOG.json) following [`docs/roadmap/PROGRESS_POLICY.md`](docs/roadmap/PROGRESS_POLICY.md). Host/emulator validation and physical silicon verification are tracked separately.
 
 <!-- BEGIN:GENERATED:PROGRESS -->
-| Scope | Progress Bar | Accepted / Total | Notes |
+| Metric | Progress Bar | Count / Total | Notes |
 |---|---|---:|---|
-| Stage 0–3 (Host/Emu/HW validated) | ![Stage 0-3 validated](docs/assets/progress/stage0_3_validated.svg) | **26/61** (42.6%) | `HW:4` `EMU:17` `HOST:5` |
-| Stage 0–3 (Physical silicon only) | ![Stage 0-3 hardware](docs/assets/progress/stage0_3_hardware.svg) | **4/61** (6.6%) | `PENDING/IP/TODO:28` `BLK:4` `DEF:3` |
-| Optimization (OPT-01..OPT-07) | ![Optimization](docs/assets/progress/optimization.svg) | **5/7** (71.4%) | Host/Emu validated; physical checks tracked per row |
+| Stage 0–3 validation coverage (Host/Emu/HW) | ![Stage 0-3 validated](docs/assets/progress/stage0_3_validated.svg) | **26/61** (42.6%) | `HW:4` `EMU:17` `HOST:5` (NOT strict completion) |
+| Stage 0–3 emulator+silicon coverage | — | **21/61** (34.4%) | Excludes host-only checks |
+| Stage 0–3 physical silicon verified | ![Stage 0-3 hardware](docs/assets/progress/stage0_3_hardware.svg) | **4/61** (6.6%) | `PENDING/IP/TODO:28` `BLK:4` `DEF:3` |
+| Optimization (OPT-01..OPT-07) emu/host | ![Optimization](docs/assets/progress/optimization.svg) | **5/7** (71.4%) | Physical verified: **0/7** |
 | Stage 4–7 (GUI / Apps / Comms / Prod) | Not started (unscoped) | — | Future phases 10–13 not decomposed into acceptance ledger |
 <!-- END:GENERATED:PROGRESS -->
 
@@ -77,13 +78,13 @@ Progress bars are generated deterministically from [`docs/STAGE0_3_BACKLOG.json`
 <!-- BEGIN:GENERATED:OPTIMIZATION -->
 | ID | Workstream | Status | Physical Status | Key Blocker / Note |
 |---|---|---|---|---|
-| **OPT-01** (`S3-13`) | Physical SD write support (CMD24) | `EMULATOR_VALIDATED` | `DEFERRED_AWAITING_DISPOSABLE_CARD` | Physical SD write testing requires a separately approved disposable test card (existing 32 GB card must not be modified). |
-| **OPT-02** (`S3-19`) | External AHB cache (0xA0530000) | `EMULATOR_VALIDATED` | `HARDWARE_PENDING` | Physical DMA coherency & matched physical NOR-cache speedup measurement remain pending. |
-| **OPT-03** (`S3-19`) | External AHB MPU (0xA0540000) | `EMULATOR_VALIDATED` | `HARDWARE_PENDING` | Hardware supports static bus-level protection only (no CP15 MMU/per-process isolation). |
-| **OPT-04** (`S3-20`) | Kernel Execute In Place (XIP from NOR) | `EMULATOR_VALIDATED` | `HARDWARE_PENDING` | Physical XIP deployment awaits reviewed preflight and optional AHB NOR cache pairing (OPT-02). |
-| **OPT-05** (`S3-21`) | Native application Execute In Place (bFLT XIP) | `SOURCE_SUPPORTED` | `HARDWARE_PENDING` | Ordinary SD is not CPU-addressable; true app XIP requires mapped NOR or XIP-capable linear ROMFS window plus toolchain/bFLT profile. |
-| **OPT-06** (`S3-15`) | PTY-enabled SLOB allocator | `BLOCKED` | `HARDWARE_PENDING` | SLAB remains canonical baseline (XIP saves 1,408 KiB vs SLOB's +20 KiB); historical pty_init() stall remains localized to PTY init under SLOB. |
-| **OPT-07** (`OPT-I`) | LCD rendering & display performance (burst PIO + single-window dirty-row fb0) | `EMULATOR_VALIDATED` | `HARDWARE_PENDING` | Awaiting physical benchmark latency measurement on Lava A3. |
+| **OPT-01** (`S3-13`) | Physical-capable SD write driver (CONFIG_MMC_MT6261_PHYS_RW) | `EMULATOR_VALIDATED` | `DEFERRED_AWAITING_DISPOSABLE_CARD` | Physical SD write testing requires a separately approved disposable test card (existing 32 GB card must not be modified). |
+| **OPT-02** (`S3-19`) | External AHB cache (0xA0530000) + Linux Config C/D | `EMULATOR_VALIDATED` | `HARDWARE_PENDING` | Physical DMA coherency & matched physical NOR-cache speedup measurement remain pending. |
+| **OPT-03** (`S3-19`) | External AHB static MPU (0xA0540000) + Linux region 1 | `EMULATOR_VALIDATED` | `HARDWARE_PENDING` | Hardware supports static bus-level protection only (no CP15 MMU/per-process isolation). |
+| **OPT-04** (`S3-20`) | Kernel Execute In Place (XIP from NOR) | `EMULATOR_VALIDATED` | `HARDWARE_PENDING` | Physical XIP deployment awaits supervised acceptance. |
+| **OPT-05** (`S3-21`) | Native application Execute In Place (non-FLAT_FLAG_RAM bFLT XIP) | `IMPLEMENTED` | `HARDWARE_PENDING` | Linear NOR ROMFS MTD window for direct runtime guest execution not yet wired; ordinary SD is block-addressed. |
+| **OPT-06** (`S3-15`) | PTY-enabled SLOB allocator | `BLOCKED` | `HARDWARE_PENDING` | SLAB remains canonical baseline (XIP saves 1,408 KiB vs SLOB's +20 KiB); SLOB PTY boot takes ~9.4x more init instructions than no-PTY. |
+| **OPT-07** (`OPT-I`) | LCD burst PIO + rectangular dirty-region ioctl + bFLT benchmark | `EMULATOR_VALIDATED` | `HARDWARE_PENDING` | Awaiting physical benchmark latency measurement on Lava A3. |
 <!-- END:GENERATED:OPTIMIZATION -->
 
 ## Verified Memory & Performance Metrics
