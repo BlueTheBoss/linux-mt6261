@@ -22,14 +22,15 @@
       "sub_objective": "cache",
       "title": "External AHB cache (0xA0530000)",
       "priority": "Very high",
-      "status": "HOST_VALIDATED",
+      "status": "EMULATOR_VALIDATED",
       "physical_status": "HARDWARE_PENDING",
       "evidence": [
-        "emulator/lavemu/cache.py (AhbCacheMpuModel, fault-detecting line cache)",
-        "emulator/tests/test_cache_mpu.py (4/4 PASS in 0.004 s: stale-line detection, CACHE_OP=3 invalidate, uncached bypass, fail-closed invalid op)",
+        "emulator/lavemu/cache.py (AhbCacheMpuModel + AhbMpuMmioDevice wired into ArmCpu & BootMemorySetup)",
+        "emulator/tests/test_cache_mpu.py (5/5 PASS: stale-line detection, CACHE_OP=3 invalidate, uncached bypass, fail-closed invalid op, MMIO & overlap)",
+        "docs/evidence/optimization/config-c-d-cache-mpu-arm-probe.json (passed=true, 15 real ARM insts, NOR cacheable, PSRAM uncached)",
         "references/re-mt6261/firmware/main.c:3637-3655"
       ],
-      "blocker": "Linux runtime integration (Configuration C/D) and physical DMA coherency testing remain pending."
+      "blocker": "Physical DMA coherency & matched physical NOR-cache speedup measurement remain pending."
     },
     {
       "id": "OPT-03",
@@ -37,11 +38,12 @@
       "sub_objective": "mpu",
       "title": "External AHB MPU (0xA0540000)",
       "priority": "High",
-      "status": "HOST_VALIDATED",
+      "status": "EMULATOR_VALIDATED",
       "physical_status": "HARDWARE_PENDING",
       "evidence": [
-        "emulator/lavemu/cache.py (16 static bus-level regions)",
-        "emulator/tests/test_cache_mpu.py (region bounds & attr verification)",
+        "emulator/lavemu/cache.py (AhbMpuMmioDevice at 0xA0540000, 16 static regions, overlap detection)",
+        "emulator/tests/test_cache_mpu.py (5/5 PASS)",
+        "docs/evidence/optimization/config-c-d-cache-mpu-arm-probe.json (region1=0x10000000..0x10200000 attr=0x180, overlaps=[])",
         "docs/optimization/MPU_REGISTER_MAP.md"
       ],
       "blocker": "Hardware supports static bus-level protection only (no CP15 MMU/per-process isolation)."
@@ -57,7 +59,8 @@
         "patches/0043-arm-mt6261-allow-xip-kernel-lds.patch",
         "tools/mt6261/xip_boot_stub.S (512 B at 0x1000a5b0, WDT off, RTC_BBPU=0x430c, CACHE_OP=3, EMI_REMAP=3, 59 insts)",
         "build/out/virt-only/lavos-xip-gfh-0x00a000.bin (1,597,628 B, sha256=53932523c7211cf8116938d9907a801aedade3d7579d38b7a5b087f0795f4008, 442,180 B headroom)",
-        "docs/evidence/optimization/config-b-persistent-gfh-boot.json (passed=true, nor_pc_confirmed=true, MemTotal=3,808 KiB [+1,408 KiB], MemFree=3,012 KiB [+1,352 KiB], 70,005,856 insts to lavos#)"
+        "docs/evidence/optimization/config-b-persistent-gfh-boot.json (passed=true, nor_pc_confirmed=true, MemTotal=3,808 KiB [+1,408 KiB], MemFree=3,012 KiB [+1,352 KiB], 70,005,856 insts to lavos#)",
+        "docs/evidence/optimization/opt04-xip-recovery-matrix.json (all_passed=true, 6/6 recovery scenarios + bounds audit)"
       ],
       "blocker": "Physical XIP deployment awaits reviewed preflight and optional AHB NOR cache pairing (OPT-02)."
     },
@@ -70,7 +73,8 @@
       "physical_status": "HARDWARE_PENDING",
       "evidence": [
         "fs/binfmt_flat.c:542 supports uncompressed non-FLAT_FLAG_RAM XIP on CPU-addressable storage",
-        "docs/optimization/APPLICATION_XIP_RESEARCH.md"
+        "docs/optimization/APPLICATION_XIP_RESEARCH.md",
+        "docs/optimization/APPLICATION_XIP_NOR_BUDGET.md (442,144 B NOR headroom; 438,272 B 4 KiB-aligned for BusyBox/essential XIP apps)"
       ],
       "blocker": "Ordinary SD is not CPU-addressable; true app XIP requires mapped NOR or XIP-capable linear ROMFS window plus toolchain/bFLT profile."
     },
@@ -83,19 +87,22 @@
       "physical_status": "HARDWARE_PENDING",
       "evidence": [
         "Historical matched no-PTY SLOB saved only 20 KiB MemAvailable vs SLAB (2,360 vs 2,340 KiB)",
-        "configs/mt6261_emulator_rtc_slob_defconfig"
+        "Config diff verified: mt6261_emulator_rtc_slob_no_pty_defconfig vs mt6261_emulator_rtc_slob_defconfig differs only in UNIX98_PTYS, LEGACY_PTYS, and MT6261_INITCALL_TRACE"
       ],
-      "blocker": "Needs bounded LavEmu repro of historical pty_init() stall; SLAB remains canonical baseline."
+      "blocker": "SLAB remains canonical baseline (XIP saves 1,408 KiB vs SLOB's +20 KiB); historical pty_init() stall remains localized to PTY init under SLOB."
     },
     {
       "id": "OPT-07",
       "canonical_id": "OPT-I",
       "title": "LCD rendering & display performance (burst PIO + single-window dirty-row fb0)",
       "priority": "Very high",
-      "status": "IMPLEMENTED",
+      "status": "EMULATOR_VALIDATED",
       "physical_status": "HARDWARE_PENDING",
       "evidence": [
-        "docs/optimization/LCD_PERFORMANCE_RESEARCH.md (removed 163,840 extra LCD_SIF_CS MMIO ops/frame and 160 redundant pixel_window() setups/frame)",
+        "patches/0044-lcd-optimize-pio-burst-and-dirty-region-fb.patch (committed 91d7f09)",
+        "emulator/tests/test_lcd.py (14/14 PASS: full-screen burst, dirty-row, rectangular sub-window, RGB565 byte order, repeated updates)",
+        "tools/mt6261/userspace/lavfb_bench.c (host-smoke tested, ready for native bench)",
+        "docs/optimization/LCD_PERFORMANCE_RESEARCH.md",
         "docs/optimization/LCD_REGISTER_COMPARISON.md",
         "docs/optimization/LCD_DMA_RESEARCH.md (BareOS keeps dma_dead=1u PIO)"
       ],

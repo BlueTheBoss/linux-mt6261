@@ -2,7 +2,8 @@
 
 import unittest
 
-from lavemu.cache import AhbCacheMpuModel, CacheMpuFault
+from lavemu.cache import AhbCacheMpuModel, AhbMpuMmioDevice, CacheMpuFault
+from lavemu.bus import MmioFault
 
 
 class AhbCacheMpuModelTests(unittest.TestCase):
@@ -65,6 +66,33 @@ class AhbCacheMpuModelTests(unittest.TestCase):
         self.assertTrue(m.regions[1].contains(0x1000A5B0))
         self.assertFalse(m.regions[1].contains(0x10200000))
         self.assertFalse(m.regions[1].contains(0x00008000))
+
+    def test_mmio_device_and_overlap_detection(self):
+        from lavemu.bus import BootMemorySetup
+        m = AhbCacheMpuModel(line_size=32)
+        setup = BootMemorySetup(cache_model=m)
+        mpu_dev = AhbMpuMmioDevice(m)
+
+        # Configure NOR XIP cache via real MMIO bus addresses
+        mpu_dev.write(0xA0540004, 4, 0x10000000 | 0x180)
+        mpu_dev.write(0xA0540044, 4, 0x10200000)
+        setup.write(AhbCacheMpuModel.CACHE_EN, 4, 1 << 1)
+        setup.write(AhbCacheMpuModel.CACHE_OP, 4, 3)
+        setup.write(AhbCacheMpuModel.CACHE_CON, 2, 0x0D)
+
+        self.assertEqual(mpu_dev.read(0xA0540004, 4), 0x10000180)
+        self.assertEqual(setup.read(AhbCacheMpuModel.CACHE_CON, 2), 0x0D)
+        self.assertEqual(setup.read(AhbCacheMpuModel.CACHE_EN, 4), 2)
+        self.assertEqual(m.check_overlap(), [])
+
+        # Overlapping region 2 should be reported explicitly
+        mpu_dev.write(0xA0540008, 4, 0x10100000 | 0x180)
+        mpu_dev.write(0xA0540048, 4, 0x10300000)
+        self.assertEqual(m.check_overlap(), [(1, 2)])
+
+        # Invalid width on MPU bank raises MmioFault
+        with self.assertRaises(MmioFault):
+            mpu_dev.write(0xA0540004, 2, 0)
 
 
 if __name__ == "__main__":

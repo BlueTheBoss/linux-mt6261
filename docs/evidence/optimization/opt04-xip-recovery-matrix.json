@@ -1,0 +1,56 @@
+{
+  "schema": "lavos-opt04-xip-recovery-matrix-v1",
+  "xip_artifact": "build/out/virt-only/lavos-xip-gfh-0x00a000.bin",
+  "xip_bytes": 1597628,
+  "xip_sha256": "53932523c7211cf8116938d9907a801aedade3d7579d38b7a5b087f0795f4008",
+  "ram_fallback_artifact": "build/out/lavos-persistent/lavos-gfh-0x00a000.bin",
+  "ram_fallback_bytes": 1601728,
+  "ram_fallback_sha256": "845d2ad10f88d483f7a51f0fe915f30800eb41853dfbaf8396c47d25d14c58de",
+  "bounds_audit": {
+    "slot_start": "0xa000",
+    "slot_end": "0x1fc000",
+    "slot_max_bytes": 2039808,
+    "erase_len_hex": "0x187000",
+    "erase_aligned": true,
+    "fits_slot": true,
+    "headroom_bytes": 442180,
+    "protected_low_untouched": true,
+    "protected_high_untouched": true,
+    "gfh_magic_ok": true,
+    "gfh_header_size": 56,
+    "gfh_file_type": 0,
+    "entry_addr": "0x1000a5b0",
+    "entry_word": "0xea000006"
+  },
+  "scenarios": {
+    "valid_xip_install": {
+      "passed": true,
+      "readback_sha256": "53932523c7211cf8116938d9907a801aedade3d7579d38b7a5b087f0795f4008",
+      "protected_low_untouched": true,
+      "protected_high_untouched": true
+    },
+    "corrupt_gfh_header_rejected": {
+      "passed": true,
+      "sha_mismatch": true,
+      "magic_invalid": true
+    },
+    "interrupted_install_64k_rejected": {
+      "passed": true,
+      "readback_sha256": "4682fc6073befd88dfce8c2162a2ff992ef1cd94a6713f1732e26c46d6795017"
+    },
+    "corrupt_entry_word_rejected": {
+      "passed": true
+    },
+    "restore_ram_fallback": {
+      "passed": true,
+      "readback_sha256": "845d2ad10f88d483f7a51f0fe915f30800eb41853dfbaf8396c47d25d14c58de"
+    },
+    "blank_nor_bootrom_usb_recovery": {
+      "passed": true,
+      "selected_slot": null,
+      "bootrom_usb_recovery_entered": true
+    }
+  },
+  "hardware_verified": false,
+  "all_passed": true
+}

@@ -128,6 +128,34 @@ class AhbCacheMpuModel:
             cur += take
         return bytes(out)
 
+    def reg_read(self, address: int, size: int) -> int:
+        if address == self.CACHE_CON and size in (2, 4):
+            return self.cache_con
+        if address == self.CACHE_EN and size == 4:
+            return self.cache_en
+        if self.MPU_RSTART_BASE <= address < self.MPU_RSTART_BASE + self.NUM_REGIONS * 4 and size == 4:
+            idx = (address - self.MPU_RSTART_BASE) // 4
+            return self.regions[idx].rstart
+        if self.MPU_REND_BASE <= address < self.MPU_REND_BASE + self.NUM_REGIONS * 4 and size == 4:
+            idx = (address - self.MPU_REND_BASE) // 4
+            return self.regions[idx].rend
+        raise CacheMpuFault("invalid AHB cache/MPU read 0x%08x width=%d" % (address, size))
+
+    def check_overlap(self) -> list[tuple[int, int]]:
+        """Return pairs of active static MPU region indices whose ranges overlap."""
+        active = [
+            (i, r) for i, r in enumerate(self.regions)
+            if r.rend > r.start_addr
+        ]
+        overlaps: list[tuple[int, int]] = []
+        for a in range(len(active)):
+            ia, ra = active[a]
+            for b in range(a + 1, len(active)):
+                ib, rb = active[b]
+                if max(ra.start_addr, rb.start_addr) < min(ra.rend, rb.rend):
+                    overlaps.append((ia, ib))
+        return overlaps
+
     def write_bytes_through(self, backing: bytearray, backing_base: int, address: int, data: bytes) -> None:
         off = address - backing_base
         backing[off:off + len(data)] = data
@@ -145,3 +173,27 @@ class AhbCacheMpuModel:
                 self._lines[lbase][l_off:l_off + take] = data[idx:idx + take]
             cur += take
             idx += take
+
+
+class AhbMpuMmioDevice:
+    """MmioBus adapter for the MT6261 static MPU bank at 0xA0540000."""
+
+    base = 0xA0540000
+    size = 0x1000
+
+    def __init__(self, model: AhbCacheMpuModel):
+        self.model = model
+
+    def read(self, address: int, size: int) -> int:
+        from .bus import MmioFault
+        try:
+            return self.model.reg_read(address, size)
+        except CacheMpuFault as exc:
+            raise MmioFault(str(exc)) from exc
+
+    def write(self, address: int, size: int, value: int) -> None:
+        from .bus import MmioFault
+        try:
+            self.model.reg_write(address, size, value)
+        except CacheMpuFault as exc:
+            raise MmioFault(str(exc)) from exc

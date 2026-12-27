@@ -1,52 +1,160 @@
-# Linux MT6261 NOMMU
+# LavOS — Linux on MediaTek MT6261 (Lava A3)
 
-Experimental Linux port for the MediaTek MT6261 in the Lava A3. The baseline
-is **Linux 3.18.140**. Phase 1 builds and measures an AT91X40 ARM7TDMI NOMMU
-reference on the host. MT6261 boot and hardware support are unverified. The Phase 2 raw Image targets the
-MT6261 and uses a separate RAM handoff stage.
+**LavOS** is an independent, genuine **Linux 3.18.140 NOMMU** port for the **Lava A3** feature phone (MediaTek MT6261, ARM7EJ-S ARMv5TEJ, 4 MiB PSRAM, 4 MiB SPI NOR, 128×160 RGB565 LCD).
 
-## Build the reference kernel
+> **Current milestone:** Stage 0–3 Unified Closure & Optimization Campaign (`OPT-01`–`OPT-07`). Persistent battery-powered SPI NOR cold boot, USB serial + LXF1 file transfer, LCD/fbdev, keypad, LED, and read-only SDHC are **physically verified**. **Stage 4 (LVGL / GUI) has NOT started.**
 
-Install the [pinned cross tools and host prerequisites](docs/toolchains/README.md),
-then run from a clean checkout:
+## Overall Progress
 
-```sh
-make check-env
-make build JOBS=4
-make size-report
+Progress bars are generated deterministically from [`docs/STAGE0_3_BACKLOG.json`](docs/STAGE0_3_BACKLOG.json) and [`docs/optimization/OPTIMIZATION_BACKLOG.json`](docs/optimization/OPTIMIZATION_BACKLOG.json) following [`docs/roadmap/PROGRESS_POLICY.md`](docs/roadmap/PROGRESS_POLICY.md). Host/emulator validation and physical silicon verification are tracked separately.
+
+<!-- BEGIN:GENERATED:PROGRESS -->
+| Scope | Progress Bar | Accepted / Total | Notes |
+|---|---|---:|---|
+| Stage 0–3 (Host/Emu/HW validated) | ![Stage 0-3 validated](docs/assets/progress/stage0_3_validated.svg) | **26/61** (42.6%) | `HW:4` `EMU:17` `HOST:5` |
+| Stage 0–3 (Physical silicon only) | ![Stage 0-3 hardware](docs/assets/progress/stage0_3_hardware.svg) | **4/61** (6.6%) | `PENDING/IP/TODO:28` `BLK:4` `DEF:3` |
+| Optimization (OPT-01..OPT-07) | ![Optimization](docs/assets/progress/optimization.svg) | **5/7** (71.4%) | Host/Emu validated; physical checks tracked per row |
+| Stage 4–7 (GUI / Apps / Comms / Prod) | Not started (unscoped) | — | Future phases 10–13 not decomposed into acceptance ledger |
+<!-- END:GENERATED:PROGRESS -->
+
+## Key Physically Verified Capabilities
+
+- **Persistent SPI NOR cold boot (`Gate I`):** Cold-boots Linux `3.18.140` from Winbond `0xef7016` NOR (`0x00A000..0x1FC000`) with `RTC_BBPU=0x430C` power latch — stays ON on battery after releasing power button.
+- **Native NOMMU userspace:** Static non-PIC `uClibc-ng 1.0.50` + `bFLT v4` executables (`lavinit`, `lavsh`, `lavxfer_tty`, BusyBox `1.36.1`).
+- **USB gadget serial (`0525:a4a6`) & reconnect (`CL-03`):** Hardened reset/reconnect (`patches/0041`), automatic `LavFlash` attachment, and physical `LXF1` framed binary transfer (`CL-02`, `2,953.6 B/s`, embedded `0x00`s, corrupt-frame rejection).
+- **Display & input:** `128×160` RGB565 PIO LCD (`LavBoot` printk console + `/dev/fb0`), 20 individually verified keypad keys, and keypad LED class (`/sys/class/leds/lavos:keypad/brightness`).
+- **Storage:** Physical read-only SDHC (`CMD0`–`CMD13`, 11× `CMD17`, `/dev/mmcblk0p1`). Physical SD writes remain disabled until a disposable test card is approved.
+- **Tooling:** `LavFlash` (curses TUI for RAM boot, guarded NOR flash `F`, 2-pass backup `R`) and `LavEmu` (Unicorn ARM emulator + PySide6 Wayland frontend `16/16`).
+
+## Target Hardware
+
+| Component | Specification |
+|---|---|
+| SoC / CPU | MediaTek MT6261 — ARM7EJ-S (ARMv5TEJ, no CP15 MMU/cache) |
+| Volatile RAM | `4 MiB` PSRAM (`DRAM_BASE=0x00000000`, `DRAM_SIZE=0x003fb000`) |
+| Persistent Storage | `4 MiB` Winbond `0xef7016` SPI NOR (`0x10000000`, `4 KiB` erase; `0x000000–0x00A000` & `0x1FC000–0x400000` protected) |
+| Removable Storage | MicroSD / SDHC via MSDC PIO (`0xA0130000`) |
+| Display | `128×160` RGB565 serial interface panel (`ST7735S`/`GC9106`) |
+| Input / Indicator | 20-key matrix keypad + single keypad LED |
+| Host Link | USB 1.1 full-speed gadget (`g_serial`, `0525:a4a6`) |
+
+## Complete Project Roadmap (Stages 0–7 & Phases 01–13)
+
+| Stage | Scope | Status | Phases Covered | Notes |
+|---|---|---|---|---|
+| **Stage 0** | Foundations & developer tooling | `HARDWARE_VERIFIED` | Phase 01, 02 | Cross-toolchain, patch series, `LavFlash`, `LavBoot`, hardware spec validator |
+| **Stage 1** | Physical hardware bring-up | `HARDWARE_VERIFIED` (core) | Phase 03, 04, 07 | RAM boot, IRQ/GPT, LCD/fb0, 20 keys, LED, USB-007; audio (`feat/audio-dsp`) owned by Astra |
+| **Stage 2** | `LavEmu` emulator & fidelity | `EMULATOR_VALIDATED` | — | Unicorn ARMv5, strict MMIO bus, Wayland Qt frontend (`16/16`), virtual NOR/SD/USB/LCD/cache/MPU |
+| **Stage 3** | Native system foundations & optimization | `IN_PROGRESS` (closing) | Phase 05, 06, 08, 09 | Persistent boot (`Gate I`), `LXF1` (`Gate B`), Kernel XIP (`OPT-04`, emu), burst PIO LCD (`OPT-07`, emu), AHB cache/MPU (`OPT-02/03`, emu); physical XIP & disposable-card SD writes pending |
+| **Stage 4** | LVGL & graphical system | `TODO` (not started) | Phase 10 | Follow [`docs/design/DESIGN_LANGUAGE.md`](docs/design/DESIGN_LANGUAGE.md) (Modern Monochrome Brutalism) |
+| **Stage 5** | Applications, SDK & package manager | `TODO` (not started) | Phase 11 | Native apps, SDK packaging, app store/format |
+| **Stage 6** | Connectivity & communication | `TODO` (not started) | Phase 12 | GSM/SMS/BT/FM/GPRS research & integration |
+| **Stage 7** | Production stability & release readiness | `TODO` (not started) | Phase 13 | Long-term soak, OTA/recovery hardening, release artifacts |
+
+<details>
+<summary>Phase 01–13 Reference Index</summary>
+
+| Phase | Scope | Status |
+|---|---|---|
+| 01 | Hardware research & build foundations | `HOST_VALIDATED` |
+| 02 | ARM architecture & kernel support | `HARDWARE_VERIFIED` |
+| 03 | Physical Linux boot | `HARDWARE_VERIFIED` |
+| 04 | Kernel core & native execution | `HARDWARE_VERIFIED` |
+| 05 | USB, native userspace & developer interaction | `HARDWARE_VERIFIED` (`CL-02`, `CL-03`) |
+| 06 | SD & storage | `HARDWARE_VERIFIED` (RO) / `EMULATOR_VALIDATED` (RW ext2) |
+| 07 | Hardware drivers & peripherals | `IN_PROGRESS` (LCD, KPD, LED verified; rollover/RTC/audio open) |
+| 08 | Memory management & optimization | `EMULATOR_VALIDATED` (XIP `+1,408 KiB`, AHB cache/MPU, SLAB canonical) |
+| 09 | Persistent installation & recovery | `HARDWARE_VERIFIED` (`Gate I`, `RTC_BBPU` latch, 2-pass backup) |
+| 10 | Graphical system & LVGL | `TODO` (unscoped) |
+| 11 | Applications & SDK | `TODO` (unscoped) |
+| 12 | Connectivity & communication | `TODO` (unscoped) |
+| 13 | Production stability & release readiness | `TODO` (unscoped) |
+
+</details>
+
+## Optimization Campaign Dashboard (`OPT-01`–`OPT-07`)
+
+<!-- BEGIN:GENERATED:OPTIMIZATION -->
+| ID | Workstream | Status | Physical Status | Key Blocker / Note |
+|---|---|---|---|---|
+| **OPT-01** (`S3-13`) | Physical SD write support (CMD24) | `EMULATOR_VALIDATED` | `DEFERRED_AWAITING_DISPOSABLE_CARD` | Physical SD write testing requires a separately approved disposable test card (existing 32 GB card must not be modified). |
+| **OPT-02** (`S3-19`) | External AHB cache (0xA0530000) | `EMULATOR_VALIDATED` | `HARDWARE_PENDING` | Physical DMA coherency & matched physical NOR-cache speedup measurement remain pending. |
+| **OPT-03** (`S3-19`) | External AHB MPU (0xA0540000) | `EMULATOR_VALIDATED` | `HARDWARE_PENDING` | Hardware supports static bus-level protection only (no CP15 MMU/per-process isolation). |
+| **OPT-04** (`S3-20`) | Kernel Execute In Place (XIP from NOR) | `EMULATOR_VALIDATED` | `HARDWARE_PENDING` | Physical XIP deployment awaits reviewed preflight and optional AHB NOR cache pairing (OPT-02). |
+| **OPT-05** (`S3-21`) | Native application Execute In Place (bFLT XIP) | `SOURCE_SUPPORTED` | `HARDWARE_PENDING` | Ordinary SD is not CPU-addressable; true app XIP requires mapped NOR or XIP-capable linear ROMFS window plus toolchain/bFLT profile. |
+| **OPT-06** (`S3-15`) | PTY-enabled SLOB allocator | `BLOCKED` | `HARDWARE_PENDING` | SLAB remains canonical baseline (XIP saves 1,408 KiB vs SLOB's +20 KiB); historical pty_init() stall remains localized to PTY init under SLOB. |
+| **OPT-07** (`OPT-I`) | LCD rendering & display performance (burst PIO + single-window dirty-row fb0) | `EMULATOR_VALIDATED` | `HARDWARE_PENDING` | Awaiting physical benchmark latency measurement on Lava A3. |
+<!-- END:GENERATED:OPTIMIZATION -->
+
+## Verified Memory & Performance Metrics
+
+| Metric | Config A (RAM-copy, verified) | Config B (Kernel XIP, LavEmu) | Evidence Type |
+|---|---:|---:|---|
+| Kernel RAM residency | `1,690,744 B` | **`171,128 B` (-89.9%)** | Linker / LavEmu |
+| `MemTotal` | `2,400 KiB` | **`3,808 KiB` (+1,408 KiB)** | Physical (A) / LavEmu (B) |
+| `MemFree` | `1,660 KiB` | **`3,012 KiB` (+1,352 KiB)** | Physical (A) / LavEmu (B) |
+| `MemAvailable` (RAM-copy idle) | `1,472 KiB` | — (physical XIP pending) | Physical (`Gate I`) |
+| Boot stub instructions | `1,599,904` | **`59`** | LavEmu |
+| `LXF1` USB throughput | `2,953.6 B/s` (`300 B`, `5/5` ACKs) | — | Physical (`CL-02`) |
+| LCD full-frame MMIO wait ops | `163,840` extra/frame | **`1` per burst (`patches/0044`)** | Source / LavEmu `14/14` |
+| LCD bus theoretical ceiling | — | `~31.5 ms` @ `26 MHz` XTAL / `~22 ms` @ `132 MHz` MPLL | Source-backed calculation |
+
+> Emulator instruction counts and host wall-clock seconds are **not** silicon throughput measurements.
+
+## Hardware & Software Compatibility Matrix
+
+| Subsystem | Status | Validation Level | Notes |
+|---|---|---|---|
+| ARM7EJ-S CPU / CIRQ / GPT | Working | `HARDWARE_VERIFIED` | `Err: 0` over 836s+ uptime |
+| PSRAM (`4 MiB`) | Working | `HARDWARE_VERIFIED` | `SLAB` canonical (`SLOB` saves only `+20 KiB`) |
+| SPI NOR (`4 MiB` `0xef7016`) | Working | `HARDWARE_VERIFIED` | Readback-verified `0x00A000..0x1FC000`; protected bounds enforced |
+| Persistent cold boot (`RTC_BBPU`) | Working | `HARDWARE_VERIFIED` | Battery-powered standalone boot |
+| Kernel XIP (`CONFIG_XIP_KERNEL`) | Working (emu) | `EMULATOR_VALIDATED` | `53932523…`, `6/6` virtual recovery scenarios pass |
+| External AHB cache / MPU | Modelled | `EMULATOR_VALIDATED` | `AhbCacheMpuModel` + ARM MMIO probe pass; silicon DMA test pending |
+| App XIP (non-`FLAT_FLAG_RAM` bFLT) | Planned | `SOURCE_SUPPORTED` | `438 KiB` aligned NOR headroom budgeted |
+| LCD (`128×160` RGB565) & `/dev/fb0` | Working | `HARDWARE_VERIFIED` / `OPT-07` emu | Burst PIO + dirty-row patch `0044` ready for physical bench |
+| LCD DMA | Not used | `SOURCE_SUPPORTED` | BareOS keeps `dma_dead=1u` (PIO sufficient) |
+| Keypad (20 keys) | Working | `HARDWARE_VERIFIED` | Individual keys OK; `1+2` simultaneous rollover open |
+| Keypad LED | Working | `HARDWARE_VERIFIED` | `/sys/class/leds/lavos:keypad/brightness` |
+| USB gadget serial & reconnect | Working | `HARDWARE_VERIFIED` | `0525:a4a6`, `CL-02` LXF1 & `CL-03` reconnect verified |
+| SDHC read-only | Working | `HARDWARE_VERIFIED` | `CMD0`–`CMD13`, 11× `CMD17`, `/dev/mmcblk0p1` |
+| SDHC writes (`CMD24` / `ext2`) | Emu only | `EMULATOR_VALIDATED` | Deferred on hardware until disposable test card approved |
+| RTC (read-only) | Partial | `HARDWARE_VERIFIED` | Seconds counter ticks; calendar month anomalous |
+| Audio DSP | Parallel | External (`feat/audio-dsp`) | Owned by Astra in `/home/armevox/linux-mt6261-audio` |
+| FM / BT / Camera / GSM / GPRS / SMS | Not implemented | `TODO` | Stage 6 scope |
+
+## Build & Development Workflow (`fish`)
+
+```fish
+# Run LavFlash RAM-boot / guarded NOR flash TUI
+python3 tools/lavflash.py
+
+# Run LavEmu unit & regression checks
+PYTHONPATH=emulator:tools python3 -m unittest emulator.tests.test_cache_mpu emulator.tests.test_lcd emulator.tests.test_persistent_boot emulator.tests.test_usb emulator.tests.test_frontend -q
+
+# Regenerate / verify README progress bars
+python3 tools/docs/generate_readme.py --check
 ```
 
-The wrapper fetches the official stable tag when necessary and verifies its
-commit and SHA-256 of the Git tar archive. It applies the
-[tracked patch series](patches/README.md) in a generated source directory.
-The default output is `build/out/at91x40-reference/`. Source and output are
-ignored by Git. `KERNEL_SRC` can point to an existing clean and pinned
-checkout. Use `BUILD_DIR` for independent output folders.
+## Known Issues & Limitations
 
-Every build starts with the tracked minimal defconfig. To build the fuller
-original AT91X40 reference, use
-`CONFIG=configs/at91x40_reference_defconfig` and a separate `BUILD_DIR`.
-For experiments, run `make menuconfig`, save the output `.config` to a
-separate file and pass it as `CONFIG`. This keeps the build input explicit.
+- **Physical SD writes (`OPT-01` / `S3-13`):** Blocked on hardware by lack of an approved disposable test card (existing 32 GB card must not be modified).
+- **Physical Kernel XIP (`OPT-04` / `S3-20`):** Virtually verified (`53932523…`, `6/6` recovery scenarios); not yet flashed over working RAM-copy installation (`48debaf` / `206fadbc…`).
+- **PTY-enabled SLOB (`OPT-06` / `S3-15`):** Historical `pty_init()` stall; `SLAB` remains canonical.
+- **Keypad `1+2` rollover:** Reported as `2+4` simultaneous codes.
+- **Linux `3.18.140` kernel age:** Selected intentionally as the minimal NOMMU baseline for 4 MiB PSRAM.
+- **Audio DSP:** Independently developed on `feat/audio-dsp`.
 
-## Build the native MT6261 raw Image
+## Documentation Index
 
-`make mt6261-audit` builds and audits the raw Image and produces offline
-RAM handoff artifacts. See the [Phase 2 bring-up report](docs/MT6261_BRINGUP.md)
-for measured sizes, the provisional memory map and hardware gates. See the
-[LavProbe debugging plan](docs/DEBUG_ARCHITECTURE.md) for work after bring-up.
-
-## Phase 1 reports
-
-- [Legacy repository and host tools](docs/LEGACY_INTEGRATION.md)
-- [Hardware evidence](docs/HARDWARE_EVIDENCE.md) and [known issues](docs/KNOWN_HARDWARE_ISSUES.md)
-- [CPU compatibility](docs/CPU_COMPATIBILITY.md) and [RAM boot architecture](docs/BOOT_ARCHITECTURE.md)
-- [Reference build measurements and memory feasibility](docs/MEMORY_FEASIBILITY.md)
-- [Long-term LavOS storage and memory architecture](docs/STORAGE_AND_MEMORY.md)
-- [LavOS design specification and SVG references](docs/design/README.md)
-- [Original handoff](docs/HANDOFF.md)
+- Master roadmap: [`docs/MASTER_ROADMAP.md`](docs/MASTER_ROADMAP.md)
+- Optimization plan & backlog: [`docs/optimization/OPTIMIZATION_MASTER_PLAN.md`](docs/optimization/OPTIMIZATION_MASTER_PLAN.md) · [`docs/optimization/OPTIMIZATION_BACKLOG.json`](docs/optimization/OPTIMIZATION_BACKLOG.json)
+- Progress policy: [`docs/roadmap/PROGRESS_POLICY.md`](docs/roadmap/PROGRESS_POLICY.md)
+- Stage 4 readiness handoff: [`docs/STAGE4_READINESS.md`](docs/STAGE4_READINESS.md)
+- Design language: [`docs/design/DESIGN_LANGUAGE.md`](docs/design/DESIGN_LANGUAGE.md)
+- Hardware log & pending queue: [`docs/HARDWARE_BRINGUP_LOG.md`](docs/HARDWARE_BRINGUP_LOG.md) · [`docs/PENDING_HARDWARE_TESTS.md`](docs/PENDING_HARDWARE_TESTS.md)
+- Original handoff: [`docs/HANDOFF.md`](docs/HANDOFF.md)
 
 ## License
 
-GPL-2.0-only. See [LICENSE](LICENSE). The reference submodule retains its
-original provenance and terms.
+GPL-2.0-only. See [`LICENSE`](LICENSE). Private handset backups and proprietary firmware dumps are never committed to Git.

@@ -55,7 +55,8 @@ class ArmCpu:
                  msdc_controller=None, lcd_panel=None,
                  gpt4_instructions_per_step=None,
                  execution_profile="strict",
-                 allow_upll_word_access=False):
+                 allow_upll_word_access=False,
+                 cache_model=None):
         if execution_profile not in self.EXECUTION_PROFILES:
             raise ValueError("unknown execution profile: %s" % execution_profile)
         self.execution_profile = execution_profile
@@ -85,7 +86,7 @@ class ArmCpu:
             usb.attach_keypad(keypad)
         cirq.usb = usb
         devices = [
-            BootMemorySetup(), KeypadGpio(lcd_enabled=lcd_panel is not None),
+            BootMemorySetup(cache_model=cache_model), KeypadGpio(lcd_enabled=lcd_panel is not None),
             keypad, cirq, gate,
             Gpt(gate, cirq, instructions_per_tick,
                 gpt4_instructions_per_step),
@@ -93,6 +94,9 @@ class ArmCpu:
                          lcd_enabled=lcd_panel is not None),
             UpllCon0(allow_word_access=allow_upll_word_access), usb, UsbPhyInit()
         ]
+        if cache_model is not None:
+            from .cache import AhbMpuMmioDevice
+            devices.append(AhbMpuMmioDevice(cache_model))
         # Memory-profile runs can use the established RTC-enabled emulator
         # image as their matched control; its read-only driver probes at boot.
         if usb_host_rtc or usb_host_memory:

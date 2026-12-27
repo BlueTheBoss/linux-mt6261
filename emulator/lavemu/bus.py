@@ -19,11 +19,17 @@ class BootMemorySetup:
     CACHE_CON = 0xA0530000
     CACHE_OP = 0xA0530004
 
-    def __init__(self, cache_con=0x010c, emi_remap=3):
+    def __init__(self, cache_con=0x010c, emi_remap=3, cache_model=None):
         self.values = {self.CACHE_CON: cache_con, self.EMI_REMAP: emi_remap}
+        self.cache_model = cache_model
         self.events = []
 
     def read(self, address, size):
+        if self.cache_model is not None and address in (self.CACHE_CON, self.cache_model.CACHE_EN):
+            try:
+                return self.cache_model.reg_read(address, size)
+            except Exception as exc:
+                raise MmioFault(str(exc)) from exc
         if size != 2 or address not in self.values:
             raise MmioFault("unmodelled boot setup read 0x%08x width=%d" %
                             (address, size))
@@ -33,6 +39,18 @@ class BootMemorySetup:
         return value
 
     def write(self, address, size, value):
+        if self.cache_model is not None and address in (
+            self.CACHE_CON, self.CACHE_OP, self.cache_model.CACHE_EN
+        ):
+            try:
+                self.cache_model.reg_write(address, size, value)
+            except Exception as exc:
+                raise MmioFault(str(exc)) from exc
+            if address == self.CACHE_CON:
+                self.values[self.CACHE_CON] = value & 0xffff
+            self.events.append({"operation": "write", "address": address,
+                                "width": size, "value": value})
+            return
         if address == self.CACHE_OP and size == 4 and value == 3:
             # Documented cold-boot cache invalidate/clear (start.S:69-70).
             self.events.append({"operation": "write", "address": address,

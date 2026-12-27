@@ -205,6 +205,82 @@ class VirtualLcdPanelTests(unittest.TestCase):
             for value in (0, 127, 0, 128):
                 panel.write(panel.base + 0xf90, 1, value)
 
+    def _set_window_and_ramwr(self, panel, x0, y0, x1, y1):
+        panel.write(panel.base + 0xf80, 1, 0x2a)
+        for value in (x0 >> 8, x0 & 0xff, x1 >> 8, x1 & 0xff):
+            panel.write(panel.base + 0xf90, 1, value)
+        panel.write(panel.base + 0xf80, 1, 0x2b)
+        for value in (y0 >> 8, y0 & 0xff, y1 >> 8, y1 & 0xff):
+            panel.write(panel.base + 0xf90, 1, value)
+        panel.write(panel.base + 0xf80, 1, 0x2c)
+        start_ramwr(panel)
+
+    def test_full_screen_burst_fill_and_mmio_count(self):
+        """OPT-07: full 128x160 burst writes all 20,480 pixels in one window."""
+        panel = VirtualLcdPanel("st7735s")
+        panel.write(panel.base + 0x1c, 4, 0x100)
+        self._set_window_and_ramwr(panel, 0, 0, 127, 159)
+        # Apply LCD_SIF_CS barrier once per burst (not per byte).
+        panel.write(panel.base + 0x28, 4, panel.read(panel.base + 0x28, 4) & ~7)
+        rgb_hi, rgb_lo = 0x12, 0x34
+        for _ in range(128 * 160):
+            panel.write(panel.base + 0xf90, 1, rgb_hi)
+            panel.write(panel.base + 0xf90, 1, rgb_lo)
+        self.assertEqual(panel.ramwr_start_count, 1)
+        self.assertEqual(panel.pixel_count, 128 * 160)
+        self.assertEqual(panel.framebuffer[0:2], bytes((rgb_hi, rgb_lo)))
+        self.assertEqual(panel.framebuffer[-2:], bytes((rgb_hi, rgb_lo)))
+
+    def test_partial_dirty_row_window_and_edge_updates(self):
+        """OPT-07: contiguous dirty-row window updates only target rows."""
+        panel = VirtualLcdPanel("st7735s")
+        panel.write(panel.base + 0x1c, 4, 0x100)
+        # First clear full frame to black.
+        self._set_window_and_ramwr(panel, 0, 0, 127, 159)
+        for _ in range(128 * 160):
+            panel.write(panel.base + 0xf90, 1, 0x00)
+            panel.write(panel.base + 0xf90, 1, 0x00)
+        # Now update rows 10..12 (3 rows) in ONE window.
+        self._set_window_and_ramwr(panel, 0, 10, 127, 12)
+        for _ in range(128 * 3):
+            panel.write(panel.base + 0xf90, 1, 0xf8)
+            panel.write(panel.base + 0xf90, 1, 0x00)
+        self.assertEqual(panel.ramwr_start_count, 2)
+        # Row 9 untouched (black), row 10 and 12 red, row 13 untouched (black).
+        self.assertEqual(panel.framebuffer[9 * 256:9 * 256 + 2], b"\x00\x00")
+        self.assertEqual(panel.framebuffer[10 * 256:10 * 256 + 2], b"\xf8\x00")
+        self.assertEqual(panel.framebuffer[12 * 256 + 254:12 * 256 + 256], b"\xf8\x00")
+        self.assertEqual(panel.framebuffer[13 * 256:13 * 256 + 2], b"\x00\x00")
+
+    def test_arbitrary_rectangular_dirty_region_and_corners(self):
+        """OPT-07/LCD-C: arbitrary rectangular sub-window preserves outside pixels."""
+        panel = VirtualLcdPanel("st7735s")
+        panel.write(panel.base + 0x1c, 4, 0x100)
+        # Bottom-right 4x3 rectangle.
+        self._set_window_and_ramwr(panel, 124, 157, 127, 159)
+        for _ in range(4 * 3):
+            panel.write(panel.base + 0xf90, 1, 0x07)
+            panel.write(panel.base + 0xf90, 1, 0xe0)
+        self.assertEqual(panel.pixel_count, 12)
+        self.assertEqual(panel.framebuffer[2 * (157 * 128 + 123):2 * (157 * 128 + 124)], b"\x00\x00")
+        self.assertEqual(panel.framebuffer[2 * (157 * 128 + 124):2 * (157 * 128 + 125)], b"\x07\xe0")
+        self.assertEqual(panel.framebuffer[2 * (159 * 128 + 127):2 * (159 * 128 + 128)], b"\x07\xe0")
+
+    def test_repeated_updates_preserve_pixel_order(self):
+        """OPT-07: repeated burst frames keep exact big-endian RGB565 ordering."""
+        panel = VirtualLcdPanel("st7735s")
+        panel.write(panel.base + 0x1c, 4, 0x100)
+        colors = ((0xf8, 0x00), (0x07, 0xe0), (0x00, 0x1f), (0xff, 0xff))
+        for hi, lo in colors:
+            self._set_window_and_ramwr(panel, 60, 75, 65, 84)
+            for _ in range(6 * 10):
+                panel.write(panel.base + 0xf90, 1, hi)
+                panel.write(panel.base + 0xf90, 1, lo)
+            off = 2 * (75 * 128 + 60)
+            self.assertEqual(panel.framebuffer[off:off + 2], bytes((hi, lo)))
+        self.assertEqual(panel.ramwr_start_count, len(colors))
+        self.assertEqual(panel.pixel_count, 60)
+
 
 if __name__ == "__main__":
     unittest.main()
