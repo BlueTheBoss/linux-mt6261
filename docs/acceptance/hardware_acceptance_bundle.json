@@ -1,0 +1,71 @@
+{
+  "schema": "lavos-hardware-acceptance-bundle-v1",
+  "updated": "2026-12-27",
+  "profiles": [
+    {
+      "id": "HW-A",
+      "purpose": "Unified RAM-boot acceptance image (LavTest + fb_rect_test + lavfb_bench + burst PIO LCD)",
+      "artifact": "build/out/mt6261-hardware-acceptance/arch/arm/boot/Image",
+      "sha256": "8245e91a410e26dff087fc270de9c1681887e47d6563bddba2ce0c7b2016ef17",
+      "destructive": false,
+      "approval_required": false,
+      "readiness": "READY_FOR_RAM_BOOT",
+      "bytes": 1599840
+    },
+    {
+      "id": "HW-LCD-B",
+      "purpose": "Optimized burst PIO LCD RAM-boot comparison (minimal-recovery)",
+      "artifact": "build/out/mt6261-stage0-3-minimal-recovery/arch/arm/boot/Image",
+      "sha256": "37012eaeb361d730d403f1922f28ac2948e4273a7ae044fd87f774270c6f02fa",
+      "destructive": false,
+      "approval_required": false,
+      "readiness": "READY_FOR_RAM_BOOT"
+    },
+    {
+      "id": "HW-B",
+      "purpose": "Persistent kernel XIP, cache disabled (Configuration B)",
+      "artifact": "build/out/virt-only/lavos-xip-gfh-0x00a000.bin",
+      "sha256": "53932523c7211cf8116938d9907a801aedade3d7579d38b7a5b087f0795f4008",
+      "destructive": true,
+      "approval_required": true,
+      "readiness": "EMU_VALIDATED_AWAITING_APPROVAL"
+    },
+    {
+      "id": "HW-C",
+      "purpose": "RAM-copy with narrow NOR AHB cache + static MPU region 1",
+      "artifact": "build/out/virt-only/mt6261-config-c/arch/arm/boot/Image",
+      "sha256": "b0367b109552e522bc7506df8558da5de64ca166c63e1ce074936895b17c2f27",
+      "destructive": false,
+      "approval_required": true,
+      "readiness": "EMU_VALIDATED_EXPERIMENTAL"
+    },
+    {
+      "id": "HW-D",
+      "purpose": "Kernel XIP with narrow NOR AHB cache + static MPU region 1",
+      "artifact": "build/out/virt-only/mt6261-config-d/arch/arm/boot/xipImage",
+      "sha256": "dc0c37924c6ca23fc3efcf8d9e050535a905202e1a73c202c0860d837d923c30",
+      "destructive": true,
+      "approval_required": true,
+      "readiness": "EMU_VALIDATED_EXPERIMENTAL"
+    },
+    {
+      "id": "HW-SD-RW",
+      "purpose": "Physical-capable CMD24 single-block writes (disposable microSD ONLY)",
+      "artifact": "build/out/virt-only/mt6261-phys-sd-rw/arch/arm/boot/Image",
+      "sha256": "f964b642807dbef828f447b90030d9bd30d03a4061495c5745dfdc1bd0a60ccc",
+      "destructive": true,
+      "approval_required": true,
+      "readiness": "DEFERRED_AWAITING_DISPOSABLE_CARD"
+    },
+    {
+      "id": "HW-RECOVERY",
+      "purpose": "Known-good RAM-copy persistent fallback (48debaf)",
+      "artifact": "build/out/lavos-persistent/lavos-gfh-0x00a000.bin",
+      "sha256": "845d2ad10f88d483f7a51f0fe915f30800eb41853dfbaf8396c47d25d14c58de",
+      "destructive": true,
+      "approval_required": true,
+      "readiness": "AVAILABLE_FALLBACK",
+      "bytes": 1601728
+    }
+  ]
+}
