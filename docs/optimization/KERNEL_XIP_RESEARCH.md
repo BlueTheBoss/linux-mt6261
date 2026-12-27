@@ -25,3 +25,17 @@ Measured directly via `arm-none-eabi-size -A build/out/mt6261-stage0-3-minimal-r
 - **NOR slot fit:** `0x00A000..0x1FC000` holds **`2,039,808` B** (`1.95 MiB`), so the entire kernel + initial `.data` copy fits comfortably inside the verified persistent NOR slot **with ~440 KiB headroom**.
 - **Estimated PSRAM gain:** freeing `~1.37 MiB` of kernel text/rodata raises `MemAvailable` from **`~1.44 MiB` → `~2.8 MiB`** (nearly **2×** usable RAM for Stage 4!).
 - **Performance requirement:** XIP from uncached SPI NOR is slower than PSRAM execution; pairing XIP with the verified AHB NOR cache region (`OPT-02`: `MPU_RSTART(1)=0x10000180`, `MPU_REND(1)=0x10200000`, `CACHE_OP=3`, `CACHE_CON|=0x0D`) is essential for good runtime speed.
+
+## Configuration B Actual Guest Measurement (`EMULATOR_VALIDATED`, 2026-12-27)
+
+- **Patch:** `patches/0043-arm-mt6261-allow-xip-kernel-lds.patch`
+- **Artifact:** `build/out/virt-only/mt6261-xip-b/arch/arm/boot/xipImage` (`1,596,172` B, SHA-256 `402061b0a050048a46998761ed69b7e2c7f9e82d5512e76bd77153c69a1340de`)
+- **Evidence JSON:** [config-b-xip-measured.json](../evidence/optimization/config-b-xip-measured.json)
+
+| Metric | Config A (RAM-copy) | Config B (NOR XIP `0x1000A5B0`) | Measured Delta |
+|---|---:|---:|---:|
+| Kernel RAM residency | `1,690,744` B (`1.61 MiB`) | **`171,128` B (`167.1 KiB`)** | **`-1,519,616` B (`-89.9%`)** |
+| **`MemTotal`** | `2,400 KiB` | **`3,808 KiB`** (`952` pages) | **`+1,408 KiB` (`+58.7%`)** |
+| **`MemFree`** | `1,660 KiB` | **`3,012 KiB`** (`753` pages) | **`+1,352 KiB` (`+81.4%`)** |
+| Instruction fetch range | `0x00008000..` (PSRAM) | **`0x1000A5B0..0x1016A798` (NOR)** | `nor_pc_confirmed: true` |
+| Reached `lavos# `? | Yes | **Yes (`70,005,920` insts, 0 faults)** | Verified |

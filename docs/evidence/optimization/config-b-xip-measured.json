@@ -1,0 +1,23 @@
+{
+  "schema": "lavos-opt04-config-b-xip-measured-v1",
+  "passed": true,
+  "xip_phys_addr": "0x1000a5b0",
+  "ram_sdata": "0x00008000",
+  "ram_end": "0x00031c78",
+  "ram_kernel_bytes": 171128,
+  "xip_image_bytes": 1596172,
+  "xip_image_sha256": "402061b0a050048a46998761ed69b7e2c7f9e82d5512e76bd77153c69a1340de",
+  "final_pc": "0x1003476c",
+  "nor_pc_confirmed": true,
+  "instructions": 70005920,
+  "totalram_pages": 952,
+  "mem_total_kib": 3808,
+  "nr_free_pages": 753,
+  "mem_free_kib": 3012,
+  "baseline_mem_total_kib": 2400,
+  "baseline_mem_free_kib": 1660,
+  "delta_mem_total_kib": 1408,
+  "delta_mem_free_kib": 1352,
+  "serial_output": "LavOS shell ready. Type help.\r\nlavos# ",
+  "hardware_verified": false
+}

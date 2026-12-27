@@ -10,7 +10,7 @@ Baseline: `main` @ `48debaf` (persistent cold boot `Gate I`, USB/LXF1 `Gate B`, 
 | **OPT-01** Physical SD write (`CMD24`) | `S3-13` | `EMULATOR_VALIDATED` / phys `DEFERRED` | `sd.c` requires `250 ms` `SDCBUSY` + `100 ms` `CMD24` resp waits; awaits disposable test card. |
 | **OPT-02** External AHB cache (`0xA0530000`) | `S3-19` | `SOURCE_SUPPORTED` | Verified sequence for NOR XIP + `.psram_fb` (`MPU_RSTART=0x10000180`, `CACHE_OP=3`, `CACHE_CON\|=0x0D`). |
 | **OPT-03** External AHB MPU (`0xA0540000`) | `S3-19` | `SOURCE_SUPPORTED` | 16 static bus-level regions only (no CP15 MMU/MPU). |
-| **OPT-04** Kernel XIP from NOR | `S3-20` | `SOURCE_SUPPORTED` | `.text` (`1.06 MiB`) + `.rodata` (`260 KiB`) = **`~1.37 MiB` eligible**; `.data`+`.bss` = **`155 KiB` RAM**. Could nearly **2×** `MemAvailable` (`~1.44 → ~2.8 MiB`) when paired with `OPT-02`. |
+| **OPT-04** Kernel XIP from NOR | `S3-20` | **`EMULATOR_VALIDATED`** | **Measured in LavEmu (`402061b0…`):** `MemTotal` **`2,400 → 3,808 KiB` (`+1,408 KiB`)**, `MemFree` **`1,660 → 3,012 KiB` (`+1,352 KiB`)**, kernel RAM `171 KiB`, `nor_pc_confirmed: true`, booted to `lavos# `! |
 | **OPT-05** Native app XIP (`bFLT`) | `S3-21` | `SOURCE_SUPPORTED` | `fs/binfmt_flat.c:542` supports uncompressed non-`FLAT_FLAG_RAM` XIP on CPU-addressable NOR (not SD). |
 | **OPT-06** PTY-enabled SLOB | `S3-15` | `BLOCKED` | Only `+20 KiB` vs SLAB; SLAB remains canonical. |
 

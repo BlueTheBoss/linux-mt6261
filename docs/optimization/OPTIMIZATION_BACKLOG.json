@@ -50,13 +50,14 @@
       "canonical_id": "S3-20",
       "title": "Kernel Execute In Place (XIP from NOR)",
       "priority": "High",
-      "status": "SOURCE_SUPPORTED",
+      "status": "EMULATOR_VALIDATED",
       "physical_status": "HARDWARE_PENDING",
       "evidence": [
-        "arm-none-eabi-size -A build/out/mt6261-stage0-3-minimal-recovery/vmlinux (.text 1,113,856 B + .rodata 266,288 B = ~1.37 MiB eligible; .data 67,936 B + .bss 90,904 B = 155 KiB RAM)",
-        "docs/optimization/KERNEL_XIP_RESEARCH.md"
+        "patches/0043-arm-mt6261-allow-xip-kernel-lds.patch",
+        "build/out/virt-only/mt6261-xip-b/arch/arm/boot/xipImage (1,596,172 B, sha256=402061b0a050048a46998761ed69b7e2c7f9e82d5512e76bd77153c69a1340de)",
+        "docs/evidence/optimization/config-b-xip-measured.json (passed=true, nor_pc_confirmed=true, MemTotal=3,808 KiB [+1,408 KiB], MemFree=3,012 KiB [+1,352 KiB], 70,005,920 insts to lavos#)"
       ],
-      "blocker": "Isolated CONFIG_XIP_KERNEL linker/startup port and virtual NOR XIP execution not yet built."
+      "blocker": "Physical deployment awaits AHB NOR cache pairing (OPT-02) and supervised PB-08 preflight."
     },
     {
       "id": "OPT-05",

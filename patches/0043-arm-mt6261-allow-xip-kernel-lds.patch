@@ -1,0 +1,26 @@
+From: LavOS contributors <lavos@local>
+Subject: [PATCH] arm: mt6261: allow CONFIG_XIP_KERNEL linker assertions in vmlinux.lds.S
+
+Under CONFIG_XIP_KERNEL, assert that stext and _text are linked at
+CONFIG_XIP_PHYS_ADDR (mapped NOR) and writable _sdata starts at
+MT6261_IMAGE_BASE (0x00008000 in PSRAM). Non-XIP RAM-copy assertions
+remain unchanged.
+
+---
+--- a/arch/arm/kernel/vmlinux.lds.S
++++ b/arch/arm/kernel/vmlinux.lds.S
+@@ -335,8 +335,14 @@ ASSERT(((__hyp_idmap_text_end - __hyp_idmap_text_start) <= PAGE_SIZE), "HYP init
+ 
+ #ifdef CONFIG_ARCH_MT6261
+ #include <asm/mt6261-boot.h>
++#ifdef CONFIG_XIP_KERNEL
++ASSERT(stext == CONFIG_XIP_PHYS_ADDR, "MT6261 XIP Image entry moved")
++ASSERT(_text == CONFIG_XIP_PHYS_ADDR, "MT6261 XIP Image text moved")
++ASSERT(_sdata == MT6261_IMAGE_BASE, "MT6261 XIP RAM data moved")
++#else
+ ASSERT(stext == MT6261_IMAGE_BASE, "MT6261 raw Image entry moved")
+ ASSERT(_text == MT6261_IMAGE_BASE, "MT6261 raw Image text moved")
++#endif
+ ASSERT(_end <= MT6261_RAM_END, "MT6261 kernel and BSS exceed RAM")
+ ASSERT(CONFIG_DRAM_BASE == 0 && CONFIG_DRAM_SIZE == MT6261_RAM_END,
+        "MT6261 memory and boot parameter contract disagree")
