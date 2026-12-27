@@ -86,6 +86,20 @@
         "configs/mt6261_emulator_rtc_slob_defconfig"
       ],
       "blocker": "Needs bounded LavEmu repro of historical pty_init() stall; SLAB remains canonical baseline."
+    },
+    {
+      "id": "OPT-07",
+      "canonical_id": "OPT-I",
+      "title": "LCD rendering & display performance (burst PIO + single-window dirty-row fb0)",
+      "priority": "Very high",
+      "status": "IMPLEMENTED",
+      "physical_status": "HARDWARE_PENDING",
+      "evidence": [
+        "docs/optimization/LCD_PERFORMANCE_RESEARCH.md (removed 163,840 extra LCD_SIF_CS MMIO ops/frame and 160 redundant pixel_window() setups/frame)",
+        "docs/optimization/LCD_REGISTER_COMPARISON.md",
+        "docs/optimization/LCD_DMA_RESEARCH.md (BareOS keeps dma_dead=1u PIO)"
+      ],
+      "blocker": "Awaiting physical benchmark latency measurement on Lava A3."
     }
   ]
 }

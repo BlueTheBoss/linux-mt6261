@@ -1,0 +1,177 @@
+From: LavOS contributors <lavos@local>
+Subject: [PATCH] arm: mt6261: optimize LCD PIO burst writes and single-window dirty-row fb0 (OPT-07)
+
+Match references/re-mt6261/firmware/hal/lcd.c:52-75 by applying the
+LCD_SIF_CS (0xA0450028) wait barrier once per burst instead of on every
+byte (removing 163,840 extra uncached MMIO operations per 128x160 frame).
+Update fill(), draw_char(), and lcd_fb_write() to use sif_data_burst().
+
+In lcd_fb_write(), replace the per-write kmalloc(256)/kfree() with a
+stack-local staging[LCD_FB_ROW_BYTES] buffer, copy touched bytes into
+lcd_fb_shadow first, and flush a single contiguous dirty-row
+pixel_window(0, y_first, LCD_W, h) instead of 160 separate row windows.
+
+---
+--- a/arch/arm/mach-mt6261/lcd_console.c
++++ b/arch/arm/mach-mt6261/lcd_console.c
+@@ -88,12 +88,31 @@
+ 	return true;
+ }
+ 
++static inline bool sif_pace(void)
++{
++	u32 start = GPT4_DAT;
++	u32 target = sif_ticks;
++	u32 guard = target * 8 + 256;
++
++	while ((u32)(GPT4_DAT - start) < target && guard--)
++		cpu_relax();
++	return (u32)(GPT4_DAT - start) >= target;
++}
++
+ static bool sif_wait(void)
+ {
+-	if (!lcd_delay_ticks(sif_ticks))
++	if (!sif_pace())
+ 		return false;
+ 	R32(LCD + 0x28) &= ~7U;
+ 	R32(LCD + 0x28) = R32(LCD + 0x28);
++	return true;
++}
++
++/* Burst pixel write matching references/re-mt6261/firmware/hal/lcd.c:52-75:
++ * apply LCD_SIF_CS wait barrier ONCE per pixel window, then pace bytes directly. */
++static inline bool sif_data_burst(u8 value)
++{
++	if (!sif_pace())
++		return false;
++	SIF_DATA = value;
+ 	return true;
+ }
+ 
+@@ -355,8 +374,9 @@
+ 	u32 index = 0;
+ #endif
+ 	if (!pixel_window(x, y, w, h)) return false;
++	if (!sif_wait()) return false;
+ 	while (pixels--) {
+-		if (!sif_data(rgb >> 8) || !sif_data(rgb)) return false;
++		if (!sif_data_burst(rgb >> 8) || !sif_data_burst(rgb)) return false;
+ #ifdef CONFIG_MT6261_LCD_FRAMEBUFFER
+ 		if (x == 0 && w == LCD_W && y + h <= LCD_H) {
+ 			u32 row_off = (u32)(y + (index / LCD_W)) * LCD_FB_ROW_BYTES;
+@@ -421,13 +441,18 @@
+ 		lcd_live = false;
+ 		return;
+ 	}
++	if (!sif_wait()) {
++		lcd_live = false;
++		return;
++	}
+ 	for (row = 0; row < LAVBOOT_ROW_H; row++)
+ 		for (col = 0; col < LAVBOOT_CHAR_W; col++) {
+ 			u8 set = glyph[row] & (0x80 >> col);
+ #ifdef CONFIG_MT6261_LCD_FRAMEBUFFER
+ 			lcd_fb_shadow[(cursor_y + row) * LCD_FB_ROW_BYTES +
+ 				      (cursor_x + col) * 2] = set ? 0xff : 0;
+ 			lcd_fb_shadow[(cursor_y + row) * LCD_FB_ROW_BYTES +
+ 				      (cursor_x + col) * 2 + 1] = set ? 0xff : 0;
+ #endif
+-			if (!sif_data(set ? 0xff : 0x00) || !sif_data(set ? 0xff : 0x00)) {
++			if (!sif_data_burst(set ? 0xff : 0x00) ||
++			    !sif_data_burst(set ? 0xff : 0x00)) {
+ 				lcd_live = false;
+ 				return;
+ 			}
+@@ -493,49 +518,52 @@
+ static ssize_t lcd_fb_write(struct fb_info *info, const char __user *buf,
+ 			    size_t count, loff_t *ppos)
+ {
+-	u8 *staging;
++	u8 staging[LCD_FB_ROW_BYTES];
+ 	size_t done = 0;
++	unsigned int y_first, y_last, y, x;
++	unsigned long flags;
+ 	int ret = 0;
+ 
+ 	if (*ppos < 0 || *ppos > LCD_FB_BYTES)
+ 		return -EFBIG;
+ 	if (*ppos == LCD_FB_BYTES || !count)
+ 		return 0;
+ 	if (count > LCD_FB_BYTES - *ppos)
+ 		count = LCD_FB_BYTES - *ppos;
+-	staging = kmalloc(LCD_FB_ROW_BYTES, GFP_KERNEL);
+-	if (!staging)
+-		return -ENOMEM;
++
++	/* Copy all touched bytes into lcd_fb_shadow first, then flush ONE
++	 * contiguous dirty-row pixel_window(0, y_first, LCD_W, h) burst. */
++	y_first = (unsigned int)(*ppos / LCD_FB_ROW_BYTES);
++	y_last = (unsigned int)((*ppos + count - 1) / LCD_FB_ROW_BYTES);
++
+ 	while (done < count) {
+-		loff_t position = *ppos + done;
+-		size_t row_offset = position % LCD_FB_ROW_BYTES;
+-		size_t amount = min_t(size_t, count - done,
+-				      LCD_FB_ROW_BYTES - row_offset);
+-		unsigned int y = position / LCD_FB_ROW_BYTES;
+-		unsigned int x;
+-		unsigned long flags;
+-
+-		if (copy_from_user(staging, buf + done, amount)) {
++		size_t chunk = min_t(size_t, count - done, sizeof(staging));
++		if (copy_from_user(staging, buf + done, chunk)) {
+ 			ret = -EFAULT;
+ 			break;
+ 		}
+ 		spin_lock_irqsave(&lcd_bus_lock, flags);
+-		memcpy(lcd_fb_shadow + position, staging, amount);
+-		if (!pixel_window(0, y, LCD_W, 1)) {
+-			lcd_live = false;
+-			ret = -ETIMEDOUT;
+-			spin_unlock_irqrestore(&lcd_bus_lock, flags);
+-			break;
+-		}
+-		for (x = 0; x < LCD_W; x++) {
+-			const u8 *pixel = lcd_fb_shadow + y * LCD_FB_ROW_BYTES + x * 2;
+-			if (!sif_data(pixel[1]) || !sif_data(pixel[0])) {
+-				ret = -ETIMEDOUT;
+-				lcd_live = false;
+-				break;
++		memcpy(lcd_fb_shadow + *ppos + done, staging, chunk);
++		spin_unlock_irqrestore(&lcd_bus_lock, flags);
++		done += chunk;
++	}
++	if (!done)
++		return ret;
++
++	spin_lock_irqsave(&lcd_bus_lock, flags);
++	if (!pixel_window(0, y_first, LCD_W, y_last - y_first + 1) || !sif_wait()) {
++		lcd_live = false;
++		ret = -ETIMEDOUT;
++	} else {
++		for (y = y_first; y <= y_last; y++) {
++			const u8 *row = lcd_fb_shadow + y * LCD_FB_ROW_BYTES;
++			for (x = 0; x < LCD_W; x++) {
++				const u8 *px = row + x * 2;
++				if (!sif_data_burst(px[1]) || !sif_data_burst(px[0])) {
++					lcd_live = false;
++					ret = -ETIMEDOUT;
++					goto out_unlock;
++				}
+ 			}
+ 		}
+-		spin_unlock_irqrestore(&lcd_bus_lock, flags);
+-		if (ret)
+-			break;
+-		done += amount;
+ 	}
+-	kfree(staging);
++out_unlock:
++	spin_unlock_irqrestore(&lcd_bus_lock, flags);
+ 	*ppos += done;
+-	return done ? done : ret;
++	return ret ? ret : done;
+ }
+ 
+ static struct fb_ops lcd_fb_ops = {
