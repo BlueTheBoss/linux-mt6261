@@ -108,6 +108,7 @@ def direct_image_probe(image_path, instruction_count=100000,
                        msdc_data_fault_argument=None,
                        lcd_panel=None,
                        lcd_ppm_path=None,
+                       keypad_script=None,
                        nor_image_path=None, nor_overlay_path=None,
                        nor_erase_size=None, nor_page_size=None):
     image_path = Path(image_path)
@@ -184,6 +185,47 @@ def direct_image_probe(image_path, instruction_count=100000,
     cpu.set_reg(UC_ARM_REG_R0, 0)
     cpu.set_reg(UC_ARM_REG_R1, MACHINE_ID)
     cpu.set_reg(UC_ARM_REG_R2, ATAGS_BASE)
+
+    # Schedule deterministic native keypad transitions directly on the
+    # MT6261 KeypadMatrix hardware model (0xA00D0000) so events travel:
+    # KeypadMatrix -> mt6261-kpd -> /dev/input/event0 -> LavUI -> LVGL.
+    key_name_to_code = {
+        "F1": 59, "SOFT_LEFT": 59, "F2": 60, "SOFT_RIGHT": 60, "BACK": 60,
+        "UP": 103, "DOWN": 108, "LEFT": 105, "RIGHT": 106,
+        "OK": 352, "ENTER": 352, "SEND": 231,
+        "0": 11, "1": 2, "2": 3, "3": 4, "4": 5,
+        "5": 6, "6": 7, "7": 8, "8": 9, "9": 10,
+        "STAR": 55, "HASH": 523,
+    }
+    injected_keys = []
+    if keypad_script and cpu.keypad is not None:
+        from .bus import ScriptedUsbDevice
+        code_to_matrix = {code: (w, b) for w, b, code in ScriptedUsbDevice.KEYPAD_SCRIPT}
+        for spec in keypad_script.split(","):
+            spec = spec.strip()
+            if not spec:
+                continue
+            if "@" not in spec:
+                raise ValueError("invalid --keypad-script item %r (expected KEY@INSN[:HOLD])" % spec)
+            name, timing = spec.split("@", 1)
+            name = name.strip().upper()
+            if ":" in timing:
+                at_s, hold_s = timing.split(":", 1)
+                at_insn, hold_insn = int(at_s, 0), int(hold_s, 0)
+            else:
+                at_insn, hold_insn = int(timing, 0), 300_000
+            if name not in key_name_to_code:
+                raise ValueError("unknown keypad key name %r" % name)
+            code = key_name_to_code[name]
+            word, bit = code_to_matrix[code]
+            cpu.keypad.schedule_key(word, bit, True, at_insn)
+            cpu.keypad.schedule_key(word, bit, False, at_insn + hold_insn)
+            injected_keys.append({
+                "key": name, "evdev_code": code,
+                "word": word, "bit": bit,
+                "press_instruction": at_insn,
+                "release_instruction": at_insn + hold_insn,
+            })
 
     started = time.monotonic()
     error = None
@@ -272,6 +314,7 @@ def direct_image_probe(image_path, instruction_count=100000,
         "virtual_rtc_events": next(
             (device.events for device in cpu.mmio.devices
              if device.__class__.__name__ == "VirtualRtcRegisters"), []),
+        "virtual_keypad_injected": injected_keys,
         "virtual_keypad_led_reset_value": next(
             (device.virtual_reset_value for device in cpu.mmio.devices
              if isinstance(device, PmuKeypadLed)), None),

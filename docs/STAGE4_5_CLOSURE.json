@@ -1,0 +1,253 @@
+{
+  "schema": "lavos-stage4-5-closure-v1",
+  "starting_revision": "b14cd1a",
+  "upstream_base": "da31cc7",
+  "branch": "stage4/gui",
+  "workspace": "/home/armevox/linux-mt6261-gui",
+  "requirements": [
+    {
+      "id": "GUI-01",
+      "description": "Reproducible native build (headless, SDL2 sim, ARMv5TEJ bFLT, GUI kernel Image)",
+      "mandatory": true,
+      "impl": "DONE",
+      "host": "PASS",
+      "guest": "PASS",
+      "physical": "HARDWARE_PENDING",
+      "evidence": ["build/out/lavshell.bflt", "build/out/mt6261-gui-dev/arch/arm/boot/Image"]
+    },
+    {
+      "id": "GUI-02",
+      "description": "bFLT v4 architecture audit",
+      "mandatory": true,
+      "impl": "DONE",
+      "host": "PASS",
+      "guest": "PASS",
+      "physical": "HARDWARE_PENDING",
+      "evidence": ["tools/mt6261/audit_bflt.py: passed=true, issues=[], est_ram=382880B"]
+    },
+    {
+      "id": "GUI-03",
+      "description": "Native ARMv5TEJ Linux + LVGL 8.3.11 execution inside LavEmu",
+      "mandatory": true,
+      "impl": "DONE",
+      "host": "PASS",
+      "guest": "PASS",
+      "physical": "HARDWARE_PENDING",
+      "evidence": ["build/out/acceptance-gui/lavemu-gui-lcd.ppm", "90M insns, error=None, pixel_overflow=0"]
+    },
+    {
+      "id": "GUI-04",
+      "description": "RGB565 pixel correctness and byte ordering",
+      "mandatory": true,
+      "impl": "DONE",
+      "host": "PASS",
+      "guest": "PASS",
+      "physical": "HARDWARE_PENDING",
+      "evidence": ["15 headless 128x160 PPMs + native ST7735S LCD capture verified visually"]
+    },
+    {
+      "id": "GUI-05",
+      "description": "Rectangular dirty-region flush ABI (MT6261_FB_IOCTL_FLUSH_RECT, no duplicate write)",
+      "mandatory": true,
+      "impl": "DONE",
+      "host": "PASS",
+      "guest": "PASS",
+      "physical": "HARDWARE_PENDING",
+      "evidence": ["userspace/lavui/src/pal_linux_fb.c", "native ramwr=2910, pixel_overflow=0"]
+    },
+    {
+      "id": "GUI-06",
+      "description": "Native MT6261 keypad injection (KeypadMatrix -> mt6261-kpd -> evdev -> LavUI -> LVGL)",
+      "mandatory": true,
+      "impl": "DONE",
+      "host": "PASS",
+      "guest": "PASS",
+      "physical": "HARDWARE_PENDING",
+      "evidence": [
+        "Fixed 16-byte ARM32 struct input_event ABI mismatch in pal_linux_kpd.c (uClibc-ng used 24 bytes)",
+        "RIGHT@105M: Terminal tile inverted on ST7735S LCD (lavemu-kpd-right-fixed.ppm, sha256 e32f73ec...)",
+        "F1@105M: Apps Launcher opened on ST7735S LCD (lavemu-kpd-f1-fixed.ppm, sha256 0f2b26d8...)"
+      ]
+    },
+    {
+      "id": "GUI-07",
+      "description": "Obsidian and Paper theme parity",
+      "mandatory": true,
+      "impl": "DONE",
+      "host": "PASS",
+      "guest": "NOT_YET_SCRIPTED",
+      "physical": "HARDWARE_PENDING",
+      "evidence": ["home-obsidian.png", "home-paper.png"]
+    },
+    {
+      "id": "GUI-08",
+      "description": "Modern Monochrome Brutalist typography and spacing",
+      "mandatory": true,
+      "impl": "DONE",
+      "host": "PASS",
+      "guest": "PASS",
+      "physical": "HARDWARE_PENDING",
+      "evidence": ["Proportional Montserrat 10 Notes, single mode hint, dynamic list value width, 15 PNGs"]
+    },
+    {
+      "id": "GUI-09",
+      "description": "Multi-tap keypad text input (lower/upper/digit/backspace/bounds)",
+      "mandatory": true,
+      "impl": "DONE",
+      "host": "PASS",
+      "guest": "NOT_YET_SCRIPTED",
+      "physical": "HARDWARE_PENDING",
+      "evidence": ["test_lavsdk: test_multitap_textin PASS", "test_closure: test_textin_bounds PASS"]
+    },
+    {
+      "id": "GUI-12",
+      "description": "Dirty-region rendering efficiency and draw-buffer sweep (8/10/16/20 rows)",
+      "mandatory": true,
+      "impl": "DONE",
+      "host": "PASS",
+      "guest": "MEASURED",
+      "physical": "HARDWARE_PENDING",
+      "evidence": ["init=40960B, focus_move=11592B (-71.7%), 16 rows selected (3 focus flushes)"]
+    },
+    {
+      "id": "GUI-XIP",
+      "description": "LavShell PIC/GOTPIC XIP feasibility & text relocation audit",
+      "mandatory": false,
+      "impl": "PROTOTYPED",
+      "host": "PASS",
+      "guest": "BLOCKED_LIBGCC_UNWIND",
+      "physical": "NOT_APPLICABLE",
+      "evidence": ["text=323808B, 0 relocs in LavShell/LVGL, 11 relocs in libgcc unwind-arm.c/pr-support.c; potential ~316 KiB RAM savings"]
+    },
+    {
+      "id": "APP-01",
+      "description": "Dynamic application registry (up to 16 apps, scrolling launcher)",
+      "mandatory": true,
+      "impl": "DONE",
+      "host": "PASS",
+      "guest": "PASS",
+      "physical": "HARDWARE_PENDING",
+      "evidence": ["10 built-in apps registered cleanly"]
+    },
+    {
+      "id": "APP-03",
+      "description": "Files app (POSIX browser, folder icons, no .. at /, mono viewer)",
+      "mandatory": true,
+      "impl": "DONE",
+      "host": "PASS",
+      "guest": "COMPILED_IN",
+      "physical": "HARDWARE_PENDING",
+      "evidence": ["build/out/shots/files.png"]
+    },
+    {
+      "id": "APP-04",
+      "description": "Notes app (Montserrat 10, cursor, single mode hint, save/load, discard confirm)",
+      "mandatory": true,
+      "impl": "DONE",
+      "host": "PASS",
+      "guest": "COMPILED_IN",
+      "physical": "HARDWARE_PENDING",
+      "evidence": ["build/out/shots/notes.png"]
+    },
+    {
+      "id": "APP-05",
+      "description": "Terminal app (vfork+execve /bin/sh, mono field)",
+      "mandatory": true,
+      "impl": "DONE",
+      "host": "PASS",
+      "guest": "PTY_DEFERRED_TO_CODEX",
+      "physical": "HARDWARE_PENDING",
+      "evidence": ["build/out/shots/terminal.png"]
+    },
+    {
+      "id": "APP-06",
+      "description": "System monitor (MemAvailable, MemFree, kernel release, uptime, env mode)",
+      "mandatory": true,
+      "impl": "DONE",
+      "host": "PASS",
+      "guest": "COMPILED_IN",
+      "physical": "HARDWARE_PENDING",
+      "evidence": ["build/out/shots/system.png"]
+    },
+    {
+      "id": "APP-07",
+      "description": "Processes (/proc list, safe SIGTERM dialog protecting PID 1)",
+      "mandatory": true,
+      "impl": "DONE",
+      "host": "PASS",
+      "guest": "COMPILED_IN",
+      "physical": "HARDWARE_PENDING",
+      "evidence": ["build/out/shots/processes.png"]
+    },
+    {
+      "id": "APP-08",
+      "description": "Settings hierarchy (Appearance, Display, Storage, System, Developer, About)",
+      "mandatory": true,
+      "impl": "DONE",
+      "host": "PASS",
+      "guest": "COMPILED_IN",
+      "physical": "HARDWARE_PENDING",
+      "evidence": ["build/out/shots/settings.png"]
+    },
+    {
+      "id": "APP-09",
+      "description": "Calculator (fixed-point 4-decimal + - * /, DIV/0 safe)",
+      "mandatory": true,
+      "impl": "DONE",
+      "host": "PASS",
+      "guest": "COMPILED_IN",
+      "physical": "HARDWARE_PENDING",
+      "evidence": ["build/out/shots/calc.png"]
+    },
+    {
+      "id": "APP-10",
+      "description": "Package manager (scans /apps/*/manifest.kv with lavsdk_manifest_parse_kv)",
+      "mandatory": true,
+      "impl": "DONE",
+      "host": "PASS",
+      "guest": "COMPILED_IN",
+      "physical": "HARDWARE_PENDING",
+      "evidence": ["build/out/shots/packages.png"]
+    },
+    {
+      "id": "APP-11",
+      "description": "Music software pipeline (WAV/PCM parser, streaming, pause/resume, EOF, volume)",
+      "mandatory": true,
+      "impl": "DONE",
+      "host": "PASS",
+      "guest": "AUDIO_HW_PENDING",
+      "physical": "HARDWARE_PENDING",
+      "evidence": ["userspace/lavui/src/lavui_audio.c", "test_closure: test_audio_pipeline PASS"]
+    },
+    {
+      "id": "APP-12",
+      "description": "Standalone native SDK bFLT example packaged as .lavpkg",
+      "mandatory": true,
+      "impl": "DONE",
+      "host": "PASS",
+      "guest": "PACKAGED_AND_AUDITED",
+      "physical": "HARDWARE_PENDING",
+      "evidence": ["build/out/hello_native.lavpkg (30720B)", "hello_native.bflt (16172B, audit PASS)"]
+    },
+    {
+      "id": "APP-16",
+      "description": "Clock & monotonic stopwatch",
+      "mandatory": true,
+      "impl": "DONE",
+      "host": "PASS",
+      "guest": "COMPILED_IN",
+      "physical": "HARDWARE_PENDING",
+      "evidence": ["build/out/shots/clock.png"]
+    },
+    {
+      "id": "INT-03",
+      "description": "Physical MT6261 GUI hardware acceptance",
+      "mandatory": true,
+      "impl": "READY_FOR_RAM_TEST",
+      "host": "NOT_APPLICABLE",
+      "guest": "PASS",
+      "physical": "HARDWARE_PENDING",
+      "evidence": ["Deferred to Codex Stage 0-3 closure & owner authorization"]
+    }
+  ]
+}

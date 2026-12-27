@@ -1,0 +1,133 @@
+/* SPDX-License-Identifier: GPL-2.0-only
+ * test_closure.c - Stage 4-5 closure unit tests:
+ *   - Decoupled WAV/PCM audio pipeline (valid, streaming, pause/resume, EOF, errors)
+ *   - Extended manifest validation (invalid ID, missing fields, bad format, traversal)
+ *   - Text input cursor & buffer bounds
+ */
+#include "lavsdk.h"
+#include "lavui_audio.h"
+#include "lavui_textin.h"
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+
+static void build_synthetic_wav(uint8_t *buf, size_t nsamples)
+{
+    uint32_t data_bytes = (uint32_t)(nsamples * 2U);
+    uint32_t riff_size = 36U + data_bytes;
+    size_t i;
+
+    memcpy(buf + 0, "RIFF", 4);
+    buf[4] = (uint8_t)(riff_size & 0xFF);
+    buf[5] = (uint8_t)((riff_size >> 8) & 0xFF);
+    buf[6] = (uint8_t)((riff_size >> 16) & 0xFF);
+    buf[7] = (uint8_t)((riff_size >> 24) & 0xFF);
+    memcpy(buf + 8, "WAVE", 4);
+    memcpy(buf + 12, "fmt ", 4);
+    buf[16] = 16; buf[17] = 0; buf[18] = 0; buf[19] = 0;
+    buf[20] = 1; buf[21] = 0; /* PCM */
+    buf[22] = 1; buf[23] = 0; /* mono */
+    /* 8000 Hz */
+    buf[24] = 0x40; buf[25] = 0x1F; buf[26] = 0; buf[27] = 0;
+    /* byte rate = 16000 */
+    buf[28] = 0x80; buf[29] = 0x3E; buf[30] = 0; buf[31] = 0;
+    buf[32] = 2; buf[33] = 0; /* block align */
+    buf[34] = 16; buf[35] = 0; /* bits */
+    memcpy(buf + 36, "data", 4);
+    buf[40] = (uint8_t)(data_bytes & 0xFF);
+    buf[41] = (uint8_t)((data_bytes >> 8) & 0xFF);
+    buf[42] = (uint8_t)((data_bytes >> 16) & 0xFF);
+    buf[43] = (uint8_t)((data_bytes >> 24) & 0xFF);
+    for (i = 0; i < nsamples; i++) {
+        int16_t s = (int16_t)((i % 2 == 0) ? 1000 : -1000);
+        buf[44 + i * 2] = (uint8_t)(s & 0xFF);
+        buf[44 + i * 2 + 1] = (uint8_t)((s >> 8) & 0xFF);
+    }
+}
+
+static void test_audio_pipeline(void)
+{
+    uint8_t wav[44 + 600 * 2];
+    lav_audio_pipeline_t p;
+    size_t got = 0;
+    int steps = 0;
+
+    build_synthetic_wav(wav, 600);
+    lav_audio_init(&p);
+    p.volume_pct = 50;
+    assert(lav_audio_add_track(&p, "Tone 1", "mem://tone1", 1, 1) == 0);
+    assert(lav_audio_add_track(&p, "Tone 2", "mem://tone2", 2, 1) == 0);
+    assert(lav_audio_next(&p) == 1);
+    assert(lav_audio_prev(&p) == 0);
+
+    assert(lav_audio_play_mem(&p, wav, sizeof(wav)) == 0);
+    assert(p.state == LAV_AUDIO_PLAYING);
+    assert(p.wav.sample_rate == 8000);
+    assert(p.wav.channels == 1);
+    assert(p.wav.bits_per_sample == 16);
+
+    assert(lav_audio_step_mem(&p, wav, sizeof(wav), &got) == 1);
+    assert(got == 256);
+    assert(p.pcm_buf[0] == 500);
+    assert(p.pcm_buf[1] == -500);
+
+    /* Pause/resume stops decoding cleanly */
+    lav_audio_pause(&p);
+    assert(p.state == LAV_AUDIO_PAUSED);
+    assert(lav_audio_step_mem(&p, wav, sizeof(wav), &got) == 0);
+    assert(got == 0);
+    lav_audio_resume(&p);
+
+    while (lav_audio_step_mem(&p, wav, sizeof(wav), &got) == 1) {
+        steps++;
+        assert(steps < 10);
+    }
+    assert(p.state == LAV_AUDIO_EOF);
+    assert(p.samples_decoded == 600);
+    assert(lav_audio_progress_pct(&p) == 100);
+
+    /* Reject malformed header */
+    wav[0] = 'X';
+    assert(lav_audio_play_mem(&p, wav, sizeof(wav)) < 0);
+    assert(p.state == LAV_AUDIO_ERROR);
+    printf("PASS: test_audio_pipeline\n");
+}
+
+static void test_manifest_edge_cases(void)
+{
+    lav_manifest_t m;
+    char err[64];
+    const char *bad_abs =
+        "format=lavos-app-v1\napp_id=lavos.abs\nname=Abs\nversion=1.0\nentry=/bin/sh\nlicense=MIT\n";
+    const char *bad_fmt =
+        "format=unknown-v9\napp_id=lavos.old\nname=Old\nversion=1.0\nentry=bin/a.bflt\nlicense=MIT\n";
+    const char *bad_id =
+        "format=lavos-app-v1\napp_id=BAD ID!\nname=Bad\nversion=1.0\nentry=bin/a.bflt\nlicense=MIT\n";
+
+    assert(lavsdk_manifest_parse_kv(bad_abs, strlen(bad_abs), &m, err, sizeof(err)) != 0);
+    assert(lavsdk_manifest_parse_kv(bad_fmt, strlen(bad_fmt), &m, err, sizeof(err)) != 0);
+    assert(lavsdk_manifest_parse_kv(bad_id, strlen(bad_id), &m, err, sizeof(err)) != 0);
+    printf("PASS: test_manifest_edge_cases\n");
+}
+
+static void test_textin_bounds(void)
+{
+    char buf[5];
+    lav_textin_t ti;
+    int i;
+    lav_textin_init(&ti, buf, sizeof(buf), LAV_TEXT_MODE_DIGIT);
+    for (i = 0; i < 10; i++)
+        lav_textin_handle_key(&ti, LAV_KEY_1, LAV_KEY_EV_PRESS, (uint32_t)(i * 100));
+    assert(strlen(buf) == 4);
+    assert(strcmp(buf, "1111") == 0);
+    printf("PASS: test_textin_bounds\n");
+}
+
+int main(void)
+{
+    test_audio_pipeline();
+    test_manifest_edge_cases();
+    test_textin_bounds();
+    printf("test_closure: ALL PASS\n");
+    return 0;
+}
