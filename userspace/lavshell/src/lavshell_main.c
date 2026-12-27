@@ -52,9 +52,12 @@ int main(int argc, char **argv)
     }
 
     (void)max_frames;
-    if (lavui_pal_disp_init(fb_path) != 0) {
-        printf("lavshell: display init failed (%s)\n", fb_path);
-        return 1;
+    {
+        int drc = lavui_pal_disp_init(fb_path);
+        if (drc != 0) {
+            printf("lavshell: display init failed (%s) err=%d\n", fb_path, drc);
+            return 1;
+        }
     }
     (void)lavui_pal_input_init(evdev_path);
 

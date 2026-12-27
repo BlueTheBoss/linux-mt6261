@@ -473,7 +473,11 @@ static void clock_render(lav_app_ctx_t *ctx, lv_obj_t *scr)
 
     lv_obj_t *now = lv_label_create(scr);
     lv_label_set_text(now, clk);
+#ifdef LAVOS_COMPACT_FONTS
+    lv_obj_set_style_text_font(now, &lv_font_montserrat_18, 0);
+#else
     lv_obj_set_style_text_font(now, &lv_font_montserrat_30, 0);
+#endif
     lv_obj_set_style_text_color(now, p->fg, 0);
     lv_obj_set_pos(now, 6, 44);
 
@@ -487,7 +491,11 @@ static void clock_render(lav_app_ctx_t *ctx, lv_obj_t *scr)
 
     lv_obj_t *sw = lv_label_create(scr);
     lv_label_set_text(sw, swbuf);
+#ifdef LAVOS_COMPACT_FONTS
+    lv_obj_set_style_text_font(sw, &lv_font_montserrat_18, 0);
+#else
     lv_obj_set_style_text_font(sw, &lv_font_montserrat_22, 0);
+#endif
     lv_obj_set_style_text_color(sw, p->fg, 0);
     lv_obj_set_pos(sw, 6, 102);
 

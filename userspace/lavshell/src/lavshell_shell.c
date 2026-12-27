@@ -254,7 +254,11 @@ static void render_home(lv_obj_t *scr)
 
     lv_obj_t *clock_lbl = lv_label_create(scr);
     lv_label_set_text(clock_lbl, clk);
+#ifdef LAVOS_COMPACT_FONTS
+    lv_obj_set_style_text_font(clock_lbl, &lv_font_montserrat_18, 0);
+#else
     lv_obj_set_style_text_font(clock_lbl, &lv_font_montserrat_30, 0);
+#endif
     lv_obj_set_style_text_color(clock_lbl, p->fg, 0);
     lv_obj_set_pos(clock_lbl, 5, 16);
 
@@ -333,7 +337,11 @@ static void render_lock(lv_obj_t *scr)
 
     lv_obj_t *clock_lbl = lv_label_create(scr);
     lv_label_set_text(clock_lbl, clk);
+#ifdef LAVOS_COMPACT_FONTS
+    lv_obj_set_style_text_font(clock_lbl, &lv_font_montserrat_18, 0);
+#else
     lv_obj_set_style_text_font(clock_lbl, &lv_font_montserrat_36, 0);
+#endif
     lv_obj_set_style_text_color(clock_lbl, p->fg, 0);
     lv_obj_set_pos(clock_lbl, 6, 48);
 
@@ -543,13 +551,25 @@ void lavshell_handle_key(lav_key_t key, lav_key_ev_t ev, uint32_t now_ms)
 
 void lavshell_tick(uint32_t now_ms)
 {
-    /* Poll real telemetry at most once every 5 seconds (no unnecessary redraws). */
-    if ((uint32_t)(now_ms - g_last_sys_poll_ms) >= 5000U) {
+    static uint8_t prev_min = 255;
+    static uint8_t prev_day = 255;
+    static uint32_t tick_loops = 0;
+
+    /* Guard against fast/uncalibrated hardware clocksource hammering full-screen
+     * redraws every loop iteration and starving keypad input. */
+    tick_loops++;
+    if (tick_loops >= 200U && (uint32_t)(now_ms - g_last_sys_poll_ms) >= 5000U) {
+        tick_loops = 0;
         g_last_sys_poll_ms = now_ms;
         lavui_pal_sys_query(&g_ctx.sys);
-        if (g_screen == LAV_SCREEN_HOME || g_screen == LAV_SCREEN_LOCK ||
-            (g_screen == LAV_SCREEN_APP && g_active_app >= 0 &&
-             strcmp(g_apps[g_active_app]->app_id, "lavos.system") == 0)) {
+        if (g_screen == LAV_SCREEN_HOME || g_screen == LAV_SCREEN_LOCK) {
+            if (g_ctx.sys.minute != prev_min || g_ctx.sys.day != prev_day) {
+                prev_min = g_ctx.sys.minute;
+                prev_day = g_ctx.sys.day;
+                g_dirty = 1;
+            }
+        } else if (g_screen == LAV_SCREEN_APP && g_active_app >= 0 &&
+                   strcmp(g_apps[g_active_app]->app_id, "lavos.system") == 0) {
             g_dirty = 1;
         }
     }

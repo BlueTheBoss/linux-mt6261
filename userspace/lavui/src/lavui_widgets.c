@@ -477,7 +477,11 @@ lv_obj_t *lav_create_metric(lv_obj_t *parent, lv_coord_t x, lv_coord_t y,
 
     lv_obj_t *val = lv_label_create(box);
     lv_label_set_text(val, value ? value : "--");
+#ifdef LAVOS_COMPACT_FONTS
+    lv_obj_set_style_text_font(val, &lv_font_montserrat_18, 0);
+#else
     lv_obj_set_style_text_font(val, &lv_font_montserrat_22, 0);
+#endif
     lv_obj_set_style_text_color(val, p->fg, 0);
     lv_obj_set_pos(val, 0, 0);
 
