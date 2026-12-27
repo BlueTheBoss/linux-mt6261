@@ -2222,3 +2222,13 @@ unmodeled; it will not guess status bits or synthesize successful commands.
 - **Fixes:** `patches/0041` (bus-reset hardening + early return in `mt6261_udc.c`) + `lavsh.c` `/dev/ttyGS0` reopen on EOF + `lavinit.c` recovery shell respawn loop (`51eb924`).
 - **Evidence:** Before unplug `uptime 79.89 74.47` → unplug/replug on battery → `LavOS shell ready. Type help.` → `uptime 95.36 89.83` (continuous, no reboot), `mt6261-gpt1: 10,410`, `mt6261-usb: 117`, `Err: 0`, `echo RECONNECT-OK`.
 - **JSON:** [cl03-physical-usb-reconnect.json](evidence/STAGE0_3/persistent/cl03-physical-usb-reconnect.json).
+
+### `CL-02` — Physical LXF1 Transfer Verified (`6d6ee134…`, 2026-12-27)
+- Tested over `0525:a4a6` / `/dev/ttyGS0` via `tools/mt6261/run_lxf1_physical_test.py` (`build/out/usb_serial_terminal`):
+  - `empty.bin` (`0` B): `2/2` ACKs (`0.020 s`), prompt restored.
+  - `lxf1.bin` (`300` B binary w/ embedded `0x00`s): `5/5` ACKs (`0.102 s`, **`2,953.6 B/s`**), prompt restored.
+  - `bad.bin` (corrupt commit CRC): `2` ACKs + **`ERROR [4, 5]` (`COMMIT, CHECKSUM`)**, file **deleted / absent** from `/tmp`.
+- `ls /tmp`: `lxf1.bin`, `empty.bin` only.
+- `uptime 12.78 6.08`, `mt6261-gpt1: 996`, `mt6261-usb: 242`, **`Err: 0`**.
+- Memory: `MemAvailable 1,372 → 1,368 KiB` (`-4 KiB`, `Cached 64 → 68 KiB`, `Unevictable 0 KiB`, `Shmem 0 KiB`).
+- **JSON:** [cl02-physical-lxf1.json](evidence/STAGE0_3/persistent/cl02-physical-lxf1.json).

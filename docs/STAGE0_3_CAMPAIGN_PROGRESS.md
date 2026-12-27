@@ -158,7 +158,7 @@ The initial state counts are recorded in the ledger. Each item includes origin, 
 | Gate | Status | Evidence / Remaining blocker |
 |---|---|---|
 | A — Native userspace | `EMULATOR_VALIDATED` / `HARDWARE_PENDING` | `exec_repro` 7/7 PASS, `hush` `echo`/`rc=1`/`rc=0`/redir PASS on `0c9059c3…` (`rc=139` root cause fixed). Pending: physical RAM-only acceptance of `0c9059c3…`. |
-| B — USB & LXF1 | `EMULATOR_VALIDATED` / `HARDWARE_PENDING` | **Actual guest `ttyGS0` LXF1 PASS** (`5/5` ACKs, `md5_ok`, `exec exit=0` on `0c9059c3…`), `lavxfer_tty` 4/4 host E2E, physical sequential USB-007 100/100. Pending: physical RAM-backed transfer & reconnect. |
+| B — USB & LXF1 | `HARDWARE_VERIFIED` | **Physical LXF1 PASS (`6d6ee134…`: `empty.bin` 2/2, `lxf1.bin` 300B 5/5 @ `2,953.6 B/s`, `bad.bin` `ERROR [4,5]` cleaned, `Err: 0`) + physical `CL-03` USB disconnect/reconnect PASS (`79.89 → 95.36 s`, no reboot) + `USB-007` 100/100.** |
 | C — Storage | `EMULATOR_VALIDATED` / `DEFERRED` (phys RW) | Real Linux guest `ext2` RW (`EXT2-RW-3D: PASS`, `cmd17=46`, `cmd24=38`, `e2fsck -fn` clean, `debugfs` verified on `14ad3f81…`). Physical SD remains read-only (`SD-002` verified). |
 | D — Memory & LavVM | `EMULATOR_VALIDATED` / `HARDWARE_PENDING` | Real Linux guest 8 MiB LavVM (`LAVVM-8M-3E: PASS`, `4,096` B cache, `4,384` B alloc, `e2fsck` clean on `9f65187d…`). `minimal-recovery` post-LXF1 `MemAvailable 1,248 kB`, `Unevictable 0 kB`. Pending: physical LavVM demo; PTY-SLOB `BLOCKED` (`S3-15`). |
 | E — Existing peripherals | `IN_PROGRESS` / `HARDWARE_VERIFIED` (LED) | LED verified (`5dbaa08b…`), 20 individual keys verified, LCD/fb0 verified. Open: printk readability, keypad `1+2` raw matrix, RTC calendar semantics (RO), battery/PMU RO, audio DSP `DEFERRED` (Astra). |

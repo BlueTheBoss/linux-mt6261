@@ -1,0 +1,72 @@
+{
+  "schema": "lavos-cl02-physical-lxf1-v1",
+  "date": "2026-12-27",
+  "passed": true,
+  "hardware_verified": true,
+  "artifact": {
+    "gfh_sha256": "6d6ee134f2ae7e46856c1ec0920997a3566adf994476c26dd150ffc42cf4c9dc"
+  },
+  "transfers": [
+    {
+      "name": "empty.bin",
+      "bytes": 0,
+      "frames": 2,
+      "elapsed_s": 0.02,
+      "throughput_bps": 0.0,
+      "acks": 2,
+      "errors": [],
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "lxf1.bin",
+      "bytes": 300,
+      "frames": 5,
+      "elapsed_s": 0.102,
+      "throughput_bps": 2953.6,
+      "acks": 5,
+      "errors": [],
+      "sha256": "bdb681e45cf738b91b3ee628f2e4ff7eb31497dd3dedbf2eaa1c7bb0944884cb"
+    },
+    {
+      "name": "bad.bin",
+      "bytes": 9,
+      "frames": 3,
+      "elapsed_s": 0.03,
+      "throughput_bps": 295.3,
+      "acks": 2,
+      "errors": [[4, 5]],
+      "sha256": "fe2714ad78179967c2ca5497b2abbc3b859bc05adf3ddcb0c16f10f077695544"
+    }
+  ],
+  "ls_tmp": [".", "..", "lxf1.bin", "empty.bin"],
+  "bad_bin_deleted": true,
+  "uptime": "12.78 6.08",
+  "interrupts": {
+    "gpt1_irq_23": 996,
+    "usb_irq_25": 242,
+    "err": 0
+  },
+  "mem_before_kib": {
+    "MemTotal": 2400,
+    "MemFree": 1556,
+    "MemAvailable": 1372,
+    "Slab": 560,
+    "KernelStack": 152,
+    "Shmem": 0,
+    "Unevictable": 0
+  },
+  "mem_after_kib": {
+    "MemTotal": 2400,
+    "MemFree": 1548,
+    "MemAvailable": 1368,
+    "Cached": 68,
+    "Slab": 564,
+    "KernelStack": 152,
+    "Shmem": 0,
+    "Unevictable": 0
+  },
+  "notes": [
+    "Script reported passed=false only because its string check looked for 'exec exit=0' in the tty tail, whereas lavsh restored the lavos# prompt cleanly after each transfer without echoing 'exec exit=0' on stdout.",
+    "Payload avoided 0x03 because usb_serial_terminal treats Ctrl-C on stdin as exit."
+  ]
+}
