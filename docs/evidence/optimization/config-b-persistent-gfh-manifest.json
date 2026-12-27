@@ -1,0 +1,21 @@
+{
+  "schema": "lavos-persistent-xip-gfh-v1",
+  "configuration": "B (Kernel XIP, runtime cache DISABLED, SLAB)",
+  "slot_offset": "0x00a000",
+  "slot_end": "0x1fc000",
+  "slot_max_bytes": 2039808,
+  "headroom_bytes": 442180,
+  "gfh_header_bytes": 1456,
+  "stub_bytes": 512,
+  "xip_image_bytes": 1595660,
+  "total_bytes": 1597628,
+  "erase_len_hex": "0x187000",
+  "stub_sha256": "af2674d7e3bdf6c72fb3595c30e32fa586f612200ffc30bc9fb01643b739c6ea",
+  "xip_image_sha256": "d28a634439bbab5b8a598e094a2621d0fa529cc3d6fe323d6ee360b70b4bb371",
+  "output_sha256": "53932523c7211cf8116938d9907a801aedade3d7579d38b7a5b087f0795f4008",
+  "load_addr": "0x1000a000",
+  "entry_addr": "0x1000a5b0",
+  "xip_kernel_entry": "0x1000a7b0",
+  "output_path": "build/out/virt-only/lavos-xip-gfh-0x00a000.bin",
+  "hardware_verified": false
+}

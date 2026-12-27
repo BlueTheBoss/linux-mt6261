@@ -22,14 +22,14 @@
       "sub_objective": "cache",
       "title": "External AHB cache (0xA0530000)",
       "priority": "Very high",
-      "status": "SOURCE_SUPPORTED",
+      "status": "HOST_VALIDATED",
       "physical_status": "HARDWARE_PENDING",
       "evidence": [
-        "references/re-mt6261/MPU_RESEARCH.md",
-        "references/re-mt6261/firmware/main.c:3637-3655 (NOR XIP + .psram_fb region attrs 0x180, CACHE_OP=3, CACHE_CON|=0x0D)",
-        "docs/optimization/AHB_CACHE_REGISTER_MAP.md"
+        "emulator/lavemu/cache.py (AhbCacheMpuModel, fault-detecting line cache)",
+        "emulator/tests/test_cache_mpu.py (4/4 PASS in 0.004 s: stale-line detection, CACHE_OP=3 invalidate, uncached bypass, fail-closed invalid op)",
+        "references/re-mt6261/firmware/main.c:3637-3655"
       ],
-      "blocker": "DMA coherency and Linux integration contract not yet validated on emulator or physical hardware."
+      "blocker": "Linux runtime integration (Configuration C/D) and physical DMA coherency testing remain pending."
     },
     {
       "id": "OPT-03",
@@ -37,13 +37,14 @@
       "sub_objective": "mpu",
       "title": "External AHB MPU (0xA0540000)",
       "priority": "High",
-      "status": "SOURCE_SUPPORTED",
+      "status": "HOST_VALIDATED",
       "physical_status": "HARDWARE_PENDING",
       "evidence": [
-        "references/re-mt6261/MPU_RESEARCH.md (16 static bus-level regions, RSTART/REND; NO CP15 MMU/MPU)",
+        "emulator/lavemu/cache.py (16 static bus-level regions)",
+        "emulator/tests/test_cache_mpu.py (region bounds & attr verification)",
         "docs/optimization/MPU_REGISTER_MAP.md"
       ],
-      "blocker": "Exact boot encoding of RSTART(0)=0x102 vs descriptor API raw address+attr remains unresolved; hardware cannot provide full MMU-equivalent process isolation."
+      "blocker": "Hardware supports static bus-level protection only (no CP15 MMU/per-process isolation)."
     },
     {
       "id": "OPT-04",
@@ -54,10 +55,11 @@
       "physical_status": "HARDWARE_PENDING",
       "evidence": [
         "patches/0043-arm-mt6261-allow-xip-kernel-lds.patch",
-        "build/out/virt-only/mt6261-xip-b/arch/arm/boot/xipImage (1,596,172 B, sha256=402061b0a050048a46998761ed69b7e2c7f9e82d5512e76bd77153c69a1340de)",
-        "docs/evidence/optimization/config-b-xip-measured.json (passed=true, nor_pc_confirmed=true, MemTotal=3,808 KiB [+1,408 KiB], MemFree=3,012 KiB [+1,352 KiB], 70,005,920 insts to lavos#)"
+        "tools/mt6261/xip_boot_stub.S (512 B at 0x1000a5b0, WDT off, RTC_BBPU=0x430c, CACHE_OP=3, EMI_REMAP=3, 59 insts)",
+        "build/out/virt-only/lavos-xip-gfh-0x00a000.bin (1,597,628 B, sha256=53932523c7211cf8116938d9907a801aedade3d7579d38b7a5b087f0795f4008, 442,180 B headroom)",
+        "docs/evidence/optimization/config-b-persistent-gfh-boot.json (passed=true, nor_pc_confirmed=true, MemTotal=3,808 KiB [+1,408 KiB], MemFree=3,012 KiB [+1,352 KiB], 70,005,856 insts to lavos#)"
       ],
-      "blocker": "Physical deployment awaits AHB NOR cache pairing (OPT-02) and supervised PB-08 preflight."
+      "blocker": "Physical XIP deployment awaits reviewed preflight and optional AHB NOR cache pairing (OPT-02)."
     },
     {
       "id": "OPT-05",

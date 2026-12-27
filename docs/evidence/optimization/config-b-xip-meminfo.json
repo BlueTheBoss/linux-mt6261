@@ -1,0 +1,15 @@
+{
+  "schema": "lavos-opt04-config-b-xip-meminfo-v1",
+  "passed": false,
+  "xip_phys_addr": "0x1000a5b0",
+  "ram_sdata": "0x00008000",
+  "ram_end": "0x00031c78",
+  "ram_kernel_bytes": 171128,
+  "xip_image_bytes": 1596172,
+  "xip_image_sha256": "402061b0a050048a46998761ed69b7e2c7f9e82d5512e76bd77153c69a1340de",
+  "final_pc": "0x10034700",
+  "nor_pc_confirmed": true,
+  "instructions": 100009832,
+  "serial_output": "LavOS shell ready. Type help.\r\nlavos# ",
+  "hardware_verified": false
+}

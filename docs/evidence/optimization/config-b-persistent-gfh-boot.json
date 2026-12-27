@@ -1,0 +1,18 @@
+{
+  "schema": "lavos-opt04-persistent-gfh-xip-boot-v1",
+  "passed": true,
+  "gfh_sha256": "53932523c7211cf8116938d9907a801aedade3d7579d38b7a5b087f0795f4008",
+  "gfh_entry": "0x1000a5b0",
+  "xip_kernel_entry": "0x1000a7b0",
+  "wdt_after": "0x2200",
+  "bbpu_after": "0x430c",
+  "wrtgr_after": 1,
+  "stub_instructions": 59,
+  "total_instructions": 70005856,
+  "final_pc": "0x10034820",
+  "nor_pc_confirmed": true,
+  "mem_total_kib": 3808,
+  "mem_free_kib": 3012,
+  "serial_output": "LavOS shell ready. Type help.\r\nlavos# ",
+  "hardware_verified": false
+}
