@@ -37,6 +37,8 @@ def main():
                        help="run serial commands that request keypad LED on/off")
     probe.add_argument("--usb-host-rtc", action="store_true",
                        help="read the fixed synthetic RTC fixture through the guest")
+    probe.add_argument("--rtc-profile", choices=("synthetic-valid", "synthetic-progressing", "rtc-001-invalid-month"),
+                       help="map an explicit read-only virtual MT6261 RTC register fixture")
     probe.add_argument("--usb-host-memory", action="store_true",
                        help="query actual guest meminfo and uptime through serial")
     probe.add_argument("--usb-host-rootfs", action="store_true",
@@ -47,6 +49,8 @@ def main():
                        help="launch interactive BusyBox hush through LavSH and run shell/pipe/script checks")
     probe.add_argument("--usb-host-recovery", action="store_true",
                        help="query the RAM recovery shell with no virtual SD root")
+    probe.add_argument("--usb-host-command-script",
+                       help="JSON serial command/expected-response script for actual guest automation")
     probe.add_argument("--msdc-profile", choices=("none", "no-card", "unknown-r2",
                        "synthetic-wire-r2", "verified-a3-r2"), default="none",
                        help="enable the explicit SD command fixture (verified-a3-r2 uses SD-001C RESP3..0 MSB-first)")
@@ -54,11 +58,19 @@ def main():
                        help="disposable synthetic SD disk image for guest CMD17 (and opt-in virtual CMD24)")
     probe.add_argument("--msdc-allow-cmd24-write", action="store_true",
                        help="VIRTUAL-ONLY opt-in: allow MSDC0 CMD24 single-block writes to --sd-image")
+    probe.add_argument("--msdc-data-fault", choices=("timeout", "crc"),
+                       help="virtual driver fault injection for an actual guest data request")
+    probe.add_argument("--msdc-data-fault-opcode", type=int,
+                       help="restrict virtual data fault injection to one SD command opcode")
+    probe.add_argument("--msdc-data-fault-argument", type=lambda value: int(value, 0),
+                       help="restrict virtual data fault injection to one 32-bit SD argument")
     probe.add_argument("--lcd-panel", choices=("st7735s", "gc9106", "lcd-002"),
                        help="synthetic panel, or replay the LCD-002 ID and low strap")
     probe.add_argument("--lcd-require-full-frame", action="store_true",
                        help="require the final LCD write window to cover all 128x160 pixels")
     probe.add_argument("--lcd-ppm", help="write the captured guest RGB565 framebuffer as a P6 image")
+    probe.add_argument("--keypad-script",
+                       help="inject verified MT6261 matrix key transitions: KEY@INSN[:HOLD],...")
     probe.add_argument("--nor-image", help="read-only exact-size 4 MiB virtual NOR image")
     probe.add_argument("--nor-overlay", help="optional host COW sidecar snapshot")
     probe.add_argument("--nor-erase-size", type=lambda value: int(value, 0))
@@ -109,6 +121,16 @@ def main():
             parser.error("--usb-ep1-completion-delay requires --usb-host-serial-race")
         if args.msdc_allow_cmd24_write and (args.msdc_profile != "verified-a3-r2" or not args.sd_image):
             parser.error("--msdc-allow-cmd24-write requires --msdc-profile verified-a3-r2 and --sd-image")
+        if args.msdc_data_fault_opcode is not None and args.msdc_data_fault is None:
+            parser.error("--msdc-data-fault-opcode requires --msdc-data-fault")
+        if args.msdc_data_fault_argument is not None and args.msdc_data_fault is None:
+            parser.error("--msdc-data-fault-argument requires --msdc-data-fault")
+        if args.msdc_data_fault_argument is not None and not 0 <= args.msdc_data_fault_argument <= 0xffffffff:
+            parser.error("--msdc-data-fault-argument must be a 32-bit value")
+        if args.msdc_data_fault and (args.msdc_profile not in
+                                     ("synthetic-wire-r2", "verified-a3-r2") or
+                                     not args.sd_image):
+            parser.error("--msdc-data-fault requires an explicit virtual SD image and known R2 profile")
         if args.nor_overlay and not args.nor_image:
             parser.error("--nor-overlay requires --nor-image")
         if args.lcd_ppm and not args.lcd_panel:
@@ -117,6 +139,31 @@ def main():
             parser.error("--nor-erase-size and --nor-page-size must be supplied together")
         if args.nor_overlay and not args.nor_erase_size:
             parser.error("--nor-overlay requires explicit --nor-erase-size and --nor-page-size")
+        scripted_commands = None
+        scripted_responses = None
+        if args.usb_host_command_script:
+            import json
+            from pathlib import Path
+            try:
+                script = json.loads(Path(args.usb_host_command_script).read_text(
+                    encoding="utf-8"))
+                rows = script["commands"]
+                if (script.get("schema") != "lavemu-usb-command-script-v1" or
+                        not isinstance(rows, list) or not rows):
+                    raise ValueError("unsupported or empty USB command script")
+                scripted_commands = []
+                scripted_responses = []
+                for row in rows:
+                    command = row["command"]
+                    response = row["expected"]
+                    if (not isinstance(command, str) or not isinstance(response, str) or
+                            "\n" in command or "\r" in command or not response):
+                        raise ValueError("invalid USB command script row")
+                    scripted_commands.append(command.encode("ascii") + b"\n")
+                    scripted_responses.append(response.encode("ascii"))
+            except (OSError, KeyError, TypeError, UnicodeError, json.JSONDecodeError,
+                    ValueError) as exc:
+                parser.error("invalid --usb-host-command-script: " + str(exc))
         result = direct_image_probe(args.image, args.instructions,
                                     args.instructions_per_tick,
                                     usb_host_reset=args.usb_host_reset,
@@ -127,19 +174,26 @@ def main():
                                     usb_host_keypad=args.usb_host_keypad,
                                     usb_host_led=args.usb_host_led,
                                     usb_host_rtc=args.usb_host_rtc,
+                                    rtc_profile=args.rtc_profile,
                                     usb_host_memory=args.usb_host_memory,
                                     usb_host_rootfs=args.usb_host_rootfs,
                                     usb_host_rootfs_apps=args.usb_host_rootfs_apps,
                                     usb_host_hush=args.usb_host_hush,
                                     usb_host_recovery=args.usb_host_recovery,
+                                    usb_host_commands=scripted_commands,
+                                    usb_host_responses=scripted_responses,
                                     gpt4_instructions_per_step=args.gpt4_instructions_per_step,
                                     execution_profile=args.execution_profile,
                                     allow_upll_word_access=args.allow_upll_word_access,
                                     msdc_profile=args.msdc_profile,
                                     sd_image_path=args.sd_image,
                                     msdc_allow_cmd24_write=args.msdc_allow_cmd24_write,
+                                    msdc_data_fault=args.msdc_data_fault,
+                                    msdc_data_fault_opcode=args.msdc_data_fault_opcode,
+                                    msdc_data_fault_argument=args.msdc_data_fault_argument,
                                     lcd_panel=args.lcd_panel,
                                     lcd_ppm_path=args.lcd_ppm,
+                                    keypad_script=args.keypad_script,
                                     nor_image_path=args.nor_image,
                                     nor_overlay_path=args.nor_overlay,
                                     nor_erase_size=args.nor_erase_size,
@@ -152,13 +206,13 @@ def main():
                 args.usb_host_keypad or args.usb_host_led or args.usb_host_rtc or
                 args.usb_host_memory or args.usb_host_rootfs or
                 args.usb_host_rootfs_apps or args.usb_host_hush or
-                args.usb_host_recovery):
+                args.usb_host_recovery or scripted_commands):
             passed = passed and result["virtual_usb_enumeration_complete"]
         if (args.usb_host_serial or args.usb_host_serial_race or
                 args.usb_host_keypad or args.usb_host_led or
                 args.usb_host_rtc or args.usb_host_memory or args.usb_host_rootfs or
                 args.usb_host_rootfs_apps or args.usb_host_hush or
-                args.usb_host_recovery):
+                args.usb_host_recovery or scripted_commands):
             passed = (passed and result["virtual_usb_serial_complete"] and
                       not result["virtual_usb_serial_integrity_errors"])
         if args.lcd_panel:

@@ -1,0 +1,94 @@
+From: LavOS contributors <lavos@local>
+Subject: [PATCH] lcd: select original per-byte or burst PIO for matched tests
+
+Add an opt-out build-time switch for the original per-byte LCD PIO barrier
+path. Both profiles keep the same framebuffer and rectangular update contract
+so the physical LCD comparison runs equivalent workloads.
+
+---
+--- a/arch/arm/Kconfig
++++ b/arch/arm/Kconfig
+@@ -856,6 +856,15 @@
+ 	  shadow buffer. Userspace read/write is supported; mmap is not.
+ 	  Pixel updates use the same bounded PIO path as the LavBoot console.
+ 
++config MT6261_LCD_BURST_PIO
++	bool "MT6261 LCD burst PIO"
++	depends on ARCH_MT6261 && (MT6261_LCD_FRAMEBUFFER || MT6261_LAVBOOT_CONSOLE)
++	default y
++	help
++	  Pace pixel bytes individually while issuing the LCD_SIF_CS barrier once
++	  per pixel window. Disable to use the original per-byte PIO barrier path.
++	  The framebuffer and rectangular update contract remain unchanged.
++
+ config MT6261_LCD_DRIVER
+ 	bool
+ 	default y if MT6261_LAVBOOT_CONSOLE || MT6261_LCD_FRAMEBUFFER
+--- a/arch/arm/mach-mt6261/lcd_console.c
++++ b/arch/arm/mach-mt6261/lcd_console.c
+@@ -107,12 +107,27 @@
+ 	return true;
+ }
+ 
+-/* Burst pixel write matching references/re-mt6261/firmware/hal/lcd.c:52-75:
+- * apply LCD_SIF_CS wait barrier ONCE per pixel window, then pace bytes directly. */
++/* Keep update-window setup equal for original and optimized PIO profiles. */
++static inline bool sif_pixel_begin(void)
++{
++#ifdef CONFIG_MT6261_LCD_BURST_PIO
++	return sif_wait();
++#else
++	return true;
++#endif
++}
++
++/* Original PIO uses a barrier for every byte. Burst PIO keeps that barrier at
++ * the window boundary and paces each byte without another MMIO barrier. */
+ static inline bool sif_data_burst(u8 value)
+ {
++#ifdef CONFIG_MT6261_LCD_BURST_PIO
+ 	if (!sif_pace())
+ 		return false;
++#else
++	if (!sif_wait())
++		return false;
++#endif
+ 	SIF_DATA = value;
+ 	return true;
+ }
+@@ -383,7 +398,7 @@
+ 	u32 index = 0;
+ #endif
+ 	if (!pixel_window(x, y, w, h)) return false;
+-	if (!sif_wait()) return false;
++	if (!sif_pixel_begin()) return false;
+ 	while (pixels--) {
+ 		if (!sif_data_burst(rgb >> 8) || !sif_data_burst(rgb)) return false;
+ #ifdef CONFIG_MT6261_LCD_FRAMEBUFFER
+@@ -451,7 +466,7 @@
+ 		lcd_live = false;
+ 		return;
+ 	}
+-	if (!sif_wait()) {
++	if (!sif_pixel_begin()) {
+ 		lcd_live = false;
+ 		return;
+ 	}
+@@ -567,7 +582,7 @@
+ 		return ret;
+ 
+ 	spin_lock_irqsave(&lcd_bus_lock, flags);
+-	if (!pixel_window(0, y_first, LCD_W, y_last - y_first + 1) || !sif_wait()) {
++	if (!pixel_window(0, y_first, LCD_W, y_last - y_first + 1) || !sif_pixel_begin()) {
+ 		lcd_live = false;
+ 		ret = -ETIMEDOUT;
+ 	} else {
+@@ -626,7 +641,7 @@
+ 	}
+ 
+ 	spin_lock_irqsave(&lcd_bus_lock, flags);
+-	if (!pixel_window(r.x, r.y, r.w, r.h) || !sif_wait()) {
++	if (!pixel_window(r.x, r.y, r.w, r.h) || !sif_pixel_begin()) {
+ 		lcd_live = false;
+ 		ret = -ETIMEDOUT;
+ 		goto out_unlock;

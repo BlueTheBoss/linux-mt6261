@@ -10,7 +10,7 @@ uses a single pixel_window(x, y, w, h) + sif_wait() + sif_data_burst().
 ---
 --- a/arch/arm/mach-mt6261/lcd_console.c
 +++ b/arch/arm/mach-mt6261/lcd_console.c
-@@ -585,9 +585,68 @@
+@@ -585,10 +585,69 @@
  	return ret ? ret : done;
  }
  

@@ -208,6 +208,12 @@ class CpuTests(unittest.TestCase):
         self.assertEqual(usb.read(usb.base + 0x06, 1), 0)
         self.assertEqual(usb.events[-1]["action"], "virtual host bus reset")
 
+    def test_guest_probe_uses_extended_virtual_reset_recovery_interval(self):
+        cpu = ArmCpu(instructions_per_tick=7000, usb_host_reset=True)
+        usb = next(device for device in cpu.mmio.devices
+                   if device.__class__.__name__ == "ScriptedUsbDevice")
+        self.assertEqual(usb.reset_recovery_instructions, 700000)
+
     def test_usb_phy_models_only_legacy_init_bits(self):
         cpu = ArmCpu()
         phy = next(device for device in cpu.mmio.devices

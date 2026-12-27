@@ -13,6 +13,7 @@ import sys
 
 BFLT_HEADER_SIZE = 64
 BFLT_FLAG_RAM = 0x01
+BFLT_FLAG_GOTPIC = 0x02
 
 EI_CLASS = 4
 ELFCLASS32 = 1
@@ -27,7 +28,8 @@ R_ARM_ABS32 = 2
 R_ARM_TARGET1 = 38
 
 
-def convert_elf_to_bflt(elf_bytes: bytes, stack_size: int = 8192, xip: bool = False) -> bytes:
+def convert_elf_to_bflt(elf_bytes: bytes, stack_size: int = 8192,
+                        xip: bool = False, gotpic: bool = False) -> bytes:
     if len(elf_bytes) < 52 or elf_bytes[:4] != b"\x7fELF":
         raise ValueError("input is not an ELF binary")
     if elf_bytes[EI_CLASS] != ELFCLASS32 or elf_bytes[EI_DATA] != ELFDATA2LSB:
@@ -86,11 +88,17 @@ def convert_elf_to_bflt(elf_bytes: bytes, stack_size: int = 8192, xip: bool = Fa
 
     if not text_secs:
         raise ValueError("no allocatable .text section found in ELF")
+    got_secs = [s for s in sections if s["type"] == SHT_PROGBITS and
+                s["name"] in (".got", ".got.plt") and s["size"] > 0]
+    if gotpic and not got_secs:
+        raise ValueError("GOTPIC conversion requires a nonempty .got section")
 
     base_addr = min(s["addr"] for s in text_secs)
     text_end_addr = max(s["addr"] + s["size"] for s in text_secs)
     # Align data_start to 4 bytes.
     data_start_addr = (text_end_addr + 3) & ~3
+    if gotpic and min(s["addr"] for s in got_secs) != data_start_addr:
+        raise ValueError("GOTPIC .got must begin the bFLT data segment")
     if data_secs:
         first_data = min(s["addr"] for s in data_secs)
         if first_data < data_start_addr:
@@ -117,6 +125,33 @@ def convert_elf_to_bflt(elf_bytes: bytes, stack_size: int = 8192, xip: bool = Fa
         flat_img[rel_off:rel_off + sec["size"]] = elf_bytes[sec["offset"]:sec["offset"] + sec["size"]]
         alloc_indices.add(sec["index"])
 
+    got_ranges = [(s["addr"] - base_addr, s["addr"] - base_addr + s["size"])
+                  for s in got_secs]
+
+    # NOMMU GOTPIC stores its GOT at the start of data and lets binfmt_flat
+    # relocate each pointer slot until the -1 sentinel. The GOT words must be
+    # image-relative little-endian offsets for this kernel's GOTPIC path.
+    if gotpic:
+        for got_start, got_end in got_ranges:
+            if got_start < data_start_addr - base_addr or got_end > data_end_addr - base_addr:
+                raise ValueError("GOTPIC .got is outside the initialized data segment")
+            if got_end - got_start < 4 or (got_end - got_start) % 4:
+                raise ValueError("GOTPIC .got must contain aligned 32-bit entries")
+            sentinel_found = False
+            for target_off in range(got_start, got_end, 4):
+                (value,) = struct.unpack_from("<I", flat_img, target_off)
+                if value == 0xffffffff:
+                    sentinel_found = True
+                    if target_off + 4 != got_end:
+                        raise ValueError("GOTPIC GOT sentinel must be the final word")
+                    break
+                if value and base_addr <= value < bss_end_addr:
+                    struct.pack_into("<I", flat_img, target_off, value - base_addr)
+                elif value:
+                    raise ValueError("GOTPIC GOT entry points outside this bFLT image")
+            if not sentinel_found:
+                raise ValueError("GOTPIC .got is missing its final 0xffffffff sentinel")
+
     # Collect absolute 32-bit relocations targeting allocatable PROGBITS sections.
     relocs = set()
     for sec in sections:
@@ -129,17 +164,34 @@ def convert_elf_to_bflt(elf_bytes: bytes, stack_size: int = 8192, xip: bool = Fa
                 if r_offset < base_addr or r_offset + 4 > data_end_addr:
                     continue
                 target_off = r_offset - base_addr
+                if gotpic and target_off < text_end_addr - base_addr:
+                    (text_value,) = struct.unpack_from("<I", flat_img, target_off)
+                    if text_value == 0 or base_addr <= text_value < text_end_addr:
+                        # Fixed NOR placement makes absolute references to
+                        # immutable text safe. Writable targets still must go
+                        # through the r10 based GOT and are rejected below.
+                        continue
+                    raise ValueError("GOTPIC executable relocation at 0x%x points to 0x%x "
+                                     "outside immutable text [0x%x,0x%x)" %
+                                     (r_offset, text_value, base_addr, text_end_addr))
+                if gotpic and any(start <= target_off < end for start, end in got_ranges):
+                    continue
                 # Skip relocations pointing outside [base_addr, bss_end_addr) (e.g., weak undefined 0).
                 (val,) = struct.unpack_from("<I", flat_img, target_off)
                 if base_addr <= val < bss_end_addr:
-                    # binfmt_flat.c calls ntohl() on the slot value when
-                    # FLAT_FLAG_GOTPIC is not set, so store offset big-endian.
-                    struct.pack_into(">I", flat_img, target_off, val - base_addr)
+                    if gotpic:
+                        struct.pack_into("<I", flat_img, target_off, val - base_addr)
+                    else:
+                        # binfmt_flat.c calls ntohl() on the slot value when
+                        # FLAT_FLAG_GOTPIC is not set.
+                        struct.pack_into(">I", flat_img, target_off, val - base_addr)
                     relocs.add(target_off)
 
     # Static ld -q may leave resolved .got/.got.plt pointer slots without SHT_REL entries.
     # Relocate any non-zero word inside .got/.got.plt pointing into [base_addr, bss_end_addr).
     for sec in sections:
+        if gotpic:
+            continue
         if sec["name"] in (".got", ".got.plt") and sec["type"] == SHT_PROGBITS:
             for off in range(0, sec["size"], 4):
                 target_off = (sec["addr"] + off) - base_addr
@@ -168,7 +220,7 @@ def convert_elf_to_bflt(elf_bytes: bytes, stack_size: int = 8192, xip: bool = Fa
         stack_size,
         reloc_start,
         len(sorted_relocs),
-        0 if xip else BFLT_FLAG_RAM,
+        (0 if xip else BFLT_FLAG_RAM) | (BFLT_FLAG_GOTPIC if gotpic else 0),
         0, 0, 0, 0, 0, 0,
     )
     reloc_bytes = b"".join(struct.pack(">I", off) for off in sorted_relocs)
@@ -182,8 +234,11 @@ def main(argv=None) -> int:
     parser.add_argument("--stack-size", type=int, default=8192)
     parser.add_argument("--xip", action="store_true",
                         help="clear FLAT_FLAG_RAM for ROM/NOR Execute-In-Place (OPT-05)")
+    parser.add_argument("--gotpic", action="store_true",
+                        help="emit NOMMU bFLT GOTPIC data layout for an ARM single-PIC-base r10 image")
     args = parser.parse_args(argv)
-    bflt = convert_elf_to_bflt(args.elf.read_bytes(), stack_size=args.stack_size, xip=args.xip)
+    bflt = convert_elf_to_bflt(args.elf.read_bytes(), stack_size=args.stack_size,
+                               xip=args.xip, gotpic=args.gotpic)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_bytes(bflt)
     args.output.chmod(0o755)

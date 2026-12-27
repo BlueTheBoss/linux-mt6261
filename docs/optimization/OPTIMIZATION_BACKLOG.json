@@ -67,28 +67,32 @@
       "canonical_id": "S3-21",
       "title": "Native application Execute In Place (non-FLAT_FLAG_RAM bFLT XIP)",
       "priority": "High",
-      "status": "BLOCKED",
+      "status": "EMULATOR_VALIDATED",
       "physical_status": "HARDWARE_PENDING",
       "evidence": [
         "tools/mt6261/elf2bflt.py --xip -> build/out/userspace/xip_smoke_xip.bflt (16,124 B, flags=0x0)",
         "docs/evidence/optimization/opt05-reloc-audit.json (69/94 relocations in .text, xip_ro_text_clean=false)",
         "docs/evidence/optimization/run07-pic-got-reloc-audit.json (-fPIC -msingle-pic-base dropped .text relocs 69->66; remaining 66 in prebuilt non-PIC uClibc-ng libc.a)",
-        "docs/evidence/optimization/run07-freestanding-pic-xip.json (xip_tiny_pic_xip.bflt: 156 B, relocs_in_text=0, xip_ro_text_clean=true)"
+        "docs/evidence/optimization/run07-freestanding-pic-xip.json (xip_tiny_pic_xip.bflt: 156 B, relocs_in_text=0, xip_ro_text_clean=true)",
+        "docs/evidence/optimization/application-xip-nor-guest.json (actual Linux LavEmu execution of PIC libc-linked GOTPIC bFLT twice from virtual NOR; 16,892 B text mapped from NOR, 0 B copied to RAM).",
+        "Isolated PIC uClibc-ng libc.a SHA-256 3990db2c9e33128b28267b5b02c98d7d404e3cf27f13373e1444df022483a72b; 25 writable data relocations in the bFLT.",
+        "docs/evidence/optimization/application-xip-nor-guest.json: full configured BusyBox PIC/GOTPIC bFLT (218,148 B; 213,836 B text; 3,796 B initialized data; 3,900 B BSS; 113 writable relocations) passed actual Linux LavEmu execution of BusyBox true twice at 0x10191140 with zero executable text copied to RAM."
       ],
-      "blocker": "Prebuilt uClibc-ng libc.a is non-PIC (66 .text relocs); freestanding -fPIC/-msingle-pic-base emits 0 .text relocs (xip_ro_text_clean=true). Full libc app XIP requires rebuilding uClibc-ng with -fPIC plus a linear NOR ROMFS MTD window."
+      "blocker": "Physical application-XIP acceptance, protected-region review, recovery compatibility, and actual physical memory savings remain pending. The current larger-utility guest proof exercises BusyBox true only; XIP Hush/pipelines and the remaining BusyBox applets have not been validated."
     },
     {
       "id": "OPT-06",
       "canonical_id": "S3-15",
       "title": "PTY-enabled SLOB allocator",
       "priority": "Medium",
-      "status": "BLOCKED",
+      "status": "EMULATOR_VALIDATED",
       "physical_status": "HARDWARE_PENDING",
       "evidence": [
         "Historical matched no-PTY SLOB saved only 20 KiB MemAvailable vs SLAB (2,360 vs 2,340 KiB)",
-        "docs/evidence/optimization/opt06-slob-pty-exact-state.json (slob_with_pty_trace: 43,291,058 insts rcu_idle_exit+0x0 error=null vs slob_no_pty: 4,598,922 insts cpu_startup_entry+0xac error=null)"
+        "docs/evidence/optimization/opt06-slob-pty-exact-state.json (slob_with_pty_trace: 43,291,058 insts rcu_idle_exit+0x0 error=null vs slob_no_pty: 4,598,922 insts cpu_startup_entry+0xac error=null)",
+        "docs/evidence/optimization/slob-fourway-guest.json: Actual Linux in LavEmu ran SLAB/SLOB with PTY and without PTY to the normal idle checkpoint. Both PTY-enabled profiles completed the native master/slave and LavSH workload; no-PTY profiles reported the expected ENOENT. In the matched PTY comparison SLOB measured 1,256 KiB pre-workload MemAvailable vs SLAB 1,136 KiB (+120 KiB), and 1,260 vs 1,136 KiB post-workload (+124 KiB); MemTotal was +8 KiB. Instruction counts are not timing results. Four actual guest profiles captured the normal idle-entry checkpoint; no guest errors."
       ],
-      "blocker": "SLAB remains canonical baseline (XIP saves 1,408 KiB vs SLOB's +20 KiB); SLOB PTY init instruction count is ~9.4x higher."
+      "blocker": "Physical allocator stability, recovery compatibility, and a supervised memory comparison are pending. SLAB remains the canonical HW-A allocator; SLOB remains an emulator-validated RAM-only experimental profile."
     },
     {
       "id": "OPT-07",

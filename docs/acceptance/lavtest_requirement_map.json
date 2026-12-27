@@ -1,0 +1,168 @@
+{
+  "schema": "lavos-lavtest-requirement-map-v1",
+  "source_ledgers": [
+    "docs/STAGE0_3_BACKLOG.json",
+    "docs/optimization/OPTIMIZATION_BACKLOG.json"
+  ],
+  "policy": "A LavTest result may support only the listed requirement IDs and only when every listed condition is evidenced. Imports are review candidates and never update canonical requirement state automatically. Physical requirements remain unaccepted from guest-only results.",
+  "tests": [
+    {
+      "test_id": "HW-01",
+      "lavtest_requirement_id": "S1-01",
+      "canonical_requirement_ids": [
+        "S1-01"
+      ],
+      "requirement_specific_conditions": [
+        "guest boot checkpoint; profile-bound artifact identity; native startup"
+      ]
+    },
+    {
+      "test_id": "HW-02",
+      "lavtest_requirement_id": "S3-15",
+      "canonical_requirement_ids": [
+        "S3-15"
+      ],
+      "requirement_specific_conditions": [
+        "pre/active/post memory snapshots; bounded allocation and reclamation"
+      ]
+    },
+    {
+      "test_id": "HW-03",
+      "lavtest_requirement_id": "LIBC-01",
+      "canonical_requirement_ids": [
+        "S3-03",
+        "S3-04",
+        "S3-05"
+      ],
+      "requirement_specific_conditions": [
+        "formatting; arguments/environment; exits; redirection; supported pipelines; repeated execution"
+      ]
+    },
+    {
+      "test_id": "HW-04",
+      "lavtest_requirement_id": "OPT-07",
+      "canonical_requirement_ids": [
+        "S1-07"
+      ],
+      "requirement_specific_conditions": [
+        "18 exact rectangle windows; 7,680-byte rectangle payload; bounds rejection; RGB565 model check; physical visual confirmation separately required"
+      ]
+    },
+    {
+      "test_id": "HW-05",
+      "lavtest_requirement_id": "OPT-07",
+      "canonical_requirement_ids": [
+        "OPT-07"
+      ],
+      "requirement_specific_conditions": [
+        "validated timer; min/median/max for all six workloads; physical timing separately required"
+      ]
+    },
+    {
+      "test_id": "HW-06",
+      "lavtest_requirement_id": "S1-08",
+      "canonical_requirement_ids": [
+        "S1-08"
+      ],
+      "requirement_specific_conditions": [
+        "all 20 individual key press/release observations; rollover capture; physical guided confirmation"
+      ]
+    },
+    {
+      "test_id": "HW-07",
+      "lavtest_requirement_id": "S1-09",
+      "canonical_requirement_ids": [
+        "S1-09"
+      ],
+      "requirement_specific_conditions": [
+        "on/off transitions; physical visual confirmation"
+      ]
+    },
+    {
+      "test_id": "HW-08",
+      "lavtest_requirement_id": "S1-10",
+      "canonical_requirement_ids": [
+        "S1-10"
+      ],
+      "requirement_specific_conditions": [
+        "read-only calendar validity and seconds progression"
+      ]
+    },
+    {
+      "test_id": "HW-09",
+      "lavtest_requirement_id": "S1-11",
+      "canonical_requirement_ids": [
+        "S1-12"
+      ],
+      "requirement_specific_conditions": [
+        "established read-only battery fields; no electrical writes"
+      ]
+    },
+    {
+      "test_id": "HW-10",
+      "lavtest_requirement_id": "S1-05",
+      "canonical_requirement_ids": [
+        "S1-02",
+        "S1-04",
+        "S1-05",
+        "S1-06"
+      ],
+      "requirement_specific_conditions": [
+        "enumeration; exact repeated responses; integrity; bounded bulk; LXF1; reconnect/continuity"
+      ]
+    },
+    {
+      "test_id": "HW-11",
+      "lavtest_requirement_id": "S1-11",
+      "canonical_requirement_ids": [
+        "S1-11",
+        "S3-13"
+      ],
+      "requirement_specific_conditions": [
+        "read-only card identity/capacity/partitions; repeated sector equality; no CMD24"
+      ]
+    },
+    {
+      "test_id": "HW-12",
+      "lavtest_requirement_id": "S3-14",
+      "canonical_requirement_ids": [
+        "S3-14"
+      ],
+      "requirement_specific_conditions": [
+        "RAM fixture reads/writes; eviction; dirty writeback; sync; bounds; data integrity"
+      ]
+    },
+    {
+      "test_id": "HW-13",
+      "lavtest_requirement_id": "S3-15",
+      "canonical_requirement_ids": [
+        "S3-15"
+      ],
+      "requirement_specific_conditions": [
+        "PTY master/slave exchange; shell; repeated allocation; reclamation"
+      ]
+    },
+    {
+      "test_id": "HW-14",
+      "lavtest_requirement_id": "S1-03",
+      "canonical_requirement_ids": [
+        "S0-05",
+        "S1-03"
+      ],
+      "requirement_specific_conditions": [
+        "uptime/timer progression; interrupt delta; bounded integer and copy workload"
+      ]
+    },
+    {
+      "test_id": "HW-15",
+      "lavtest_requirement_id": "S1-04",
+      "canonical_requirement_ids": [
+        "S1-04",
+        "S3-27"
+      ],
+      "requirement_specific_conditions": [
+        "combined bounded native/USB/LCD/MMC/memory/keypad/timer run; post-workload checks"
+      ]
+    }
+  ]
+}

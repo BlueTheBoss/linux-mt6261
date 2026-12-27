@@ -38,3 +38,15 @@
 0038-mmc-mt6261-read-only-pio-acceptance.patch
 0039-kbuild-preserve-source-tree-for-asm-generic.patch
 0040-mmc-mt6261-virtual-only-cmd24.patch
+0041-usb-mt6261-reset-reconnect-hardening.patch
+0042-lcd-tidy-lavboot-console-layout.patch
+0043-arm-mt6261-allow-xip-kernel-lds.patch
+0044-lcd-optimize-pio-burst-and-dirty-region-fb.patch
+0045-mmc-mt6261-physical-capable-cmd24-rw.patch
+0046-lcd-add-rectangular-dirty-region-ioctl.patch
+0047-arm-mt6261-opt-in-ahb-nor-cache-mpu.patch
+0048-arm-mt6261-readonly-app-nor-xip.patch
+0049-kernel-mark-mt6261-first-idle-entry.patch
+0050-lcd-allow-console-without-buffer-replay.patch
+0051-video-mt6261-decouple-framebuffer-from-printk-console.patch
+0052-lcd-add-selectable-original-pio-baseline.patch

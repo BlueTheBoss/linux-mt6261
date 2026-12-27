@@ -11,21 +11,31 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
-static void report_status(const char *label, int st, int err)
+static int failures;
+
+static void report_status(const char *label, int st, int err, int expected)
 {
 	if (err) {
 		printf("%s: FAIL errno=%d\n", label, err);
+		failures++;
 	} else if (WIFEXITED(st)) {
-		printf("%s: exit=%d\n", label, WEXITSTATUS(st));
+		int code = WEXITSTATUS(st);
+		printf("%s: exit=%d%s\n", label, code,
+		       code == expected ? "" : " expected-mismatch");
+		if (code != expected)
+			failures++;
 	} else if (WIFSIGNALED(st)) {
 		printf("%s: signal=%d\n", label, WTERMSIG(st));
+		failures++;
 	} else {
 		printf("%s: other=0x%x\n", label, st);
+		failures++;
 	}
 	fflush(stdout);
 }
 
-static void run_execve(const char *label, const char *path, char *const argv[])
+static void run_execve(const char *label, const char *path, char *const argv[],
+		      int expected)
 {
 	char *envp[] = { "PATH=/bin:/sbin", "HOME=/", NULL };
 	int st = 0;
@@ -35,16 +45,17 @@ static void run_execve(const char *label, const char *path, char *const argv[])
 		_exit(127);
 	}
 	if (pid < 0) {
-		report_status(label, 0, errno);
+		report_status(label, 0, errno, expected);
 		return;
 	}
 	if (waitpid(pid, &st, 0) < 0)
-		report_status(label, 0, errno);
+		report_status(label, 0, errno, expected);
 	else
-		report_status(label, st, 0);
+		report_status(label, st, 0, expected);
 }
 
-static void run_execvp(const char *label, const char *cmd, char *const argv[])
+static void run_execvp(const char *label, const char *cmd, char *const argv[],
+		      int expected)
 {
 	int st = 0;
 	pid_t pid = vfork();
@@ -53,13 +64,13 @@ static void run_execvp(const char *label, const char *cmd, char *const argv[])
 		_exit(127);
 	}
 	if (pid < 0) {
-		report_status(label, 0, errno);
+		report_status(label, 0, errno, expected);
 		return;
 	}
 	if (waitpid(pid, &st, 0) < 0)
-		report_status(label, 0, errno);
+		report_status(label, 0, errno, expected);
 	else
-		report_status(label, st, 0);
+		report_status(label, st, 0, expected);
 }
 
 static void run_pipe_echo(void)
@@ -73,7 +84,7 @@ static void run_pipe_echo(void)
 	pid_t pid;
 
 	if (pipe(pfd) != 0) {
-		report_status("pipe", 0, errno);
+		report_status("pipe", 0, errno, 0);
 		return;
 	}
 	pid = vfork();
@@ -89,7 +100,7 @@ static void run_pipe_echo(void)
 	n = read(pfd[0], buf, sizeof(buf) - 1);
 	close(pfd[0]);
 	if (waitpid(pid, &st, 0) < 0) {
-		report_status("pipe-echo", 0, errno);
+		report_status("pipe-echo", 0, errno, 0);
 		return;
 	}
 	if (n > 0) {
@@ -99,10 +110,14 @@ static void run_pipe_echo(void)
 		printf("pipe-echo: data='%s' exit=%d sig=%d\n",
 		       buf, WIFEXITED(st) ? WEXITSTATUS(st) : -1,
 		       WIFSIGNALED(st) ? WTERMSIG(st) : 0);
+		if (strcmp(buf, "PIPE-CHILD-OK") != 0 || !WIFEXITED(st) ||
+		    WEXITSTATUS(st) != 0)
+			failures++;
 	} else {
 		printf("pipe-echo: empty n=%d exit=%d sig=%d\n",
 		       (int)n, WIFEXITED(st) ? WEXITSTATUS(st) : -1,
 		       WIFSIGNALED(st) ? WTERMSIG(st) : 0);
+		failures++;
 	}
 	fflush(stdout);
 }
@@ -120,14 +135,14 @@ int main(void)
 		setenv("PATH", "/bin:/sbin", 1);
 	printf("EXEC-REPRO: start\n");
 	fflush(stdout);
-	run_execve("execve-true", "/bin/true", a_true);
-	run_execve("execve-false", "/bin/false", a_false);
-	run_execvp("execvp-true", "true", a_true_p);
-	run_execvp("execvp-false", "false", a_false_p);
-	run_execve("execve-echo", "/bin/echo", a_echo);
-	run_execve("execve-env", "/bin/env", a_env);
+	run_execve("execve-true", "/bin/true", a_true, 0);
+	run_execve("execve-false", "/bin/false", a_false, 1);
+	run_execvp("execvp-true", "true", a_true_p, 0);
+	run_execvp("execvp-false", "false", a_false_p, 1);
+	run_execve("execve-echo", "/bin/echo", a_echo, 0);
+	run_execve("execve-env", "/bin/env", a_env, 0);
 	run_pipe_echo();
-	printf("EXEC-REPRO: done\n");
+	printf("EXEC-REPRO: %s\n", failures ? "FAIL" : "PASS");
 	fflush(stdout);
-	return 0;
+	return failures ? 1 : 0;
 }

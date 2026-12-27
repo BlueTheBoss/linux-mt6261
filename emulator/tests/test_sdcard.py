@@ -341,7 +341,7 @@ class MsdcControllerFixtureTests(unittest.TestCase):
                     ctrl = MsdcController(
                         card=card,
                         r2_register_order=MsdcController.VERIFIED_A3_R2_ORDER,
-                        data_fault=fault)
+                        data_fault=fault, data_fault_opcode=17)
                     ctrl.write(ctrl.base + 0x00, 4, 1)
                     for cmd, arg in ((0, 0), (8, 0x1aa), (55, 0), (41, 0x40300000),
                                      (2, 0), (3, 0), (7, card.rca << 16)):
@@ -354,6 +354,28 @@ class MsdcControllerFixtureTests(unittest.TestCase):
                     self.assertEqual(ctrl.read(ctrl.base + 0x40, 4), 1)
                     self.assertEqual(ctrl.read(ctrl.base + 0x04, 4), 2)
                     self.assertEqual(ctrl.read(ctrl.base + 0x44, 4), expected_sta)
+
+    def test_opcode_scoped_fault_leaves_sd_initialization_data_available(self):
+        card = VirtualSdCard(ready_after=1)
+        ctrl = MsdcController(
+            card=card,
+            r2_register_order=MsdcController.VERIFIED_A3_R2_ORDER,
+            data_fault="timeout", data_fault_opcode=17)
+        ctrl.write(ctrl.base + 0x00, 4, 1)
+        for cmd, arg in ((0, 0), (8, 0x1aa), (55, 0), (41, 0x40300000),
+                         (2, 0), (3, 0), (7, card.rca << 16), (55, 0)):
+            ctrl.write(ctrl.base + 0x28, 4, arg)
+            ctrl.write(ctrl.base + 0x24, 4, cmd)
+            ctrl.read(ctrl.base + 0x40, 4)
+        ctrl.write(ctrl.base + 0x20, 4, 8)
+        ctrl.write(ctrl.base + 0x28, 4, 0)
+        ctrl.write(ctrl.base + 0x24, 4, 51)
+        self.assertEqual(ctrl.read(ctrl.base + 0x40, 4), 1)
+        self.assertEqual(ctrl.read(ctrl.base + 0x44, 4), 1)
+        for _ in range(2):
+            ctrl.read(ctrl.base + 0x10, 4)
+        self.assertEqual(ctrl.read(ctrl.base + 0x04, 4), 2)
+        self.assertEqual(ctrl.read(ctrl.base + 0x44, 4), 0)
 
     def test_cmd24_opt_in_write_and_fault_rejection(self):
         with tempfile.TemporaryDirectory() as directory:

@@ -261,6 +261,9 @@ int main(int argc, char **argv)
 
 	kmsg_fd = open("/dev/kmsg", O_WRONLY);
 	out("<6>LAVSH-3C: ready (started from execve)\n");
+	/* Honor an inherited terminal so LavSH can also run over a PTY. */
+	if (isatty(STDIN_FILENO))
+		tty_fd = STDIN_FILENO;
 	for (;;) {
 		if (tty_fd < 0) {
 			for (tries = 0; tries < 30; tries++) {

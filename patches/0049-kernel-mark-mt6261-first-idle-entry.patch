@@ -1,0 +1,31 @@
+Subject: kernel: mark first MT6261 idle entry in diagnostic trace
+
+Write one project-local reserved-RAM checkpoint when the boot CPU enters the
+normal idle path. This is enabled only with the opt-in MT6261 initcall trace
+and does not access peripheral registers.
+
+---
+--- a/kernel/sched/idle.c
++++ b/kernel/sched/idle.c
+@@ -8,6 +8,10 @@
+ #include <linux/mm.h>
+ #include <linux/stackprotector.h>
+ 
++#if defined(CONFIG_ARCH_MT6261) && defined(CONFIG_MT6261_INITCALL_TRACE)
++#include <asm/mt6261-boot.h>
++#endif
++
+ #include <asm/tlb.h>
+ 
+ #include <trace/events/power.h>
+@@ -270,6 +274,10 @@
+ 	 */
+ 	boot_init_stack_canary();
+ #endif
++#if defined(CONFIG_ARCH_MT6261) && defined(CONFIG_MT6261_INITCALL_TRACE)
++	/* First arrival in the normal kernel idle path; trace RAM is reserved. */
++	*(volatile unsigned int *)(MT6261_TRACE + MT6261_TRACE_STAGE_OFF) = 15;
++#endif
+ 	arch_cpu_idle_prepare();
+ 	cpu_idle_loop();
+ }

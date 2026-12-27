@@ -10,20 +10,14 @@ Machine-readable source: [STAGE0_3_BACKLOG.json](STAGE0_3_BACKLOG.json).
 
 | State | Count |
 |---|---:|
-| `TODO` | 1 |
-| `IN_PROGRESS` | 22 |
-| `IMPLEMENTED` | 0 |
-| `HOST_VALIDATED` | 5 |
-| `EMULATOR_VALIDATED` | 17 |
-| `HARDWARE_VERIFIED` | 4 |
-| `HARDWARE_PENDING` | 5 |
-| `BLOCKED` | 4 |
+| `BLOCKED` | 2 |
 | `DEFERRED` | 3 |
-| `SUPERSEDED` | 0 |
-| `NOT_APPLICABLE` | 0 |
-
-Total canonical items: **61**.
-
+| `EMULATOR_VALIDATED` | 19 |
+| `HARDWARE_PENDING` | 5 |
+| `HARDWARE_VERIFIED` | 4 |
+| `HOST_VALIDATED` | 5 |
+| `IN_PROGRESS` | 22 |
+| `TODO` | 1 |
 ## Campaign items
 
 ### C01
@@ -462,15 +456,14 @@ Total canonical items: **61**.
 
 #### S3-15 — Evaluate SLAB/SLOB under matched workload including PTY-enabled SLOB and retain reliable allocator choice.
 
-- **State / priority:** `BLOCKED` / P2
+- **State / priority:** `EMULATOR_VALIDATED` / P2
 - **Originating requirement:** C08 §38; docs/STAGE3_MEMORY_BUDGET.md
 - **Dependencies:** S3-14
 - **Acceptance criteria:** Matched PTY and no-PTY workloads determine memory, boot and reliability; keep SLAB if SLOB does not show a reliable advantage.
-- **Implementation:** SLAB and no-PTY SLOB configs; canonical config retains SLAB
-- **Test evidence:** No-PTY physical SLOB gains ~20 KiB MemAvailable; PTY-enabled SLOB stalls at pty_init in emulator profile.
-- **Artifact identity:** Matched no-PTY artifacts and reports in docs/MEMORY_PROFILE.md
-- **Remaining blocker:** PTY-enabled SLOB initialization has not been resolved after targeted investigation; SLAB remains the justified default.
-
+- **Implementation:** SLAB and SLOB profiles with and without PTY; canonical configuration continues to use SLAB pending physical stability and recovery evidence.
+- **Test evidence:** Actual Linux in LavEmu reached the explicit normal-idle checkpoint in all four variants. SLAB+PTY and SLOB+PTY passed native PTY master/slave byte exchange, LavSH shell interaction and repeated allocation. No-PTY variants returned expected ENOENT. SLOB+PTY MemAvailable measured 1,256 KiB before and 1,260 KiB after versus SLAB+PTY 1,136 KiB before and after (+120/+124 KiB); MemTotal was +8 KiB. Evidence: docs/evidence/optimization/slob-fourway-guest.json. Emulator instruction counts are not performance measurements.
+- **Artifact identity:** Four exact Image and config hashes are in docs/evidence/optimization/slob-fourway-guest.json and build/out/slob-fourway/build-manifest.json.
+- **Remaining blocker:** Physical allocator stability, recovery compatibility and supervised comparison remain pending; SLAB remains the canonical HW-A choice.
 #### S3-16 — Extend LavVM actual guest acceptance to a backing dataset larger than available RAM with bounded cache and fault-safe integrity.
 
 - **State / priority:** `EMULATOR_VALIDATED` / P1
@@ -565,14 +558,14 @@ Total canonical items: **61**.
 
 #### S3-21 — Investigate bFLT userspace XIP/direct mapping and measure actual memory savings if a prototype is possible.
 
-- **State / priority:** `BLOCKED` / P2
+- **State / priority:** `EMULATOR_VALIDATED` / P2
 - **Originating requirement:** C10 §48; docs/XIP_FEASIBILITY.md; docs/userspace/APPLICATION_ABI.md
 - **Dependencies:** S3-03, S3-06
 - **Acceptance criteria:** Validate bFLT text/data separation, mapping, relocation and read-only resources in actual guest and measure savings; no address-only claim.
-- **Implementation:** bFLT runtime and ROMFS direct mapping research
-- **Test evidence:** Current SD block/filesystem direct mappings are not implemented or validated; XIP feasibility audit exists.
-- **Artifact identity:** No userspace XIP prototype
-- **Remaining blocker:** NOMMU direct-map file backend and relocation constraints are unverified.
+- **Implementation:** Opt-in linear read-only NOR MTD ROMFS mapping, isolated PIC uClibc-ng profile, r10 GOTPIC bFLT conversion and deterministic disposable virtual NOR fixture.
+- **Test evidence:** Actual Linux guest in LavEmu mounted read-only ROMFS and executed the 16,892-byte PIC libc-linked text twice directly at `0x10191140`; writable data/BSS/stack, arguments, environment, stdio, write syscall and status 0 passed, with 0 text bytes copied to RAM. The full configured PIC/GOTPIC BusyBox image (213,836-byte text) also ran its `true` applet twice at `0x10191140`, with data/BSS/stack in RAM and 0 text bytes copied. Full evidence: [application-xip-nor-guest.json](evidence/optimization/application-xip-nor-guest.json).
+- **Artifact identity:** PIC libc-linked bFLT SHA-256 `54efd152c3c82f8267281afb0b1f330aed1806d0458eb66f5aab3c9e69ed6e42`; PIC BusyBox bFLT SHA-256 `95eda9ef9716a6c737bea796922bfe9b0e8db1a4031dc00bf15f15db94e0709d`; physical acceptance remains pending.
+- **Remaining blocker:** Physical application-XIP execution, protected-region review, recovery acceptance and measured physical memory savings remain. Only BusyBox `true` was run under XIP; Hush/pipelines and other applets remain untested. The original freestanding BSS fault is retained as negative evidence.
 
 ### C11
 

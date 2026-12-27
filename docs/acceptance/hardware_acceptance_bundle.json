@@ -1,25 +1,201 @@
 {
   "schema": "lavos-hardware-acceptance-bundle-v1",
-  "updated": "2026-12-27",
+  "updated": "2026-12-28",
   "profiles": [
     {
       "id": "HW-A",
       "purpose": "Unified RAM-boot acceptance image (LavTest + fb_rect_test + lavfb_bench + burst PIO LCD)",
       "artifact": "build/out/mt6261-hardware-acceptance/arch/arm/boot/Image",
-      "sha256": "8245e91a410e26dff087fc270de9c1681887e47d6563bddba2ce0c7b2016ef17",
+      "sha256": "6b662f0181f23a2abf030c3d9385cb73ff05a264acdde191d4827e1a4c8f3e30",
       "destructive": false,
       "approval_required": false,
       "readiness": "READY_FOR_RAM_BOOT",
-      "bytes": 1599840
+      "bytes": 1796672,
+      "source_revision": "da31cc7+working-tree-pre-stage4-closure",
+      "configuration": "configs/mt6261_hardware_acceptance_defconfig",
+      "required_hardware_state": "Lava A3, powered, USB 0e8d:0003 available; RAM profiles only unless profile says supervised deployment.",
+      "applicable_tests": [
+        "HW-01",
+        "HW-02",
+        "HW-03",
+        "HW-04",
+        "HW-05",
+        "HW-06",
+        "HW-07",
+        "HW-08",
+        "HW-09",
+        "HW-10",
+        "HW-11",
+        "HW-12",
+        "HW-13",
+        "HW-14",
+        "HW-15"
+      ],
+      "required_acceptance_conditions": [
+        "HW-01: native execution and requirement-specific evidence at the declared acceptance level",
+        "HW-02: native execution and requirement-specific evidence at the declared acceptance level",
+        "HW-03: native execution and requirement-specific evidence at the declared acceptance level",
+        "HW-04: native execution and requirement-specific evidence at the declared acceptance level",
+        "HW-05: native execution and requirement-specific evidence at the declared acceptance level",
+        "HW-06: native execution and requirement-specific evidence at the declared acceptance level",
+        "HW-07: native execution and requirement-specific evidence at the declared acceptance level",
+        "HW-08: native execution and requirement-specific evidence at the declared acceptance level",
+        "HW-09: native execution and requirement-specific evidence at the declared acceptance level",
+        "HW-10: native execution and requirement-specific evidence at the declared acceptance level",
+        "HW-11: native execution and requirement-specific evidence at the declared acceptance level",
+        "HW-12: native execution and requirement-specific evidence at the declared acceptance level",
+        "HW-13: native execution and requirement-specific evidence at the declared acceptance level",
+        "HW-14: native execution and requirement-specific evidence at the declared acceptance level",
+        "HW-15: native execution and requirement-specific evidence at the declared acceptance level"
+      ],
+      "expected_memory_requirements": {
+        "physical_psram_bytes": 4194304,
+        "runtime_peak": "Observed guest snapshots: MemTotal 2396 KiB; MemAvailable 1072 KiB before and after HW-02, 1052 KiB during the 16 KiB probe, and 824 KiB at HW-13 post-PTY. Virtual only; not a continuous peak or physical result.",
+        "contiguous_allocation_limit": "BusyBox bFLT uses a 256 KiB order-6 text allocation; pipeline and concurrent-child tests can fail when simultaneous contiguous headroom is insufficient. HWA keeps SLAB and runs diagnostics sequentially."
+      },
+      "recovery_dependencies": [
+        "HW-RECOVERY; known-good RAM recovery path and verified private backup remain available"
+      ],
+      "readiness_classification": "READY_FOR_RAM_BOOT",
+      "user_approval_requirements": {
+        "ram_boot": false,
+        "persistent_nor": true,
+        "physical_sd_write": true,
+        "experimental_cache_mpu": true
+      },
+      "acceptance_bundle_version": "lavtest-closure-v1",
+      "configuration_sha256": "775b0f051d1582873f71f36973fe569b004096d8bbf3bcbc92d221842d214cc8",
+      "diagnostic_manifest": "build/out/mt6261-hardware-acceptance/diagnostic-manifest.json",
+      "diagnostic_readiness": "GUEST_EXECUTED_WITH_NON_PASS_STATES",
+      "diagnostic_notes": [
+        "11 audited native bFLT diagnostics are embedded; their payload totals 446636 bytes. The HWA root marker keeps the coordinator on RAM root when SD is present; storage is exposed through the block device and tested read-only.",
+        "Structured results write directly to /dev/ttyGS0 while the kernel log receives compact test/state markers; child stdout/stderr is suppressed unless a test captures stdout.",
+        "HWA initializes and registers the LCD framebuffer without registering the printk LCD console, so boot logging does not stream characters through the slow panel PIO path.",
+        "LavEmu uses a 100-window virtual reset-to-first-setup interval for guest UDC reset handling; this emulator-only interval is not a physical timing claim.",
+        "This optimized burst-PIO image is paired with HW-LCD-A; both use the same bundled diagnostics and the same LavEmu LCD guest workload.",
+        "Updated HW-11 performs bounded repeated multi-sector comparisons and reports sysfs capacity, partition count, mount visibility, and timer validity; actual Linux guest revalidation is in progress.",
+        "Latest HW-11 also verifies exact capacity-end EOF and reports read/seek errno on data faults; actual timeout and CRC fault results are retained as FAIL evidence."
+      ],
+      "runtime_memory_observations": {
+        "validation_level": "actual Linux guest under LavEmu; virtual only",
+        "checkpoint": "HW-02 pre/active/post and HW-13 pre/post in session emu-d5668b19ad",
+        "memtotal_kib": 2396,
+        "memavailable_kib": {
+          "hw02_pre": 1072,
+          "hw02_active": 1052,
+          "hw02_post": 1072,
+          "hw13_pre": 868,
+          "hw13_post": 824
+        },
+        "limitations": "Snapshots are discrete diagnostic checkpoints, not a continuous peak. The final HWA physical candidate has not been run on hardware."
+      },
+      "diagnostic_manifest_sha256": "1e8224c3fcee2370c33eaed93414c042154cfea39f38202fed8f3408e48ccdca"
+    },
+    {
+      "id": "HW-LCD-A",
+      "purpose": "Original per-byte PIO LCD baseline RAM boot for matched comparison",
+      "artifact": "build/out/mt6261-hardware-acceptance-lcd-a/arch/arm/boot/Image",
+      "sha256": "c1dd1562d5f3857d96cbc49cd9a67a6567eb3560f62529edc7182e09bb21988a",
+      "destructive": false,
+      "approval_required": false,
+      "readiness": "READY_FOR_RAM_BOOT",
+      "bytes": 1796672,
+      "source_revision": "da31cc7+working-tree-pre-stage4-closure",
+      "configuration": "configs/mt6261_hardware_acceptance_lcd_a_defconfig",
+      "required_hardware_state": "Lava A3, powered, USB 0e8d:0003 available; RAM profiles only unless profile says supervised deployment.",
+      "applicable_tests": [
+        "HW-04",
+        "HW-05"
+      ],
+      "required_acceptance_conditions": [
+        "HW-04: native execution and requirement-specific evidence at the declared acceptance level",
+        "HW-05: native execution and requirement-specific evidence at the declared acceptance level"
+      ],
+      "expected_memory_requirements": {
+        "physical_psram_bytes": 4194304,
+        "runtime_peak": "Observed guest snapshots: MemTotal 2396 KiB; MemAvailable 1072 KiB before and after HW-02, 1052 KiB during the 16 KiB probe, and 824 KiB at HW-13 post-PTY. Virtual only; not a continuous peak or physical result.",
+        "contiguous_allocation_limit": "BusyBox bFLT uses a 256 KiB order-6 text allocation; pipeline and concurrent-child tests can fail when simultaneous contiguous headroom is insufficient. HWA keeps SLAB and runs diagnostics sequentially."
+      },
+      "recovery_dependencies": [
+        "HW-RECOVERY; known-good RAM recovery path and verified private backup remain available"
+      ],
+      "readiness_classification": "READY_FOR_RAM_BOOT",
+      "user_approval_requirements": {
+        "ram_boot": false,
+        "persistent_nor": true,
+        "physical_sd_write": true,
+        "experimental_cache_mpu": true
+      },
+      "acceptance_bundle_version": "lavtest-closure-v1",
+      "configuration_sha256": "e2734f15a9dab369bdebd4c1fe747d0ee72b5479f342adc109d76e2c9fe6ea19",
+      "diagnostic_manifest": "build/out/mt6261-hardware-acceptance-lcd-a/diagnostic-manifest.json",
+      "diagnostic_readiness": "BUILT_AWAITING_FINAL_GUEST_REVALIDATION",
+      "diagnostic_notes": [
+        "This profile runs the same native HW-04 and HW-05 workload as its matched LCD comparison profile.",
+        "LavEmu validates commands, payload bytes, rectangle sequence, RGB565 frame state and overflow. Emulator timer measurements are not physical latency evidence."
+      ],
+      "runtime_memory_observations": {
+        "validation_level": "pending actual guest run for this exact artifact",
+        "checkpoint": "HW-02 and HW-13 are not part of the focused LCD comparison",
+        "memtotal_kib": null,
+        "memavailable_kib": null,
+        "limitations": "No physical memory or timing claim is made by this profile."
+      },
+      "diagnostic_manifest_sha256": "7aaebb08c27432ebe4dc9c672d4f82a7b53e6ad6c15263593515c5169ec49a5d"
     },
     {
       "id": "HW-LCD-B",
-      "purpose": "Optimized burst PIO LCD RAM-boot comparison (minimal-recovery)",
-      "artifact": "build/out/mt6261-stage0-3-minimal-recovery/arch/arm/boot/Image",
-      "sha256": "37012eaeb361d730d403f1922f28ac2948e4273a7ae044fd87f774270c6f02fa",
+      "purpose": "Burst PIO optimized LCD RAM boot for matched comparison",
+      "artifact": "build/out/mt6261-hardware-acceptance/arch/arm/boot/Image",
+      "sha256": "6b662f0181f23a2abf030c3d9385cb73ff05a264acdde191d4827e1a4c8f3e30",
       "destructive": false,
       "approval_required": false,
-      "readiness": "READY_FOR_RAM_BOOT"
+      "readiness": "READY_FOR_RAM_BOOT",
+      "bytes": 1796672,
+      "source_revision": "da31cc7+working-tree-pre-stage4-closure",
+      "configuration": "configs/mt6261_hardware_acceptance_defconfig",
+      "required_hardware_state": "Lava A3, powered, USB 0e8d:0003 available; RAM profiles only unless profile says supervised deployment.",
+      "applicable_tests": [
+        "HW-04",
+        "HW-05"
+      ],
+      "required_acceptance_conditions": [
+        "HW-04: native execution and requirement-specific evidence at the declared acceptance level",
+        "HW-05: native execution and requirement-specific evidence at the declared acceptance level"
+      ],
+      "expected_memory_requirements": {
+        "physical_psram_bytes": 4194304,
+        "runtime_peak": "Observed guest snapshots: MemTotal 2396 KiB; MemAvailable 1072 KiB before and after HW-02, 1052 KiB during the 16 KiB probe, and 824 KiB at HW-13 post-PTY. Virtual only; not a continuous peak or physical result.",
+        "contiguous_allocation_limit": "BusyBox bFLT uses a 256 KiB order-6 text allocation; pipeline and concurrent-child tests can fail when simultaneous contiguous headroom is insufficient. HWA keeps SLAB and runs diagnostics sequentially."
+      },
+      "recovery_dependencies": [
+        "HW-RECOVERY; known-good RAM recovery path and verified private backup remain available"
+      ],
+      "readiness_classification": "READY_FOR_RAM_BOOT",
+      "user_approval_requirements": {
+        "ram_boot": false,
+        "persistent_nor": true,
+        "physical_sd_write": true,
+        "experimental_cache_mpu": true
+      },
+      "acceptance_bundle_version": "lavtest-closure-v1",
+      "configuration_sha256": "775b0f051d1582873f71f36973fe569b004096d8bbf3bcbc92d221842d214cc8",
+      "diagnostic_manifest": "build/out/mt6261-hardware-acceptance/diagnostic-manifest.json",
+      "diagnostic_readiness": "GUEST_EXECUTED_WITH_NON_PASS_STATES",
+      "diagnostic_notes": [
+        "This profile runs the same native HW-04 and HW-05 workload as its matched LCD comparison profile.",
+        "LavEmu validates commands, payload bytes, rectangle sequence, RGB565 frame state and overflow. Emulator timer measurements are not physical latency evidence.",
+        "Updated HW-11 performs bounded repeated multi-sector comparisons and reports sysfs capacity, partition count, mount visibility, and timer validity; actual Linux guest revalidation is in progress.",
+        "Latest HW-11 also verifies exact capacity-end EOF and reports read/seek errno on data faults; actual timeout and CRC fault results are retained as FAIL evidence."
+      ],
+      "runtime_memory_observations": {
+        "validation_level": "pending actual guest run for this exact artifact",
+        "checkpoint": "HW-02 and HW-13 are not part of the focused LCD comparison",
+        "memtotal_kib": null,
+        "memavailable_kib": null,
+        "limitations": "No physical memory or timing claim is made by this profile."
+      },
+      "diagnostic_manifest_sha256": "1e8224c3fcee2370c33eaed93414c042154cfea39f38202fed8f3408e48ccdca"
     },
     {
       "id": "HW-B",
@@ -28,7 +204,53 @@
       "sha256": "53932523c7211cf8116938d9907a801aedade3d7579d38b7a5b087f0795f4008",
       "destructive": true,
       "approval_required": true,
-      "readiness": "EMU_VALIDATED_AWAITING_APPROVAL"
+      "readiness": "EMU_VALIDATED_AWAITING_APPROVAL",
+      "source_revision": "da31cc7",
+      "configuration": "configs/mt6261_minimal_defconfig",
+      "required_hardware_state": "Lava A3, powered, USB 0e8d:0003 available; RAM profiles only unless profile says supervised deployment.",
+      "applicable_tests": [
+        "HW-01",
+        "HW-02",
+        "HW-03",
+        "HW-04",
+        "HW-05",
+        "HW-06",
+        "HW-07",
+        "HW-08",
+        "HW-10",
+        "HW-11",
+        "HW-14"
+      ],
+      "required_acceptance_conditions": [
+        "HW-01: native execution and requirement-specific evidence at the declared acceptance level",
+        "HW-02: native execution and requirement-specific evidence at the declared acceptance level",
+        "HW-03: native execution and requirement-specific evidence at the declared acceptance level",
+        "HW-04: native execution and requirement-specific evidence at the declared acceptance level",
+        "HW-05: native execution and requirement-specific evidence at the declared acceptance level",
+        "HW-06: native execution and requirement-specific evidence at the declared acceptance level",
+        "HW-07: native execution and requirement-specific evidence at the declared acceptance level",
+        "HW-08: native execution and requirement-specific evidence at the declared acceptance level",
+        "HW-10: native execution and requirement-specific evidence at the declared acceptance level",
+        "HW-11: native execution and requirement-specific evidence at the declared acceptance level",
+        "HW-14: native execution and requirement-specific evidence at the declared acceptance level"
+      ],
+      "expected_memory_requirements": {
+        "physical_psram_bytes": 4194304,
+        "runtime_peak": "not established for this exact profile; measure on guest before acceptance",
+        "contiguous_allocation_limit": "avoid simultaneous FLAT_FLAG_RAM child instances without measured headroom"
+      },
+      "recovery_dependencies": [
+        "HW-RECOVERY; known-good RAM recovery path and verified private backup remain available"
+      ],
+      "readiness_classification": "EMU_VALIDATED_AWAITING_APPROVAL",
+      "user_approval_requirements": {
+        "ram_boot": false,
+        "persistent_nor": true,
+        "physical_sd_write": true,
+        "experimental_cache_mpu": true
+      },
+      "acceptance_bundle_version": "lavtest-closure-v1",
+      "bytes": 1597628
     },
     {
       "id": "HW-C",
@@ -37,7 +259,43 @@
       "sha256": "b0367b109552e522bc7506df8558da5de64ca166c63e1ce074936895b17c2f27",
       "destructive": false,
       "approval_required": true,
-      "readiness": "EMU_VALIDATED_EXPERIMENTAL"
+      "readiness": "EMU_VALIDATED_EXPERIMENTAL",
+      "source_revision": "da31cc7",
+      "configuration": "configs/mt6261_minimal_defconfig",
+      "required_hardware_state": "Lava A3, powered, USB 0e8d:0003 available; RAM profiles only unless profile says supervised deployment.",
+      "applicable_tests": [
+        "HW-01",
+        "HW-02",
+        "HW-03",
+        "HW-10",
+        "HW-11",
+        "HW-14"
+      ],
+      "required_acceptance_conditions": [
+        "HW-01: native execution and requirement-specific evidence at the declared acceptance level",
+        "HW-02: native execution and requirement-specific evidence at the declared acceptance level",
+        "HW-03: native execution and requirement-specific evidence at the declared acceptance level",
+        "HW-10: native execution and requirement-specific evidence at the declared acceptance level",
+        "HW-11: native execution and requirement-specific evidence at the declared acceptance level",
+        "HW-14: native execution and requirement-specific evidence at the declared acceptance level"
+      ],
+      "expected_memory_requirements": {
+        "physical_psram_bytes": 4194304,
+        "runtime_peak": "not established for this exact profile; measure on guest before acceptance",
+        "contiguous_allocation_limit": "avoid simultaneous FLAT_FLAG_RAM child instances without measured headroom"
+      },
+      "recovery_dependencies": [
+        "HW-RECOVERY; known-good RAM recovery path and verified private backup remain available"
+      ],
+      "readiness_classification": "EMU_VALIDATED_EXPERIMENTAL",
+      "user_approval_requirements": {
+        "ram_boot": false,
+        "persistent_nor": true,
+        "physical_sd_write": true,
+        "experimental_cache_mpu": true
+      },
+      "acceptance_bundle_version": "lavtest-closure-v1",
+      "bytes": 1599840
     },
     {
       "id": "HW-D",
@@ -46,7 +304,43 @@
       "sha256": "dc0c37924c6ca23fc3efcf8d9e050535a905202e1a73c202c0860d837d923c30",
       "destructive": true,
       "approval_required": true,
-      "readiness": "EMU_VALIDATED_EXPERIMENTAL"
+      "readiness": "EMU_VALIDATED_EXPERIMENTAL",
+      "source_revision": "da31cc7",
+      "configuration": "configs/mt6261_minimal_defconfig",
+      "required_hardware_state": "Lava A3, powered, USB 0e8d:0003 available; RAM profiles only unless profile says supervised deployment.",
+      "applicable_tests": [
+        "HW-01",
+        "HW-02",
+        "HW-03",
+        "HW-10",
+        "HW-11",
+        "HW-14"
+      ],
+      "required_acceptance_conditions": [
+        "HW-01: native execution and requirement-specific evidence at the declared acceptance level",
+        "HW-02: native execution and requirement-specific evidence at the declared acceptance level",
+        "HW-03: native execution and requirement-specific evidence at the declared acceptance level",
+        "HW-10: native execution and requirement-specific evidence at the declared acceptance level",
+        "HW-11: native execution and requirement-specific evidence at the declared acceptance level",
+        "HW-14: native execution and requirement-specific evidence at the declared acceptance level"
+      ],
+      "expected_memory_requirements": {
+        "physical_psram_bytes": 4194304,
+        "runtime_peak": "not established for this exact profile; measure on guest before acceptance",
+        "contiguous_allocation_limit": "avoid simultaneous FLAT_FLAG_RAM child instances without measured headroom"
+      },
+      "recovery_dependencies": [
+        "HW-RECOVERY; known-good RAM recovery path and verified private backup remain available"
+      ],
+      "readiness_classification": "EMU_VALIDATED_EXPERIMENTAL",
+      "user_approval_requirements": {
+        "ram_boot": false,
+        "persistent_nor": true,
+        "physical_sd_write": true,
+        "experimental_cache_mpu": true
+      },
+      "acceptance_bundle_version": "lavtest-closure-v1",
+      "bytes": 1596284
     },
     {
       "id": "HW-SD-RW",
@@ -55,7 +349,33 @@
       "sha256": "f964b642807dbef828f447b90030d9bd30d03a4061495c5745dfdc1bd0a60ccc",
       "destructive": true,
       "approval_required": true,
-      "readiness": "DEFERRED_AWAITING_DISPOSABLE_CARD"
+      "readiness": "DEFERRED_AWAITING_DISPOSABLE_CARD",
+      "source_revision": "da31cc7",
+      "configuration": "configs/mt6261_virt_sd_rw_defconfig",
+      "required_hardware_state": "Lava A3, powered, USB 0e8d:0003 available; RAM profiles only unless profile says supervised deployment.",
+      "applicable_tests": [
+        "HW-11"
+      ],
+      "required_acceptance_conditions": [
+        "HW-11: native execution and requirement-specific evidence at the declared acceptance level"
+      ],
+      "expected_memory_requirements": {
+        "physical_psram_bytes": 4194304,
+        "runtime_peak": "not established for this exact profile; measure on guest before acceptance",
+        "contiguous_allocation_limit": "avoid simultaneous FLAT_FLAG_RAM child instances without measured headroom"
+      },
+      "recovery_dependencies": [
+        "HW-RECOVERY; known-good RAM recovery path and verified private backup remain available"
+      ],
+      "readiness_classification": "DEFERRED_AWAITING_DISPOSABLE_CARD",
+      "user_approval_requirements": {
+        "ram_boot": false,
+        "persistent_nor": true,
+        "physical_sd_write": true,
+        "experimental_cache_mpu": true
+      },
+      "acceptance_bundle_version": "lavtest-closure-v1",
+      "bytes": 1632640
     },
     {
       "id": "HW-RECOVERY",
@@ -65,7 +385,190 @@
       "destructive": true,
       "approval_required": true,
       "readiness": "AVAILABLE_FALLBACK",
-      "bytes": 1601728
+      "bytes": 1601728,
+      "source_revision": "da31cc7",
+      "configuration": "configs/mt6261_minimal_defconfig",
+      "required_hardware_state": "Lava A3, powered, USB 0e8d:0003 available; RAM profiles only unless profile says supervised deployment.",
+      "applicable_tests": [
+        "HW-01",
+        "HW-02",
+        "HW-03",
+        "HW-10",
+        "HW-11",
+        "HW-14"
+      ],
+      "required_acceptance_conditions": [
+        "HW-01: native execution and requirement-specific evidence at the declared acceptance level",
+        "HW-02: native execution and requirement-specific evidence at the declared acceptance level",
+        "HW-03: native execution and requirement-specific evidence at the declared acceptance level",
+        "HW-10: native execution and requirement-specific evidence at the declared acceptance level",
+        "HW-11: native execution and requirement-specific evidence at the declared acceptance level",
+        "HW-14: native execution and requirement-specific evidence at the declared acceptance level"
+      ],
+      "expected_memory_requirements": {
+        "physical_psram_bytes": 4194304,
+        "runtime_peak": "not established for this exact profile; measure on guest before acceptance",
+        "contiguous_allocation_limit": "avoid simultaneous FLAT_FLAG_RAM child instances without measured headroom"
+      },
+      "recovery_dependencies": [
+        "HW-RECOVERY; known-good RAM recovery path and verified private backup remain available"
+      ],
+      "readiness_classification": "AVAILABLE_FALLBACK",
+      "user_approval_requirements": {
+        "ram_boot": false,
+        "persistent_nor": true,
+        "physical_sd_write": true,
+        "experimental_cache_mpu": true
+      },
+      "acceptance_bundle_version": "lavtest-closure-v1"
+    },
+    {
+      "id": "HW-APP-XIP",
+      "purpose": "Experimental RAM-boot kernel with read-only direct NOR mapping for PIC/GOTPIC application execution",
+      "artifact": "build/out/app-xip-guest/arch/arm/boot/Image",
+      "sha256": "d29a50d42ee18b02801c35ccf09c0b99d2896dd65594a14e143270115d835a07",
+      "destructive": true,
+      "approval_required": true,
+      "readiness": "EMU_VALIDATED_PHYSICAL_PENDING",
+      "configuration": "configs/mt6261_app_xip_defconfig",
+      "applicable_tests": [
+        "HW-03"
+      ],
+      "required_hardware_state": "No physical deployment until separate reviewed NOR placement, protected-region, recovery and supervised approval gates pass. The current NOR fixture is disposable virtual storage only.",
+      "required_acceptance_conditions": [
+        "Actual Linux guest executes the PIC libc-linked GOTPIC application twice directly from read-only virtual NOR; data, BSS, stack, arguments, environment, stdio, syscalls and exit status pass.",
+        "Actual Linux guest executes BusyBox true twice with the full configured PIC BusyBox text mapped from read-only virtual NOR.",
+        "Physical ARM7EJ-S execution, supervised persistent placement, recovery compatibility and measured physical memory savings remain pending."
+      ],
+      "expected_memory_requirements": {
+        "physical_psram_bytes": 4194304,
+        "guest_text_bytes_mapped_from_nor_per_process": 16892,
+        "guest_text_bytes_copied_to_ram_per_process": 0,
+        "initialized_data_and_got_bytes_in_ram": 376,
+        "bss_bytes_in_ram": 2108,
+        "measurement_limit": "Actual guest mappings under LavEmu; not physical MemFree, allocator accounting, or performance.",
+        "busybox_guest_text_bytes_mapped_from_nor_per_process": 213836,
+        "busybox_guest_text_bytes_copied_to_ram_per_process": 0,
+        "busybox_guest_data_bytes_in_ram": 3796,
+        "busybox_guest_bss_bytes_in_ram": 3900,
+        "busybox_guest_stack_bytes": 16384
+      },
+      "recovery_dependencies": [
+        "HW-RECOVERY",
+        "known-good RAM recovery",
+        "verified private stock backup"
+      ],
+      "source_revision": "da31cc7+working-tree-pre-stage4-closure",
+      "readiness_classification": "EMU_VALIDATED_PHYSICAL_PENDING",
+      "user_approval_requirements": {
+        "ram_boot": false,
+        "persistent_nor": true,
+        "experimental_application_xip": true
+      },
+      "bytes": 883680,
+      "configuration_sha256": "fe8cbc41c7846c1a6dafbc0a2702cb624f87f40b6bf726d918791b9e54e79821",
+      "generated_configuration_sha256": "4b897c0d11f9eb5f6e7c9e50726ecb28981f11646573948c3aae4af54847cef3",
+      "auxiliary_artifacts": [
+        {
+          "name": "PIC/GOTPIC application bFLT",
+          "path": "build/out/app-xip-pic-libc/app_xip_pic_libc.bflt",
+          "sha256": "54efd152c3c82f8267281afb0b1f330aed1806d0458eb66f5aab3c9e69ed6e42",
+          "bytes": 17432
+        },
+        {
+          "name": "disposable virtual NOR fixture",
+          "path": "build/out/app-xip-pic-libc/virtual-nor.img",
+          "sha256": "8b0cf100f0884eaaa0a11354ebcb4d02835508b1971e4c11c7fbf5e5d7ebbd14",
+          "bytes": 4194304
+        },
+        {
+          "name": "PIC BusyBox guest kernel Image",
+          "path": "build/out/app-xip-busybox/arch/arm/boot/Image",
+          "sha256": "0920cdb4af82e305af489f6fd603870ebd60430fe6200016c155ce7be7fddabe",
+          "bytes": 883680
+        },
+        {
+          "name": "PIC BusyBox bFLT",
+          "path": "build/out/app-xip-pic-libc/busybox-pic-xip.bflt",
+          "sha256": "95eda9ef9716a6c737bea796922bfe9b0e8db1a4031dc00bf15f15db94e0709d",
+          "bytes": 218148
+        },
+        {
+          "name": "disposable BusyBox virtual NOR fixture",
+          "path": "build/out/app-xip-busybox/virtual-nor.img",
+          "sha256": "86d4b8fafea3e6fd10a61cb4a63826f1370ed78c73433d412a96d61914745a0c",
+          "bytes": 4194304
+        },
+        {
+          "name": "BusyBox guest ROMFS",
+          "path": "build/out/app-xip-busybox/app.romfs",
+          "sha256": "90a9c3f651533a39b862b67184596a7bc85e2b130e28086f10b1ede880c475f2",
+          "bytes": 219136
+        },
+        {
+          "name": "BusyBox guest placement manifest",
+          "path": "build/out/app-xip-busybox/placement.json",
+          "sha256": "e5910bd9c59c51230fd4adac183054bed7ef1bc63844d1dec7cad7e88117a709",
+          "bytes": 1450
+        },
+        {
+          "name": "BusyBox guest generated configuration",
+          "path": "build/out/app-xip-busybox/.config",
+          "sha256": "68736881e6b84bb1085541b6093ab3d7a2258aa9aada363cf94fb3edf9f3661e",
+          "bytes": 19318
+        },
+        {
+          "name": "BusyBox guest coordinator",
+          "path": "build/out/app-xip-busybox/app_xip_probe.bflt",
+          "sha256": "d6f3ad0cd6718d23ccc495e8997201c69175e5505598cd7e469f88b91780ebbe",
+          "bytes": 18520
+        },
+        {
+          "name": "BusyBox guest initramfs list",
+          "path": "build/out/app-xip-busybox/initramfs.list",
+          "sha256": "dbe2eeb0618375f53a5118e7453a5a4a4bc14693c2d3ea57c203b734b57c2531",
+          "bytes": 190
+        }
+      ],
+      "diagnostic_evidence": "docs/evidence/optimization/application-xip-nor-guest.json"
+    },
+    {
+      "id": "HW-SLOB",
+      "purpose": "Experimental SLOB with and without PTY focused boot investigation",
+      "artifact": "build/out/slob-fourway/slob_pty/arch/arm/boot/Image",
+      "sha256": "799b42b48b27461b195e8ab7c49da62411e0fd3d8f4b5a02466e2ded1bfe601b",
+      "destructive": false,
+      "approval_required": true,
+      "readiness": "EMULATOR_VALIDATED_HARDWARE_PENDING",
+      "configuration": "configs/mt6261_emulator_rtc_slob_defconfig",
+      "applicable_tests": [
+        "HW-02",
+        "HW-13",
+        "HW-15"
+      ],
+      "required_hardware_state": "RAM-only supervised comparison after review; do not persist or replace the canonical SLAB profile.",
+      "required_acceptance_conditions": [
+        "matched SLAB/SLOB with and without PTY at equivalent actual guest checkpoints",
+        "native PTY allocation, byte exchange, shell interaction, repeated allocation, and memory reclamation complete",
+        "physical stability and recovery acceptance remain pending; no physical adoption claim"
+      ],
+      "expected_memory_requirements": {
+        "physical_psram_bytes": 4194304,
+        "actual_guest_pty_comparison": "SLOB MemAvailable 1256 KiB pre and 1260 KiB post; SLAB 1136 KiB pre and post; measured guest difference +120/+124 KiB",
+        "runtime_peak": "measure during supervised physical RAM-only session"
+      },
+      "recovery_dependencies": [
+        "HW-RECOVERY"
+      ],
+      "source_revision": "da31cc7+working-tree-pre-stage4-closure",
+      "readiness_classification": "EMULATOR_VALIDATED_HARDWARE_PENDING",
+      "user_approval_requirements": {
+        "ram_boot": false,
+        "experimental_profile": true
+      },
+      "bytes": 1771776,
+      "configuration_sha256": "b32708cfccf6bfce749630a4faf281cf9616134ccb39b8961c6c40701fe9cda2",
+      "diagnostic_evidence": "docs/evidence/optimization/slob-fourway-guest.json"
     }
   ]
 }

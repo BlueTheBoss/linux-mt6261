@@ -1,0 +1,186 @@
+{
+  "schema": "lavos-hw-a-final-guest-acceptance-v2",
+  "validation_level": "actual Linux guest under LavEmu; virtual hardware fixtures; not physical acceptance",
+  "profile": "HW-A",
+  "session_id": "emu-1b1ed81c3e",
+  "artifact_sha256": "53e9bd5613012bbc9ff1a2ccfac87aa708ace74c6cccd089df879ccbd72fb813",
+  "artifact_bytes": 1796672,
+  "configuration": "configs/mt6261_hardware_acceptance_defconfig",
+  "configuration_sha256": "775b0f051d1582873f71f36973fe569b004096d8bbf3bcbc92d221842d214cc8",
+  "guest_kernel_booted": true,
+  "guest_instructions": 43820257,
+  "usb_ep0_enumeration": true,
+  "usb_ep1_command_completion": true,
+  "protocol_validated": true,
+  "native_results_parsed": 15,
+  "state_counts": {
+    "ABORTED": 0,
+    "BLOCKED": 1,
+    "FAIL": 2,
+    "HARDWARE_PENDING": 0,
+    "NOT_APPLICABLE": 0,
+    "PASS": 6,
+    "SKIPPED": 0,
+    "USER_CONFIRMATION_REQUIRED": 6
+  },
+  "test_results": [
+    {
+      "id": "HW-01",
+      "state": "USER_CONFIRMATION_REQUIRED",
+      "requirement": "S1-01",
+      "result": "version=Linux version 3.18.140 (armevox@) (gcc version 16.2.0 (Arch Repository) ) #30 Mon Dec 28 00:10:27 IST 2026/ cmdline=/",
+      "measurements": "uptime=18.80 1.94/ boot_origin=kernel_cmdline",
+      "failure": "USB enumeration and board identity need host/guided confirmation"
+    },
+    {
+      "id": "HW-02",
+      "state": "PASS",
+      "requirement": "S3-15",
+      "result": "bounded allocation, touch, reclamation, and memory snapshots verified",
+      "measurements": "pre_kb=total:2396,free:996,avail:1072,slab:584,srec:52,sunrec:532,kstack:160,buf:0,cached:508,unevict:0,mmcopy:140;active_kb=total:2396,free:976,avail:1052,slab:584,srec:52,sunrec:532,kstack:160,buf:0,cached:508,unevict:0,mmcopy:160;post_kb=total:2396,free:996,avail:1072,slab:584,srec:52,sunrec:532,kstack:160,buf:0,cached:508,unevict:0,mmcopy:140;probe_alloc_bytes=16384;touch_stride_bytes=256",
+      "failure": ""
+    },
+    {
+      "id": "HW-03",
+      "state": "FAIL",
+      "requirement": "LIBC-01",
+      "result": "format=PASS args_env=0 libc_smoke_rc=0 exec_repro_rc=0 busybox_true=0 busybox_false=1 hush=0 redirection=0 pipeline=139 concurrent=-1 repeated=PASS;fmt1=-123456789 4000000001 -5000000001 1234567890123456789 7:99:11;fmt2=a/b/c/d/e/f/g/1234567890123456789/-5000000001;repro=EXEC-REPRO: start/execve-true: exit=0/execve-false: exit=1/execvp-true: exit=0/execvp-false: exit=1/ARG-OK/e",
+      "measurements": "format_cases=6;format1_ok=1;format2_ok=1;args_env_exit=0;libc_smoke_exit=0;exec_repro_exit=0;busybox_true=0;busybox_false=1;hush_exit=0;redirection_exit=0;pipeline_exit=139;concurrent_busybox_true_children=-1;repeated_true_runs=3",
+      "failure": "one or more native userspace checks failed"
+    },
+    {
+      "id": "HW-04",
+      "state": "USER_CONFIRMATION_REQUIRED",
+      "requirement": "OPT-07",
+      "result": "rect_rc=0 rect_report=1 rect_issues=0 benchmark_rc=-1;bench_failures=dirty_10rows: FAIL timer_resolution_below_transfer_latency bytes=2560 iters=5 timer=clock_gettime_monotonic/dirty_1row: FAIL timer_resolution_below_transfer_latency bytes=256 iters=5 timer=clock_gettime_monotonic/small_rectangle_16x16: FAIL timer_resolution_below_transfer_latency bytes=512 iters=5 timer=clock_gettime_monotonic/large_rectangle_64x64: FAIL timer_resolution_below_transfer_latency bytes=8192 iters=5 timer=clock_gettime_monoto",
+      "measurements": "RGB565_patterns=black,white,red,green,blue,checkerboard,horizontal,vertical,corners,repeated;rect_windows=18;rect_payload_bytes=7680;invalid_bounds=2;visual_confirmation=pending",
+      "failure": ""
+    },
+    {
+      "id": "HW-05",
+      "state": "FAIL",
+      "requirement": "OPT-07",
+      "result": "lavfb_bench failed or rejected timer samples",
+      "measurements": "full_frame:40960B:P0/0/1000000:X1000000/1000000/1000000:uKBps=40:F1000",
+      "failure": "benchmark failed, timer regressed, or resolution was insufficient"
+    },
+    {
+      "id": "HW-06",
+      "state": "USER_CONFIRMATION_REQUIRED",
+      "requirement": "S1-08",
+      "result": "event0 available; press/release sweep and simultaneous 1+2 require guided event capture",
+      "measurements": "expected_individual_keys=20 rollover_case=1+2",
+      "failure": "no guided key events collected by this invocation"
+    },
+    {
+      "id": "HW-07",
+      "state": "USER_CONFIRMATION_REQUIRED",
+      "requirement": "S1-09",
+      "result": "on/off transition requests completed",
+      "measurements": "transitions=2",
+      "failure": "confirm visible LED transitions"
+    },
+    {
+      "id": "HW-08",
+      "state": "PASS",
+      "requirement": "S1-10",
+      "result": "rtc_time\t: 12:34:58/rtc_date\t: 2024-02-29/24hr\t\t: yes/",
+      "measurements": "calendar_valid=1;seconds_progress_delta=1;first=2024-02-29T12:34:57;second=2024-02-29T12:34:58;settings_modified=0",
+      "failure": ""
+    },
+    {
+      "id": "HW-09",
+      "state": "BLOCKED",
+      "requirement": "S1-11",
+      "result": "read_only_fields_found=0/3",
+      "measurements": "voltage_uV=unavailable;status=unavailable;present=unavailable;interfaces_found=0",
+      "failure": "no established battery power_supply interface"
+    },
+    {
+      "id": "HW-10",
+      "state": "USER_CONFIRMATION_REQUIRED",
+      "requirement": "S1-05",
+      "result": "USB gadget TTY exists; exact round trips and LXF1 are host-orchestrated",
+      "measurements": "udc_class=present",
+      "failure": "host exact-response/LXF1 workflow required"
+    },
+    {
+      "id": "HW-11",
+      "state": "PASS",
+      "requirement": "S1-11",
+      "result": "sector0 repeated read exact comparison",
+      "measurements": "read_bytes=1024 repeated_reads=2",
+      "failure": ""
+    },
+    {
+      "id": "HW-12",
+      "state": "PASS",
+      "requirement": "S3-14",
+      "result": "bounded RAM-backed LavVM reads/writes/eviction/writeback/sync/bounds verified",
+      "measurements": "backing_bytes=16384 cache_bytes=1024",
+      "failure": ""
+    },
+    {
+      "id": "HW-13",
+      "state": "PASS",
+      "requirement": "S3-15",
+      "result": "master/slave byte checks, LavSH shell over PTY, and repeated allocation passed",
+      "measurements": "pre_kb=total:2396,free:1064,avail:868,slab:512,srec:52,sunrec:460,kstack:160,buf:0,cached:512,unevict:508,mmcopy:140;post_kb=total:2396,free:1020,avail:824,slab:556,srec:52,sunrec:504,kstack:160,buf:0,cached:512,unevict:508,mmcopy:140;master_to_slave_bytes=18;slave_to_master_bytes=21;allocation_cycles=9;shell_exit=0;scheduler_elapsed_ms=1000;scheduler_progress=child_reaped;memory_snapshots=pre_post",
+      "failure": ""
+    },
+    {
+      "id": "HW-14",
+      "state": "PASS",
+      "requirement": "S1-03",
+      "result": "timer advanced; interrupt counters parsed; bounded integer and copy workloads completed",
+      "measurements": "sleep_elapsed_ms=1000;time_source=gettimeofday_fallback;interrupts_before=3677;interrupts_after=3781;interrupt_delta=104;integer_ops=100000;integer_elapsed_ms=0;integer_checksum=694140833;memory_copy_bytes=131072;memory_copy_elapsed_ms=1000;copy_checksum=2040;startup_clock_ms=0",
+      "failure": ""
+    },
+    {
+      "id": "HW-15",
+      "state": "USER_CONFIRMATION_REQUIRED",
+      "requirement": "S1-04",
+      "result": "bounded allocation/touch/reclaim passed; USB/LCD/MMC/keypad must be combined by host-guided workflow",
+      "measurements": "allocation_bytes=8192",
+      "failure": "integrated peripheral phase not run in this invocation"
+    }
+  ],
+  "virtual_sd": {
+    "fixture": "build/out/lavos-stage0-3-native-acceptance-v3/system-rootfs-sd.img",
+    "fixture_bytes": 1048576,
+    "controller_profile": "verified-a3-r2",
+    "command_count": 63,
+    "writes": 0,
+    "read_only": true,
+    "native_result": "HW-11 PASS; repeated sector 0 byte comparison, 2 reads, 1024 bytes",
+    "cmd17_reads": 43
+  },
+  "lcd": {
+    "panel_fixture": "lcd-002 synthetic protocol fixture",
+    "command_count": 166,
+    "data_byte_count": 314051,
+    "ramwr_windows": 49,
+    "pixel_bytes": 313600,
+    "mmio_reads": 1454,
+    "mmio_writes": 315773,
+    "framebuffer_sha256": "72ee04df49b4c04c4c13868abf85324c3892d098dce417eedb517b965ea25f2a",
+    "pixel_overflow": 0,
+    "model_validation": true
+  },
+  "runtime_memory": {
+    "memtotal_kib": 2396,
+    "hw02": "pre_kb=total:2396,free:996,avail:1072,slab:584,srec:52,sunrec:532,kstack:160,buf:0,cached:508,unevict:0,mmcopy:140;active_kb=total:2396,free:976,avail:1052,slab:584,srec:52,sunrec:532,kstack:160,buf:0,cached:508,unevict:0,mmcopy:160;post_kb=total:2396,free:996,avail:1072,slab:584,srec:52,sunrec:532,kstack:160,buf:0,cached:508,unevict:0,mmcopy:140;probe_alloc_bytes=16384;touch_stride_bytes=256",
+    "hw13": "pre_kb=total:2396,free:1064,avail:868,slab:512,srec:52,sunrec:460,kstack:160,buf:0,cached:512,unevict:508,mmcopy:140;post_kb=total:2396,free:1020,avail:824,slab:556,srec:52,sunrec:504,kstack:160,buf:0,cached:512,unevict:508,mmcopy:140;master_to_slave_bytes=18;slave_to_master_bytes=21;allocation_cycles=9;shell_exit=0;scheduler_elapsed_ms=1000;scheduler_progress=child_reaped;memory_snapshots=pre_post"
+  },
+  "limitations": [
+    "LCD visible confirmation and keypad input require the physical device operator.",
+    "LavEmu timer resolution is insufficient for dirty-region and transfer latency; no physical timing is inferred.",
+    "Battery telemetry has no supported read-only voltage/status/present interface in the guest.",
+    "Native pipeline child and concurrent BusyBox child tests fail with exit 139 and allocation failure; single executions, Hush, redirection and repeated execution pass.",
+    "HW-15 peripheral combination remains host-guided and was not exercised by the standalone native command.",
+    "No physical board, private backup, NOR or physical SD was modified."
+  ],
+  "generated_report_directory": "build/out/hardware-acceptance/reports/emu-1b1ed81c3e",
+  "diagnostics_passed": false,
+  "hardware_verified": false
+}

@@ -10,6 +10,7 @@ from pathlib import Path
 import pty
 import queue
 import re
+import signal
 import select
 import subprocess
 import sys
@@ -17,6 +18,7 @@ import termios
 import threading
 import time
 import tty
+import uuid
 
 from .core import (
     MTK_DUMP,
@@ -35,7 +37,12 @@ from .core import (
 )
 
 VIEWS = ("Dashboard", "Device", "Images", "RAM Boot", "Console", "Display",
-         "Diagnostics", "History", "Settings")
+         "Diagnostics", "History", "Settings", "Hardware Acceptance")
+
+
+def acceptance_result_total(targets: list[str]) -> int:
+	"""Count native result IDs; the LCD target emits correctness and performance."""
+	return sum(2 if target == "lcd" else 1 for target in targets)
 
 
 class LavFlash:
@@ -108,7 +115,7 @@ class LavFlash:
         else:
             self._draw_view(body_bottom)
         self._line(h - 2)
-        self._safe_add(h - 1, 1, "1–9 views  ↑↓ image  B RAM boot  C console  F flash NOR  R backup  Q quit", curses.A_DIM)
+        self._safe_add(h - 1, 1, "1–9 views  0 acceptance  ↑↓ image  B RAM boot  C console  F flash NOR  R backup  Q quit", curses.A_DIM)
         self.screen.refresh()
 
     def _draw_view(self, bottom: int) -> None:
@@ -215,6 +222,160 @@ class LavFlash:
             self._safe_add(10, 2, "Poll interval: 1 second; USB IDs are read from sysfs.")
             self._safe_add(12, 2, "Persistent physical installation: unavailable in this milestone.")
             self._safe_add(14, 2, "Help: 1–9 views, ↑↓ select, B RAM boot, C console, Q quit.")
+        elif self.view == 9:
+            self._draw_hardware_acceptance()
+
+    def _latest_acceptance_session(self) -> Path | None:
+        root = ROOT / "build/out/hardware-acceptance/sessions"
+        if not root.is_dir():
+            return None
+        paths = sorted(root.glob("*/session.json"),
+                       key=lambda path: path.stat().st_mtime, reverse=True)
+        return paths[0] if paths else None
+
+    def _draw_hardware_acceptance(self) -> None:
+        self._safe_add(4, 2, "HARDWARE ACCEPTANCE", curses.A_BOLD)
+        path = self._latest_acceptance_session()
+        if path is None:
+            data = {}
+            session_id = "none"
+        else:
+            try:
+                data = json.loads(path.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError):
+                data = {}
+            session_id = data.get("session_id", path.parent.name)
+        results = data.get("results", {})
+        try:
+            manifest = json.loads((ROOT / "docs/acceptance/hardware_acceptance_bundle.json").read_text(encoding="utf-8"))
+            profile_meta = next(item for item in manifest["profiles"]
+                                if item["id"] == data.get("profile_id", "HW-A"))
+        except (OSError, ValueError, KeyError, StopIteration):
+            profile_meta = {}
+        profile = data.get("profile_id", profile_meta.get("id", "HW-A"))
+        artifact = data.get("artifact_sha256", profile_meta.get("sha256", "unknown"))
+        requested = data.get("requested_targets") or profile_meta.get("applicable_tests", [])
+        total = acceptance_result_total(requested) if requested else 15
+        passed = sum(item.get("state") == "PASS" for item in results.values())
+        failed = sum(item.get("state") in ("FAIL", "ABORTED") for item in results.values())
+        pending = sum(item.get("state") in ("SKIPPED", "BLOCKED", "HARDWARE_PENDING",
+                                              "USER_CONFIRMATION_REQUIRED")
+                      for item in results.values())
+        current = data.get("current_test") or ("none" if not data else "waiting for test")
+        elapsed = "0s"
+        created = data.get("created_utc")
+        if created:
+            try:
+                start = datetime.fromisoformat(created.replace("Z", "+00:00"))
+                seconds = max(0, int((datetime.now(timezone.utc) - start).total_seconds()))
+                elapsed = f"{seconds // 60}m {seconds % 60}s"
+            except (ValueError, TypeError):
+                elapsed = "unavailable"
+        interaction = next((item.get("result", "") for item in results.values()
+                            if item.get("state") == "USER_CONFIRMATION_REQUIRED"), "none")
+        report = data.get("report_dir", f"build/out/hardware-acceptance/reports/{session_id}")
+        self._safe_add(6, 2, f"Profile: {profile}  State: {data.get('status', 'IDLE')}")
+        self._safe_add(7, 2, f"Current test: {current}  Progress: {len(results)}/{total}")
+        self._safe_add(8, 2, f"Passed: {passed}  Failed: {failed}  Pending: {pending}")
+        self._safe_add(9, 2, f"Elapsed: {elapsed}  Session: {session_id}")
+        self._safe_add(10, 2, f"Artifact: {artifact}", curses.A_DIM)
+        self._safe_add(11, 2, f"User interaction: {interaction}")
+        self._safe_add(12, 2, f"Report: {report}")
+        self._safe_add(13, 2, "A run all  S select tests  R resume  V view report  X abort saved session",
+                       curses.A_BOLD)
+
+    def _run_acceptance(self, tests: str, resume: bool = False) -> None:
+        script = ROOT / "tools/lavtest.py"
+        session = self._latest_acceptance_session()
+        if resume:
+            if session is None:
+                self.operation = "No saved acceptance session to resume"
+                return
+            command = [sys.executable, str(script), "resume", str(session), "--tests", tests]
+        else:
+            session_id = uuid.uuid4().hex[:10]
+            session = ROOT / "build/out/hardware-acceptance/sessions" / session_id / "session.json"
+            command = [sys.executable, str(script), "run", "--profile", "HW-A",
+                       "--tests", tests, "--session-id", session_id,
+                       "--session", str(session), "--boot"]
+        curses.endwin()
+        print("\n=== HARDWARE ACCEPTANCE ===")
+        print(f"Profile: HW-A  Session: {session.parent.name}")
+        print("Artifact and configuration hashes are checked before RAM boot.")
+        print(f"Report: build/out/hardware-acceptance/reports/{session.parent.name}")
+        started = time.monotonic()
+        try:
+            process = subprocess.Popen(command, cwd=ROOT)
+            last_status = None
+            while process.poll() is None:
+                try:
+                    data = json.loads(session.read_text(encoding="utf-8"))
+                except (OSError, json.JSONDecodeError):
+                    data = {}
+                results = data.get("results", {})
+                requested = data.get("requested_targets", [])
+                if requested:
+                    total = acceptance_result_total(requested)
+                elif tests == "all":
+                    total = 15
+                else:
+                    total = acceptance_result_total(tests.split(","))
+                current = data.get("current_test") or "RAM boot / USB discovery"
+                passed = sum(item.get("state") == "PASS" for item in results.values())
+                failed = sum(item.get("state") in ("FAIL", "ABORTED") for item in results.values())
+                pending = sum(item.get("state") in ("SKIPPED", "BLOCKED", "HARDWARE_PENDING",
+                                                       "USER_CONFIRMATION_REQUIRED")
+                              for item in results.values())
+                elapsed = int(time.monotonic() - started)
+                line = (f"{current}  {len(results)}/{total}  PASS {passed}  FAIL {failed}  "
+                        f"PENDING {pending}  {elapsed // 60}m{elapsed % 60:02d}s  "
+                        f"{data.get('artifact_sha256', 'hash pending')}")
+                if line != last_status:
+                    print("\r\033[2K" + line, end="", flush=True)
+                    last_status = line
+                time.sleep(0.5)
+            print()
+            if process.returncode:
+                self.operation = f"HARDWARE ACCEPTANCE failed (exit {process.returncode})"
+            else:
+                self.operation = "HARDWARE ACCEPTANCE completed; inspect the saved report"
+        except KeyboardInterrupt:
+            if 'process' in locals() and process.poll() is None:
+                process.send_signal(signal.SIGINT)
+                try:
+                    process.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    process.terminate()
+                    process.wait(timeout=3)
+            self.operation = "HARDWARE ACCEPTANCE aborted; session retained for resume"
+        except OSError as exc:
+            self.operation = f"HARDWARE ACCEPTANCE error: {exc}"
+        finally:
+            try:
+                input("\nPress Enter to return to LavFlash...")
+            except EOFError:
+                pass
+            self.screen.redrawwin()
+            self.screen.refresh()
+        self.history = self._history()
+
+    def view_acceptance_report(self) -> None:
+        session = self._latest_acceptance_session()
+        if session is None:
+            self.operation = "No saved acceptance session"
+            return
+        report = ROOT / "build/out/hardware-acceptance/reports" / session.parent.name / "report.md"
+        if not report.is_file():
+            self.operation = f"Report not written yet: {report}"
+            return
+        curses.endwin()
+        print(report.read_text(encoding="utf-8"))
+        try:
+            input("\nPress Enter to return to LavFlash...")
+        except EOFError:
+            pass
+        self.screen.redrawwin()
+        self.screen.refresh()
 
     def _make_session(self, image) -> Path:
         root = session_root()
@@ -624,6 +785,8 @@ class LavFlash:
                 return
             if ord("1") <= key <= ord("9"):
                 self.view = key - ord("1")
+            elif key == ord("0"):
+                self.view = 9
             elif key in (curses.KEY_DOWN, ord("j")) and self.valid_images:
                 base = -1 if self.selected is None else self.selected
                 self.selected = min(base + 1, len(self.valid_images) - 1)
@@ -633,6 +796,8 @@ class LavFlash:
                 self.start_boot()
             elif key in (ord("c"), ord("C")):
                 self.attach_console()
+            elif self.view == 9 and key in (ord("r"), ord("R")):
+                self._run_acceptance("all", resume=True)
             elif key in (ord("r"), ord("R")):
                 self.backup_nor()
             elif key in (ord("f"), ord("F")):
@@ -640,6 +805,26 @@ class LavFlash:
             elif key in (ord("?"), ord("h")):
                 self.view = 8
                 self.operation = "Keys: 1–9 view, ↑↓ image, B RAM boot, C console, F flash NOR, R backup, Q quit"
+            elif self.view == 9 and key in (ord("a"), ord("A")):
+                self._run_acceptance("all")
+            elif self.view == 9 and key in (ord("s"), ord("S")):
+                curses.endwin()
+                try:
+                    selected = input("Tests (comma-separated or all): ").strip() or "all"
+                except EOFError:
+                    selected = "all"
+                self.screen.redrawwin()
+                self.screen.refresh()
+                self._run_acceptance(selected)
+            elif self.view == 9 and key in (ord("v"), ord("V")):
+                self.view_acceptance_report()
+            elif self.view == 9 and key in (ord("x"), ord("X")):
+                session = self._latest_acceptance_session()
+                if session is None:
+                    self.operation = "No saved acceptance session to abort"
+                else:
+                    command = [sys.executable, str(ROOT / "tools/lavtest.py"), "abort", str(session)]
+                    self._run_external_step("ABORT SAVED HARDWARE ACCEPTANCE", command)
 
 
 def run_tui(out_root: Path) -> None:

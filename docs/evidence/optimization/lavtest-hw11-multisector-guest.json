@@ -1,0 +1,49 @@
+{
+  "artifact_sha256": "4fcda241940fb7eab9dbb1ed68218f84e1d5a8f1615ea6f3dfd8601e6dbc29cf",
+  "filesystem_visibility": "No SD filesystem was mounted in this initramfs-rooted profile; filesystem mount access remains unvalidated.",
+  "guest_driver_commands": {
+    "CMD17": 59,
+    "CMD24": 0
+  },
+  "guest_kernel_booted": true,
+  "host_fixture": {
+    "capacity_bytes": 1048576,
+    "guest_open_mode": "O_RDONLY",
+    "kind": "disposable virtual SD image",
+    "partition_count": 1
+  },
+  "integrity_workload": {
+    "compared_bytes": 5120,
+    "reads_per_sector": 2,
+    "result": "exact match",
+    "sectors": [
+      0,
+      1,
+      1024,
+      2046,
+      2047
+    ]
+  },
+  "limitations": [
+    "Virtual fixture only.",
+    "Card capacity and partition metadata came from the guest sysfs view.",
+    "No filesystem was mounted.",
+    "No physical identification, read throughput, or error recovery is established."
+  ],
+  "measurements": "capacity_sectors=2048 capacity_bytes=1048576 partitions=1 sectors_checked=5 reads=10 read_bytes=5120 mounted=no timing_ms=1000 throughput_bytes_s=5120 throughput_valid=yes",
+  "physical_hardware_verified": false,
+  "profile": "HW-A",
+  "protocol_validated": true,
+  "requirement_id": "S1-11",
+  "schema": "lavos-hw11-multisector-guest-v1",
+  "session_id": "emu-36dc81b45b",
+  "source_guest_output": "build/out/hardware-acceptance/hw-a-mmc-expanded-guest-e2e/guest.json",
+  "source_report": "build/out/hardware-acceptance/reports/emu-36dc81b45b/report.json",
+  "state": "PASS",
+  "test_id": "HW-11",
+  "throughput_limit": "5120 bytes/s is a coarse LavEmu virtual-clock measurement only; no physical performance claim.",
+  "usb_ep0_enumeration_passed": true,
+  "usb_ep1_command_completed": true,
+  "validation_level": "actual Linux guest under LavEmu; virtual storage only",
+  "writes_issued": 0
+}

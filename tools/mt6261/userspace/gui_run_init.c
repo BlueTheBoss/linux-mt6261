@@ -1,0 +1,146 @@
+/* SPDX-License-Identifier: GPL-2.0-only
+ * gui_run_init.c - PID 1 runner for isolated LavOS Stage 4/5 GUI dev image.
+ *
+ * Mounts devtmpfs, proc, sysfs, tmpfs; records /proc/meminfo baseline to
+ * /dev/kmsg; executes /bin/lavshell; and provides a clean recovery loop
+ * (spawning /bin/lavsh if present, otherwise idle pause with kmsg marker).
+ */
+#include <fcntl.h>
+#include <stdio.h>
+#include <string.h>
+#include <sys/mount.h>
+#include <sys/stat.h>
+#include <sys/wait.h>
+#include <unistd.h>
+
+static void klog(const char *msg)
+{
+	int fd = open("/dev/kmsg", O_WRONLY);
+	if (fd >= 0) {
+		(void)write(fd, msg, strlen(msg));
+		close(fd);
+	}
+}
+
+static void dump_meminfo(const char *tag)
+{
+	FILE *f = fopen("/proc/meminfo", "r");
+	char line[96], out[128];
+	if (!f) {
+		snprintf(out, sizeof(out), "<4>GUI-MEM[%s]: /proc/meminfo unavailable\n", tag);
+		klog(out);
+		return;
+	}
+	while (fgets(line, sizeof(line), f)) {
+		if (strncmp(line, "MemTotal:", 9) == 0 ||
+		    strncmp(line, "MemFree:", 8) == 0 ||
+		    strncmp(line, "MemAvailable:", 13) == 0 ||
+		    strncmp(line, "Slab:", 5) == 0 ||
+		    strncmp(line, "Buffers:", 8) == 0 ||
+		    strncmp(line, "Cached:", 7) == 0) {
+			snprintf(out, sizeof(out), "<6>GUI-MEM[%s]: %s", tag, line);
+			klog(out);
+		}
+	}
+	fclose(f);
+}
+
+static int run_bin(const char *path, char *const argv[])
+{
+	char line[128];
+	int status = -1;
+	pid_t pid;
+
+	snprintf(line, sizeof(line), "<6>GUI-RUN: exec %s\n", path);
+	klog(line);
+	pid = vfork();
+	if (pid == 0) {
+		int kfd = open("/dev/kmsg", O_WRONLY);
+		if (kfd >= 0) {
+			dup2(kfd, 1);
+			dup2(kfd, 2);
+			if (kfd > 2)
+				close(kfd);
+		}
+		execve(path, argv, NULL);
+		_exit(127);
+	}
+	if (pid > 0)
+		waitpid(pid, &status, 0);
+	if (WIFEXITED(status))
+		snprintf(line, sizeof(line), "<6>GUI-RUN: %s exit=%d\n", path, WEXITSTATUS(status));
+	else if (WIFSIGNALED(status))
+		snprintf(line, sizeof(line), "<3>GUI-RUN: %s sig=%d\n", path, WTERMSIG(status));
+	else
+		snprintf(line, sizeof(line), "<3>GUI-RUN: %s status=0x%x\n", path, status);
+	klog(line);
+	return WIFEXITED(status) ? WEXITSTATUS(status) : -1;
+}
+
+int main(void)
+{
+	char *const argv_gui[] = {
+		"/bin/lavshell",
+		"--fb", "/dev/fb0",
+		"--evdev", "/dev/input/event0",
+		NULL
+	};
+	char *const argv_sh[] = { "/bin/lavsh", NULL };
+	struct stat st;
+	int rc;
+
+	(void)mount("devtmpfs", "/dev", "devtmpfs", 0, NULL);
+	(void)mount("proc", "/proc", "proc", 0, NULL);
+	(void)mount("sysfs", "/sys", "sysfs", 0, NULL);
+	(void)mount("tmpfs", "/tmp", "tmpfs", 0, "size=262144");
+
+	{
+		char summary[160];
+		int fb_ok = 0, kpd_ok = 0, fb_err = 0, free_kb = -1, tot_kb = -1;
+		int tfd = open("/dev/fb0", O_RDWR);
+		if (tfd >= 0) { fb_ok = 1; close(tfd); } else { fb_err = -tfd; }
+		tfd = open("/dev/input/event0", O_RDONLY | O_NONBLOCK);
+		if (tfd >= 0) { kpd_ok = 1; close(tfd); }
+
+		rc = run_bin("/bin/lavshell", argv_gui);
+
+		{
+			FILE *mf = fopen("/proc/meminfo", "r");
+			char ml[80];
+			if (mf) {
+				while (fgets(ml, sizeof(ml), mf)) {
+					unsigned long v = 0;
+					if (sscanf(ml, "MemTotal: %lu kB", &v) == 1) tot_kb = (int)v;
+					if (sscanf(ml, "MemFree: %lu kB", &v) == 1) free_kb = (int)v;
+				}
+				fclose(mf);
+			}
+		}
+
+		if (stat("/bin/lavsh", &st) == 0) {
+			int sfd = open("/dev/ttyGS0", O_RDWR);
+			if (sfd >= 0) {
+				pid_t spid = vfork();
+				if (spid == 0) {
+					dup2(sfd, 0);
+					dup2(sfd, 1);
+					dup2(sfd, 2);
+					if (sfd > 2) close(sfd);
+					execve("/bin/lavsh", argv_sh, NULL);
+					_exit(127);
+				}
+				close(sfd);
+			}
+		}
+
+		/* Keep final diagnostic summary on the bottom lines of the LCD */
+		snprintf(summary, sizeof(summary),
+			 "<6>FB=%d(e%d) KPD=%d RC=%d\n<6>MEM=%d/%dK\n",
+			 fb_ok, fb_err, kpd_ok, rc, free_kb, tot_kb);
+		klog(summary);
+		klog("<6>GUI-RUN: COMPLETE\n");
+	}
+	for (;;)
+		pause();
+	return 0;
+}

@@ -1,7 +1,7 @@
 diff --git a/arch/arm/Kconfig b/arch/arm/Kconfig
 --- a/arch/arm/Kconfig
 +++ b/arch/arm/Kconfig
-@@ -573,6 +573,14 @@
+@@ -573,6 +573,15 @@
  	  Build an uncached raw Image for the MT6261 bring-up stage.
  	  The platform supports GPT-based timing for core RAM bring-up.
  
@@ -10,8 +10,9 @@ diff --git a/arch/arm/Kconfig b/arch/arm/Kconfig
 +	depends on ARCH_MT6261
 +	default n
 +	help
-+	  For isolated bring-up diagnostics, store sequence, function address and
-+	  completion result at physical address 0x3100. This is not a userspace ABI.
++	  For isolated bring-up diagnostics, store the active sequence, function
++	  address and bounded entry/return history at physical address 0x3100. This
++	  is not a userspace ABI; the option is disabled by default.
 +
  config ARCH_MMP
  	bool "Marvell PXA168/910/MMP2"
@@ -20,31 +21,50 @@ diff --git a/arch/arm/Kconfig b/arch/arm/Kconfig
 diff --git a/init/main.c b/init/main.c
 --- a/init/main.c
 +++ b/init/main.c
-@@ -828,6 +828,23 @@
+@@ -828,6 +828,42 @@
  	return ret;
  }
  
 +#ifdef CONFIG_MT6261_INITCALL_TRACE
 +#define MT6261_INITCALL_TRACE_BASE 0x00003100
 +#define MT6261_INITCALL_TRACE_MAGIC 0x4c494354
++#define MT6261_INITCALL_TRACE_VERSION 2
++#define MT6261_INITCALL_TRACE_EVENTS 190
 +static unsigned int mt6261_initcall_sequence;
++static unsigned int mt6261_initcall_event;
 +
 +static void mt6261_initcall_trace(initcall_t fn, int ret, int complete)
 +{
 +	volatile unsigned int *trace =
 +		(volatile unsigned int *)MT6261_INITCALL_TRACE_BASE;
++	volatile unsigned int *events =
++		(volatile unsigned int *)(MT6261_INITCALL_TRACE_BASE + 32);
++	unsigned int event = mt6261_initcall_event++;
++	unsigned int slot = event % MT6261_INITCALL_TRACE_EVENTS;
++	volatile unsigned int *record = events + slot * 5;
 +
 +	trace[0] = MT6261_INITCALL_TRACE_MAGIC;
 +	trace[1] = mt6261_initcall_sequence;
 +	trace[2] = (unsigned int)fn;
 +	trace[3] = complete ? (unsigned int)ret : 0xffffffffU;
++	trace[4] = mt6261_initcall_event;
++	trace[5] = MT6261_INITCALL_TRACE_VERSION;
++	trace[6] = MT6261_INITCALL_TRACE_EVENTS;
++	trace[7] = complete ? 1 : 0;
++	/* Five-word records preserve exact event order and distinguish entry from
++	 * a legitimate initcall return value of -1. */
++	record[0] = event;
++	record[1] = mt6261_initcall_sequence;
++	record[2] = (unsigned int)fn;
++	record[3] = complete ? (unsigned int)ret : 0;
++	record[4] = complete ? 1 : 0;
 +}
 +#endif
 +
  int __init_or_module do_one_initcall(initcall_t fn)
  {
  	int count = preempt_count();
-@@ -837,10 +854,18 @@
+@@ -837,10 +873,18 @@
  	if (initcall_blacklisted(fn))
  		return -EPERM;
  

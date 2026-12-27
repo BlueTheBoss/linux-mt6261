@@ -27,7 +27,7 @@ def build_rootfs(output: Path, bins: dict, version: str = "lavos-stage3d-v1",
     part_sectors = total_sectors - part_start_lba
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp) / "rootfs"
-        for sub in ("bin", "etc", "dev", "proc", "sys", "mnt", "tmp", "apps", "data"):
+        for sub in ("bin", "etc", "dev", "dev/pts", "proc", "sys", "mnt", "tmp", "apps", "data"):
             (root / sub).mkdir(parents=True, exist_ok=True)
 
         (root / "etc" / "version").write_text(f"{version}\n", encoding="utf-8")
@@ -36,6 +36,7 @@ def build_rootfs(output: Path, bins: dict, version: str = "lavos-stage3d-v1",
         )
         (root / "etc" / "fstab").write_text(
             "devtmpfs /dev devtmpfs defaults 0 0\n"
+            "devpts /dev/pts devpts mode=620 0 0\n"
             "proc /proc proc defaults 0 0\n"
             "sysfs /sys sysfs defaults 0 0\n"
             "/dev/mmcblk0p1 / romfs ro 0 0\n"

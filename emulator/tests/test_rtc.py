@@ -36,6 +36,14 @@ class VirtualRtcTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             VirtualRtcRegisters("bogus")
 
+    def test_synthetic_progressing_fixture_advances_between_stable_samples(self):
+        rtc = VirtualRtcRegisters("synthetic-progressing")
+        sec = rtc.base + 0x14
+        self.assertEqual(rtc.read(sec, 2), 56)
+        self.assertEqual(rtc.read(sec, 2), 56)
+        self.assertEqual(rtc.read(sec, 2), 57)
+        self.assertEqual(rtc.read(sec, 2), 57)
+
 
 if __name__ == "__main__":
     unittest.main()

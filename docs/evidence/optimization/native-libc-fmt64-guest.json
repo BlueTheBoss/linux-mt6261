@@ -1,0 +1,45 @@
+{
+  "checks": {
+    "mixed": true,
+    "signed32": true,
+    "signed64": true,
+    "spilled_mixed": true,
+    "unsigned32": true,
+    "unsigned64": true
+  },
+  "elapsed_seconds_host_only": 79.761,
+  "failure_diagnosis": "The reported %llu failure was not reproduced. Six explicit formatting calls, including mixed 32/64-bit arguments after seven string arguments, match expected output.",
+  "hardware_verified": false,
+  "host_timing_note": "Elapsed host time only; not target timing.",
+  "image": "/home/armevox/linux-mt6261/build/out/libc-fmt64/arch/arm/boot/Image",
+  "image_bytes": 1583456,
+  "image_sha256": "e0655dbf40b87f436f5f0b6a2ded73646eb2bdaa5e740aec0c52f29d3aedcf5b",
+  "instruction_count": 60006064,
+  "kernel_config_sha256": "90f9b74daed70f736c775785f2645c597b4f3132a842fcacadc78af8ebb50243",
+  "msdc_command_count": 31,
+  "passed": true,
+  "probe_bflt": "build/out/libc-fmt64/libc_fmt64_probe.bflt",
+  "probe_bflt_sha256": "52b7a413abcb1047683cf2472e5acf4f2bf0e3a5d777496fd309ac8215db5b15",
+  "probe_lines": [
+    "LIBC-FMT64: signed32 got=[-123456789] expected=[-123456789]",
+    "LIBC-FMT64: unsigned32 got=[4000000000] expected=[4000000000]",
+    "LIBC-FMT64: signed64 got=[-1234567890123456789] expected=[-1234567890123456789]",
+    "LIBC-FMT64: unsigned64 got=[12345678901234567890] expected=[12345678901234567890]",
+    "LIBC-FMT64: mixed got=[17|12345678901234567890|4000000000|-1234567890123456789|-23] expected=[17|12345678901234567890|4000000000|-1234567890123456789|-23]",
+    "LIBC-FMT64: spilled_mixed got=[a|b|c|d|e|f|g|12345678901234567890|-1234567890123456789] expected=[a|b|c|d|e|f|g|12345678901234567890|-1234567890123456789]",
+    "LIBC-FMT64: PASS"
+  ],
+  "schema": "lavos-libc-fmt64-guest-v1",
+  "source_files": [
+    "tools/mt6261/userspace/libc_fmt64_probe.c",
+    "tools/mt6261/run_libc_fmt64_guest.py"
+  ],
+  "source_revision": "da31cc70cee1cd5715c9d1fb94c6031ab2ae9d83 plus current uncommitted regression probe",
+  "toolchain": {
+    "abi": "ARM EABI, ARMv5TE, bFLT v4",
+    "binutils": "GNU Binutils 2.47.20260726",
+    "compiler": "arm-none-eabi-gcc (Arch Repository) 16.2.0",
+    "libc": "uClibc-ng 1.0.50; conventional non-PIC archive SHA-256 ad02a52f946b570a12aebd905dff02944e47072de235d833a48c9f14118fae31"
+  },
+  "validation_level": "actual Linux guest under LavEmu"
+}

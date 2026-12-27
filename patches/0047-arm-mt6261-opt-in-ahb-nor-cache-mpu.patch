@@ -8,7 +8,7 @@ references/re-mt6261/firmware/main.c:3637-3655 sequence for read-only NOR
 ---
 --- a/arch/arm/Kconfig
 +++ b/arch/arm/Kconfig
-@@ -933,6 +933,17 @@
+@@ -933,6 +933,16 @@
  	  Keep disabled for routine read-only builds; test only on an approved
  	  disposable microSD card.
  
