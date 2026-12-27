@@ -1,0 +1,146 @@
+From: LavOS contributors <lavos@local>
+Subject: [PATCH] arm: mt6261: tidy LavBoot LCD printk console layout (CL-05)
+
+Keep a persistent Modern Monochrome Brutalist "LAVOS / MT6261" header bar
+with a 1-px white divider at y=17, start scrolling text at y=20 (14 rows),
+clear the target row and a 1-row visual gap ahead on every newline/wrap,
+skip non-printable control bytes, expand tabs cleanly, and keep
+lcd_fb_shadow synchronized on row fills.
+
+---
+--- a/arch/arm/mach-mt6261/lcd_console.c
++++ b/arch/arm/mach-mt6261/lcd_console.c
+@@ -357,8 +357,10 @@ static bool fill(u16 x, u16 y, u16 w, u16 h, u16 rgb)
+ 	while (pixels--) {
+ 		if (!sif_data(rgb >> 8) || !sif_data(rgb)) return false;
+ #ifdef CONFIG_MT6261_LCD_FRAMEBUFFER
+-		if (x == 0 && y == 0 && w == LCD_W && h == LCD_H) {
+-			lcd_fb_shadow[index * 2] = rgb >> 8;
+-			lcd_fb_shadow[index * 2 + 1] = rgb;
++		if (x == 0 && w == LCD_W && y + h <= LCD_H) {
++			u32 row_off = (u32)(y + (index / LCD_W)) * LCD_FB_ROW_BYTES;
++			u32 col_off = (index % LCD_W) * 2;
++			lcd_fb_shadow[row_off + col_off] = rgb >> 8;
++			lcd_fb_shadow[row_off + col_off + 1] = rgb;
+ 		}
+ 		index++;
+ #endif
+@@ -387,13 +389,37 @@ static void backlight_on(void)
+ }
+ 
+ #if !defined(CONFIG_MT6261_LCD_TEST_SOLID) && !defined(CONFIG_MT6261_LCD_DIAG)
++#define LAVBOOT_TOP 20
++#define LAVBOOT_ROW_H 10
++#define LAVBOOT_CHAR_W 6
+ static unsigned int cursor_x, cursor_y;
+ static bool lcd_live;
++static void lavboot_advance_line(void)
++{
++	cursor_x = 0;
++	cursor_y += LAVBOOT_ROW_H;
++	if (cursor_y + LAVBOOT_ROW_H > LCD_H)
++		cursor_y = LAVBOOT_TOP;
++	if (!fill(0, cursor_y, LCD_W, LAVBOOT_ROW_H, 0)) {
++		lcd_live = false;
++		return;
++	}
++	/* Keep a crisp 1-row blank gap ahead of the active write line. */
++	if (cursor_y + 2 * LAVBOOT_ROW_H <= LCD_H)
++		(void)fill(0, cursor_y + LAVBOOT_ROW_H, LCD_W, LAVBOOT_ROW_H, 0);
++}
+ static void draw_char(unsigned char ch)
+ {
+ 	const u8 *glyph = font_6x10.data;
+ 	unsigned int row, col;
++	if (ch < 0x20 || ch > 0x7e)
++		return;
++	if (cursor_x + LAVBOOT_CHAR_W > LCD_W)
++		lavboot_advance_line();
++	if (!lcd_live)
++		return;
+ 	glyph += ch * 10;
+-	if (!pixel_window(cursor_x, cursor_y, 6, 10)) { lcd_live = false; return; }
+-	for (row = 0; row < 10; row++)
+-		for (col = 0; col < 6; col++) {
++	if (!pixel_window(cursor_x, cursor_y, LAVBOOT_CHAR_W, LAVBOOT_ROW_H)) {
++		lcd_live = false;
++		return;
++	}
++	for (row = 0; row < LAVBOOT_ROW_H; row++)
++		for (col = 0; col < LAVBOOT_CHAR_W; col++) {
+ 			u8 set = glyph[row] & (0x80 >> col);
+ #ifdef CONFIG_MT6261_LCD_FRAMEBUFFER
+ 			lcd_fb_shadow[(cursor_y + row) * LCD_FB_ROW_BYTES +
+@@ -406,33 +432,33 @@ static void draw_char(unsigned char ch)
+ 				return;
+ 			}
+ 		}
+-	cursor_x += 6;
+-	if (cursor_x + 6 > LCD_W) { cursor_x = 0; cursor_y += 10; }
+-	if (cursor_y + 10 > LCD_H && fill(0, 0, LCD_W, LCD_H, 0)) cursor_y = 0;
++	cursor_x += LAVBOOT_CHAR_W;
+ }
+ 
+ static void lcd_console_write(struct console *co, const char *s, unsigned int count)
+ {
+ 	while (lcd_live && count--) {
++		unsigned char ch = (unsigned char)*s++;
+ #ifdef CONFIG_MT6261_LCD_FRAMEBUFFER
+ 		unsigned long flags;
+ 		spin_lock_irqsave(&lcd_bus_lock, flags);
+ #endif
+-		if (*s == '\r') cursor_x = 0;
+-		else if (*s == '\n') {
+-			cursor_x = 0; cursor_y += 10;
+-			if (cursor_y + 10 > LCD_H) {
+-#ifdef CONFIG_MT6261_LCD_FRAMEBUFFER
+-				/* Clear only one 10-pixel text row rather than a full screen. */
+-				cursor_y = 0;
+-				(void)fill(0, cursor_y, LCD_W, 10, 0);
+-#else
+-				if (fill(0, 0, LCD_W, LCD_H, 0)) cursor_y = 0;
+-#endif
+-			}
+-		} else draw_char((unsigned char)*s);
++		if (ch == '\r') {
++			cursor_x = 0;
++		} else if (ch == '\n') {
++			lavboot_advance_line();
++		} else if (ch == '\t') {
++			unsigned int next = ((cursor_x / (4 * LAVBOOT_CHAR_W)) + 1) *
++					    (4 * LAVBOOT_CHAR_W);
++			if (next + LAVBOOT_CHAR_W > LCD_W)
++				lavboot_advance_line();
++			else
++				cursor_x = next;
++		} else {
++			draw_char(ch);
++		}
+ #ifdef CONFIG_MT6261_LCD_FRAMEBUFFER
+ 		spin_unlock_irqrestore(&lcd_bus_lock, flags);
+ #endif
+-		s++;
+ 	}
+ }
+@@ -686,11 +712,17 @@ static int __init mt6261_lavboot_console_init(void)
+ 	}
+ 	backlight_on();
+ 	lcd_live = true;
+-	cursor_x = 6;
+-	cursor_y = 4;
+-	lcd_console_write(&mt6261_lcd_console, "LAVOS\nLinux printk console\n", 27);
++	cursor_x = 4;
++	cursor_y = 4;
++	{
++		const char *hdr = "LAVOS / MT6261";
++		while (*hdr && lcd_live)
++			draw_char((unsigned char)*hdr++);
++	}
++	if (lcd_live)
++		(void)fill(0, 17, LCD_W, 1, 0xffff);
+ 	cursor_x = 0;
+-	cursor_y = 24;
++	cursor_y = LAVBOOT_TOP;
+ 	register_console(&mt6261_lcd_console);
+ 	pr_info("LavBoot: LCD printk console registered\n");
+ 	return 0;
