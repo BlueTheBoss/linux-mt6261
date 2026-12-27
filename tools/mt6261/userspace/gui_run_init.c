@@ -47,7 +47,7 @@ static void dump_meminfo(const char *tag)
 
 static int run_bin(const char *path, char *const argv[])
 {
-	char line[96];
+	char line[128];
 	int status = -1;
 	pid_t pid;
 
@@ -67,8 +67,12 @@ static int run_bin(const char *path, char *const argv[])
 	}
 	if (pid > 0)
 		waitpid(pid, &status, 0);
-	snprintf(line, sizeof(line), "<6>GUI-RUN: %s rc=%d\n",
-		 path, WIFEXITED(status) ? WEXITSTATUS(status) : -1);
+	if (WIFEXITED(status))
+		snprintf(line, sizeof(line), "<6>GUI-RUN: %s exit=%d\n", path, WEXITSTATUS(status));
+	else if (WIFSIGNALED(status))
+		snprintf(line, sizeof(line), "<3>GUI-RUN: %s sig=%d\n", path, WTERMSIG(status));
+	else
+		snprintf(line, sizeof(line), "<3>GUI-RUN: %s status=0x%x\n", path, status);
 	klog(line);
 	return WIFEXITED(status) ? WEXITSTATUS(status) : -1;
 }
@@ -90,23 +94,52 @@ int main(void)
 	(void)mount("sysfs", "/sys", "sysfs", 0, NULL);
 	(void)mount("tmpfs", "/tmp", "tmpfs", 0, "size=262144");
 
-	klog("<6>GUI-RUN: LavOS Stage 4/5 GUI dev init started\n");
-	dump_meminfo("PRE-GUI");
+	{
+		char summary[160];
+		int fb_ok = 0, kpd_ok = 0, fb_err = 0, free_kb = -1, tot_kb = -1;
+		int tfd = open("/dev/fb0", O_RDWR);
+		if (tfd >= 0) { fb_ok = 1; close(tfd); } else { fb_err = -tfd; }
+		tfd = open("/dev/input/event0", O_RDONLY | O_NONBLOCK);
+		if (tfd >= 0) { kpd_ok = 1; close(tfd); }
 
-	rc = run_bin("/bin/lavshell", argv_gui);
-	dump_meminfo("POST-GUI");
+		rc = run_bin("/bin/lavshell", argv_gui);
 
-	if (rc == 0)
-		klog("<6>GUI-RUN: lavshell exited cleanly\n");
-	else
-		klog("<3>GUI-RUN: lavshell exited with error; entering recovery\n");
+		{
+			FILE *mf = fopen("/proc/meminfo", "r");
+			char ml[80];
+			if (mf) {
+				while (fgets(ml, sizeof(ml), mf)) {
+					unsigned long v = 0;
+					if (sscanf(ml, "MemTotal: %lu kB", &v) == 1) tot_kb = (int)v;
+					if (sscanf(ml, "MemFree: %lu kB", &v) == 1) free_kb = (int)v;
+				}
+				fclose(mf);
+			}
+		}
 
-	if (stat("/bin/lavsh", &st) == 0) {
-		klog("<6>GUI-RUN: spawning /bin/lavsh recovery\n");
-		(void)run_bin("/bin/lavsh", argv_sh);
+		if (stat("/bin/lavsh", &st) == 0) {
+			int sfd = open("/dev/ttyGS0", O_RDWR);
+			if (sfd >= 0) {
+				pid_t spid = vfork();
+				if (spid == 0) {
+					dup2(sfd, 0);
+					dup2(sfd, 1);
+					dup2(sfd, 2);
+					if (sfd > 2) close(sfd);
+					execve("/bin/lavsh", argv_sh, NULL);
+					_exit(127);
+				}
+				close(sfd);
+			}
+		}
+
+		/* Keep final diagnostic summary on the bottom lines of the LCD */
+		snprintf(summary, sizeof(summary),
+			 "<6>FB=%d(e%d) KPD=%d RC=%d\n<6>MEM=%d/%dK\n",
+			 fb_ok, fb_err, kpd_ok, rc, free_kb, tot_kb);
+		klog(summary);
+		klog("<6>GUI-RUN: COMPLETE\n");
 	}
-
-	klog("<6>GUI-RUN: COMPLETE\n");
 	for (;;)
 		pause();
 	return 0;
