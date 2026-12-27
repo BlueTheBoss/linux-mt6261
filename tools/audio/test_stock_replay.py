@@ -20,6 +20,9 @@ class ReplayTests(unittest.TestCase):
         self.assertEqual([r['selector'] for r in result['branches']], [24, 24])
         self.assertEqual([r['handler_arg'] for r in result['lanes']],
                          [5, 5, 5, None, None, 0x8888, None])
+        c12, = [r for r in result['segments'] if (r['selector'], r['bank']) == (6001, 3)]
+        self.assertEqual((c12['aperture'], c12['bytes']), ('0x82130800', 3066))
+        self.assertIn('written_sha256', c12)
         init, ready, wrong, absent = result['cases']
         self.assertEqual((init['ctrl_input'], init['ctrl_output']), (1, 1))
         self.assertEqual(init['pointers_after'], [16, 32])

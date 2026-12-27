@@ -83,12 +83,13 @@ def _validate_snapshot(snapshot: Any) -> dict[str, Any]:
     load_result = _nullable_result(load["result"], "load.result")
     segments = _segment_rows(load["segments"])
     handshake = _exact_keys(s["handshake"], {"expected", "observed"}, "handshake")
-    def ack_pair(value: Any, label: str) -> list[int] | None:
+    def ack_pair(value: Any, label: str) -> list[int | None] | None:
         if value is None:
             return None
-        if not isinstance(value, list) or len(value) != 2 or any(type(n) is not int or n < 0 or n > 0xFFFF for n in value):
-            raise ValueError(f"{label} must be null or two integer acknowledgement checkpoints")
-        return value
+        if not isinstance(value, list) or len(value) != 2:
+            raise ValueError(f"{label} must be null or two acknowledgement checkpoints")
+        return [_nullable_int(n, label, 0xFFFF) for n in value]
+
     handshake_expected = ack_pair(handshake["expected"], "handshake.expected")
     handshake_observed = ack_pair(handshake["observed"], "handshake.observed")
     selector_word = _exact_keys(s["selector_word"], {"observed"}, "selector_word")
@@ -167,8 +168,12 @@ def classify(snapshot: dict[str, Any]) -> dict[str, Any]:
         reasons.append("handshake unknown")
     elif v["handshake_expected"] != [0x8888, 0x8888]:
         reasons.append("handshake expected values must be two stock 0x8888 checkpoints")
-    elif v["handshake_expected"] != v["handshake_observed"]:
-        reasons.append("handshake mismatch")
+    else:
+        for phase, observed in enumerate(v["handshake_observed"], 1):
+            if observed is None:
+                reasons.append(f"handshake {phase} unknown")
+            elif observed != 0x8888:
+                reasons.append(f"handshake {phase} mismatch")
     if v["selector"] is not None and v["selector_word_observed"] is None:
         reasons.append("selector request word unknown")
     elif v["selector"] is not None and expected_word != v["selector_word_observed"]:

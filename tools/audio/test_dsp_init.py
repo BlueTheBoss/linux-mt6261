@@ -58,6 +58,17 @@ class DspInitTests(unittest.TestCase):
         value["irq_ack_error"] = "ack timeout"
         self.assertTrue(any("IRQ acknowledgement" in r for r in classify(value)["reasons"]))
 
+    def test_discarded_result_cannot_hide_which_poll_failed(self):
+        for rc, observed, failed in ((-1, [None, None], 1), (-2, [0x8888, None], 2)):
+            value = snapshot()
+            value["initialization"]["result"] = 0  # legacy cached success
+            value["load"]["result"] = rc
+            value["handshake"]["observed"] = observed
+            result = classify(value)
+            self.assertEqual(result["status"], "FAIL")
+            self.assertEqual(result["load_result"], rc)
+            self.assertIn(f"handshake {failed} unknown", result["reasons"])
+
     def test_unknowns_and_timeout_fail_closed(self):
         for key in ("selector", "dsp_state", "pcm_state", "timeout_reason", "irq_ack_error"):
             value = snapshot()

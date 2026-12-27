@@ -1,5 +1,6 @@
 import os
 import unittest
+import tempfile
 from pathlib import Path
 
 from dsp_load import (
@@ -22,6 +23,17 @@ class DspLoadTests(unittest.TestCase):
         self.assertEqual(result["table_rows_validated"], 15)
         self.assertEqual(result["image_bytes"], 4 * 1024 * 1024)
         self.assertEqual(result["selector_ids"], [0, 5, 7, 24, 25, 6001])
+
+    @unittest.skipUnless(PRIVATE_DUMP, "optional private stock image")
+    def test_reject_mutated_metadata(self):
+        with tempfile.TemporaryDirectory() as directory:
+            manifest = Path(directory) / "manifest"
+            for original, changed in (("stock=0x8000", "stock=0x8100"),
+                                      ("declared=3066", "declared=3064"),
+                                      ("offset=0x7ac4c", "offset=0x7ac4e")):
+                manifest.write_text(MANIFEST.read_text().replace(original, changed, 1))
+                with self.assertRaises(ValueError):
+                    validate_stock_inputs(PRIVATE_DUMP, manifest)
 
     def test_zero_and_24_require_distinct_common_bank4_segments(self):
         zero = required_segments(0)

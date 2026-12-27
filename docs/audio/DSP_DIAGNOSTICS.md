@@ -39,7 +39,8 @@ Known stock references encoded here are event key 5 at `0xF0303838`, callback
 `0xF03037B1`, and selector 24 at `0xF03038B6`. `selector_word.observed` must
 match the 16-bit word calculated by `stock_word(selector)`. The PCM selector
 must be 24. Each of two handshake checkpoints expects `0x8888`; each observed
-value is supplied independently as caller evidence.
+value is supplied independently as caller evidence. A missing individual
+reply can be null, e.g. `[34952, null]` preserves a phase-two timeout.
 
 ## Exit status
 
