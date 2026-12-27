@@ -157,3 +157,62 @@ def session_root() -> Path:
     base = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state"))
     return base / "lavflash/sessions"
 
+
+MTK_DUMP = ROOT / "references/re-mt6261/mediatek_flash/mtk_dump"
+MTK_PAYLOAD = ROOT / "references/re-mt6261/mediatek_flash/payload/payload.bin"
+NOR_CAPACITY = 0x400000
+NOR_SLOT_START = 0x00A000
+NOR_SLOT_END = 0x1FC000
+NOR_SLOT_MAX = NOR_SLOT_END - NOR_SLOT_START  # 0x1F2000 (2,039,808 B)
+NOR_ERASE_ALIGN = 0x1000
+PERSISTENT_GFH_DEFAULT = ROOT / "build/out/lavos-persistent/lavos-gfh-0x00a000.bin"
+
+
+def backup_root() -> Path:
+    import os
+    base = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state"))
+    return base / "lavflash/backups"
+
+
+def inspect_persistent_gfh(path: Path) -> dict[str, object]:
+    """Validate an unsigned GFH image for the protected 0x00A000..0x1FC000 slot."""
+    if not path.is_file():
+        raise ValueError(f"persistent GFH image not found: {path}")
+    data = path.read_bytes()
+    if len(data) < 0x5B4:
+        raise ValueError(f"GFH image too small ({len(data)} B)")
+    if len(data) > NOR_SLOT_MAX:
+        raise ValueError(
+            f"GFH image ({len(data)} B) exceeds safe slot 0x{NOR_SLOT_START:06x}..0x{NOR_SLOT_END:06x} ({NOR_SLOT_MAX} B)")
+    if data[:4] != b"MMM\x01" or data[8:17] != b"FILE_INFO":
+        raise ValueError("missing GFH FILE_INFO signature")
+    if data[0x1B] != 0:
+        raise ValueError(f"expected unsigned sig_type=0, got {data[0x1B]}")
+    load_addr, file_len = struct.unpack_from("<II", data, 0x1C)
+    hdr_off = struct.unpack_from("<I", data, 0x28)[0]
+    jump_off = struct.unpack_from("<I", data, 0x30)[0]
+    if load_addr != 0x1000A000:
+        raise ValueError(f"unexpected load_addr=0x{load_addr:08x} (expected 0x1000a000)")
+    if hdr_off != 0x5B0 or jump_off != 0x5B0:
+        raise ValueError(f"unexpected offset/jump_off=0x{hdr_off:x}/0x{jump_off:x} (expected 0x5b0)")
+    if file_len != len(data):
+        raise ValueError(f"GFH file_len={file_len} != actual size {len(data)}")
+    entry_word = struct.unpack_from("<I", data, 0x5B0)[0]
+    if ((entry_word >> 25) & 7) != 5:
+        raise ValueError(f"entry word 0x{entry_word:08x} at 0x5b0 is not an ARM branch")
+    erase_len = (len(data) + NOR_ERASE_ALIGN - 1) & ~(NOR_ERASE_ALIGN - 1)
+    if NOR_SLOT_START + erase_len > NOR_SLOT_END:
+        raise ValueError(
+            f"erase span 0x{NOR_SLOT_START:06x}+0x{erase_len:x} exceeds protected 0x{NOR_SLOT_END:06x}")
+    return {
+        "path": str(path),
+        "size": len(data),
+        "erase_len": erase_len,
+        "slot_start": NOR_SLOT_START,
+        "slot_end": NOR_SLOT_END,
+        "headroom": NOR_SLOT_MAX - len(data),
+        "entry_addr": 0x1000A5B0,
+        "entry_word": entry_word,
+        "sha256": sha256(data),
+    }
+

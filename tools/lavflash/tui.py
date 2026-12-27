@@ -18,7 +18,21 @@ import threading
 import time
 import tty
 
-from .core import ROOT, discover_images, session_root, state_for_devices, usb_devices
+from .core import (
+    MTK_DUMP,
+    MTK_PAYLOAD,
+    NOR_CAPACITY,
+    NOR_SLOT_START,
+    PERSISTENT_GFH_DEFAULT,
+    ROOT,
+    backup_root,
+    discover_images,
+    inspect_persistent_gfh,
+    session_root,
+    sha256,
+    state_for_devices,
+    usb_devices,
+)
 
 VIEWS = ("Dashboard", "Device", "Images", "RAM Boot", "Console", "Display",
          "Diagnostics", "History", "Settings")
@@ -94,7 +108,7 @@ class LavFlash:
         else:
             self._draw_view(body_bottom)
         self._line(h - 2)
-        self._safe_add(h - 1, 1, "1–9 views   ↑↓ select image   B RAM boot   C console   ? help   Q quit", curses.A_DIM)
+        self._safe_add(h - 1, 1, "1–9 views  ↑↓ image  B RAM boot  C console  F flash NOR  R backup  Q quit", curses.A_DIM)
         self.screen.refresh()
 
     def _draw_view(self, bottom: int) -> None:
@@ -485,6 +499,116 @@ class LavFlash:
             self.screen.refresh()
             self.operation = "Serial bridge exited; transcript retained"
 
+    def _run_external_step(self, title: str, command: list[str],
+                           post_check=None) -> None:
+        curses.endwin()
+        print(f"\n=== {title} ===")
+        print(" ".join(command))
+        try:
+            proc = subprocess.run(command, check=False)
+            if proc.returncode != 0:
+                self.operation = f"{title} failed (exit {proc.returncode})"
+            elif post_check is not None:
+                self.operation = post_check()
+            else:
+                self.operation = f"{title} completed"
+        except OSError as exc:
+            self.operation = f"{title} error: {exc}"
+        finally:
+            try:
+                input("\nPress Enter to return to LavFlash...")
+            except EOFError:
+                pass
+            self.screen.redrawwin()
+            self.screen.refresh()
+
+    def backup_nor(self) -> None:
+        if not MTK_DUMP.is_file() or not MTK_PAYLOAD.is_file():
+            self.operation = "mtk_dump or payload.bin missing under references/re-mt6261"
+            return
+        stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+        dest = backup_root() / stamp
+        dest.mkdir(parents=True, exist_ok=True)
+        pass1 = dest / "nor-backup-pass1.bin"
+        pass2 = dest / "nor-backup-pass2.bin"
+        cmd = [
+            "sudo", str(MTK_DUMP),
+            "connect",
+            "simple_da", str(MTK_PAYLOAD), "0x70008000",
+            "flash_id",
+            "read_flash", "0", hex(NOR_CAPACITY), str(pass1),
+            "read_flash", "0", hex(NOR_CAPACITY), str(pass2),
+        ]
+
+        def verify() -> str:
+            h1 = sha256(pass1.read_bytes())
+            h2 = sha256(pass2.read_bytes())
+            if h1 != h2:
+                return f"BACKUP MISMATCH! pass1={h1[:12]} pass2={h2[:12]}"
+            print(f"VERIFIED BACKUP OK: {pass1} ({h1})")
+            return f"Backup verified: {h1[:16]}... ({dest.name})"
+
+        self._run_external_step("READ-ONLY 4 MiB NOR BACKUP (2 PASSES)", cmd, verify)
+
+    def flash_persistent_nor(self) -> None:
+        if not MTK_DUMP.is_file() or not MTK_PAYLOAD.is_file():
+            self.operation = "mtk_dump or payload.bin missing under references/re-mt6261"
+            return
+        try:
+            meta = inspect_persistent_gfh(PERSISTENT_GFH_DEFAULT)
+        except (OSError, ValueError) as exc:
+            self.operation = f"Persistent GFH rejected: {exc}"
+            return
+        curses.endwin()
+        print("\n=== PERSISTENT NOR FLASH (0x00A000..0x1FC000) ===")
+        print(f"Artifact:   {meta['path']}")
+        print(f"Size:       {meta['size']:,} B (erase 0x{meta['erase_len']:x} B, headroom {meta['headroom']:,} B)")
+        print(f"SHA-256:    {meta['sha256']}")
+        print(f"Entry:      0x{meta['entry_addr']:08x}")
+        print("Protected:  0x000000..0x00A000 (BL1/EXT_BL) and 0x1FC000..0x400000 (pool/NVRAM) UNTOUCHED.")
+        try:
+            answer = input("Type FLASH to erase, write, and readback-verify (anything else cancels): ").strip()
+        except EOFError:
+            answer = ""
+        if answer != "FLASH":
+            self.operation = "Persistent NOR flash cancelled"
+            self.screen.redrawwin()
+            self.screen.refresh()
+            return
+        stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+        readback = backup_root() / f"verify-readback-{stamp}.bin"
+        readback.parent.mkdir(parents=True, exist_ok=True)
+        cmd = [
+            "sudo", str(MTK_DUMP),
+            "connect",
+            "simple_da", str(MTK_PAYLOAD), "0x70008000",
+            "flash_id",
+            "erase_flash", hex(NOR_SLOT_START), hex(meta["erase_len"]),
+            "write_flash", hex(NOR_SLOT_START), "0", "0", str(PERSISTENT_GFH_DEFAULT),
+            "read_flash", hex(NOR_SLOT_START), str(meta["size"]), str(readback),
+        ]
+        try:
+            proc = subprocess.run(cmd, check=False)
+            if proc.returncode != 0:
+                self.operation = f"NOR flash failed (exit {proc.returncode})"
+            else:
+                got = sha256(readback.read_bytes())
+                if got == meta["sha256"]:
+                    print(f"\nREADBACK VERIFY PASSED: {got}")
+                    self.operation = f"NOR flashed & verified: {got[:16]}..."
+                else:
+                    print(f"\nREADBACK MISMATCH! expected={meta['sha256']} got={got}")
+                    self.operation = f"NOR READBACK MISMATCH! got={got[:16]}..."
+        except OSError as exc:
+            self.operation = f"NOR flash error: {exc}"
+        finally:
+            try:
+                input("\nPress Enter to return to LavFlash...")
+            except EOFError:
+                pass
+            self.screen.redrawwin()
+            self.screen.refresh()
+
     def run(self) -> None:
         while True:
             self.handle_event()
@@ -509,9 +633,13 @@ class LavFlash:
                 self.start_boot()
             elif key in (ord("c"), ord("C")):
                 self.attach_console()
+            elif key in (ord("r"), ord("R")):
+                self.backup_nor()
+            elif key in (ord("f"), ord("F")):
+                self.flash_persistent_nor()
             elif key in (ord("?"), ord("h")):
                 self.view = 8
-                self.operation = "Keys: 1–9 view, ↑↓ image, B RAM boot, C serial console, Q quit"
+                self.operation = "Keys: 1–9 view, ↑↓ image, B RAM boot, C console, F flash NOR, R backup, Q quit"
 
 
 def run_tui(out_root: Path) -> None:

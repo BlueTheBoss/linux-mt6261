@@ -45,6 +45,35 @@ reset_handler:
     bic     r1, r1, #1
     str     r1, [r0]
 
+    /* Latch baseband power hold via RTC_BBPU (0xA0710000) so the phone stays
+     * powered on after releasing the power key (references/re-mt6261 main.c:297).
+     *   RTC_BBPU  = 0xA0710000: |= 0x430C (key 0x4300 | BBPU bit2 | AUTO bit3)
+     *   RTC_WRTGR = 0xA0710074: = 1
+     *   CBUSY     = RTC_BBPU bit6 (0x0040), bounded poll. */
+    ldr     r0, =0xA0710000
+    ldr     r4, =0x430C
+    mov     r2, #16
+bbpu_retry:
+    ldrh    r1, [r0]
+    orr     r1, r1, r4
+    strh    r1, [r0]
+    mov     r1, #1
+    strh    r1, [r0, #0x74]
+    ldr     r3, =50000
+bbpu_wait:
+    ldrh    r1, [r0]
+    tst     r1, #0x0040
+    beq     bbpu_check
+    subs    r3, r3, #1
+    bne     bbpu_wait
+bbpu_check:
+    ldrh    r1, [r0]
+    tst     r1, #0x0004
+    bne     bbpu_done
+    subs    r2, r2, #1
+    bne     bbpu_retry
+bbpu_done:
+
     /* Disable and invalidate AHB cache/MPU (0xA0530000). */
     ldr     r0, =0xA0530000
     ldrh    r1, [r0]

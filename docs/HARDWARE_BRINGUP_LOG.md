@@ -2187,3 +2187,12 @@ unmodeled; it will not guess status bits or synthesize successful commands.
   - Physical memory: `MemTotal 2,400 kB`, `MemFree 1,648 kB`, `MemAvailable 1,468 kB`, `Buffers 0 kB`, `Cached 64 kB`, `Unevictable 0 kB`, `Shmem 0 kB`, `Slab 468 kB` (`52`/`416`), `KernelStack 152 kB`, `MmapCopy 60 kB`.
   - Stability: `uptime 836.29 836.89` (~14 min), `mt6261-gpt1: 84,748`, `mt6261-usb: 1,513`, `Err: 0`.
   - Storage safety: RAM-only boot; no physical SD writes, NOR writes, or bootloader modifications.
+
+## Gate I — First Physical Persistent Cold Boot (`PB-09`/`PB-10`, 2026-12-27)
+
+- **Handset / NOR (`PB-01`/`PB-02`):** `BROM 0x05`, `HW=6261:8000`, `SW=CB01:0001`, Winbond `0xef7016` (`4,194,304` B), `sr1=0x94`, `sr2=0x03`, `sr3=0x60`. Repeat-read backup SHA-256 identical on both passes: `508788397d712b79440673d9df0f7dd58077cab96b1aeedd6333b2b015db74c2` (kept privately outside Git).
+- **Initial cold-boot artifact (`PB-05`/`PB-06`):** `build/out/lavos-persistent/lavos-gfh-0x00a000.bin`, `1,601,632` B, SHA-256 `dd63bdc48f9bc6878a69cc58eef29dd125b02014df9fe5f206e655d6d3aefa5a` (`nor_boot_stub.bin` `336` B + `minimal-recovery` `0c9059c3…`).
+- **Observed physical result:** **Cold boot worked**, confirming EXT_BL entered `0x1000A5B0` and booted Linux from NOR without host RAM injection.
+- **Finding:** Releasing the power button immediately powered the phone off because `nor_boot_stub.S` had not yet latched `RTC_BBPU` (`0xA0710000 |= 0x430C`, `RTC_WRTGR = 1`, poll `CBUSY` bit `0x0040`, matching `references/re-mt6261/firmware/main.c:297`).
+- **Fix built & emulator-verified:** Updated `tools/mt6261/nor_boot_stub.S` with the 16-retry `RTC_BBPU` latch (`432` B stub, total `1,601,728` B, SHA-256 `0258908bc734e783008331a88553ad5d9fb1043ea00dd48d98ba6ee95e6538d4`, erase `0x188000`, `438,080` B headroom below `0x1FC000`). Verified under LavEmu: `wdt_after=0x2200`, `bbpu_after=0x430c`, `wrtgr_after=1`, `copied_sha256=0c9059c3…`.
+- **LavFlash extended:** Added guarded **`F`** (Persistent NOR flash into `0x00A000..0x1FC000` with explicit `FLASH` confirmation and mandatory post-write readback SHA-256 verification) and **`R`** (Read-only 2-pass verified 4 MiB NOR backup) to `tools/lavflash/core.py` & `tui.py`. `8/8` LavFlash tests pass.
