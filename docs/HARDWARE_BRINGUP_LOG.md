@@ -2216,3 +2216,9 @@ unmodeled; it will not guess status bits or synthesize successful commands.
 - **Visual keypad LED:** **CONFIRMED** (`ledon`/`ledoff` both physically work on `a980ba3d…`).
 - **Memory:** `MemTotal 2,400 kB`, `MemFree 1,660 kB`, `MemAvailable 1,472 kB`, `Unevictable 0 kB`, `Shmem 0 kB`, `Slab 456 kB`, `KernelStack 152 kB`.
 - **`CL-03` (USB reconnect):** **STILL FAILED** — `0525:a4a6` does not re-appear in `lsusb` after unplug/replug even with `patches/0041`. Next step: inspect host kernel USB log (`sudo dmesg`) on replug to distinguish silent PHY/pullup detach from descriptor/reset error.
+
+### `CL-03` — Physical USB Disconnect & Reconnect Verified (`6d6ee134…`, 2026-12-27)
+- Flashed via LavFlash (`F`), readback verified: `6d6ee134f2ae7e46856c1ec0920997a3566adf994476c26dd150ffc42cf4c9dc`.
+- **Fixes:** `patches/0041` (bus-reset hardening + early return in `mt6261_udc.c`) + `lavsh.c` `/dev/ttyGS0` reopen on EOF + `lavinit.c` recovery shell respawn loop (`51eb924`).
+- **Evidence:** Before unplug `uptime 79.89 74.47` → unplug/replug on battery → `LavOS shell ready. Type help.` → `uptime 95.36 89.83` (continuous, no reboot), `mt6261-gpt1: 10,410`, `mt6261-usb: 117`, `Err: 0`, `echo RECONNECT-OK`.
+- **JSON:** [cl03-physical-usb-reconnect.json](evidence/STAGE0_3/persistent/cl03-physical-usb-reconnect.json).

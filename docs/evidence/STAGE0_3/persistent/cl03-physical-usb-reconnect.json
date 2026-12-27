@@ -1,0 +1,25 @@
+{
+  "schema": "lavos-cl03-physical-usb-reconnect-v1",
+  "date": "2026-12-27",
+  "hardware_verified": true,
+  "artifact": {
+    "gfh_path": "build/out/lavos-persistent/lavos-gfh-0x00a000.bin",
+    "gfh_sha256": "6d6ee134f2ae7e46856c1ec0920997a3566adf994476c26dd150ffc42cf4c9dc",
+    "readback_verified": true
+  },
+  "fix_commits": [
+    "8107162",
+    "6d5fcc7",
+    "51eb924"
+  ],
+  "uptime_before_unplug": "79.89 74.47",
+  "uptime_after_replug": "95.36 89.83",
+  "reboot_occurred": false,
+  "greeting_restored": "LavOS shell ready. Type help.",
+  "interrupts": {
+    "gpt1_irq_23": 10410,
+    "usb_irq_25": 117,
+    "err": 0
+  },
+  "echo_test": "RECONNECT-OK"
+}
