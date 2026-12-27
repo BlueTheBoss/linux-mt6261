@@ -2,7 +2,7 @@
  * pal_headless.c - Deterministic 128x160 RGB565 headless PAL for CI & tests.
  *
  * Records exact dirty-rect transfers, byte counts, and exports crisp P6 PPM
- * screenshots so LavOS screens can be visually verified against docs/design/references/*.svg.
+ * screenshots so LavOS screens can be visually verified against docs/design/references SVG sheets.
  */
 #include "lavui_pal.h"
 #include <errno.h>

@@ -46,6 +46,7 @@ APP_SRCS := \
 	$(ROOT)/userspace/lavsdk/src/lavsdk_manifest.c \
 	$(ROOT)/userspace/lavshell/src/lavshell_shell.c \
 	$(ROOT)/userspace/lavshell/src/lavshell_apps.c \
+	$(ROOT)/userspace/lavshell/src/lavshell_apps_ext.c \
 	$(ROOT)/userspace/lavshell/src/lavshell_main.c
 
 HEADLESS_PAL_SRCS := \
@@ -66,11 +67,14 @@ TARGET_PAL_SRCS := \
 
 all: headless sim
 
+# Target simulation mode by default for host/headless so host RAM is never mistaken for MT6261.
+SIM_ENV_DEF ?= -DLAVOS_ENV_TARGET_SIM
+
 headless: $(OUT_DIR)/lavshell-headless
 
 $(OUT_DIR)/lavshell-headless: $(APP_SRCS) $(HEADLESS_PAL_SRCS)
 	@mkdir -p $(OUT_DIR) $(OBJ_HOST)
-	$(CC) -O2 -Wall -Wno-unused-function -DLAVOS_HEADLESS_MODE $(COMMON_DEFS) $(INCLUDES) \
+	$(CC) -O2 -Wall -Wno-unused-function -DLAVOS_HEADLESS_MODE $(SIM_ENV_DEF) $(COMMON_DEFS) $(INCLUDES) \
 		$(APP_SRCS) $(HEADLESS_PAL_SRCS) $(LVGL_SRCS) -lm -o $@
 	@echo "Built $@"
 
@@ -78,7 +82,7 @@ sim: $(OUT_DIR)/lavshell-sim
 
 $(OUT_DIR)/lavshell-sim: $(APP_SRCS) $(SIM_PAL_SRCS)
 	@mkdir -p $(OUT_DIR) $(OBJ_SIM)
-	$(CC) -O2 -Wall -Wno-unused-function $(COMMON_DEFS) $(INCLUDES) \
+	$(CC) -O2 -Wall -Wno-unused-function $(SIM_ENV_DEF) $(COMMON_DEFS) $(INCLUDES) \
 		$(shell sdl2-config --cflags) \
 		$(APP_SRCS) $(SIM_PAL_SRCS) $(LVGL_SRCS) \
 		$(shell sdl2-config --libs) -lm -o $@

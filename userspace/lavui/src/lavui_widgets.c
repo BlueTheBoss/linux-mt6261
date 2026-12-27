@@ -88,6 +88,12 @@ lv_obj_t *lav_create_status_bar(lv_obj_t *parent, int show_brand,
         lav_style_flat_box(fill, p->fg, p->fg, 0);
         lv_obj_set_pos(fill, 1, 1);
         lv_obj_set_size(fill, fw, 3);
+    } else if (!bat_valid) {
+        /* Distinct unavailable indicator so empty outline != 0% charge */
+        lv_obj_t *dash = lv_obj_create(shell);
+        lav_style_flat_box(dash, p->fg_secondary, p->fg_secondary, 0);
+        lv_obj_set_pos(dash, 2, 2);
+        lv_obj_set_size(dash, 7, 1);
     }
 
     lv_obj_t *tip = lv_obj_create(bar);
@@ -125,7 +131,7 @@ lv_obj_t *lav_create_softkeys(lv_obj_t *parent, const char *left,
         lv_label_set_text(l, left);
         lv_obj_set_style_text_font(l, &lv_font_montserrat_8, 0);
         lv_obj_set_style_text_color(l, p->fg, 0);
-        lv_obj_set_pos(l, LAV_MARGIN_X, 149);
+        lv_obj_set_pos(l, LAV_MARGIN_X, LAV_SOFTKEY_Y);
     }
     if (center && center[0]) {
         lv_obj_t *c = lv_label_create(parent);
@@ -134,7 +140,7 @@ lv_obj_t *lav_create_softkeys(lv_obj_t *parent, const char *left,
         lv_obj_set_style_text_color(c, p->fg_secondary, 0);
         lv_obj_set_width(c, 50);
         lv_obj_set_style_text_align(c, LV_TEXT_ALIGN_CENTER, 0);
-        lv_obj_set_pos(c, 39, 149);
+        lv_obj_set_pos(c, 39, LAV_SOFTKEY_Y);
     }
     if (right && right[0]) {
         lv_obj_t *r = lv_label_create(parent);
@@ -143,7 +149,7 @@ lv_obj_t *lav_create_softkeys(lv_obj_t *parent, const char *left,
         lv_obj_set_style_text_color(r, p->fg, 0);
         lv_obj_set_width(r, 46);
         lv_obj_set_style_text_align(r, LV_TEXT_ALIGN_RIGHT, 0);
-        lv_obj_set_pos(r, 76, 149);
+        lv_obj_set_pos(r, 76, LAV_SOFTKEY_Y);
     }
     return parent;
 }
@@ -224,23 +230,79 @@ lv_obj_t *lav_create_list_row(lv_obj_t *parent, lv_coord_t x, lv_coord_t y,
         lv_obj_set_style_border_opa(row, LV_OPA_COVER, 0);
     }
 
+    lv_coord_t val_w = 0;
+    if (value && value[0]) {
+        size_t vlen = strlen(value);
+        if (vlen == 1) val_w = 12;
+        else if (vlen <= 3) val_w = 24;
+        else if (vlen <= 6) val_w = 38;
+        else val_w = 54;
+    }
+
     lv_obj_t *lbl = lv_label_create(row);
     lv_label_set_text(lbl, label ? label : "");
     lv_label_set_long_mode(lbl, LV_LABEL_LONG_CLIP);
-    lv_obj_set_width(lbl, value && value[0] ? w - 54 : w - 6);
+    lv_obj_set_width(lbl, val_w ? (w - val_w - 6) : (w - 6));
     lv_obj_set_style_text_font(lbl, &lv_font_montserrat_10, 0);
     lv_obj_set_style_text_color(lbl, fg, 0);
     lv_obj_set_pos(lbl, 3, 4);
+
+    if (val_w) {
+        lv_obj_t *val = lv_label_create(row);
+        lv_label_set_text(val, value);
+        lv_label_set_long_mode(val, LV_LABEL_LONG_CLIP);
+        lv_obj_set_width(val, val_w);
+        lv_obj_set_style_text_align(val, LV_TEXT_ALIGN_RIGHT, 0);
+        lv_obj_set_style_text_font(val, &lv_font_montserrat_8, 0);
+        lv_obj_set_style_text_color(val, fg2, 0);
+        lv_obj_set_pos(val, w - val_w - 2, 5);
+    }
+    return row;
+}
+
+lv_obj_t *lav_create_list_row_icon(lv_obj_t *parent, lv_coord_t x, lv_coord_t y,
+                                   lv_coord_t w, lav_icon_id_t icon,
+                                   const char *label, const char *value, int focused)
+{
+    const lav_palette_t *p = lavui_theme_palette();
+    lv_color_t bg = focused ? p->sel_bg : p->bg;
+    lv_color_t fg = focused ? p->sel_fg : p->fg;
+    lv_color_t fg2 = focused ? p->sel_fg : p->fg_secondary;
+
+    lv_obj_t *row = lv_obj_create(parent);
+    lav_style_flat_box(row, bg, p->border_dim, 0);
+    lv_obj_set_pos(row, x, y);
+    lv_obj_set_size(row, w, LAV_ROW_H);
+
+    if (!focused) {
+        lv_obj_set_style_border_side(row, LV_BORDER_SIDE_BOTTOM, 0);
+        lv_obj_set_style_border_width(row, 1, 0);
+        lv_obj_set_style_border_opa(row, LV_OPA_COVER, 0);
+    }
+
+    lv_obj_t *img = lv_img_create(row);
+    lv_img_set_src(img, lavui_icon_get(icon));
+    lv_obj_set_style_img_recolor(img, fg, 0);
+    lv_obj_set_style_img_recolor_opa(img, LV_OPA_COVER, 0);
+    lv_obj_set_pos(img, 2, 4);
+
+    lv_obj_t *lbl = lv_label_create(row);
+    lv_label_set_text(lbl, label ? label : "");
+    lv_label_set_long_mode(lbl, LV_LABEL_LONG_CLIP);
+    lv_obj_set_width(lbl, value && value[0] ? w - 46 : w - 16);
+    lv_obj_set_style_text_font(lbl, &lv_font_montserrat_10, 0);
+    lv_obj_set_style_text_color(lbl, fg, 0);
+    lv_obj_set_pos(lbl, 14, 4);
 
     if (value && value[0]) {
         lv_obj_t *val = lv_label_create(row);
         lv_label_set_text(val, value);
         lv_label_set_long_mode(val, LV_LABEL_LONG_CLIP);
-        lv_obj_set_width(val, 50);
+        lv_obj_set_width(val, 30);
         lv_obj_set_style_text_align(val, LV_TEXT_ALIGN_RIGHT, 0);
         lv_obj_set_style_text_font(val, &lv_font_montserrat_8, 0);
         lv_obj_set_style_text_color(val, fg2, 0);
-        lv_obj_set_pos(val, w - 53, 5);
+        lv_obj_set_pos(val, w - 32, 5);
     }
     return row;
 }
@@ -309,9 +371,10 @@ lv_obj_t *lav_create_progress(lv_obj_t *parent, lv_coord_t x, lv_coord_t y,
 
 lv_obj_t *lav_create_slider(lv_obj_t *parent, lv_coord_t x, lv_coord_t y,
                             lv_coord_t w, int value, int min_v, int max_v,
-                            const char *unit, int focused)
+                            const char *unit, int focused, int enabled)
 {
     const lav_palette_t *p = lavui_theme_palette();
+    lv_color_t accent = enabled ? p->fg : p->fg_secondary;
     lv_obj_t *box = lv_obj_create(parent);
     lav_style_flat_box(box, focused ? p->surface : p->bg,
                        focused ? p->border : p->border_dim, 1);
@@ -324,24 +387,29 @@ lv_obj_t *lav_create_slider(lv_obj_t *parent, lv_coord_t x, lv_coord_t y,
     lv_obj_set_pos(track, 4, 8);
     lv_obj_set_size(track, track_w, 2);
 
-    int span = max_v - min_v;
-    int pos = (span > 0) ? ((value - min_v) * (track_w - 6)) / span : 0;
-    if (pos < 0) pos = 0;
-    if (pos > track_w - 6) pos = track_w - 6;
+    if (enabled) {
+        int span = max_v - min_v;
+        int pos = (span > 0) ? ((value - min_v) * (track_w - 6)) / span : 0;
+        if (pos < 0) pos = 0;
+        if (pos > track_w - 6) pos = track_w - 6;
 
-    lv_obj_t *knob = lv_obj_create(box);
-    lav_style_flat_box(knob, p->fg, p->fg, 0);
-    lv_obj_set_pos(knob, 4 + pos, 4);
-    lv_obj_set_size(knob, 6, 10);
+        lv_obj_t *knob = lv_obj_create(box);
+        lav_style_flat_box(knob, accent, accent, 0);
+        lv_obj_set_pos(knob, 4 + pos, 4);
+        lv_obj_set_size(knob, 6, 10);
+    }
 
     char vbuf[16];
-    snprintf(vbuf, sizeof(vbuf), "%d%s", value, unit ? unit : "");
+    if (enabled)
+        snprintf(vbuf, sizeof(vbuf), "%d%s", value, unit ? unit : "");
+    else
+        snprintf(vbuf, sizeof(vbuf), "N/A");
     lv_obj_t *lbl = lv_label_create(box);
     lv_label_set_text(lbl, vbuf);
     lv_obj_set_width(lbl, 30);
     lv_obj_set_style_text_align(lbl, LV_TEXT_ALIGN_RIGHT, 0);
     lv_obj_set_style_text_font(lbl, &lv_font_montserrat_8, 0);
-    lv_obj_set_style_text_color(lbl, p->fg, 0);
+    lv_obj_set_style_text_color(lbl, accent, 0);
     lv_obj_set_pos(lbl, w - 34, 5);
     return box;
 }
@@ -352,9 +420,10 @@ lv_obj_t *lav_create_checkbox(lv_obj_t *parent, lv_coord_t x, lv_coord_t y,
     return lav_create_list_row(parent, x, y, w, label, checked ? "[X]" : "[ ]", focused);
 }
 
-lv_obj_t *lav_create_text_field(lv_obj_t *parent, lv_coord_t x, lv_coord_t y,
-                                lv_coord_t w, lv_coord_t h, const char *text,
-                                const char *mode_hint, int focused)
+static lv_obj_t *create_field_common(lv_obj_t *parent, lv_coord_t x, lv_coord_t y,
+                                     lv_coord_t w, lv_coord_t h, const char *text,
+                                     const char *mode_hint, int focused,
+                                     const lv_font_t *font)
 {
     const lav_palette_t *p = lavui_theme_palette();
     lv_obj_t *box = lv_obj_create(parent);
@@ -365,10 +434,10 @@ lv_obj_t *lav_create_text_field(lv_obj_t *parent, lv_coord_t x, lv_coord_t y,
     lv_obj_t *lbl = lv_label_create(box);
     lv_label_set_text(lbl, text ? text : "");
     lv_label_set_long_mode(lbl, LV_LABEL_LONG_WRAP);
-    lv_obj_set_width(lbl, w - 6);
-    lv_obj_set_style_text_font(lbl, &lv_font_unscii_8, 0);
+    lv_obj_set_width(lbl, w - 8);
+    lv_obj_set_style_text_font(lbl, font, 0);
     lv_obj_set_style_text_color(lbl, p->fg, 0);
-    lv_obj_set_pos(lbl, 3, 3);
+    lv_obj_set_pos(lbl, 4, 4);
 
     if (mode_hint && mode_hint[0]) {
         lv_obj_t *m = lv_label_create(box);
@@ -378,6 +447,22 @@ lv_obj_t *lav_create_text_field(lv_obj_t *parent, lv_coord_t x, lv_coord_t y,
         lv_obj_set_pos(m, w - 22, h - 12);
     }
     return box;
+}
+
+lv_obj_t *lav_create_text_field(lv_obj_t *parent, lv_coord_t x, lv_coord_t y,
+                                lv_coord_t w, lv_coord_t h, const char *text,
+                                const char *mode_hint, int focused)
+{
+    return create_field_common(parent, x, y, w, h, text, mode_hint, focused,
+                               &lv_font_montserrat_10);
+}
+
+lv_obj_t *lav_create_mono_field(lv_obj_t *parent, lv_coord_t x, lv_coord_t y,
+                                lv_coord_t w, lv_coord_t h, const char *text,
+                                const char *mode_hint, int focused)
+{
+    return create_field_common(parent, x, y, w, h, text, mode_hint, focused,
+                               &lv_font_unscii_8);
 }
 
 lv_obj_t *lav_create_metric(lv_obj_t *parent, lv_coord_t x, lv_coord_t y,

@@ -39,13 +39,21 @@ void lavshell_handle_key(lav_key_t key, lav_key_ev_t ev, uint32_t now_ms);
 void lavshell_tick(uint32_t now_ms);
 void lavshell_render_now(void);
 
-/* Built-in Stage 5 apps (registered in lavshell_apps.c). */
+/* Built-in Stage 5 apps (registered in lavshell_apps.c / lavshell_apps_ext.c). */
 extern const lav_app_desc_t g_app_files;
 extern const lav_app_desc_t g_app_terminal;
 extern const lav_app_desc_t g_app_system;
-extern const lav_app_desc_t g_app_processes;
 extern const lav_app_desc_t g_app_settings;
+extern const lav_app_desc_t g_app_processes;
 extern const lav_app_desc_t g_app_notes;
+extern const lav_app_desc_t g_app_calc;
+extern const lav_app_desc_t g_app_packages;
+extern const lav_app_desc_t g_app_music;
+extern const lav_app_desc_t g_app_clock;
+
+int lavshell_register_app(const lav_app_desc_t *desc);
+int lavshell_app_count(void);
+const lav_app_desc_t *lavshell_app_at(int idx);
 
 #ifdef __cplusplus
 }

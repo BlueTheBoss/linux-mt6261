@@ -29,7 +29,7 @@ static void render_and_shot(const char *path, uint32_t t_ms)
 {
     lavui_headless_set_tick(t_ms);
     lavshell_tick(t_ms);
-    lv_timer_handler();
+    lv_refr_now(NULL);
     if (path && lavui_pal_export_ppm(path) == 0)
         printf("SHOT: %s\n", path);
 }
@@ -51,6 +51,7 @@ int main(int argc, char **argv)
         else if (strcmp(argv[i], "--paper") == 0) lavui_theme_set(LAV_THEME_PAPER);
     }
 
+    (void)max_frames;
     if (lavui_pal_disp_init(fb_path) != 0) {
         printf("lavshell: display init failed (%s)\n", fb_path);
         return 1;
@@ -88,6 +89,7 @@ int main(int argc, char **argv)
 
             snprintf(p, sizeof(p), "%s/home-paper.ppm", out_dir);
             lavui_theme_set(LAV_THEME_PAPER);
+            lavshell_set_screen(LAV_SCREEN_HOME);
             render_and_shot(p, 200);
 
             lavui_theme_set(LAV_THEME_OBSIDIAN);
@@ -119,13 +121,37 @@ int main(int argc, char **argv)
             lavshell_launch_app_by_id("lavos.notes");
             render_and_shot(p, 900);
 
+            snprintf(p, sizeof(p), "%s/terminal.ppm", out_dir);
+            lavshell_launch_app_by_id("lavos.terminal");
+            render_and_shot(p, 1000);
+
+            snprintf(p, sizeof(p), "%s/processes.ppm", out_dir);
+            lavshell_launch_app_by_id("lavos.processes");
+            render_and_shot(p, 1100);
+
+            snprintf(p, sizeof(p), "%s/calc.ppm", out_dir);
+            lavshell_launch_app_by_id("lavos.calc");
+            render_and_shot(p, 1200);
+
+            snprintf(p, sizeof(p), "%s/packages.ppm", out_dir);
+            lavshell_launch_app_by_id("lavos.packages");
+            render_and_shot(p, 1300);
+
+            snprintf(p, sizeof(p), "%s/music.ppm", out_dir);
+            lavshell_launch_app_by_id("lavos.music");
+            render_and_shot(p, 1400);
+
+            snprintf(p, sizeof(p), "%s/clock.ppm", out_dir);
+            lavshell_launch_app_by_id("lavos.clock");
+            render_and_shot(p, 1500);
+
             /* Exercise partial redraw cost on single focus move */
             lavui_theme_set(LAV_THEME_OBSIDIAN);
             lavshell_set_screen(LAV_SCREEN_HOME);
-            render_and_shot(NULL, 1000);
+            render_and_shot(NULL, 1600);
             lavui_pal_disp_reset_stats();
-            lavshell_handle_key(LAV_KEY_RIGHT, LAV_KEY_EV_PRESS, 1050);
-            render_and_shot(NULL, 1060);
+            lavshell_handle_key(LAV_KEY_RIGHT, LAV_KEY_EV_PRESS, 1650);
+            render_and_shot(NULL, 1660);
             lavui_pal_disp_get_stats(&st);
             printf("lavshell-headless: focus_move flushes=%u pixels=%u bytes=%u\n",
                    (unsigned)st.flush_count, (unsigned)st.pixels_transferred,

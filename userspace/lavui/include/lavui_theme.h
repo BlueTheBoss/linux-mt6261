@@ -41,9 +41,11 @@ typedef struct {
 #define LAV_HOME_TILE_H      36
 #define LAV_ROW_H            18
 #define LAV_STATUS_H         17
-#define LAV_FOOTER_DIV_Y     146
+#define LAV_FOOTER_DIV_Y     145
+#define LAV_SOFTKEY_Y        148
 #define LAV_SOFTKEY_BASELINE 155
 #define LAV_BORDER_W         1
+#define LAV_BORDER_THIN      1
 #define LAV_MAJOR_DIV_W      2
 #define LAV_RADIUS           0
 

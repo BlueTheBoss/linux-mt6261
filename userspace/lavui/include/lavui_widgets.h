@@ -50,6 +50,11 @@ lv_obj_t *lav_create_list_row(lv_obj_t *parent, lv_coord_t x, lv_coord_t y,
                               lv_coord_t w, const char *label, const char *value,
                               int focused);
 
+/* List row with leading 9x9 monochrome icon (e.g. directory indicator in Files). */
+lv_obj_t *lav_create_list_row_icon(lv_obj_t *parent, lv_coord_t x, lv_coord_t y,
+                                   lv_coord_t w, lav_icon_id_t icon,
+                                   const char *label, const char *value, int focused);
+
 /* Toggle row (explicit "On" / "Off" state independent of focus). */
 lv_obj_t *lav_create_toggle_row(lv_obj_t *parent, lv_coord_t x, lv_coord_t y,
                                 lv_coord_t w, const char *label, int on, int focused);
@@ -63,17 +68,22 @@ lv_obj_t *lav_create_button(lv_obj_t *parent, lv_coord_t x, lv_coord_t y,
 lv_obj_t *lav_create_progress(lv_obj_t *parent, lv_coord_t x, lv_coord_t y,
                               lv_coord_t w, lv_coord_t h, uint8_t pct, int valid);
 
-/* Slider (thin track, rectangular handle, value label). */
+/* Slider (thin track, rectangular handle, value label). enabled=0 marks HW N/A. */
 lv_obj_t *lav_create_slider(lv_obj_t *parent, lv_coord_t x, lv_coord_t y,
                             lv_coord_t w, int value, int min_v, int max_v,
-                            const char *unit, int focused);
+                            const char *unit, int focused, int enabled);
 
 /* Checkbox row (sharp [x]/[ ] indicator + label). */
 lv_obj_t *lav_create_checkbox(lv_obj_t *parent, lv_coord_t x, lv_coord_t y,
                               lv_coord_t w, const char *label, int checked, int focused);
 
-/* Text/numeric input field box with cursor indicator. */
+/* Text/numeric input field box (proportional Montserrat 10 for Notes/body). */
 lv_obj_t *lav_create_text_field(lv_obj_t *parent, lv_coord_t x, lv_coord_t y,
+                                lv_coord_t w, lv_coord_t h, const char *text,
+                                const char *mode_hint, int focused);
+
+/* Monospaced text field (unscii 8 for Terminal/code/raw output). */
+lv_obj_t *lav_create_mono_field(lv_obj_t *parent, lv_coord_t x, lv_coord_t y,
                                 lv_coord_t w, lv_coord_t h, const char *text,
                                 const char *mode_hint, int focused);
 

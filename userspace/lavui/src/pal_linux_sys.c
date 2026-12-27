@@ -67,7 +67,38 @@ void lavui_pal_sys_query(lav_sys_info_t *out)
     struct statvfs vfs;
 
     memset(out, 0, sizeof(*out));
-    snprintf(out->net_label, sizeof(out->net_label), "OFFLINE");
+    out->net_valid = 0;
+    out->net_label[0] = '\0';
+
+#ifdef LAVOS_ENV_TARGET_SIM
+    /* Deterministic MT6261 target-simulation fixture (explicitly marked SIM). */
+    out->env_mode = LAV_ENV_TARGET_SIM;
+    out->time_valid = 1;
+    out->hour = 18;
+    out->minute = 19;
+    out->second = 0;
+    out->day = 27;
+    out->month = 12;
+    out->year = 2026;
+    out->weekday = 0; /* SUN */
+    out->bat_valid = 0;
+    out->mem_valid = 1;
+    out->mem_total_kb = 4096;
+    out->mem_free_kb = 1660;
+    out->mem_avail_kb = 1780;
+    out->uptime_valid = 1;
+    out->uptime_s = 3920;
+    out->storage_valid = 1;
+    out->storage_rw = 0;
+    out->storage_total_kb = 4096;
+    out->storage_free_kb = 1420;
+    snprintf(out->kernel_release, sizeof(out->kernel_release), "3.18.140");
+    return;
+#elif defined(LAVOS_ENV_HOST)
+    out->env_mode = LAV_ENV_HOST;
+#else
+    out->env_mode = LAV_ENV_NATIVE;
+#endif
 
     now = time(NULL);
     if (now > 0 && gmtime_r(&now, &tmbuf) != NULL &&
@@ -88,7 +119,7 @@ void lavui_pal_sys_query(lav_sys_info_t *out)
     parse_battery(out);
 
     if (uname(&uts) == 0) {
-        snprintf(out->kernel_release, sizeof(out->kernel_release), "%s", uts.release);
+        snprintf(out->kernel_release, sizeof(out->kernel_release), "%.31s", uts.release);
     } else {
         snprintf(out->kernel_release, sizeof(out->kernel_release), "--");
     }

@@ -200,6 +200,91 @@ static const uint8_t icon_lock_map[] = {
     0x00, 0x00,
 };
 
+/* 14x14 calculator */
+static const uint8_t icon_calc_map[] = {
+    0x00, 0x00,
+    0x3F, 0xE0,
+    0x20, 0x20,
+    0x2F, 0xA0,
+    0x2F, 0xA0,
+    0x20, 0x20,
+    0x2C, 0xA0,
+    0x20, 0x20,
+    0x2C, 0xA0,
+    0x20, 0x20,
+    0x2C, 0xA0,
+    0x20, 0x20,
+    0x3F, 0xE0,
+    0x00, 0x00,
+};
+
+/* 14x14 package box */
+static const uint8_t icon_pkg_map[] = {
+    0x00, 0x00,
+    0x0F, 0xC0,
+    0x18, 0x60,
+    0x30, 0x30,
+    0x7F, 0xFC,
+    0x41, 0x04,
+    0x41, 0x04,
+    0x43, 0x84,
+    0x40, 0x04,
+    0x40, 0x04,
+    0x40, 0x04,
+    0x40, 0x04,
+    0x7F, 0xFC,
+    0x00, 0x00,
+};
+
+/* 14x14 music note */
+static const uint8_t icon_music_map[] = {
+    0x00, 0x00,
+    0x03, 0xFC,
+    0x03, 0xFC,
+    0x02, 0x04,
+    0x02, 0x04,
+    0x02, 0x04,
+    0x02, 0x04,
+    0x02, 0x04,
+    0x0E, 0x1C,
+    0x1E, 0x3C,
+    0x1E, 0x3C,
+    0x0C, 0x18,
+    0x00, 0x00,
+    0x00, 0x00,
+};
+
+/* 14x14 clock face */
+static const uint8_t icon_clock_map[] = {
+    0x00, 0x00,
+    0x0F, 0xC0,
+    0x10, 0x20,
+    0x21, 0x10,
+    0x41, 0x08,
+    0x41, 0x08,
+    0x41, 0x08,
+    0x41, 0xE8,
+    0x40, 0x08,
+    0x40, 0x08,
+    0x20, 0x10,
+    0x10, 0x20,
+    0x0F, 0xC0,
+    0x00, 0x00,
+};
+
+/* 9x9 compact folder icon for Files directory rows */
+static const uint8_t icon_folder_sm_map[] = {
+    0x00, 0x00,
+    0x78, 0x00, /* .1111.... */
+    0x47, 0x80, /* .1...1111 */
+    0x7F, 0x80, /* .11111111 */
+    0x40, 0x80, /* .1......1 */
+    0x40, 0x80,
+    0x40, 0x80,
+    0x7F, 0x80, /* .11111111 */
+    0x00, 0x00,
+};
+
 #define DEFINE_ICON_14(sym, map) { \
     .header.cf = LV_IMG_CF_ALPHA_1BIT, \
     .header.always_zero = 0, \
@@ -230,6 +315,19 @@ static const lv_img_dsc_t g_icons[LAV_ICON_COUNT] = {
     [LAV_ICON_NOTIF]     = DEFINE_ICON_14(notif, icon_notif_map),
     [LAV_ICON_POWER]     = DEFINE_ICON_14(power, icon_power_map),
     [LAV_ICON_LOCK]      = DEFINE_ICON_14(lock, icon_lock_map),
+    [LAV_ICON_CALC]      = DEFINE_ICON_14(calc, icon_calc_map),
+    [LAV_ICON_PKG]       = DEFINE_ICON_14(pkg, icon_pkg_map),
+    [LAV_ICON_MUSIC]     = DEFINE_ICON_14(music, icon_music_map),
+    [LAV_ICON_CLOCK]     = DEFINE_ICON_14(clock, icon_clock_map),
+    [LAV_ICON_FOLDER_SM] = {
+        .header.cf = LV_IMG_CF_ALPHA_1BIT,
+        .header.always_zero = 0,
+        .header.reserved = 0,
+        .header.w = 9,
+        .header.h = 9,
+        .data_size = sizeof(icon_folder_sm_map),
+        .data = icon_folder_sm_map,
+    },
 };
 
 const lv_img_dsc_t *lavui_icon_get(lav_icon_id_t id)

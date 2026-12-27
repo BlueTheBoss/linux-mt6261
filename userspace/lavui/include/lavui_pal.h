@@ -68,8 +68,17 @@ typedef struct {
     uint32_t errors;
 } lav_disp_stats_t;
 
+/* Environment identity: distinguishes Host, Target Simulation, and Native guest. */
+typedef enum {
+    LAV_ENV_NATIVE     = 0,
+    LAV_ENV_HOST       = 1,
+    LAV_ENV_TARGET_SIM = 2
+} lav_env_mode_t;
+
 /* Real system telemetry snapshot (unavailable fields marked valid=0). */
 typedef struct {
+    lav_env_mode_t env_mode;
+
     uint8_t time_valid;
     uint8_t hour;
     uint8_t minute;
@@ -82,7 +91,7 @@ typedef struct {
     uint8_t bat_valid;       /* 0 when no verified power_supply source exists */
     uint8_t bat_pct;
 
-    uint8_t net_valid;       /* 0 = OFFLINE */
+    uint8_t net_valid;       /* 0 when connectivity state is unknown */
     char net_label[12];
 
     uint8_t mem_valid;

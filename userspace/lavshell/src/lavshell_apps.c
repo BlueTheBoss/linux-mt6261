@@ -49,7 +49,9 @@ static void files_reload(void)
         struct stat st;
         if (strcmp(de->d_name, ".") == 0)
             continue;
-        snprintf(g_files.names[g_files.count], sizeof(g_files.names[0]), "%s", de->d_name);
+        if (strcmp(de->d_name, "..") == 0 && strcmp(g_files.cwd, "/") == 0)
+            continue;
+        snprintf(g_files.names[g_files.count], sizeof(g_files.names[0]), "%.31s", de->d_name);
         snprintf(full, sizeof(full), "%s/%s",
                  strcmp(g_files.cwd, "/") == 0 ? "" : g_files.cwd, de->d_name);
         g_files.is_dir[g_files.count] = (stat(full, &st) == 0 && S_ISDIR(st.st_mode)) ? 1 : 0;
@@ -80,7 +82,7 @@ static void files_render(lav_app_ctx_t *ctx, lv_obj_t *scr)
     lav_create_header(scr, "Files");
 
     if (g_files.viewing) {
-        lav_create_text_field(scr, 6, 46, 116, 94, g_files.view_buf, NULL, 1);
+        lav_create_mono_field(scr, 6, 46, 116, 94, g_files.view_buf, NULL, 1);
         lav_create_softkeys(scr, NULL, NULL, "BACK");
         return;
     }
@@ -89,7 +91,7 @@ static void files_render(lav_app_ctx_t *ctx, lv_obj_t *scr)
     lv_label_set_text(path, g_files.cwd);
     lv_label_set_long_mode(path, LV_LABEL_LONG_CLIP);
     lv_obj_set_width(path, 116);
-    lv_obj_set_style_text_font(path, &lv_font_unscii_8, 0);
+    lv_obj_set_style_text_font(path, &lv_font_montserrat_8, 0);
     lv_obj_set_style_text_color(path, p->fg_secondary, 0);
     lv_obj_set_pos(path, 6, 42);
 
@@ -98,10 +100,17 @@ static void files_render(lav_app_ctx_t *ctx, lv_obj_t *scr)
     } else {
         for (i = 0; i < visible && (g_files.scroll + i) < g_files.count; i++) {
             int idx = g_files.scroll + i;
-            lav_create_list_row(scr, 6, (lv_coord_t)(54 + i * 18), 112,
-                                g_files.names[idx],
-                                g_files.is_dir[idx] ? "/" : "",
-                                idx == g_files.selected);
+            const char *disp_name = g_files.names[idx];
+            if (strcmp(disp_name, "..") == 0)
+                disp_name = ".. (Up)";
+            if (g_files.is_dir[idx]) {
+                lav_create_list_row_icon(scr, 6, (lv_coord_t)(54 + i * 18), 112,
+                                         LAV_ICON_FOLDER_SM, disp_name, NULL,
+                                         idx == g_files.selected);
+            } else {
+                lav_create_list_row(scr, 6, (lv_coord_t)(54 + i * 18), 112,
+                                    disp_name, NULL, idx == g_files.selected);
+            }
         }
         lav_create_scrollbar(scr, 120, 54, 90, g_files.count, visible, g_files.scroll);
     }
@@ -174,10 +183,40 @@ const lav_app_desc_t g_app_files = {
 /* =========================================================================
  * 2. SYSTEM (real /proc/meminfo, /proc/uptime, kernel release, storage)
  * ========================================================================= */
+static void format_mem_kb(uint32_t kb, char *buf, size_t cap, const char **unit_out)
+{
+    if (kb >= 10240U) {
+        snprintf(buf, cap, "%lu.%lu",
+                 (unsigned long)(kb / 1024U),
+                 (unsigned long)(((kb % 1024U) * 10U) / 1024U));
+        if (unit_out) *unit_out = "MiB";
+    } else {
+        snprintf(buf, cap, "%lu", (unsigned long)kb);
+        if (unit_out) *unit_out = "KiB";
+    }
+}
+
+static void format_uptime(uint32_t secs, char *buf, size_t cap)
+{
+    if (secs >= 3600U) {
+        snprintf(buf, cap, "%luh %02lum",
+                 (unsigned long)(secs / 3600U),
+                 (unsigned long)((secs % 3600U) / 60U));
+    } else if (secs >= 60U) {
+        snprintf(buf, cap, "%lum %02lus",
+                 (unsigned long)(secs / 60U),
+                 (unsigned long)(secs % 60U));
+    } else {
+        snprintf(buf, cap, "%lus", (unsigned long)secs);
+    }
+}
+
 static void system_render(lav_app_ctx_t *ctx, lv_obj_t *scr)
 {
     const lav_sys_info_t *s = lavsdk_sys_info(ctx);
-    char clk[16], mval[16], uval[20];
+    char clk[16], mval[16], uval[20], fval[20];
+    const char *munit = "KiB";
+    const char *mlabel = "MEM AVAIL";
     uint8_t mem_pct = 0;
 
     snprintf(clk, sizeof(clk), s->time_valid ? "%02u:%02u" : "--:--", s->hour, s->minute);
@@ -185,26 +224,29 @@ static void system_render(lav_app_ctx_t *ctx, lv_obj_t *scr)
     lav_create_header(scr, "System");
 
     if (s->mem_valid && s->mem_total_kb > 0) {
-        uint32_t used = s->mem_total_kb - s->mem_free_kb;
+        uint32_t primary_kb = s->mem_avail_kb ? s->mem_avail_kb : s->mem_free_kb;
+        uint32_t used = (s->mem_total_kb > primary_kb) ? (s->mem_total_kb - primary_kb) : 0;
+        mlabel = s->mem_avail_kb ? "MEM AVAIL" : "MEM FREE";
         mem_pct = (uint8_t)((used * 100U) / s->mem_total_kb);
-        snprintf(mval, sizeof(mval), "%lu", (unsigned long)s->mem_free_kb);
+        format_mem_kb(primary_kb, mval, sizeof(mval), &munit);
+        snprintf(fval, sizeof(fval), "%luK", (unsigned long)s->mem_free_kb);
     } else {
         snprintf(mval, sizeof(mval), "--");
+        snprintf(fval, sizeof(fval), "--");
     }
-    lav_create_metric(scr, 6, 44, 116, "MEM FREE", mval, "KiB");
-    lav_create_progress(scr, 6, 78, 116, 6, mem_pct, s->mem_valid);
+    lav_create_metric(scr, 6, 42, 116, mlabel, mval, munit);
+    lav_create_progress(scr, 6, 76, 116, 5, mem_pct, s->mem_valid);
 
     if (s->uptime_valid)
-        snprintf(uval, sizeof(uval), "%lus", (unsigned long)s->uptime_s);
+        format_uptime(s->uptime_s, uval, sizeof(uval));
     else
         snprintf(uval, sizeof(uval), "--");
 
-    lav_create_list_row(scr, 6, 88,  116, "Kernel", s->kernel_release, 0);
-    lav_create_list_row(scr, 6, 106, 116, "Uptime", uval, 0);
-    lav_create_list_row(scr, 6, 124, 116, "Storage",
-                        s->storage_valid ? (s->storage_rw ? "RW" : "RO") : "--", 0);
+    lav_create_list_row(scr, 6, 84,  116, "MemFree", fval, 0);
+    lav_create_list_row(scr, 6, 102, 116, "Kernel", s->kernel_release, 0);
+    lav_create_list_row(scr, 6, 120, 116, "Uptime", uval, 0);
 
-    lav_create_softkeys(scr, NULL, NULL, "BACK");
+    lav_create_softkeys(scr, s->env_mode == LAV_ENV_TARGET_SIM ? "SIM" : NULL, NULL, "BACK");
 }
 
 const lav_app_desc_t g_app_system = {
@@ -288,8 +330,7 @@ static void term_render(lav_app_ctx_t *ctx, lv_obj_t *scr)
     lv_obj_set_style_text_color(out, p->fg, 0);
     lv_obj_set_pos(out, 6, 21);
 
-    lav_create_text_field(scr, 6, 122, 116, 20, g_term.cmd,
-                          lav_textin_mode_label(g_term.ti.mode), 1);
+    lav_create_mono_field(scr, 6, 122, 116, 20, g_term.cmd, NULL, 1);
     lav_create_softkeys(scr, "RUN", lav_textin_mode_label(g_term.ti.mode), "BACK");
 }
 
@@ -330,6 +371,7 @@ typedef struct {
     int count;
     int selected;
     int confirming;
+    int focus_confirm;
 } proc_state_t;
 
 static proc_state_t g_proc;
@@ -394,7 +436,7 @@ static void proc_render(lav_app_ctx_t *ctx, lv_obj_t *scr)
     if (g_proc.confirming && g_proc.count > 0) {
         char msg[48];
         snprintf(msg, sizeof(msg), "SIGTERM PID %d?", g_proc.pids[g_proc.selected]);
-        lav_create_dialog(scr, "Stop task", msg, "CANCEL", "STOP", 0);
+        lav_create_dialog(scr, "Stop task", msg, "CANCEL", "STOP", g_proc.focus_confirm);
     }
     lav_create_softkeys(scr, "KILL", NULL, "BACK");
 }
@@ -403,8 +445,23 @@ static int proc_key(lav_app_ctx_t *ctx, lav_key_t key, lav_key_ev_t ev, uint32_t
 {
     (void)ev; (void)now_ms;
     if (g_proc.confirming) {
-        if (key == LAV_KEY_SOFT_RIGHT || key == LAV_KEY_OK) {
+        if (key == LAV_KEY_LEFT) { g_proc.focus_confirm = 0; lavsdk_request_redraw(ctx); return 1; }
+        if (key == LAV_KEY_RIGHT) { g_proc.focus_confirm = 1; lavsdk_request_redraw(ctx); return 1; }
+        if (key == LAV_KEY_SOFT_RIGHT) { g_proc.confirming = 0; lavsdk_request_redraw(ctx); return 1; }
+        if (key == LAV_KEY_OK || key == LAV_KEY_SOFT_LEFT) {
+            if (g_proc.focus_confirm && g_proc.count > 0) {
+                int pid = g_proc.pids[g_proc.selected];
+                if (pid <= 1) {
+                    lavsdk_notify(ctx, "PROC", "Refused PID 1");
+                } else if (kill((pid_t)pid, SIGTERM) == 0) {
+                    lavsdk_notify(ctx, "PROC", "SIGTERM sent");
+                } else {
+                    lavsdk_notify(ctx, "PROC", "kill failed");
+                }
+                proc_reload();
+            }
             g_proc.confirming = 0;
+            g_proc.focus_confirm = 0;
             lavsdk_request_redraw(ctx);
             return 1;
         }
@@ -435,37 +492,134 @@ const lav_app_desc_t g_app_processes = {
 };
 
 /* =========================================================================
- * 5. SETTINGS (Theme toggle, draw buffer info, about LavOS)
+ * 5. SETTINGS (User-facing hierarchy with Developer & About sub-pages)
  * ========================================================================= */
+typedef enum {
+    SET_PAGE_MAIN = 0,
+    SET_PAGE_APPEARANCE,
+    SET_PAGE_DISPLAY,
+    SET_PAGE_STORAGE,
+    SET_PAGE_DEV,
+    SET_PAGE_ABOUT
+} settings_page_t;
+
+static settings_page_t g_settings_page = SET_PAGE_MAIN;
 static int g_settings_focus = 0;
+static int g_settings_scroll = 0;
+
+static const char *const k_settings_main[] = {
+    "Appearance",
+    "Display",
+    "Storage",
+    "System",
+    "Developer",
+    "About LavOS"
+};
+#define SETTINGS_MAIN_COUNT 6
 
 static void settings_render(lav_app_ctx_t *ctx, lv_obj_t *scr)
 {
     const lav_sys_info_t *s = lavsdk_sys_info(ctx);
-    char clk[16], bufinfo[16];
+    char clk[16], bufinfo[20];
     snprintf(clk, sizeof(clk), s->time_valid ? "%02u:%02u" : "--:--", s->hour, s->minute);
-    snprintf(bufinfo, sizeof(bufinfo), "%d rows", LAVUI_DRAW_BUF_ROWS);
 
     lav_create_status_bar(scr, 0, clk, s->bat_valid, s->bat_pct);
-    lav_create_header(scr, "Settings");
 
-    lav_create_toggle_row(scr, 6, 46, 116, "Paper theme",
-                          lavui_theme_current() == LAV_THEME_PAPER, g_settings_focus == 0);
-    lav_create_list_row(scr, 6, 65, 116, "Draw buffer", bufinfo, g_settings_focus == 1);
-    lav_create_list_row(scr, 6, 84, 116, "Resolution", "128x160", g_settings_focus == 2);
-    lav_create_list_row(scr, 6, 103, 116, "LVGL", "8.3.11", g_settings_focus == 3);
-    lav_create_list_row(scr, 6, 122, 116, "SDK", LAVSDK_VERSION_STR, g_settings_focus == 4);
-
-    lav_create_softkeys(scr, "SET", NULL, "BACK");
+    if (g_settings_page == SET_PAGE_MAIN) {
+        int i, visible = 5;
+        lav_create_header(scr, "Settings");
+        for (i = 0; i < visible && (g_settings_scroll + i) < SETTINGS_MAIN_COUNT; i++) {
+            int idx = g_settings_scroll + i;
+            lav_create_list_row(scr, 6, (lv_coord_t)(46 + i * 18), 112,
+                                k_settings_main[idx], ">", idx == g_settings_focus);
+        }
+        lav_create_scrollbar(scr, 120, 46, 90, SETTINGS_MAIN_COUNT, visible, g_settings_scroll);
+        lav_create_softkeys(scr, "OPEN", NULL, "BACK");
+    } else if (g_settings_page == SET_PAGE_APPEARANCE) {
+        lav_create_header(scr, "Theme");
+        lav_create_toggle_row(scr, 6, 46, 116, "Paper theme",
+                              lavui_theme_current() == LAV_THEME_PAPER, 1);
+        lav_create_list_row(scr, 6, 66, 116, "Style", "Brutalist", 0);
+        lav_create_softkeys(scr, "SET", NULL, "BACK");
+    } else if (g_settings_page == SET_PAGE_DISPLAY) {
+        lav_create_header(scr, "Display");
+        lav_create_list_row(scr, 6, 46, 116, "Resolution", "128x160", 0);
+        lav_create_list_row(scr, 6, 64, 116, "Format", "RGB565", 0);
+        lav_create_list_row(scr, 6, 82, 116, "Backlight", "HW N/A", 0);
+        lav_create_softkeys(scr, NULL, NULL, "BACK");
+    } else if (g_settings_page == SET_PAGE_STORAGE) {
+        char stotal[20], sfree[20];
+        lav_create_header(scr, "Storage");
+        if (s->storage_valid) {
+            snprintf(stotal, sizeof(stotal), "%lu KiB", (unsigned long)s->storage_total_kb);
+            snprintf(sfree, sizeof(sfree), "%lu KiB", (unsigned long)s->storage_free_kb);
+        } else {
+            snprintf(stotal, sizeof(stotal), "--");
+            snprintf(sfree, sizeof(sfree), "--");
+        }
+        lav_create_list_row(scr, 6, 46, 116, "Mount",
+                            s->storage_valid ? (s->storage_rw ? "RW" : "RO") : "--", 0);
+        lav_create_list_row(scr, 6, 64, 116, "Total", stotal, 0);
+        lav_create_list_row(scr, 6, 82, 116, "Free", sfree, 0);
+        lav_create_softkeys(scr, NULL, NULL, "BACK");
+    } else if (g_settings_page == SET_PAGE_DEV) {
+        const char *env_str = s->env_mode == LAV_ENV_TARGET_SIM ? "SIM" :
+                              (s->env_mode == LAV_ENV_HOST ? "HOST" : "NATIVE");
+        snprintf(bufinfo, sizeof(bufinfo), "%d rows", LAVUI_DRAW_BUF_ROWS);
+        lav_create_header(scr, "Developer");
+        lav_create_list_row(scr, 6, 46, 116, "Env mode", env_str, 0);
+        lav_create_list_row(scr, 6, 64, 116, "Draw buf", bufinfo, 0);
+        lav_create_list_row(scr, 6, 82, 116, "LVGL heap", "32 KiB", 0);
+        lav_create_list_row(scr, 6, 100, 116, "Apps", "10 built-in", 0);
+        lav_create_softkeys(scr, NULL, NULL, "BACK");
+    } else {
+        lav_create_header(scr, "About");
+        lav_create_list_row(scr, 6, 46, 116, "OS", "LavOS", 0);
+        lav_create_list_row(scr, 6, 64, 116, "Kernel", s->kernel_release, 0);
+        lav_create_list_row(scr, 6, 82, 116, "LVGL", "8.3.11", 0);
+        lav_create_list_row(scr, 6, 100, 116, "SDK", LAVSDK_VERSION_STR, 0);
+        lav_create_softkeys(scr, NULL, NULL, "BACK");
+    }
 }
 
 static int settings_key(lav_app_ctx_t *ctx, lav_key_t key, lav_key_ev_t ev, uint32_t now_ms)
 {
     (void)ev; (void)now_ms;
-    if (key == LAV_KEY_DOWN && g_settings_focus < 4) { g_settings_focus++; lavsdk_request_redraw(ctx); return 1; }
-    if (key == LAV_KEY_UP && g_settings_focus > 0) { g_settings_focus--; lavsdk_request_redraw(ctx); return 1; }
-    if ((key == LAV_KEY_OK || key == LAV_KEY_SOFT_LEFT) && g_settings_focus == 0) {
-        lavui_theme_toggle();
+    if (g_settings_page != SET_PAGE_MAIN) {
+        if (key == LAV_KEY_SOFT_RIGHT) {
+            g_settings_page = SET_PAGE_MAIN;
+            lavsdk_request_redraw(ctx);
+            return 1;
+        }
+        if (g_settings_page == SET_PAGE_APPEARANCE &&
+            (key == LAV_KEY_OK || key == LAV_KEY_SOFT_LEFT)) {
+            lavui_theme_toggle();
+            lavsdk_request_redraw(ctx);
+            return 1;
+        }
+        return 1;
+    }
+    if (key == LAV_KEY_DOWN && g_settings_focus + 1 < SETTINGS_MAIN_COUNT) {
+        g_settings_focus++;
+        if (g_settings_focus >= g_settings_scroll + 5) g_settings_scroll++;
+        lavsdk_request_redraw(ctx);
+        return 1;
+    }
+    if (key == LAV_KEY_UP && g_settings_focus > 0) {
+        g_settings_focus--;
+        if (g_settings_focus < g_settings_scroll) g_settings_scroll--;
+        lavsdk_request_redraw(ctx);
+        return 1;
+    }
+    if (key == LAV_KEY_OK || key == LAV_KEY_SOFT_LEFT) {
+        switch (g_settings_focus) {
+        case 0: g_settings_page = SET_PAGE_APPEARANCE; break;
+        case 1: g_settings_page = SET_PAGE_DISPLAY; break;
+        case 2: g_settings_page = SET_PAGE_STORAGE; break;
+        case 3: lavshell_launch_app_by_id("lavos.system"); return 1;
+        case 4: g_settings_page = SET_PAGE_DEV; break;
+        case 5: g_settings_page = SET_PAGE_ABOUT; break;
+        }
         lavsdk_request_redraw(ctx);
         return 1;
     }
@@ -473,28 +627,45 @@ static int settings_key(lav_app_ctx_t *ctx, lav_key_t key, lav_key_ev_t ev, uint
 }
 
 const lav_app_desc_t g_app_settings = {
-    .app_id = "lavos.settings", .name = "Settings", .version = "1.0",
+    .app_id = "lavos.settings", .name = "Settings", .version = "1.1",
     .icon = LAV_ICON_SETTINGS, .capabilities = LAV_CAP_SETTINGS,
     .on_render = settings_render, .on_key = settings_key,
 };
 
 /* =========================================================================
- * 6. NOTES (reusable multi-tap text editor + saved/unsaved state)
+ * 6. NOTES (proportional font, single mode hint, cursor, real save/load)
  * ========================================================================= */
 typedef struct {
     char text[192];
     lav_textin_t ti;
     int dirty;
+    int confirm_discard;
 } notes_state_t;
 
 static notes_state_t g_notes;
 
+static const char *notes_path(void)
+{
+    const char *p = getenv("LAVOS_NOTE_PATH");
+    return (p && p[0]) ? p : "/tmp/lavos_note.txt";
+}
+
 static int notes_enter(lav_app_ctx_t *ctx, lv_obj_t *scr)
 {
     (void)ctx; (void)scr;
+    g_notes.confirm_discard = 0;
     if (!g_notes.ti.buf) {
+        FILE *f = fopen(notes_path(), "r");
         lav_textin_init(&g_notes.ti, g_notes.text, sizeof(g_notes.text), LAV_TEXT_MODE_LOWER);
-        lav_textin_set_text(&g_notes.ti, "LavOS note.");
+        if (f) {
+            char tmp[192];
+            size_t n = fread(tmp, 1, sizeof(tmp) - 1, f);
+            tmp[n] = '\0';
+            fclose(f);
+            lav_textin_set_text(&g_notes.ti, tmp);
+        } else {
+            lav_textin_set_text(&g_notes.ti, "LavOS note.");
+        }
         g_notes.dirty = 0;
     }
     return 0;
@@ -503,22 +674,52 @@ static int notes_enter(lav_app_ctx_t *ctx, lv_obj_t *scr)
 static void notes_render(lav_app_ctx_t *ctx, lv_obj_t *scr)
 {
     const lav_sys_info_t *s = lavsdk_sys_info(ctx);
-    char clk[16];
-    snprintf(clk, sizeof(clk), s->time_valid ? "%02u:%02u" : "--:--", s->hour, s->minute);
+    char disp[196];
+    snprintf(disp, sizeof(disp), "%s_", g_notes.text);
 
     lav_create_status_bar(scr, 0, g_notes.dirty ? "NOTE*" : "NOTE", s->bat_valid, s->bat_pct);
     lav_create_header(scr, "Notes");
 
-    lav_create_text_field(scr, 6, 46, 116, 94, g_notes.text,
-                          lav_textin_mode_label(g_notes.ti.mode), 1);
+    /* Mode shown ONCE in the soft-key center, not duplicated inside editor */
+    lav_create_text_field(scr, 6, 46, 116, 94, disp, NULL, 1);
+
+    if (g_notes.confirm_discard) {
+        lav_create_dialog(scr, "Unsaved", "Discard note changes?", "KEEP", "DROP", 0);
+    }
     lav_create_softkeys(scr, "SAVE", lav_textin_mode_label(g_notes.ti.mode), "BACK");
 }
 
 static int notes_key(lav_app_ctx_t *ctx, lav_key_t key, lav_key_ev_t ev, uint32_t now_ms)
 {
+    if (g_notes.confirm_discard) {
+        if (key == LAV_KEY_SOFT_RIGHT || key == LAV_KEY_OK) {
+            g_notes.confirm_discard = 0;
+            lavsdk_request_redraw(ctx);
+            return 1;
+        }
+        if (key == LAV_KEY_SOFT_LEFT) {
+            g_notes.confirm_discard = 0;
+            g_notes.dirty = 0;
+            lavsdk_go_back(ctx);
+            return 1;
+        }
+        return 1;
+    }
     if (key == LAV_KEY_SOFT_LEFT) {
-        g_notes.dirty = 0;
-        lavsdk_notify(ctx, "NOTES", "Note saved");
+        FILE *f = fopen(notes_path(), "w");
+        if (f) {
+            fputs(g_notes.text, f);
+            fclose(f);
+            g_notes.dirty = 0;
+            lavsdk_notify(ctx, "NOTES", "Note saved");
+        } else {
+            lavsdk_notify(ctx, "NOTES", "Save failed (RO?)");
+        }
+        lavsdk_request_redraw(ctx);
+        return 1;
+    }
+    if (key == LAV_KEY_SOFT_RIGHT && g_notes.dirty) {
+        g_notes.confirm_discard = 1;
         lavsdk_request_redraw(ctx);
         return 1;
     }
