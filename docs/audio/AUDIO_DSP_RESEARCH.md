@@ -73,3 +73,31 @@ ring. A Linux backend must fail closed on all three ambiguities.
 The legacy cold path attempts its own startup. A previous stock session is
 not an explicit prerequisite in audio_pcm_init. Residual state is UNKNOWN.
 Do not infer cold equivalence from a single ROM acknowledgment.
+
+## Continuation verdict from af7ac7e
+
+**SOURCE_SUPPORTED.** [The reconstructed stock graph](DSP_INITIALIZATION.md)
+now separates an initialization problem from a callback problem. The
+legacy control sequence borrows the common flag and playback helper
+from the zero-mode branch but requests INIT as in the nonzero-mode
+branch. The latter uses selector 24 at open, unlike cold mode 0.
+Both select C03 and C02. Their request words differ. The legacy
+mask also makes its explicit mode-24 experiment differ from stock.
+
+**HOST_VALIDATED / EMULATOR_VALIDATED.** Supplying event 5 with an
+unchanged 1 never published geometry in the tested service. Supplying
+2 explicitly caused the AP to save W/R and sum, clear W/R and write
+4. A lost callback explains a possible failure after 2. The replay
+does not show that interrupt loss alone causes the original stable 1.
+Selector 6001 lacks C12 in the legacy port. The decoded 6001 callers
+are different from the selector-24 call at this PCM open site.
+
+**BLOCKED.** Three approaches constrain the failure without proving a
+root cause. Array and descriptor comparison establishes the content
+available to the legacy loader. Stock branch and ISR reconstruction
+establishes the ARM-side order. Bounded instruction replay establishes
+the reaction to supplied inputs. None establishes physical reset state,
+execution of the downloaded DSP program, a live event source or the
+DSP-side condition that publishes READY. No matching PSRAM snapshot,
+cold audio trace or PCM log was found in the inspected local inventory.
+No repeat of the physical selector sweep is proposed.

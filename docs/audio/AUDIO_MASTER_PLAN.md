@@ -21,9 +21,9 @@ HARDWARE_VERIFIED. Historical observations remain attributed to their authors.
 | ID | Scope and decision | Evidence or next dependency |
 |---|---|---|
 | AUD-01 | Map ARM control, DSP services, digital and analog paths | [Hardware](AUDIO_HARDWARE_SPEC.md), [registers](AUDIO_REGISTER_MAP.md). Exact fields still incomplete. |
-| AUD-02 | Recover stock loader and table ownership | [Cross-references](AUDIO_STOCK_FIRMWARE_XREF.md). Regenerate secondary code and validate service call edges. |
+| AUD-02 | Recover stock loader and table ownership | [Cross-references](AUDIO_STOCK_FIRMWARE_XREF.md). Secondary recovered. Resolve live service options and source mapping. |
 | AUD-03 | Distinguish ROM reply, task startup and consumption | [INIT investigation](AUDIO_DSP_RESEARCH.md), offline checkpoint analyzer. Missing runtime dispatch. |
-| AUD-04 | Prefer the stock DSP-managed DPRAM sink if ownership is proven | No evidenced bypass. Pin down service event, pointer units and bounds first. |
+| AUD-04 | Prefer the stock DSP-managed DPRAM sink if ownership is proven | No evidenced bypass. Slot 5 identified. Confirm live lane, pointer units and bounds first. |
 | AUD-05 | Exercise native guest writes and restart | Synthetic endpoint only. Physical playback blocked by AUD-03/04 and route review. |
 | AUD-06 | Exercise bounded reads from synthetic capture | No physical microphone access. ADC, source selection and termination unresolved. |
 | AUD-07 | Temporary character device for diagnostic images. Aim for ALSA PCM | [Budget](AUDIO_MEMORY_BUDGET.md). ALSA dummy compiled separately. |

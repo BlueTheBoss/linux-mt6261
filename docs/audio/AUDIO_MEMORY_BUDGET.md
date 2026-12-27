@@ -98,3 +98,22 @@ Results: base/ALSA Images are 1,002,656 / 1,078,976 bytes; `vmlinux` sizes 1,401
 Repeat the budget against the reconciled integrated profile before enabling
 anything on hardware. DSP memory, cache/IRQ constraints and competing
 framebuffer/USB workloads remain BLOCKED on transport and device review.
+
+## DSP continuation measurement
+
+The existing development Image is 1,010,912 bytes. This continuation
+changes no kernel, driver, userspace or defconfig inputs. Image growth
+since af7ac7e is zero bytes by matching SHA-256. Remeasured vmlinux
+text/data/BSS 924024/78452/48332 bytes and lavemu_pcm.o 1053/52/175
+bytes (1,280 total). The bFLT audit again estimates 14,880 bytes with
+a 4,096-byte stack. The synthetic period stays 160 bytes. Host decoder
+workspaces are never allocated on the target.
+
+The 3,066-byte C12 span is a DSP bank-3 destination for selector 6001.
+It is not a measured PSRAM reservation for selector 24. The common
+C03 and C02 source lengths of 207 and 5,073 bytes expand to 276 and
+6,764 bytes of 32-bit aperture writes at three input bytes per word
+(10044E84 and stock-inputs.txt). Actual shared RAM allocation, geometry,
+ownership, interrupt rate and CPU cost remain UNKNOWN without a live
+consumer and synchronized trace. No Linux ring allocation follows from
+these segment lengths.

@@ -176,3 +176,13 @@ into a new kernel driver and do not copy stock firmware arrays/blobs.
 4. Only after that, run low-level audio tests with a reviewed safe analog setup.
    Separately validate speaker, headphones/earpiece, FM route, then capture. Do
    not use microphone or analog test paths until explicitly authorized.
+
+## Updated ARM service evidence
+
+The [decoded dependency graph](DSP_INITIALIZATION.md) supersedes the
+initial absence of stock dispatch evidence. There is a conditional ARM
+service path through a registered DSP2CPU handler, event slot 5 and the
+L1Audio HISR. The logical interrupt ID is translated before controller
+access. No observed data establishes the runtime mapping, DSP producer
+of READY, or an independent PCM FIFO. Capture and analog limits above
+are unchanged.

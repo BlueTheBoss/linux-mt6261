@@ -55,3 +55,29 @@ Principal review and integration take place only on feat/audio-dsp.
 | DSP-D | legacy, interrupt chain | Trace 1001A148 upstream and into event slots | IN_PROGRESS |
 | DSP-E | stock, offline diagnostics | Correct registration site vs Thumb callback pointer, retest | REVIEW_PENDING |
 | DSP-F | hardware, alternate path and replay review | Evaluate F030390C against the replay boundary | IN_PROGRESS |
+
+### Integration and escalation review
+
+The preceding table records the first checkpoint. After a session reset
+the uncommitted temporary drafts were unavailable. Runtime discovery again
+listed gpt-6-luna. Three fresh agents used /tmp/dsp-d2, /tmp/dsp-e2 and
+/tmp/dsp-g. The principal reconstructed the reviewed replay, followed the
+unresolved task and IRQ edges and handled the alternative path directly.
+No agent was assigned device access. The following states supersede the
+initial checkpoint, all on feat/audio-dsp.
+
+| Task | Agent, review and escalation disposition | Status | Integration |
+|---|---|---|---|
+| DSP-A | stock, validated task identities. Principal resolved the factory → descriptor → 1024EB1E → 10013834 edge and separated the five HISR slots from the task loop | INTEGRATED | 610f3a1, bf93a8e |
+| DSP-B | legacy, stock low-byte shift vs masked legacy aliases. Principal independently ran strict CPU comparison | INTEGRATED | 1ae3009, 610f3a1 |
+| DSP-C | hardware, C12 and loader semantics. Principal validated all decoder lengths and actual type-3 writer with guard words | INTEGRATED | 1ae3009, bf93a8e, 5e69c2c |
+| DSP-D | legacy, interrupted before final review. D2 used new secondary decoder and cross-image veneers | BLOCKED | Superseded by D2 |
+| DSP-D2 | irq, legacy CIRQ and slot analysis. Principal corrected the classification of F027D514/522/530 as dispatch calls, found installation at F027016A and tested masked lanes. Mapped source remains unknown | INTEGRATED | 610f3a1, bf93a8e |
+| DSP-E | stock, initial review caught registration PC substituted for callback address. Temporary draft lost | BLOCKED | Superseded by E2 |
+| DSP-E2 | diagnostics, revised schema with F03037B1, two replies and selector 24. Principal added duplicate rejection and partial failure tests | INTEGRATED | 610f3a1, 5e69c2c |
+| DSP-F | hardware, interrupted alternate path draft. Principal examined F030390C → F0305248 → F02B69B8. No evidenced DSP bypass | BLOCKED | Analysis in bf93a8e |
+| DSP-G | emutest, six checks and temporary regression. Principal added counter timeout and callback service execution. Integrated 148/148 | INTEGRATED | 610f3a1, bf93a8e |
+| DSP-R | diagnostics, independent review of replay and tests. Reviewer lacked configured image. Principal verified ArmCpu.run already checks end PC, added explicit assertion. Signed displacement concern resolved by modulo 22-bit re-encoding and matching complete translated digest | INTEGRATED | bf93a8e |
+
+DSP-A through R here denote work assignments. See AUDIO_ACCEPTANCE.md
+for the separate DSP-01 through DSP-14 engineering gates.

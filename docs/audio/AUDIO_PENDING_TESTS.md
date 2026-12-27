@@ -3,11 +3,14 @@
 HARDWARE_PENDING. No physical candidate is ready. The synthetic image
 replaces PID 1 and belongs only in LavEmu. Do not boot it on the phone.
 
-1. **Stock equivalence.** Recover a matching secondary/ALICE image privately.
-   Verify veneer addresses, selector and service provenance, audio task creation,
-   ISR registration, startup parameters and common flags. Verify C12 and
-   post-helper applicability to the selected service. Preserve only hashes,
-   offsets and findings. No authority to redistribute or embed modules.
+1. **Stock equivalence.** The [AP reconstruction](DSP_INITIALIZATION.md)
+   resolves translated code, service branches and callback binding.
+   Obtain existing evidence of the selected option byte and ARM service
+   flags. Identify the writer of F008CF54 and its entry for logical 26.
+   Literal references, controller helper analysis and legacy IRQ names
+   have not established the runtime value. Verify the peripheral-level
+   clear/rearm contract independently. Do not interpret the legacy source
+   31 label as the stock mapping.
 2. **Dispatch.** Obtain an existing timestamped cold-start capture with image
    identity, ARM-to-DSP events, state changes, cursor and ownership. Prove
    whether any module executes after the ROM handshake. Compare the actual

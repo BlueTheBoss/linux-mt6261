@@ -12,7 +12,28 @@ guest harness, and ran integration. See [ledger](AUDIO_AGENT_LEDGER.md).
 | a4f223a | Stock table and loader metadata, shift comparison |
 | 4257c78 | Opt-in kernel patch, virtual PCM model, native client and Linux tests |
 | 5e999bd | Checkpoint analyzer, strict profile, decoder and memory evidence |
-| This report commit | Acceptance, test procedures, plan and ledger |
+| af7ac7e | Acceptance, test procedures, plan and ledger |
+
+## Continuation from af7ac7e
+
+| Commit | Scope |
+|---|---|
+| 1ae3009 | Correct selector model, ordered segment validation and legacy fixtures |
+| 610f3a1 | In-memory ALICE and secondary recovery, AP replay, snapshot diagnostics and strict LavEmu tests |
+| bf93a8e | C12 writer verification, register evidence and [initialization graph](DSP_INITIALIZATION.md) |
+| 5e69c2c | Distinguish missing phase-one and phase-two replies, malformed metadata tests |
+
+This continuation adds no kernel patches, configuration changes or native
+binaries. Existing Image and bFLT digests below were rechecked. The final
+[dsp-replay.json](dsp-replay.json) SHA-256 is
+`cf7fc1120c1605d1cbe08a8b5f22455702a08ce49a87020a9ea311071815a569`.
+Stock input and decoded image hashes are in the [xref](AUDIO_STOCK_FIRMWARE_XREF.md).
+52/52 audio checks and 148/148 emulator checks passed with the private
+input. All three Linux fixtures match. The offline tools and tests are
+ready for branch review. Native silicon startup remains BLOCKED. No
+physical RAM artifact, menu selection or launch command is approved.
+
+## Original kernel scope
 
 The sole new kernel patch is patches/audio-lavemu-pcm.patch, appended to
 patches/series. CONFIG_LAVEMU_PCM is a default-off bool. Only
@@ -31,7 +52,7 @@ are part of the change.
 | lavsound-test bFLT | 5748c521f89e213f75cb14532c62f2acd33c6daba5c61a6b4de88f8cb4325528 |
 | WAV from diagnostic | 4071fdb692e838b16118046b0fff886e684630e27340ab8c4a5765c1483a7216 |
 
-Host checks passed 25/25 and emulator regression 140/140 with pinned
+At af7ac7e host checks passed 25/25 and emulator regression 140/140 with pinned
 evidence present. Normal, strict and injected-error Linux runs all
 delivered 960 playback and 320 synthetic capture bytes. Diagnostic object
 1,280 bytes linked sections, test RAM estimate 14,880 bytes. ALSA dummy
@@ -51,5 +72,5 @@ added 80,024 linked bytes. [Log](AUDIO_BRINGUP_LOG.md) and
    integrated USB, LCD, keypad, MMC, LED and native userspace regressions.
    Present the diagnostic-only scope for review before maintainer merge.
 4. Keep [physical tests](AUDIO_PENDING_TESTS.md) gated. Loader differences
-   and the missing task/IRQ evidence prevent production startup, playback
+   and missing live dispatch evidence prevent production startup, playback
    and recording. No physical command is approved by this package.

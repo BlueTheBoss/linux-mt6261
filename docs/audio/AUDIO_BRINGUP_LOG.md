@@ -82,3 +82,44 @@ the first write and read transfer. The client retries once. This exercises
 error handling independently of the host queue's silence/drop recovery.
 The queue advances by explicit periods only. WAV is written only on request
 and read back using the standard wave parser for exact format and data checks.
+
+## DSP continuation, 2026-12-27 IST
+
+Resumed af7ac7e on feat/audio-dsp. Same Python 3.14.10, Unicorn 2.1.4
+and Capstone 5.0.7. Stock inputs were read privately. Ghidra was unavailable.
+Earlier raw decoder attempts lacked translated dictionary and wrapper
+context. Recovered both from the primary, pinned format notes and
+instruction analysis. See [decoder provenance](AUDIO_STOCK_FIRMWARE_XREF.md).
+
+```fish
+set -lx PYTHONDONTWRITEBYTECODE 1
+set -lx MT6261_STOCK_DUMP /home/armevox/lava/dump.bin
+python3 tools/audio/dsp_load.py $MT6261_STOCK_DUMP docs/audio/stock-inputs.txt
+python3 tools/audio/stock_replay.py $MT6261_STOCK_DUMP | cmp - docs/audio/dsp-replay.json
+python3 -m unittest discover -s tools/audio
+python3 tools/audio/dsp_init.py tools/audio/init-timeout.json
+env PYTHONPATH=emulator python3 -m unittest discover -s emulator/tests
+python3 tools/audio/guest.py | cmp - docs/audio/normal.json
+python3 tools/audio/guest.py --inject-xruns | cmp - docs/audio/xrun.json
+python3 tools/audio/guest.py --profile strict --instructions 12000000 | cmp - docs/audio/strict.json
+arm-none-eabi-size build/audio/guest/vmlinux build/audio/guest/drivers/misc/lavemu_pcm.o
+python3 tools/mt6261/audit_bflt.py build/audio/lavsound-test --min-stack-bytes 4096
+sha256sum build/audio/guest/arch/arm/boot/Image build/audio/lavsound-test docs/audio/dsp-replay.json
+```
+
+* **HOST_VALIDATED.** 52/52 with local input, 49 passed and 3 optional
+  skips without it. Six selector and 15 table records verified. Thirteen
+  compressed segments returned zero and consumed and produced the recorded
+  sizes. Two were stored directly. Changed selector, length and offset
+  rejected. Timeout fixture returns 3 with INIT as sole observation and
+  hardware_success false. Loader failures -1/-2 override cached success.
+* **EMULATOR_VALIDATED.** 148/148 including all original 140. Used the
+  same temporary-copy layout documented above, with only references
+  linked to the read-only pinned parent checkout. Eight added tests
+  cover strict ArmCpu execution and host preflight. The four private
+  instruction tests require the image. No new default peripheral responses.
+  Neither a synthetic ACK nor a generated READY is used to satisfy a poll.
+* All three Linux JSON reports matched the committed baseline byte for byte.
+  Image and bFLT hashes unchanged, bFLT audit passed with 73 relocations.
+  No firmware bytes, disassembly dumps, kernel artifacts or live audio
+  captures entered Git. No physical access was attempted.
