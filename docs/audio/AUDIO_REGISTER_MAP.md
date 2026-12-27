@@ -51,3 +51,29 @@ Evidence labels:
 ## Provenance and licensing boundary
 
 The pinned source tree has commit ID above. This report contains register addresses, access widths, high-level field descriptions, and source line references only; it does not reproduce firmware arrays, extracted proprietary payloads, ROM/DSP instruction data, or stock binary material. A web search located an MT6261D technical brief mirror, but the document itself is marked MediaTek confidential/proprietary, so it was not used as a distributable source or quoted. No vendor register manual with a permissive public license was found during this pass.
+
+## Stock interrupt and startup refinements
+
+**SOURCE_SUPPORTED** by the hash-pinned ARM images. Sites are virtual
+addresses in hex, with the generic CIRQ labels from pinned mt6261.h:300–348.
+These are observed accesses in code. Field meaning, permitted physical
+access and live mapping remain separate questions.
+
+| Location | Access | Evidence and limit |
+|---|---|---|
+| A0060080/84 | 32-bit write | 100409AC–D8 selects a bit for mapped logical 26 with argument zero from F027015C. Actual mapped source UNKNOWN |
+| A0060020/24, A0060040/44 | 32-bit write | Mask at 1003FE74–86, unmask at 10040A66–78 using translated ID. No confirmation of legacy source 31 |
+| A00601A0, A00601A8 | 32-bit read, write | 100C269C checks bit 8, returns low byte if active. 100C2672 → 100C29C4 → 1000C978 writes controller EOI after dispatch |
+| 82CA0010 | 16-bit read | F027D4B0 samples status. Bits 4/5/6 gate three input lanes in this handler. Read side effects UNKNOWN |
+| 82CA0060/64/68 | 16-bit reads | F027D504/518/526, nonzero IDs, first lane excludes 8888. Reads precede bit tests. No lane uniquely assigned to PCM |
+| 82CA007C | 16-bit write | 1001A16E writes 1 before event decode. Peripheral ACK semantics UNKNOWN |
+| 82207410 | 16-bit writes | 10028DA0 and F030A3B0, conditional pre/post control, field role UNKNOWN |
+| 82207E7A, 82207CC8 | 16-bit writes | F02D1340 clears common, F03038B2 ORs 5 into FLEXI before selector 24. F03052FC ORs 8 into common on a separate path |
+| 82207CE0, 82207E84 | 16-bit writes | F0306FEC clears bit 0, F03037BE clears a halfword before callback service. No asserted ACK meaning |
+| 82207E0C/0E/10 | 16-bit reads and writes | F03038CE requests INIT, F030363C–5A consumes READY and saves W/R, then clears them and requests START |
+| F008CF54, F008CFEC | ARM RAM byte lookup and 12-byte records | 10040A04–14 maps logical ID to source, stores handler and name. Table initializer UNKNOWN |
+| F006149C, F00614B0, F00614BC, F00614D0 | ARM RAM 32/16/32/16-bit | 1005B6FC, 1001B5E4 and 10013774, five functions, IDs, arguments and a pending mask |
+| F00AC794, F00AC788–8D, F008E4B4 | ARM RAM byte, three halfwords, halfword | F03038BE reads mode, F0303644–50 saves geometry, F02B6BB2 sets service bit 20 hex. None is PCM CTRL |
+
+See [dispatch graph](DSP_INITIALIZATION.md) for sequencing. No new MMIO
+behavior has been enabled in the standard emulator or Linux platform.

@@ -136,3 +136,45 @@ literals inside dsp_island_c03_pm24 and dsp_island_c02_pm24 in pinned
 firmware/hal/dsp_patch_data.h:34–35,57–58. Their 207 and 5,073 byte
 digests match both stored input rows exactly. This verifies those two
 source arrays only. It does not prove either was transferred or executed.
+
+## Continuation from af7ac7e
+
+**HOST_VALIDATED.** This supersedes the initial decoder failure and inherited
+secondary-only status above. [Dependency graph](DSP_INITIALIZATION.md)
+gives the decoded AP sites, branch split, interrupt handler, task descriptors
+and confidence limits. [Replay metadata](dsp-replay.json) contains all 15
+segment hashes and the exact AP test observations. Only the pinned 4 MiB
+input was decoded. The location /root/stock could not be inspected due to
+permissions. No assumption about its contents is necessary.
+
+| Local input | SHA-256 |
+|---|---|
+| dump.bin | 104b56708d6a5706304b5d0ec796b6853650c877a052a9568287847d1e589c7e |
+| dump_20261222_220123.bin, inventory only | 220e19645541d6af1b8c6a7a13107d767d357a14071c0f3fa8bb972152177941 |
+| dump_20261222_224350.bin, inventory only | 0226f7956c3749d20ec8aa6b50ab0c098b2d2e1d9e927bbf044cfc0f5af4ee31 |
+
+The ALICE decoder follows the [public format reference](https://github.com/donnm/mtk_fw_tools/blob/master/unalice.py)
+and pinned docs/reports/RESEARCH.md:223–288. It uses the stream at
+17F608 and dictionary at 2B0FEC (file offsets, hex), reapplies block-local
+branch transformations and checks the translated digest. The stock secondary
+decoder requires the translated dictionary and the wrapper context recovered
+from 1000F1C6–1FE and 100297F0–983C. It consumed 694,225 bytes after the
+13-byte header at file offset C3440. A raw stream decoder alone omitted this
+context. Both translated image digests match the pinned research.
+
+| Decoded image | Bytes | SHA-256 |
+|---|---:|---|
+| ALICE at 1024C800 | 1571040 | f236ca9051d8926e1c742ed9d74354c69e48767b1cd3cd7690ce6b408b404fcf |
+| Secondary at F02684CC | 1470428 | 9d303042c11cd2ff4d00af1d01f5b04fe1df54f6bfe3c890d856dbfba1546a32 |
+
+The offline Unicorn harness substitutes a scratch allocator and no-op free.
+Each fragment has an instruction limit, a 30-second ceiling and a checked
+stop PC. No device registers are mapped to the host. The open test omits
+the actual loader, supplies all ones in r0 after that call and checks the
+next branch. The ISR lane tests start after masking, with status and three
+input lanes backed by private RAM. The slot tests start separately with
+an explicit event, omit timestamp/debug/peripheral accesses and stop before
+OS scheduling. On a match they explicitly enter the HISR after its pre-helper,
+omit critical-section calls and stop before refill. All other RAM starts
+zero. The test does not run the scheduler, emulate an interrupt source,
+simulate the DSP or establish AP timing.

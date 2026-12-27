@@ -226,12 +226,14 @@
       "word": 16128
     },
     {
+      "aperture": "0x82130800",
       "bank": 3,
       "bytes": 3066,
       "decoded_sha256": "f4dc7130953decab3d34ac3c98fc41e9551e2b3ff756bb1deeb946432bdc43fe",
       "selector": 6001,
       "stored": false,
-      "word": 1024
+      "word": 1024,
+      "written_sha256": "b34431d7641c04a0fe9b9b38bf795441501823980e7fa85ada763b6dc490f8bd"
     },
     {
       "bank": 3,

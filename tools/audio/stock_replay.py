@@ -126,8 +126,25 @@ def segments(rom):
             if rc or (produced, consumed) != (length, size):
                 raise ValueError(f"decoder failed for {address:#x}")
             data = cpu.mem_read(0x1080000, length)
-        yield dict(selector=selector, bank=bank, word=dest, bytes=length,
+        row = dict(selector=selector, bank=bank, word=dest, bytes=length,
                    stored=stored, decoded_sha256=sha256(data).hexdigest())
+        if (selector, bank) == (6001, 3):
+            # Isolate stock type-3 writer. Use anonymous host-backed RAM
+            # and compare every word against an independent byte swap.
+            start = 0x82130800
+            if dest != 0x400 or length != 3066:
+                raise ValueError("unexpected C12 dimensions")
+            cpu.mem_map(0x82130000, 8192)
+            cpu.mem_write(0x82130000, b'\xa5' * 8192)
+            frame(cpu)
+            snippet(cpu, 0x10044f0c, RETURN, (bank, dest, length, 0x1080000),
+                    limit=30000)
+            expected = bytearray(length)
+            expected[0::2], expected[1::2] = data[1::2], data[0::2]
+            if cpu.mem_read(start - 2, length + 4) != b'\xa5\xa5' + expected + b'\xa5\xa5':
+                raise ValueError("C12 word packing or boundary mismatch")
+            row.update(aperture=hex(start), written_sha256=sha256(expected).hexdigest())
+        yield row
 
 
 def dispatch(rom, sec, event, ctrl, registered=True):

@@ -134,6 +134,7 @@ class DspSelectorContractTests(unittest.TestCase):
             for budget, end in ((1, retry), (0, 0x10043F64)):
                 cpu.set_reg(UC_ARM_REG_R4, budget)
                 cpu.run(expired, end, count=6, thumb=True)
+                self.assertEqual(cpu.reg(UC_ARM_REG_PC), end)
                 self.assertEqual(cpu.reg(UC_ARM_REG_R4), (budget - 1) & 0xffffffff)
 
     def test_stock_pcm_service_needs_observed_ready(self):

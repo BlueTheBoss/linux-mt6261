@@ -127,3 +127,29 @@ validates the arithmetic only, not loader memory effects or runtime behavior.
   memory.
 - No hardware/USB/audio tests were run. No proprietary bytes or decoded payload
   data are included.
+
+## Independent stock writer check
+
+**HOST_VALIDATED.** At 100307F8 the secondary selector compares 6001
+and takes 10030830 to the C12 trailer at 1007B590. 10030836 calls
+100465CC and the selector returns a presence flag. 100465FA–10046620
+obtains dimensions from the backlink, allocates via 1003A110 and passes
+the packed span to 10045428 → 10045444 → 10030B54. The call at 10046618
+is immediately followed by setting a byte flag to 1. The caller does
+not check the decoder return there. This is separate from both the
+legacy load return and the stock outer polling protocol.
+
+The packed span starts at file offset 7AC4C hex. The replay checks
+decoder return and both actual lengths before running the stock type-3
+writer at 10044F0C–42 with a scratch destination. All 1,533 halfwords
+matched the independent swap and both adjacent guard halfwords were
+unchanged. See the bank-3 selector-6001 record in [replay](dsp-replay.json)
+for decoded and written SHA-256. This supports a data-memory destination.
+The purpose of the data and any internal DSP validation remain UNKNOWN.
+
+**HOST_VALIDATED.** Separately parsed only uint8_t initializer byte
+literals from the pinned firmware/hal/dsp_island_data.h and dsp_patch_data.h.
+All nine legacy array sizes and SHA-256 values matched the corresponding
+decoded segments, including C06 (dsp_sel1771_b4), selectors 5 banks 4/6/3,
+7 banks 4/3, 25 bank 4 and the two stored common segments. Neither a C12
+write nor a C12 array was found there. No array was exported.
