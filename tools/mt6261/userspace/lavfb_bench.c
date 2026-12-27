@@ -63,14 +63,11 @@ static int bench_pattern(int fd, const char *name, off_t off, uint8_t *buf,
 		xfer_us += t2 - t1;
 	}
 	{
-		uint64_t avg_prep = prep_us / (uint64_t)iters;
-		uint64_t avg_xfer = xfer_us / (uint64_t)iters;
-		uint64_t bps = avg_xfer ? ((uint64_t)len * 1000000ULL) / avg_xfer : 0;
-		printf("%s: bytes=%u iters=%d prep_us=%llu xfer_us=%llu Bps=%llu\n",
-		       name, (unsigned)len, iters,
-		       (unsigned long long)avg_prep,
-		       (unsigned long long)avg_xfer,
-		       (unsigned long long)bps);
+		unsigned long avg_prep = (unsigned long)(prep_us / (uint64_t)iters);
+		unsigned long avg_xfer = (unsigned long)(xfer_us / (uint64_t)iters);
+		unsigned long bps = avg_xfer ? (unsigned long)(((uint64_t)len * 1000000ULL) / avg_xfer) : 0UL;
+		printf("%s: bytes=%u iters=%d prep_us=%lu xfer_us=%lu Bps=%lu\n",
+		       name, (unsigned)len, iters, avg_prep, avg_xfer, bps);
 	}
 	return 0;
 }

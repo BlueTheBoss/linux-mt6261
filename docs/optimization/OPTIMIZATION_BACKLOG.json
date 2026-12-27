@@ -99,9 +99,9 @@
       "physical_status": "HARDWARE_PENDING",
       "evidence": [
         "patches/0044-lcd-optimize-pio-burst-and-dirty-region-fb.patch (committed 91d7f09)",
-        "patches/0046-lcd-add-rectangular-dirty-region-ioctl.patch (MT6261_FB_IOCTL_FLUSH_RECT, active in Config C/D)",
-        "build/out/userspace/lavfb_bench.bflt (18,268 B audited bFLT v4)",
-        "build/out/userspace/fb_rect_test.bflt (16,980 B audited bFLT v4)",
+        "patches/0046-lcd-add-rectangular-dirty-region-ioctl.patch (MT6261_FB_IOCTL_FLUSH_RECT)",
+        "docs/evidence/optimization/lcd-run-01-02-guest.json (fb_rect_test rc=0 PASS [interior/edge rc=0, oob/zero EINVAL]; lavfb_bench rc=0; LCD-RUN: ALL-PASS)",
+        "docs/optimization/PHYSICAL_LCD_BENCH_GUIDE.md (fish RAM-boot guide)",
         "emulator/tests/test_lcd.py (14/14 PASS)"
       ],
       "blocker": "Awaiting physical benchmark latency measurement on Lava A3."
