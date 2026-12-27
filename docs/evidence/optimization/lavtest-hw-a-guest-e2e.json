@@ -1,0 +1,54 @@
+{
+  "actual_linux_guest": true,
+  "artifact_sha256": "dbbac20081482017524541408661d269f522e5fa788f6743efd7f40a24093417",
+  "device_tests": {
+    "HW-02": "PASS",
+    "HW-03": "PASS",
+    "HW-14": "PASS"
+  },
+  "diagnostics_passed": true,
+  "guest_error": null,
+  "guest_exit_code": 1,
+  "guest_kernel_booted": true,
+  "hardware_verified": false,
+  "native_commands": [
+    {
+      "command": "exec /bin/lavtest run libc -s emu-c761301f91 -p HW-A -a dbbac20081482017524541408661d269f522e5fa788f6743efd7f40a24093417",
+      "expected": "LAVTEST|2|emu-c761301f91|HW-03|LIBC-01|HW-A|dbbac20081482017524541408661d269f522e5fa788f6743efd7f40a24093417|complete|"
+    },
+    {
+      "command": "exec /bin/lavtest run memory -s emu-c761301f91 -p HW-A -a dbbac20081482017524541408661d269f522e5fa788f6743efd7f40a24093417",
+      "expected": "LAVTEST|2|emu-c761301f91|HW-02|S3-15|HW-A|dbbac20081482017524541408661d269f522e5fa788f6743efd7f40a24093417|complete|"
+    },
+    {
+      "command": "exec /bin/lavtest run timer -s emu-c761301f91 -p HW-A -a dbbac20081482017524541408661d269f522e5fa788f6743efd7f40a24093417",
+      "expected": "LAVTEST|2|emu-c761301f91|HW-14|S1-03|HW-A|dbbac20081482017524541408661d269f522e5fa788f6743efd7f40a24093417|complete|"
+    }
+  ],
+  "overall_guest_profile_passed": false,
+  "profile": "HW-A",
+  "protocol_validated": true,
+  "report_artifacts": {
+    "events_jsonl": "build/out/hardware-acceptance/reports/emu-c761301f91/events.jsonl",
+    "measurements_csv": "build/out/hardware-acceptance/reports/emu-c761301f91/measurements.csv",
+    "report_json": "build/out/hardware-acceptance/reports/emu-c761301f91/report.json",
+    "report_markdown": "build/out/hardware-acceptance/reports/emu-c761301f91/report.md",
+    "result_counts": {
+      "ABORTED": 0,
+      "BLOCKED": 0,
+      "FAIL": 0,
+      "HARDWARE_PENDING": 0,
+      "NOT_APPLICABLE": 0,
+      "PASS": 3,
+      "SKIPPED": 0,
+      "USER_CONFIRMATION_REQUIRED": 0
+    },
+    "serial_log_sha256": "861f5b580926973fc1ded5febec1d1ad1bb4a0f70fa03167e4780284ce0aaa07"
+  },
+  "schema": "lavos-lavtest-hw-a-guest-e2e-v1",
+  "session_id": "emu-c761301f91",
+  "usb_ep0_enumeration_passed": false,
+  "usb_ep0_failure": "Initial GET_DESCRIPTOR(device) response data was empty under the current LavEmu USB EP0 path; subsequent SET_ADDRESS, configuration descriptor, SET_CONFIGURATION and GET_CONFIGURATION checks passed.",
+  "usb_ep1_commands_completed": true,
+  "validation_level": "actual Linux guest under LavEmu; native command execution and structured parser/report path passed; physical acceptance not tested"
+}

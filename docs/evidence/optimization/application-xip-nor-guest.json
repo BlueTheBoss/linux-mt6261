@@ -1,0 +1,441 @@
+{
+  "application_xip_acceptance_note": "Actual Linux guest execution passed for the PIC libc-linked GOTPIC application in LavEmu; physical acceptance remains pending.",
+  "application_xip_accepted": false,
+  "artifacts": {
+    "application": {
+      "bflt_flags": "0x00",
+      "bss_bytes": 4,
+      "initialized_data_bytes": 0,
+      "path": "build/out/userspace/xip_tiny_pic_xip.bflt",
+      "runtime_relocations": 0,
+      "sha256": "65b1421a5e2a3dcdbd9e559399f2793c129396c6b224e3559c8e7b2054bd4603",
+      "size_bytes": 156,
+      "text_bytes": 92,
+      "text_relocations": 0
+    },
+    "kernel_image": {
+      "path": "build/out/app-xip-guest/arch/arm/boot/Image",
+      "sha256": "a89faf667f4358be23d2acc3239dd7aa2393742bcfd291635f1c0832188d3284",
+      "size_bytes": 883680
+    },
+    "pic_libc_application": {
+      "bflt_flags": "0x02",
+      "bss_bytes": 2108,
+      "got_register": "r10",
+      "initialized_data_bytes": 376,
+      "libc_archive_sha256": "3990db2c9e33128b28267b5b02c98d7d404e3cf27f13373e1444df022483a72b",
+      "path": "build/out/app-xip-pic-libc/app_xip_pic_libc.bflt",
+      "runtime_relocations": 25,
+      "sha256": "54efd152c3c82f8267281afb0b1f330aed1806d0458eb66f5aab3c9e69ed6e42",
+      "size_bytes": 17432,
+      "text_bytes": 16892
+    },
+    "pic_libc_guest_kernel_image": {
+      "path": "/home/armevox/linux-mt6261/build/out/app-xip-guest/arch/arm/boot/Image",
+      "sha256": "d29a50d42ee18b02801c35ccf09c0b99d2896dd65594a14e143270115d835a07",
+      "size_bytes": 883680,
+      "validation_level": "actual Linux guest in LavEmu"
+    },
+    "pic_uclibc_profile": {
+      "compiler_flags": "-fPIC -fno-unwind-tables -fno-asynchronous-unwind-tables -mno-pic-data-is-text-relative -msingle-pic-base -mpic-register=r10",
+      "configuration": "configs/uclibc_mt6261_nommu_pic_defconfig",
+      "libc_archive_bytes": 958748,
+      "libc_archive_sha256": "3990db2c9e33128b28267b5b02c98d7d404e3cf27f13373e1444df022483a72b"
+    },
+    "romfs": {
+      "path": "build/out/app-xip-guest/app.romfs",
+      "sha256": "d0b6822cad8e1b4adaaa36ae987119713e4a615c28b36ed86085d962974df8b7",
+      "size_bytes": 1024
+    },
+    "virtual_nor": {
+      "path": "build/out/app-xip-guest/virtual-nor.img",
+      "physical_device_used": false,
+      "sha256": "bca15c3e636d5d04f893f31d27bcf98cce83b8c4572a7fb58762cee00e763a41",
+      "size_bytes": 4194304
+    }
+  },
+  "busybox_pic_xip": {
+    "guest_run": {
+      "actual_mappings": [
+        {
+          "bss_end": 2596400,
+          "bss_start": 2592500,
+          "data_end": 2592500,
+          "data_start": 2588704,
+          "entry": 270078272,
+          "text_end": 270292108,
+          "text_start": 270078272
+        },
+        {
+          "bss_end": 2629168,
+          "bss_start": 2625268,
+          "data_end": 2625268,
+          "data_start": 2621472,
+          "entry": 270078272,
+          "text_end": 270292108,
+          "text_start": 270078272
+        }
+      ],
+      "application_exec_addresses": [
+        {
+          "argc": 3,
+          "entry": 270078272,
+          "envc": 2,
+          "stack": 2613112
+        },
+        {
+          "argc": 3,
+          "entry": 270078272,
+          "envc": 2,
+          "stack": 2645880
+        }
+      ],
+      "direct_busybox_applet": "true",
+      "guest_log": [
+        "romfs: ROMFS MTD (C) 2007 Red Hat, Inc.",
+        "physmap platform flash device: 0006b000 at 10191000",
+        "APP-XIP: EXEC entry=000c8040 stack=000cefb8 argc=1 envc=2 text=000c8040-000cc694 data=000cc6a0-000cc6b8 brk=000cc784-000ccfc7",
+        "APP-XIP-GUEST: START actual Linux ROMFS/MTD probe",
+        "romfs: Mounting image 'lavos-app-xip-v1' through MTD",
+        "APP-XIP-GUEST: mounted direct NOR ROMFS read-only",
+        "APP-XIP-GUEST: file size=218148 executable=1",
+        "APP-XIP-GUEST: write-open rejected",
+        "APP-XIP: MAP text=10191140-101c548c entry=10191140 data=00278020-00278ef4 bss=00278ef4-00279e30 flags=02",
+        "APP-XIP: EXEC entry=10191140 stack=0027df78 argc=3 envc=2 text=10191140-101c548c data=00278020-00278ef4 brk=00279e30-00279f82",
+        "APP-XIP-GUEST: iteration=1 exit=0 PASS",
+        "APP-XIP: MAP text=10191140-101c548c entry=10191140 data=00280020-00280ef4 bss=00280ef4-00281e30 flags=02",
+        "APP-XIP: EXEC entry=10191140 stack=00285f78 argc=3 envc=2 text=10191140-101c548c data=00280020-00280ef4 brk=00281e30-00281f82",
+        "APP-XIP-GUEST: iteration=2 exit=0 PASS",
+        "APP-XIP-GUEST: PASS repeated direct XIP, writable data/BSS, stack, syscalls, exit"
+      ],
+      "host_elapsed_seconds_only": 151.27,
+      "instruction_count": 180022976,
+      "iteration_pass_records": [
+        "APP-XIP-GUEST: iteration=1 exit=0 PASS",
+        "APP-XIP-GUEST: iteration=2 exit=0 PASS"
+      ],
+      "kernel_image": {
+        "bytes": 883680,
+        "path": "build/out/app-xip-busybox/arch/arm/boot/Image",
+        "sha256": "0920cdb4af82e305af489f6fd603870ebd60430fe6200016c155ce7be7fddabe"
+      },
+      "mapped_text_end_exclusive": "0x101c548c",
+      "mapped_text_start": "0x10191140",
+      "passed": true,
+      "read_only_romfs_write_open_rejected": true,
+      "repetitions": 2,
+      "stack_arguments_environment_passed": true,
+      "text_bytes_copied_to_ram": 0,
+      "virtual_nor": {
+        "bytes": 4194304,
+        "path": "build/out/app-xip-busybox/virtual-nor.img",
+        "sha256": "86d4b8fafea3e6fd10a61cb4a63826f1370ed78c73433d412a96d61914745a0c"
+      }
+    },
+    "limitations": [
+      "BusyBox true applet was executed twice; this does not yet establish every BusyBox applet or BusyBox Hush pipeline behavior under XIP.",
+      "Application PC, text mapping, and zero text copy are LavEmu guest observations, not physical ARM7EJ-S acceptance.",
+      "No physical MemFree delta or performance measurement was collected.",
+      "Application NOR placement and recovery on the physical device remain unapproved and unverified."
+    ],
+    "pic_build": {
+      "bflt": {
+        "bytes": 218148,
+        "path": "build/out/app-xip-pic-libc/busybox-pic-xip.bflt",
+        "sha256": "95eda9ef9716a6c737bea796922bfe9b0e8db1a4031dc00bf15f15db94e0709d"
+      },
+      "bss_bytes": 3900,
+      "build_attempts": [
+        {
+          "cause": "PIC sysroot did not contain linux/limits.h",
+          "correction": "added the existing kernel-header directory after PIC libc headers",
+          "result": "stopped at compile"
+        },
+        {
+          "cause": "GOTPIC conversion succeeded; all 113 runtime relocations are writable-data relocations and executable text remains immutable",
+          "result": "linked and audited"
+        }
+      ],
+      "conventional_toolchain_modified": false,
+      "flags": [
+        "GOTPIC"
+      ],
+      "initialized_data_bytes": 3796,
+      "isolated_pic_libc_sha256": "3990db2c9e33128b28267b5b02c98d7d404e3cf27f13373e1444df022483a72b",
+      "nor_fixture_window_bytes": 438272,
+      "physical_nor_touched": false,
+      "romfs_bytes": 219136,
+      "source": "build/toolchain-nommu/busybox-1.36.1",
+      "source_config_sha256": "a7c3bde9122136ecf8b433f4668d78707746749a1b963c60096bde313462da9b",
+      "text_bytes": 213836,
+      "text_relocations": 0,
+      "virtual_nor_sha256": "86d4b8fafea3e6fd10a61cb4a63826f1370ed78c73433d412a96d61914745a0c",
+      "writable_data_relocations": 113
+    },
+    "validation_level": "actual Linux guest under LavEmu; physical hardware not tested"
+  },
+  "failure": {
+    "cause": "The zero-relocation binary uses a PC-relative address for its BSS variable; the non-RAM binfmt_flat path allocates BSS separately in RAM, but cannot rewrite immutable NOR text.",
+    "correct_loader_bss_allocation": "0x000c6020..0x000c6024 in RAM",
+    "current_pic_libc_guest_failure": null,
+    "derived_reference": "textpos + 0x9c (the bFLT file end in NOR)",
+    "disassembly": "str r2, [r3]",
+    "exit_status": "not reached",
+    "failure_pc": "0x10191158",
+    "fault_address": "0x1019119c",
+    "freestanding_binary_failure_preserved": {
+      "cause": "The zero-relocation binary uses a PC-relative address for its BSS variable; the non-RAM binfmt_flat path allocates BSS separately in RAM, but cannot rewrite immutable NOR text.",
+      "correct_loader_bss_allocation": "0x000c6020..0x000c6024 in RAM",
+      "derived_reference": "textpos + 0x9c (the bFLT file end in NOR)",
+      "disassembly": "str r2, [r3]",
+      "exit_status": "not reached",
+      "failure_pc": "0x10191158",
+      "fault_address": "0x1019119c",
+      "guest_output_records": [],
+      "guest_runner_result": "invalid memory access type=22 address=0x1019119c size=4 pc=0x10191158",
+      "second_execution": "not reached"
+    },
+    "guest_output_records": [],
+    "guest_runner_result": "invalid memory access type=22 address=0x1019119c size=4 pc=0x10191158",
+    "second_execution": "not reached"
+  },
+  "guest_executable_xip_passed": true,
+  "kernel_log_excerpt": [
+    "romfs: ROMFS MTD (C) 2007 Red Hat, Inc.",
+    "physmap platform flash device: 0006b000 at 10191000",
+    "APP-XIP: EXEC entry=000c8040 stack=000cefb8 argc=1 envc=2 text=000c8040-000cc674 data=000cc680-000cc698 brk=000cc764-000ccfc7",
+    "APP-XIP-GUEST: START actual Linux ROMFS/MTD probe",
+    "romfs: Mounting image 'lavos-app-xip-v1' through MTD",
+    "APP-XIP-GUEST: mounted direct NOR ROMFS read-only",
+    "APP-XIP-GUEST: file size=156 executable=1",
+    "APP-XIP-GUEST: write-open rejected",
+    "APP-XIP: MAP text=10191140-1019119c entry=10191140 data=000c6020-000c6020 bss=000c6020-000c6024 flags=00",
+    "APP-XIP: EXEC entry=10191140 stack=000c7f58 argc=3 envc=2 text=10191140-1019119c data=000c6020-000c6020 brk=000c6024-000c6f62"
+  ],
+  "kernel_source_commit": "6b1ae527b1fdee86e81da0cb26ced75731c6c0fa",
+  "latest_revalidation": {
+    "actual_mappings": [
+      {
+        "bss_end": 2574804,
+        "bss_start": 2572696,
+        "data_end": 2572696,
+        "data_start": 2572320,
+        "entry": 270078272,
+        "text_end": 270095164,
+        "text_start": 270078272
+      },
+      {
+        "bss_end": 805332,
+        "bss_start": 803224,
+        "data_end": 803224,
+        "data_start": 802848,
+        "entry": 270078272,
+        "text_end": 270095164,
+        "text_start": 270078272
+      }
+    ],
+    "application": {
+      "bytes": 17432,
+      "path": "build/out/app-xip-pic-libc/app_xip_pic_libc.bflt",
+      "sha256": "54efd152c3c82f8267281afb0b1f330aed1806d0458eb66f5aab3c9e69ed6e42"
+    },
+    "application_exec_addresses": [
+      {
+        "argc": 3,
+        "entry": 270078272,
+        "envc": 2,
+        "stack": 2584408
+      },
+      {
+        "argc": 3,
+        "entry": 270078272,
+        "envc": 2,
+        "stack": 814936
+      }
+    ],
+    "arguments_environment_stack": true,
+    "guest_log": [
+      "romfs: ROMFS MTD (C) 2007 Red Hat, Inc.",
+      "physmap platform flash device: 0006b000 at 10191000",
+      "APP-XIP: EXEC entry=000c8040 stack=000cefb8 argc=1 envc=2 text=000c8040-000cc694 data=000cc6a0-000cc6b8 brk=000cc784-000ccfc7",
+      "APP-XIP-GUEST: START actual Linux ROMFS/MTD probe",
+      "romfs: Mounting image 'lavos-app-xip-v1' through MTD",
+      "APP-XIP-GUEST: mounted direct NOR ROMFS read-only",
+      "APP-XIP-GUEST: file size=17432 executable=1",
+      "APP-XIP-GUEST: write-open rejected",
+      "APP-XIP: MAP text=10191140-1019533c entry=10191140 data=00274020-00274198 bss=00274198-002749d4 flags=02",
+      "APP-XIP: EXEC entry=10191140 stack=00276f58 argc=3 envc=2 text=10191140-1019533c data=00274020-00274198 brk=002749d4-00274f62",
+      "APP-XIP-GUEST: iteration=1 exit=0 PASS",
+      "APP-XIP: MAP text=10191140-1019533c entry=10191140 data=000c4020-000c4198 bss=000c4198-000c49d4 flags=02",
+      "APP-XIP: EXEC entry=10191140 stack=000c6f58 argc=3 envc=2 text=10191140-1019533c data=000c4020-000c4198 brk=000c49d4-000c4f62",
+      "APP-XIP-GUEST: iteration=2 exit=0 PASS",
+      "APP-XIP-GUEST: PASS repeated direct XIP, writable data/BSS, stack, syscalls, exit"
+    ],
+    "host_elapsed_seconds_only": 137.915,
+    "instruction_count": 160020750,
+    "kernel_image": {
+      "bytes": 883680,
+      "path": "build/out/app-xip-guest/arch/arm/boot/Image",
+      "sha256": "d29a50d42ee18b02801c35ccf09c0b99d2896dd65594a14e143270115d835a07"
+    },
+    "outputs": [
+      "XIP-TINY-OK PIC-LIBC argc=3 arg=app-xip-probe env=1 init=324508639 bss=0 calls=1",
+      "XIP-TINY-OK PIC-LIBC argc=3 arg=app-xip-probe env=1 init=324508639 bss=0 calls=1"
+    ],
+    "passed": true,
+    "physical_hardware_verified": false,
+    "physical_memory_delta_measured": false,
+    "repetitions": 2,
+    "text_start_and_entry": "0x10191140",
+    "validation_level": "actual Linux guest under LavEmu; physical hardware not tested",
+    "virtual_nor": {
+      "bytes": 4194304,
+      "path": "build/out/app-xip-pic-libc/virtual-nor.img",
+      "sha256": "8b0cf100f0884eaaa0a11354ebcb4d02835508b1971e4c11c7fbf5e5d7ebbd14"
+    }
+  },
+  "memory_savings": {
+    "basis": "Linux APP-XIP MAP/EXEC records place the full 16,892-byte text interval at 0x10191140..0x1019533c in virtual NOR while initialized data, BSS and stack are in RAM.",
+    "measured_guest_text_bytes_copied_to_ram": 0,
+    "measured_guest_text_bytes_mapped_from_nor": 16892,
+    "physical_memfree_delta_measured": false,
+    "scope": "per application instance; excludes allocator/page accounting and physical timing"
+  },
+  "next_executable_task": "Evaluate a materially larger libc-linked utility and BusyBox PIC/GOTPIC feasibility; compare matched guest memory accounting; then prepare a physical profile only after virtual bounds/recovery checks.",
+  "observed_mapping": {
+    "application_stack": "0x000c7f58",
+    "argc": 3,
+    "direct_nor_text_mapping": true,
+    "entry_pc": "0x10191140",
+    "envc": 2,
+    "expected_entry_pc": "0x10191140",
+    "mapped_text_end_exclusive": "0x1019119c",
+    "mapped_text_start": "0x10191140",
+    "nor_text_copied_to_ram": false,
+    "ram_bss_end_exclusive": "0x000c6024",
+    "ram_bss_start": "0x000c6020",
+    "ram_initialized_data_end": "0x000c6020",
+    "ram_initialized_data_start": "0x000c6020"
+  },
+  "observed_mtd": {
+    "resource_end_inclusive": "0x101fbfff",
+    "resource_size": "0x0006b000",
+    "resource_start": "0x10191000",
+    "type": "MTD_ROM / map_rom",
+    "write_open": "rejected"
+  },
+  "patch": {
+    "path": "patches/0048-arm-mt6261-readonly-app-nor-xip.patch",
+    "prepared_0047_changed_files_fingerprint_sha256": "bbf03e60204fa4bc5e28fd46225431ba88973311a38a54623ce961b5e0bfd203",
+    "prepared_stamp_before_app_patch": "1aaa4cc2a9b24775d2f2f171cd2a7a1567cfe7819b35ae2d91d7c927f37f52ae",
+    "sha256": "0ec690f2e9c4a506e32fc19dec51c242c19d014e9e3be7fe04b34b4c8111b531",
+    "verification": "All patches 0001-0048 replayed with patch -p1 --batch --forward --fuzz=0 against the pinned Linux 3.18.140 source."
+  },
+  "physical_hardware_verified": false,
+  "physical_nor_touched": false,
+  "pic_libc_guest": {
+    "app_output_records": [
+      "XIP-TINY-OK PIC-LIBC argc=3 arg=app-xip-probe env=1 init=324508639 bss=0 calls=1",
+      "XIP-TINY-OK PIC-LIBC argc=3 arg=app-xip-probe env=1 init=324508639 bss=0 calls=1"
+    ],
+    "arguments_environment_stack_passed": true,
+    "checks": [
+      "actual PC and entry in NOR",
+      "RAM initialized data and BSS",
+      "r10 based GOTPIC",
+      "helper function call",
+      "argc/argv",
+      "environment/getenv",
+      "printf stdout",
+      "write syscall",
+      "exit status 0",
+      "two repeated executions"
+    ],
+    "elapsed_seconds_host_only": 126.694,
+    "entry_and_text_start_address": "0x10191140",
+    "error": null,
+    "exec_records": [
+      "APP-XIP: EXEC entry=000c8040 stack=000cefb8 argc=1 envc=2 text=000c8040-000cc694 data=000cc6a0-000cc6b8 brk=000cc784-000ccfc7",
+      "APP-XIP: EXEC entry=10191140 stack=00276f58 argc=3 envc=2 text=10191140-1019533c data=00274020-00274198 brk=002749d4-00274f62",
+      "APP-XIP: EXEC entry=10191140 stack=000c6f58 argc=3 envc=2 text=10191140-1019533c data=000c4020-000c4198 brk=000c49d4-000c4f62"
+    ],
+    "file_end_address_exclusive": "0x10195518",
+    "file_start_address": "0x10191100",
+    "instruction_count": 150019555,
+    "mapping_records": [
+      {
+        "bss_end": 2574804,
+        "bss_start": 2572696,
+        "data_end": 2572696,
+        "data_start": 2572320,
+        "entry": 270078272,
+        "text_end": 270095164,
+        "text_start": 270078272
+      },
+      {
+        "bss_end": 805332,
+        "bss_start": 803224,
+        "data_end": 803224,
+        "data_start": 802848,
+        "entry": 270078272,
+        "text_end": 270095164,
+        "text_start": 270078272
+      }
+    ],
+    "passed": true,
+    "protected_region_overlap": false,
+    "repeat_count": 2,
+    "romfs_sha256": "ce6203a0fd6436a0772dcb0388e659aa23631f5ada79c85e1557350367b41d19",
+    "romfs_size_bytes": 18432,
+    "runtime_relocation_count": 25,
+    "validation_level": "actual Linux guest under LavEmu; not physical hardware",
+    "virtual_nor_sha256": "8b0cf100f0884eaaa0a11354ebcb4d02835508b1971e4c11c7fbf5e5d7ebbd14",
+    "virtual_nor_size_bytes": 4194304
+  },
+  "placement": {
+    "base_address": 268435456,
+    "expected_entry_address": 270078272,
+    "expected_text_start_address": 270078272,
+    "file_end_address_exclusive": 270078364,
+    "file_start_address": 270078208,
+    "path": "build/out/app-xip-guest/virtual-nor.img",
+    "protected_region_overlap": false,
+    "romfs_end_address_exclusive": 270078976,
+    "romfs_start_address": 270077952,
+    "sha256": "bca15c3e636d5d04f893f31d27bcf98cce83b8c4572a7fb58762cee00e763a41",
+    "size_bytes": 4194304,
+    "window_end_offset_exclusive": 2080768,
+    "window_size_bytes": 438272,
+    "window_start_offset": 1642496
+  },
+  "profile": {
+    "config": {
+      "CONFIG_MMU": "n",
+      "CONFIG_MT6261_APP_XIP_NOR": "y",
+      "CONFIG_MT6261_DIAG_PULSES": "n",
+      "CONFIG_MTD": "y",
+      "CONFIG_MTD_MAP_BANK_WIDTH_1": "y",
+      "CONFIG_MTD_PHYSMAP": "y",
+      "CONFIG_MTD_ROM": "y",
+      "CONFIG_ROMFS_ON_MTD": "y",
+      "CONFIG_XIP_KERNEL": "n"
+    },
+    "defconfig": "configs/mt6261_app_xip_defconfig",
+    "defconfig_sha256": "fe8cbc41c7846c1a6dafbc0a2702cb624f87f40b6bf726d918791b9e54e79821",
+    "generated_config_sha256": "4b897c0d11f9eb5f6e7c9e50726ecb28981f11646573948c3aae4af54847cef3"
+  },
+  "repository_head": "da31cc70cee1cd5715c9d1fb94c6031ab2ae9d83",
+  "schema": "lavos-application-xip-nor-guest-evidence-v1",
+  "status": "EMULATOR_GUEST_VALIDATED_PHYSICAL_PENDING",
+  "test_result": {
+    "application_xip_passed": false,
+    "guest_instruction_count": 2362187,
+    "mapping_observed": true,
+    "mount_passed": true,
+    "passed": false,
+    "pc_after_run": "0x10191158",
+    "stack_args_env_observed": false
+  },
+  "toolchain": "arm-none-eabi-gcc (Arch Repository) 16.2.0",
+  "validation_level": "actual Linux guest under LavEmu; physical hardware not tested"
+}

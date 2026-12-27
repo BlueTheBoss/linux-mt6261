@@ -185,6 +185,12 @@ class VirtualLcdPanelTests(unittest.TestCase):
         panel.write(panel.base + 0xf90, 1, 0)
         self.assertEqual(panel.ramwr_start_count, 1)
         self.assertEqual(panel.pixel_count, 1)
+        self.assertEqual(panel.pixel_bytes_written, 2)
+        self.assertEqual(panel.window_history_snapshot(), [{
+            "window": [0, 0, 127, 159], "expected_pixels": 20480,
+            "pixel_count": 1,
+            "pixel_sha256": "240fbad97784f181cdf3a859e4bf0b48bb001af6a3731ec58b0fc361f0eb09af",
+        }])
 
     def test_ppm_export_uses_guest_rgb565_pixels_and_native_geometry(self):
         panel = VirtualLcdPanel()
@@ -230,6 +236,10 @@ class VirtualLcdPanelTests(unittest.TestCase):
         self.assertEqual(panel.pixel_count, 128 * 160)
         self.assertEqual(panel.framebuffer[0:2], bytes((rgb_hi, rgb_lo)))
         self.assertEqual(panel.framebuffer[-2:], bytes((rgb_hi, rgb_lo)))
+        self.assertEqual(panel.mmio_write_count, 40977)
+        self.assertEqual(panel.mmio_read_count, 1)
+        self.assertEqual(panel.mmio_writes_by_offset["0x0f90"], 40968)
+        self.assertEqual(panel.mmio_reads_by_offset["0x0028"], 1)
 
     def test_partial_dirty_row_window_and_edge_updates(self):
         """OPT-07: contiguous dirty-row window updates only target rows."""

@@ -46,11 +46,13 @@ class ArmCpu:
                  usb_ep1_irq_delay=512,
                  usb_host_keypad=False, usb_host_led=False,
                  usb_host_rtc=False,
+                 rtc_profile=None,
                  usb_host_memory=False,
                  usb_host_rootfs=False,
                  usb_host_rootfs_apps=False,
                  usb_host_hush=False,
                  usb_host_recovery=False,
+                 usb_host_commands=None, usb_host_responses=None,
                  stop_on_usb_complete=False,
                  msdc_controller=None, lcd_panel=None,
                  gpt4_instructions_per_step=None,
@@ -77,9 +79,16 @@ class ArmCpu:
                                  host_rootfs=usb_host_rootfs,
                                  host_rootfs_apps=usb_host_rootfs_apps,
                                  host_hush=usb_host_hush,
-                                 host_recovery=usb_host_recovery)
+                                 host_recovery=usb_host_recovery,
+                                 host_commands=usb_host_commands,
+                                 host_responses=usb_host_responses,
+                                 # Virtual reset-to-first-setup separation gives
+                                 # the guest UDC more than one interrupt window
+                                 # to finish handling bus reset before EP0 data.
+                                 reset_recovery_instructions=instructions_per_tick * 100)
                if usb_host_reset or usb_host_enumerate or usb_host_serial or usb_host_serial_race or usb_host_keypad or usb_host_led or usb_host_rtc or usb_host_memory or usb_host_rootfs
                or usb_host_rootfs_apps or usb_host_hush or usb_host_recovery
+               or usb_host_commands
                else UsbDeviceControl())
         usb.attach_cirq(cirq)
         if isinstance(usb, ScriptedUsbDevice):
@@ -99,7 +108,9 @@ class ArmCpu:
             devices.append(AhbMpuMmioDevice(cache_model))
         # Memory-profile runs can use the established RTC-enabled emulator
         # image as their matched control; its read-only driver probes at boot.
-        if usb_host_rtc or usb_host_memory:
+        if rtc_profile is not None:
+            devices.append(VirtualRtcRegisters(rtc_profile))
+        elif usb_host_rtc or usb_host_memory:
             devices.append(VirtualRtcRegisters())
         if lcd_panel is not None:
             devices.extend((VirtualLcdPanel(lcd_panel), VirtualLcdClock()))

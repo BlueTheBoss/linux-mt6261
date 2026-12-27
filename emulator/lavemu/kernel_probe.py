@@ -18,25 +18,68 @@ ATAGS_BASE = 0x00002000
 TRACE_BASE = 0x00003000
 INITCALL_TRACE_BASE = 0x00003100
 INITCALL_TRACE_MAGIC = 0x4c494354
+INITCALL_TRACE_VERSION = 2
+INITCALL_TRACE_EVENTS = 190
+INITCALL_TRACE_BYTES = 32 + INITCALL_TRACE_EVENTS * 20
 TRACE_MAGIC = 0x4c415654
 MACHINE_ID = 0x4c415631
 SOFTWARE_CPU_ID = 0x4c415637
 RAM_END = 0x003fb000
+TRACE_STAGE_NAMES = {
+    1: "raw Image entry", 2: "bad boot ABI", 3: "stack initialized",
+    4: "start_kernel C entry", 5: "intentional IRQ gate",
+    6: "CIRQ initialized", 7: "GPT tick",
+    10: "rest_init", 11: "kernel_init", 12: "kernel_init_freeable complete",
+    13: "init execution attempt", 14: "init execution failed",
+    15: "normal idle entry",
+    64: "UDC init entered", 65: "USB PHY ready",
+    66: "USB controller configured", 67: "USB pull-up enabled",
+    68: "USB bus reset", 69: "USB SETUP received",
+    70: "USB control response", 71: "USB configured",
+}
 
 
 def decode_initcall_trace(raw):
-    """Decode the optional four-word MT6261 initcall checkpoint."""
-    if len(raw) != 16:
-        raise ValueError("initcall trace must contain exactly four words")
-    magic, sequence, function, result = struct.unpack("<4I", raw)
+    """Decode the optional last-initcall checkpoint and bounded event history."""
+    if len(raw) < 16:
+        raise ValueError("initcall trace must contain at least four words")
+    magic, sequence, function, result = struct.unpack_from("<4I", raw)
     if magic != INITCALL_TRACE_MAGIC:
         return None
-    return {
+    decoded = {
         "sequence": sequence,
         "function_address": "0x%08x" % function,
         "completed": result != 0xffffffff,
         "result": None if result == 0xffffffff else result,
     }
+    if len(raw) >= 32:
+        header = struct.unpack_from("<8I", raw)
+        event_count, version, capacity, completed = header[4:8]
+        if version == INITCALL_TRACE_VERSION and capacity == INITCALL_TRACE_EVENTS:
+            required = 32 + capacity * 20
+            if len(raw) < required:
+                raise ValueError("version 2 initcall trace history is truncated")
+            first_event = max(0, event_count - capacity)
+            events = []
+            for event_index in range(first_event, event_count):
+                slot = event_index % capacity
+                values = struct.unpack_from("<5I", raw, 32 + slot * 20)
+                recorded_index, seq, address, value, returned = values
+                if recorded_index != event_index:
+                    continue
+                events.append({
+                    "event_index": recorded_index,
+                    "sequence": seq,
+                    "function_address": "0x%08x" % address,
+                    "returned": bool(returned),
+                    "result": value if returned else None,
+                })
+            decoded.update({
+                "version": version, "event_count": event_count,
+                "event_capacity": capacity, "completed": bool(completed),
+                "events": events,
+            })
+    return decoded
 
 
 def direct_image_probe(image_path, instruction_count=100000,
@@ -46,17 +89,23 @@ def direct_image_probe(image_path, instruction_count=100000,
                        usb_ep1_irq_delay=512,
                        usb_host_keypad=False, usb_host_led=False,
                        usb_host_rtc=False,
+                       rtc_profile=None,
                        usb_host_memory=False,
                        usb_host_rootfs=False,
                        usb_host_rootfs_apps=False,
                        usb_host_hush=False,
                        usb_host_recovery=False,
+                       usb_host_commands=None,
+                       usb_host_responses=None,
                        gpt4_instructions_per_step=None,
                        execution_profile="strict",
                        allow_upll_word_access=False,
                        msdc_profile="none",
                        sd_image_path=None,
                        msdc_allow_cmd24_write=False,
+                       msdc_data_fault=None,
+                       msdc_data_fault_opcode=None,
+                       msdc_data_fault_argument=None,
                        lcd_panel=None,
                        lcd_ppm_path=None,
                        nor_image_path=None, nor_overlay_path=None,
@@ -79,13 +128,21 @@ def direct_image_probe(image_path, instruction_count=100000,
         card = VirtualSdCard(image=sd_store, high_capacity=True,
                              present=msdc_profile != "no-card")
         if msdc_profile in ("unknown-r2", "no-card"):
-            msdc = MsdcController(card=card)
+            msdc = MsdcController(card=card, data_fault=msdc_data_fault,
+                                  data_fault_opcode=msdc_data_fault_opcode,
+                                  data_fault_argument=msdc_data_fault_argument)
         elif msdc_profile == "synthetic-wire-r2":
             msdc = MsdcController(card=card, r2_register_order=(0, 1, 2, 3),
+                                  data_fault=msdc_data_fault,
+                                  data_fault_opcode=msdc_data_fault_opcode,
+                                  data_fault_argument=msdc_data_fault_argument,
                                   allow_cmd24_write=msdc_allow_cmd24_write)
         elif msdc_profile == "verified-a3-r2":
             msdc = MsdcController(
                 card=card, r2_register_order=MsdcController.VERIFIED_A3_R2_ORDER,
+                data_fault=msdc_data_fault,
+                data_fault_opcode=msdc_data_fault_opcode,
+                data_fault_argument=msdc_data_fault_argument,
                 allow_cmd24_write=msdc_allow_cmd24_write)
         else:
             raise ValueError("unknown MSDC profile %r" % msdc_profile)
@@ -100,15 +157,19 @@ def direct_image_probe(image_path, instruction_count=100000,
                  usb_host_keypad=usb_host_keypad,
                  usb_host_led=usb_host_led,
                  usb_host_rtc=usb_host_rtc,
+                 rtc_profile=rtc_profile,
                  usb_host_memory=usb_host_memory,
                  usb_host_rootfs=usb_host_rootfs,
                  usb_host_rootfs_apps=usb_host_rootfs_apps,
                  usb_host_hush=usb_host_hush,
                  usb_host_recovery=usb_host_recovery,
-                 stop_on_usb_complete=(usb_host_serial or usb_host_serial_race or usb_host_keypad or usb_host_led or
-                                       usb_host_rtc or usb_host_memory or usb_host_rootfs or
-                                       usb_host_rootfs_apps or usb_host_hush or
-                                       usb_host_recovery),
+                 usb_host_commands=usb_host_commands,
+                 usb_host_responses=usb_host_responses,
+                 stop_on_usb_complete=(bool(usb_host_commands) or usb_host_serial or
+                                       usb_host_serial_race or usb_host_keypad or
+                                       usb_host_led or usb_host_rtc or usb_host_memory or
+                                       usb_host_rootfs or usb_host_rootfs_apps or
+                                       usb_host_hush or usb_host_recovery),
                  msdc_controller=msdc, lcd_panel=lcd_panel,
                  gpt4_instructions_per_step=gpt4_instructions_per_step,
                  execution_profile=execution_profile,
@@ -136,7 +197,7 @@ def direct_image_probe(image_path, instruction_count=100000,
     elapsed = time.monotonic() - started
     trace = struct.unpack("<7I", cpu.read(TRACE_BASE, 28))
     initcall_trace = decode_initcall_trace(
-        cpu.read(INITCALL_TRACE_BASE, 16))
+        cpu.read(INITCALL_TRACE_BASE, INITCALL_TRACE_BYTES))
     lcd_device = next((device for device in cpu.mmio.devices
                        if device.__class__.__name__ == "VirtualLcdPanel"), None)
     lcd_capture = None
@@ -152,17 +213,6 @@ def direct_image_probe(image_path, instruction_count=100000,
                        "format": "P6 RGB888 converted from captured RGB565"}
     reached = (trace[0] == TRACE_MAGIC and trace[1] == 1 and
                any(event["value"] == 4 for event in cpu.trace_write_events))
-    stage_names = {
-        1: "raw Image entry", 2: "bad boot ABI", 3: "stack initialized",
-        4: "start_kernel C entry", 5: "intentional IRQ gate",
-        6: "CIRQ initialized", 7: "GPT tick",
-        10: "rest_init", 11: "kernel_init", 12: "kernel_init_freeable complete",
-        13: "init execution attempt", 14: "init execution failed",
-        64: "UDC init entered", 65: "USB PHY ready",
-        66: "USB controller configured", 67: "USB pull-up enabled",
-        68: "USB bus reset", 69: "USB SETUP received",
-        70: "USB control response", 71: "USB configured",
-    }
     timer = cpu.gpt
     event_summary = []
     for device in cpu.mmio.devices:
@@ -193,12 +243,16 @@ def direct_image_probe(image_path, instruction_count=100000,
                        for item in cpu.pc_samples],
         "trace_stage_writes": [{"instruction": item["instruction"],
                                 "pc": "0x%08x" % item["pc"],
+                                "address": "0x%08x" % item["address"],
+                                "size": item["size"],
                                 "value": item["value"]}
                                for item in cpu.trace_write_events],
         "virtual_instructions_per_gpt_tick": instructions_per_tick,
         "virtual_gpt4_instructions_per_counter_step": (
             gpt4_instructions_per_step or instructions_per_tick),
         "virtual_usb_host_reset": usb_host_reset,
+        "virtual_usb_reset_recovery_instructions": getattr(
+            cpu.usb, "reset_recovery_instructions", None),
         "virtual_usb_host_enumerate": usb_host_enumerate,
         "virtual_usb_host_serial": usb_host_serial,
         "virtual_usb_host_serial_race": usb_host_serial_race,
@@ -207,11 +261,14 @@ def direct_image_probe(image_path, instruction_count=100000,
         "virtual_usb_host_keypad": usb_host_keypad,
         "virtual_usb_host_led": usb_host_led,
         "virtual_usb_host_rtc": usb_host_rtc,
+        "virtual_rtc_profile": rtc_profile or (
+            "synthetic-valid" if usb_host_rtc or usb_host_memory else None),
         "virtual_usb_host_memory": usb_host_memory,
         "virtual_usb_host_rootfs": usb_host_rootfs,
         "virtual_usb_host_rootfs_apps": usb_host_rootfs_apps,
         "virtual_usb_host_hush": usb_host_hush,
         "virtual_usb_host_recovery": usb_host_recovery,
+        "virtual_usb_host_command_script": bool(usb_host_commands),
         "virtual_rtc_events": next(
             (device.events for device in cpu.mmio.devices
              if device.__class__.__name__ == "VirtualRtcRegisters"), []),
@@ -222,6 +279,10 @@ def direct_image_probe(image_path, instruction_count=100000,
             (device.events for device in cpu.mmio.devices
              if isinstance(device, PmuKeypadLed)), []),
         "virtual_msdc_profile": msdc_profile,
+        "virtual_msdc_fault": ({"data_fault": msdc.data_fault,
+                                "data_fault_opcode": msdc.data_fault_opcode,
+                                "data_fault_argument": msdc.data_fault_argument}
+                               if msdc else None),
         "virtual_msdc_commands": ([event for event in msdc.events
                                     if event.get("action") == "command"]
                                    if msdc else []),
@@ -230,12 +291,18 @@ def direct_image_probe(image_path, instruction_count=100000,
             "panel_profile": device.panel,
             "panel_id": "0x%04x" % device.panel_id,
             "display_on": device.display_on,
+            "mmio_read_count": device.mmio_read_count,
+            "mmio_write_count": device.mmio_write_count,
+            "mmio_reads_by_offset": device.mmio_reads_by_offset,
+            "mmio_writes_by_offset": device.mmio_writes_by_offset,
             "command_count": device.command_count,
             "command_prefix": device.commands[:64],
             "data_byte_count": device.data_byte_count,
             "ramwr_start_count": device.ramwr_start_count,
             "pixel_count_last_window": device.pixel_count,
             "pixel_overflow": device.pixel_overflow,
+            "pixel_bytes_written": device.pixel_bytes_written,
+            "window_history": device.window_history_snapshot(),
             "framebuffer_bytes": len(device.framebuffer),
             "framebuffer_sha256": device.framebuffer_sha256(),
             "events": device.events,
@@ -260,6 +327,8 @@ def direct_image_probe(image_path, instruction_count=100000,
                                         if cpu.keypad else []),
         "virtual_usb_host_ep1_out": ([item.hex() for item in getattr(cpu.usb, "host_ep1_out_payloads", [])]
                                       if cpu.usb else []),
+        "virtual_usb_host_ep1_out_packets": ([item.hex() for item in getattr(cpu.usb, "host_ep1_out_packets", [])]
+                                              if cpu.usb else []),
         "virtual_usb_host_ep1_in_packets": ([item.hex() for item in getattr(cpu.usb, "host_ep1_in_packets", [])]
                                              if cpu.usb else []),
         "virtual_tick_period": "10 ms per configured event; accelerated, not physical timing",
@@ -268,7 +337,7 @@ def direct_image_probe(image_path, instruction_count=100000,
         "trace_words": ["0x%08x" % word for word in trace],
         "initcall_trace": initcall_trace,
         "trace_checkpoint": trace[2] if trace[0] == TRACE_MAGIC else None,
-        "trace_checkpoint_name": stage_names.get(trace[2], "unknown"),
+        "trace_checkpoint_name": TRACE_STAGE_NAMES.get(trace[2], "unknown"),
         "start_kernel_checkpoint_reached": reached,
         "irq_exception_deliveries": cpu.irq_deliveries,
         "guest_cpu_exceptions": [

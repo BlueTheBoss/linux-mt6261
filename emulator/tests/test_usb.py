@@ -5,6 +5,36 @@ from lavemu.bus import Cirq, ScriptedUsbDevice
 
 
 class ScriptedUsbDeviceTests(unittest.TestCase):
+    def test_ep0_reset_cleanup_without_setup_does_not_validate_response(self):
+        usb = ScriptedUsbDevice(host_enumerate=True)
+        usb.ep0_count = 0
+        usb.ep0_csr = 1
+
+        usb.write(usb.base + 0x11, 1, 0x40)
+        usb.on_irq_eoi()
+
+        self.assertIsNone(usb.ep0_setup)
+        self.assertEqual(usb.host_responses, [])
+
+    def test_host_waits_one_configured_tick_after_bus_reset(self):
+        usb = ScriptedUsbDevice(host_enumerate=True,
+                                reset_recovery_instructions=10000)
+        usb.instruction = 100
+        usb.bus_irq_enable = 4
+        usb.bus_status = 4
+
+        self.assertEqual(usb.read(usb.base + 0x06, 1), 4)
+
+        self.assertEqual(usb.host_action, "setup")
+        self.assertEqual(usb.host_due, 10100)
+        self.assertEqual(usb.events[-1]["action"],
+                         "virtual USB reset recovery interval")
+
+    def test_reset_recovery_interval_must_be_positive(self):
+        with self.assertRaises(ValueError):
+            ScriptedUsbDevice(host_enumerate=True,
+                              reset_recovery_instructions=0)
+
     def test_ep1_ack_can_delay_completion_irq_as_explicit_race_stimulus(self):
         usb = ScriptedUsbDevice(host_serial_race=True)
         cirq = Cirq()

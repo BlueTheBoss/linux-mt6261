@@ -29,11 +29,23 @@ static void klog(const char *msg)
 		(void)write(kmsg_fd, msg, strlen(msg));
 }
 
-static void mount_core_fs(void)
+static int mount_devpts_at(const char *path)
+{
+	if (mount("devpts", path, "devpts", MS_NOSUID | MS_NOEXEC,
+		  "mode=620") != 0)
+		return -1;
+	return 0;
+}
+
+static int mount_core_fs(void)
 {
 	(void)mount("devtmpfs", "/dev", "devtmpfs", 0, NULL);
 	(void)mount("proc", "/proc", "proc", 0, NULL);
 	(void)mount("sysfs", "/sys", "sysfs", 0, NULL);
+	/* devtmpfs replaces the initramfs /dev tree and need not create pts. */
+	if (mkdir("/dev/pts", 0755) != 0 && errno != EEXIST)
+		return -1;
+	return mount_devpts_at("/dev/pts");
 }
 
 static int mount_core_fs_at(const char *root)
@@ -52,6 +64,13 @@ static int mount_core_fs_at(const char *root)
 	n = snprintf(path, sizeof(path), "%s/sys", root);
 	if (n <= 0 || (size_t)n >= sizeof(path) ||
 	    mount("sysfs", path, "sysfs", 0, NULL) != 0)
+		return -1;
+	n = snprintf(path, sizeof(path), "%s/dev/pts", root);
+	if (n <= 0 || (size_t)n >= sizeof(path))
+		return -1;
+	if (mkdir(path, 0755) != 0 && errno != EEXIST)
+		return -1;
+	if (mount_devpts_at(path) != 0)
 		return -1;
 	return 0;
 }
@@ -206,12 +225,26 @@ int main(int argc, char **argv, char **envp)
 		klog("<6>LAVINIT-3C: running from SD primary root\n");
 		(void)run_child_and_wait("/bin/lavsh", sh_argv, sh_env);
 	} else {
-		mount_core_fs();
+		int mount_result = mount_core_fs();
 		kmsg_fd = open("/dev/kmsg", O_WRONLY);
 		if (kmsg_fd >= 0)
 			(void)fcntl(kmsg_fd, F_SETFD, FD_CLOEXEC);
+		if (mount_result != 0)
+			klog("<4>LAVINIT-3C: devpts mount failed; PTY workloads unavailable\n");
 		klog("<6>LAVINIT-3C: PID 1 online\n");
-		int root_result = try_mount_sd_rootfs();
+		int hardware_acceptance =
+			access("/etc/lavos-hardware-acceptance", R_OK) == 0;
+		int root_result;
+		if (hardware_acceptance) {
+			/* The dedicated acceptance initramfs owns LavTest. Keep its
+			 * RAM root while exposing ordinary SD reads through devtmpfs;
+			 * a user SD root may not contain the diagnostic coordinator.
+			 */
+			klog("<6>LAVINIT-3C: hardware acceptance RAM root selected; SD remains a block device\n");
+			root_result = -1;
+		} else {
+			root_result = try_mount_sd_rootfs();
+		}
 		if (root_result == 0) {
 			/* The SD copy of LavInit has replaced this PID 1 already. */
 			klog("<3>LAVINIT-3C: unexpected return after SD root exec\n");

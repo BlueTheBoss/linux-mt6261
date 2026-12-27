@@ -45,9 +45,9 @@ def main() -> None:
         print(f"Prepared kernel is current: {destination}")
         return
 
-    expected_parent = (ROOT / "build").resolve()
-    if expected_parent not in destination.parents:
-        raise SystemExit("refusing to replace prepared source outside this repository's build/ directory")
+    allowed_parents = ((ROOT / "build").resolve(), Path("/tmp").resolve())
+    if not any(parent in destination.parents for parent in allowed_parents):
+        raise SystemExit("refusing to replace prepared source outside build/ or /tmp/")
     if destination.exists() and not stamp.is_file():
         raise SystemExit("prepared source destination already exists without a preparation stamp")
     destination.parent.mkdir(parents=True, exist_ok=True)

@@ -33,7 +33,7 @@ BareOS references/re-mt6261/firmware/hal/sd.c:67-115:
  
 --- a/arch/arm/mach-mt6261/msdc_host.c
 +++ b/arch/arm/mach-mt6261/msdc_host.c
-@@ -16,13 +16,18 @@
+@@ -16,14 +16,19 @@
  #define MSDC_STA (MSDC_BASE + 0x04)
  #define MSDC_DAT (MSDC_BASE + 0x10)
  
@@ -63,7 +63,7 @@ BareOS references/re-mt6261/firmware/hal/sd.c:67-115:
  		if (c->opcode == 24 && len == 512)
  			return 0x2898;
  #endif
-@@ -116,32 +121,62 @@
+@@ -116,33 +121,63 @@
  	return 0;
  }
  

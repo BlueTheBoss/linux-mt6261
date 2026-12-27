@@ -10,11 +10,13 @@ CROSS="${CROSS_COMPILE:-arm-none-eabi-}"
 STACK_SIZE=8192
 OUT=""
 SRCS=()
+EXTRA_CFLAGS=()
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
         -o) OUT="$2"; shift 2 ;;
         -s) STACK_SIZE="$2"; shift 2 ;;
+        -D*|-U*) EXTRA_CFLAGS+=("$1"); shift ;;
         *) SRCS+=("$1"); shift ;;
     esac
 done
@@ -33,7 +35,7 @@ CFLAGS=(
     -isystem "$SYSROOT/usr/include"
     -isystem "$("${CROSS}gcc" -print-file-name=include)"
     -fno-stack-protector -fno-pic -fno-pie -mno-thumb-interwork
-    -Wall
+    -Wall "${EXTRA_CFLAGS[@]}"
 )
 
 OBJS=()

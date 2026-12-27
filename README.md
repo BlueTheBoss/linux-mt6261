@@ -11,10 +11,10 @@ Progress bars are generated deterministically from [`docs/STAGE0_3_BACKLOG.json`
 <!-- BEGIN:GENERATED:PROGRESS -->
 | Metric | Progress Bar | Count / Total | Notes |
 |---|---|---:|---|
-| Stage 0–3 validation coverage (Host/Emu/HW) | ![Stage 0-3 validated](docs/assets/progress/stage0_3_validated.svg) | **26/61** (42.6%) | `HW:4` `EMU:17` `HOST:5` (NOT strict completion) |
-| Stage 0–3 emulator+silicon coverage | — | **21/61** (34.4%) | Excludes host-only checks |
-| Stage 0–3 physical silicon verified | ![Stage 0-3 hardware](docs/assets/progress/stage0_3_hardware.svg) | **4/61** (6.6%) | `PENDING/IP/TODO:28` `BLK:4` `DEF:3` |
-| Optimization (OPT-01..OPT-07) emu/host | ![Optimization](docs/assets/progress/optimization.svg) | **5/7** (71.4%) | Physical verified: **0/7** |
+| Stage 0–3 validation coverage (Host/Emu/HW) | ![Stage 0-3 validated](docs/assets/progress/stage0_3_validated.svg) | **28/61** (45.9%) | `HW:4` `EMU:19` `HOST:5` (NOT strict completion) |
+| Stage 0–3 emulator+silicon coverage | — | **23/61** (37.7%) | Excludes host-only checks |
+| Stage 0–3 physical silicon verified | ![Stage 0-3 hardware](docs/assets/progress/stage0_3_hardware.svg) | **4/61** (6.6%) | `PENDING/IP/TODO:28` `BLK:2` `DEF:3` |
+| Optimization (OPT-01..OPT-07) emu/host | ![Optimization](docs/assets/progress/optimization.svg) | **7/7** (100.0%) | Physical verified: **0/7** |
 | Stage 4–7 (GUI / Apps / Comms / Prod) | Not started (unscoped) | — | Future phases 10–13 not decomposed into acceptance ledger |
 <!-- END:GENERATED:PROGRESS -->
 
@@ -82,8 +82,8 @@ Progress bars are generated deterministically from [`docs/STAGE0_3_BACKLOG.json`
 | **OPT-02** (`S3-19`) | External AHB cache (0xA0530000) + Linux Config C & D | `EMULATOR_VALIDATED` | `HARDWARE_PENDING` | Physical DMA coherency & matched physical NOR-cache speedup measurement remain pending. |
 | **OPT-03** (`S3-19`) | External AHB static MPU (0xA0540000) + Linux region 1 | `EMULATOR_VALIDATED` | `HARDWARE_PENDING` | Hardware supports static bus-level protection only (no CP15 MMU/per-process isolation). |
 | **OPT-04** (`S3-20`) | Kernel Execute In Place (XIP from NOR) | `EMULATOR_VALIDATED` | `HARDWARE_PENDING` | Physical XIP deployment awaits supervised acceptance. |
-| **OPT-05** (`S3-21`) | Native application Execute In Place (non-FLAT_FLAG_RAM bFLT XIP) | `BLOCKED` | `HARDWARE_PENDING` | Prebuilt uClibc-ng libc.a is non-PIC (66 .text relocs); freestanding -fPIC/-msingle-pic-base emits 0 .text relocs (xip_ro_text_clean=true). Full libc app XIP requires rebuilding uClibc-ng with -fPIC plus a linear NOR ROMFS MTD window. |
-| **OPT-06** (`S3-15`) | PTY-enabled SLOB allocator | `BLOCKED` | `HARDWARE_PENDING` | SLAB remains canonical baseline (XIP saves 1,408 KiB vs SLOB's +20 KiB); SLOB PTY init instruction count is ~9.4x higher. |
+| **OPT-05** (`S3-21`) | Native application Execute In Place (non-FLAT_FLAG_RAM bFLT XIP) | `EMULATOR_VALIDATED` | `HARDWARE_PENDING` | Physical application-XIP acceptance, protected-region review, recovery compatibility, and actual physical memory savings remain pending. The current larger-utility guest proof exercises BusyBox true only; XIP Hush/pipelines and the remaining BusyBox applets have not been validated. |
+| **OPT-06** (`S3-15`) | PTY-enabled SLOB allocator | `EMULATOR_VALIDATED` | `HARDWARE_PENDING` | Physical allocator stability, recovery compatibility, and a supervised memory comparison are pending. SLAB remains the canonical HW-A allocator; SLOB remains an emulator-validated RAM-only experimental profile. |
 | **OPT-07** (`OPT-I`) | LCD burst PIO + rectangular dirty-region ioctl + bFLT benchmarks | `EMULATOR_VALIDATED` | `HARDWARE_PENDING` | Awaiting physical benchmark latency measurement on Lava A3. |
 <!-- END:GENERATED:OPTIMIZATION -->
 

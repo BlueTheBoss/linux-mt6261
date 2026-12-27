@@ -1,0 +1,140 @@
+From: LavOS contributors <lavos@local>
+Subject: [PATCH] arm: mt6261: add read-only application NOR XIP mapping
+
+Expose only the reviewed NOR application window as read-only map_rom MTD,
+select the NOMMU ROMFS MTD backing for the experimental config, and record
+actual bFLT mappings and execution addresses when the option is enabled.
+
+---
+--- a/arch/arm/Kconfig
++++ b/arch/arm/Kconfig
+@@ -943,6 +943,23 @@
+ 	  invalidate, and CACHE_CON|=0x0D (references/re-mt6261/firmware/main.c:3637).
+ 	  Leaves writable PSRAM strictly uncached.
+ 
++
++config MT6261_APP_XIP_NOR
++	bool "MT6261 read-only application XIP NOR window (experimental)"
++	depends on ARCH_MT6261 && !MMU
++	select MTD
++	select MTD_ROM
++	select MTD_PHYSMAP
++	select MTD_MAP_BANK_WIDTH_1
++	select ROMFS_FS
++	default n
++	help
++	  Register only the reviewed read-only application window at NOR offset
++	  0x191000..0x1FC000. The map excludes BootROM, GFH/kernel image, settings,
++	  FTL, NVRAM, and calibration ranges. It enables the Linux NOMMU ROMFS MTD
++	  mapping path for non-FLAT_FLAG_RAM bFLT text. Keep disabled in ordinary
++	  profiles until virtual execution and placement tests pass.
++
+ menu "Multiple platform selection"
+ 	depends on ARCH_MULTIPLATFORM
+ 
+--- a/arch/arm/mach-mt6261/board.c
++++ b/arch/arm/mach-mt6261/board.c
+@@ -3,6 +3,9 @@
+ #include <linux/err.h>
+ #include <linux/memblock.h>
+ #include <linux/platform_device.h>
++#ifdef CONFIG_MT6261_APP_XIP_NOR
++#include <linux/mtd/physmap.h>
++#endif
+ #include <asm/mach/arch.h>
+ #include <asm/mt6261-boot.h>
+ 
+@@ -67,6 +70,45 @@
+ arch_initcall(mt6261_register_kpled);
+ #endif
+ 
++#ifdef CONFIG_MT6261_APP_XIP_NOR
++/*
++ * The sole exported MTD region is the 438272-byte application window between
++ * the reviewed kernel XIP extent and the protected settings pool. Keeping the
++ * resource itself narrow means MTD offsets, ROMFS bounds checks, and NOMMU
++ * direct mappings cannot address BootROM, kernel, settings, or FTL/NVRAM.
++ */
++#define MT6261_APP_NOR_START 0x10191000
++#define MT6261_APP_NOR_END   0x101FBFFF
++
++static struct resource mt6261_app_nor_resources[] = {
++	{
++		.start = MT6261_APP_NOR_START,
++		.end = MT6261_APP_NOR_END,
++		.flags = IORESOURCE_MEM,
++	},
++};
++
++static struct physmap_flash_data mt6261_app_nor_data = {
++	.width = 1,
++	.probe_type = "map_rom",
++};
++
++static int __init mt6261_register_app_nor(void)
++{
++	struct platform_device *pdev;
++
++	/* late_initcall runs after the built-in physmap and map_rom drivers. */
++	pdev = platform_device_register_resndata(NULL, "physmap-flash", -1,
++						 mt6261_app_nor_resources,
++						 ARRAY_SIZE(mt6261_app_nor_resources),
++						 &mt6261_app_nor_data,
++						 sizeof(mt6261_app_nor_data));
++	return IS_ERR(pdev) ? PTR_ERR(pdev) : 0;
++}
++late_initcall(mt6261_register_app_nor);
++#endif
++
++
+ #ifdef CONFIG_MT6261_IRQ_GATE
+ static void __init mt6261_irq_gate(void)
+ {
+--- a/fs/romfs/Kconfig
++++ b/fs/romfs/Kconfig
+@@ -21,6 +21,7 @@
+ choice
+ 	prompt "RomFS backing stores"
+ 	depends on ROMFS_FS
++	default ROMFS_BACKED_BY_BOTH if MT6261_APP_XIP_NOR
+ 	default ROMFS_BACKED_BY_BLOCK
+ 	help
+ 	  Select the backing stores to be supported.
+--- a/fs/binfmt_flat.c
++++ b/fs/binfmt_flat.c
+@@ -792,6 +792,19 @@
+ 			libinfo->lib_list[id].start_brk) +	/* start brk */
+ 			stack_len);
+ 
++#ifdef CONFIG_MT6261_APP_XIP_NOR
++	if (id == 0 && !(flags & (FLAT_FLAG_RAM | FLAT_FLAG_GZIP)))
++		printk(KERN_NOTICE
++		       "APP-XIP: MAP text=%08lx-%08lx entry=%08lx data=%08lx-%08lx bss=%08lx-%08lx flags=%02lx\n",
++		       textpos + sizeof(struct flat_hdr),
++		       textpos + ntohl(hdr->data_start),
++		       libinfo->lib_list[id].entry,
++		       datapos, datapos + data_len,
++		       datapos + data_len,
++		       datapos + data_len + bss_len,
++		       flags);
++#endif
++
+ 	return 0;
+ err:
+ 	return ret;
+@@ -927,6 +940,15 @@
+ 	/* Stash our initial stack pointer into the mm structure */
+ 	current->mm->start_stack = (unsigned long )sp;
+ 
++#ifdef CONFIG_MT6261_APP_XIP_NOR
++	printk(KERN_NOTICE
++	       "APP-XIP: EXEC entry=%08lx stack=%08lx argc=%d envc=%d text=%08lx-%08lx data=%08lx-%08lx brk=%08lx-%08lx\n",
++	       start_addr, current->mm->start_stack, bprm->argc, bprm->envc,
++	       current->mm->start_code, current->mm->end_code,
++	       current->mm->start_data, current->mm->end_data,
++	       current->mm->start_brk, current->mm->context.end_brk);
++#endif
++
+ #ifdef FLAT_PLAT_INIT
+ 	FLAT_PLAT_INIT(regs);
+ #endif

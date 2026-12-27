@@ -10,7 +10,7 @@ lcd_fb_shadow synchronized on row fills.
 ---
 --- a/arch/arm/mach-mt6261/lcd_console.c
 +++ b/arch/arm/mach-mt6261/lcd_console.c
-@@ -357,8 +357,10 @@ static bool fill(u16 x, u16 y, u16 w, u16 h, u16 rgb)
+@@ -365,9 +365,11 @@
  	while (pixels--) {
  		if (!sif_data(rgb >> 8) || !sif_data(rgb)) return false;
  #ifdef CONFIG_MT6261_LCD_FRAMEBUFFER
@@ -25,7 +25,7 @@ lcd_fb_shadow synchronized on row fills.
  		}
  		index++;
  #endif
-@@ -387,13 +389,37 @@ static void backlight_on(void)
+@@ -392,16 +394,42 @@
  }
  
  #if !defined(CONFIG_MT6261_LCD_TEST_SOLID) && !defined(CONFIG_MT6261_LCD_DIAG)
@@ -71,7 +71,7 @@ lcd_fb_shadow synchronized on row fills.
  			u8 set = glyph[row] & (0x80 >> col);
  #ifdef CONFIG_MT6261_LCD_FRAMEBUFFER
  			lcd_fb_shadow[(cursor_y + row) * LCD_FB_ROW_BYTES +
-@@ -406,33 +432,33 @@ static void draw_char(unsigned char ch)
+@@ -414,35 +442,34 @@
  				return;
  			}
  		}
@@ -122,15 +122,15 @@ lcd_fb_shadow synchronized on row fills.
 -		s++;
  	}
  }
-@@ -686,11 +712,17 @@ static int __init mt6261_lavboot_console_init(void)
+ 
+@@ -686,11 +713,17 @@
  	}
  	backlight_on();
  	lcd_live = true;
 -	cursor_x = 6;
--	cursor_y = 4;
--	lcd_console_write(&mt6261_lcd_console, "LAVOS\nLinux printk console\n", 27);
 +	cursor_x = 4;
-+	cursor_y = 4;
+ 	cursor_y = 4;
+-	lcd_console_write(&mt6261_lcd_console, "LAVOS\nLinux printk console\n", 27);
 +	{
 +		const char *hdr = "LAVOS / MT6261";
 +		while (*hdr && lcd_live)

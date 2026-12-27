@@ -1,0 +1,2011 @@
+{
+  "classification_note": "Canonical Stage 0\u20133 and OPT entries are retained as mandatory. New HW and LavTest entries are mandatory because this directive explicitly requires them. Proposed deferrals are not silently adopted.",
+  "counts": {
+    "DEFERRED": 3,
+    "EMULATOR_VALIDATED": 34,
+    "HARDWARE_PENDING": 5,
+    "HARDWARE_VERIFIED": 4,
+    "HOST_VALIDATED": 7,
+    "IN_PROGRESS": 26,
+    "NOT_IMPLEMENTED": 1,
+    "NOT_RUN": 1,
+    "PARTIAL": 9,
+    "TODO": 1
+  },
+  "reconciled_at_commit": "da31cc70cee1cd5715c9d1fb94c6031ab2ae9d83",
+  "requirements": [
+    {
+      "classification": "mandatory",
+      "classification_basis": "Canonical Stage 0\u20133 backlog requirement; preserved without weakening the established gate.",
+      "current_blocker": null,
+      "current_implementation_state": "HOST_VALIDATED",
+      "dependencies": [],
+      "description": "Audit repository baseline, preserved worktrees, tags, remote and historical handoff.",
+      "existing_evidence": [
+        "git status, branch/worktree listing, tag listing; docs/HANDOFF.md read before edits."
+      ],
+      "missing_evidence": [],
+      "next_executable_task": "Recheck current evidence against the acceptance criteria and retain the accepted level only where evidence matches.",
+      "required_acceptance_level": "host/emulator as specified by requirement",
+      "requirement_id": "S0-01",
+      "responsible_campaign": "C12",
+      "source": "docs/STAGE0_3_BACKLOG.json",
+      "source_ledger_state": "HOST_VALIDATED"
+    },
+    {
+      "classification": "mandatory",
+      "classification_basis": "Canonical Stage 0\u20133 backlog requirement; preserved without weakening the established gate.",
+      "current_blocker": "Several reset values and access semantics remain unknown or come from non-MT6261 cross-references.",
+      "current_implementation_state": "IN_PROGRESS",
+      "dependencies": [
+        "S0-03",
+        "S0-06"
+      ],
+      "description": "Reconcile the MT6261 hardware specification and register provenance across stock source, legacy code, Linux drivers and emulator assumptions.",
+      "existing_evidence": [
+        "Expanded 48-register register_detail fields and peripheral model inventory; python3 tools/validate_hardware_spec.py passes; tools.test_validate_hardware_spec plus firmware literal-xref tests pass 12/12. Cross-source semantic reconciliation is still open."
+      ],
+      "missing_evidence": [
+        "Several reset values and access semantics remain unknown or come from non-MT6261 cross-references."
+      ],
+      "next_executable_task": "Complete requirement-specific acceptance at the required level; preserve physical-only gates as pending until recorded evidence exists.",
+      "required_acceptance_level": "physical hardware",
+      "requirement_id": "S0-02",
+      "responsible_campaign": "C01",
+      "source": "docs/STAGE0_3_BACKLOG.json",
+      "source_ledger_state": "IN_PROGRESS"
+    },
+    {
+      "classification": "mandatory",
+      "classification_basis": "Canonical Stage 0\u20133 backlog requirement; preserved without weakening the established gate.",
+      "current_blocker": "SYSRAM historical discrepancy and complete reservation attribution need source-backed resolution.",
+      "current_implementation_state": "IN_PROGRESS",
+      "dependencies": [
+        "S0-02"
+      ],
+      "description": "Resolve memory map, SYSRAM size discrepancy, usable PSRAM boundaries and reservations.",
+      "existing_evidence": [
+        "Physical MemTotal 2400 KiB on b7479550; SYSRAM source reports 44 KiB span versus historical 52 KB ceiling."
+      ],
+      "missing_evidence": [
+        "SYSRAM historical discrepancy and complete reservation attribution need source-backed resolution."
+      ],
+      "next_executable_task": "Complete requirement-specific acceptance at the required level; preserve physical-only gates as pending until recorded evidence exists.",
+      "required_acceptance_level": "host/emulator as specified by requirement",
+      "requirement_id": "S0-03",
+      "responsible_campaign": "C01",
+      "source": "docs/STAGE0_3_BACKLOG.json",
+      "source_ledger_state": "IN_PROGRESS"
+    },
+    {
+      "classification": "mandatory",
+      "classification_basis": "Canonical Stage 0\u20133 backlog requirement; preserved without weakening the established gate.",
+      "current_blocker": "Complete instruction/exception fidelity and physical edge-case tests have not been demonstrated.",
+      "current_implementation_state": "IN_PROGRESS",
+      "dependencies": [
+        "S0-02",
+        "S0-03"
+      ],
+      "description": "Complete ARM7EJ-S/ARMv5TEJ kernel entry, ARM/Thumb, exception, IRQ, SVC, stack and NOMMU compatibility audit.",
+      "existing_evidence": [
+        "PYTHONPATH=emulator python3 -m unittest emulator.tests.test_cpu -v passes 26/26, covering ARM and Thumb snippets, SVC/IRQ, banked registers, strict/accelerated loop equivalence and unsupported CP15/modes. Actual Stage 3 Linux guest also reaches the init execution attempt in LavEmu; this does not prove full ARM7 exception fidelity."
+      ],
+      "missing_evidence": [
+        "Complete instruction/exception fidelity and physical edge-case tests have not been demonstrated."
+      ],
+      "next_executable_task": "Complete requirement-specific acceptance at the required level; preserve physical-only gates as pending until recorded evidence exists.",
+      "required_acceptance_level": "host/emulator as specified by requirement",
+      "requirement_id": "S0-04",
+      "responsible_campaign": "C01",
+      "source": "docs/STAGE0_3_BACKLOG.json",
+      "source_ledger_state": "IN_PROGRESS"
+    },
+    {
+      "classification": "mandatory",
+      "classification_basis": "Canonical Stage 0\u20133 backlog requirement; preserved without weakening the established gate.",
+      "current_blocker": "No retained matched elapsed-time measurement or wrap test is cited.",
+      "current_implementation_state": "IN_PROGRESS",
+      "dependencies": [
+        "S0-04"
+      ],
+      "description": "Validate timer progression, IRQ entry/return, status acknowledgement and wrap behavior against elapsed host time.",
+      "existing_evidence": [
+        "GPT unit cases validate IRQ status acknowledgement, exact virtual cadence and 32-bit wrap in emulator/tests/test_cpu.py; all 26 CPU tests pass. Physical uptime/IRQ counts exist, but no matched host-clock measurement or physical wrap test."
+      ],
+      "missing_evidence": [
+        "No retained matched elapsed-time measurement or wrap test is cited."
+      ],
+      "next_executable_task": "Complete requirement-specific acceptance at the required level; preserve physical-only gates as pending until recorded evidence exists.",
+      "required_acceptance_level": "physical hardware",
+      "requirement_id": "S0-05",
+      "responsible_campaign": "C01",
+      "source": "docs/STAGE0_3_BACKLOG.json",
+      "source_ledger_state": "IN_PROGRESS"
+    },
+    {
+      "classification": "mandatory",
+      "classification_basis": "Canonical Stage 0\u20133 backlog requirement; preserved without weakening the established gate.",
+      "current_blocker": "Function recovery and systematic cross-peripheral tracing remain incomplete; source licensing must be reviewed before reuse.",
+      "current_implementation_state": "IN_PROGRESS",
+      "dependencies": [
+        "S0-02"
+      ],
+      "description": "Extend stock firmware static analysis for initialization functions and call relationships across required peripherals.",
+      "existing_evidence": [
+        "Four synthetic literal-xref tests pass; current evidence only cross-checks selected LCD literals and does not establish dereferences."
+      ],
+      "missing_evidence": [
+        "Function recovery and systematic cross-peripheral tracing remain incomplete; source licensing must be reviewed before reuse."
+      ],
+      "next_executable_task": "Complete requirement-specific acceptance at the required level; preserve physical-only gates as pending until recorded evidence exists.",
+      "required_acceptance_level": "host/emulator as specified by requirement",
+      "requirement_id": "S0-06",
+      "responsible_campaign": "C01",
+      "source": "docs/STAGE0_3_BACKLOG.json",
+      "source_ledger_state": "IN_PROGRESS"
+    },
+    {
+      "classification": "mandatory",
+      "classification_basis": "Canonical Stage 0\u20133 backlog requirement; preserved without weakening the established gate.",
+      "current_blocker": "Canonical integrated config/build directory and native source provenance require final audit.",
+      "current_implementation_state": "IN_PROGRESS",
+      "dependencies": [
+        "S0-04"
+      ],
+      "description": "Record reproducible kernel/native toolchain provenance, architecture audits and licensing without bundling private firmware.",
+      "existing_evidence": [
+        "Stage 3 records GCC 16.2.0, uClibc-ng 1.0.50 and BusyBox 1.36.1 artifacts; complete reproducibility and license inventory are not consolidated."
+      ],
+      "missing_evidence": [
+        "Canonical integrated config/build directory and native source provenance require final audit."
+      ],
+      "next_executable_task": "Complete requirement-specific acceptance at the required level; preserve physical-only gates as pending until recorded evidence exists.",
+      "required_acceptance_level": "host/emulator as specified by requirement",
+      "requirement_id": "S0-07",
+      "responsible_campaign": "C12",
+      "source": "docs/STAGE0_3_BACKLOG.json",
+      "source_ledger_state": "IN_PROGRESS"
+    },
+    {
+      "classification": "mandatory",
+      "classification_basis": "Canonical Stage 0\u20133 backlog requirement; preserved without weakening the established gate.",
+      "current_blocker": "This proves RAM boot only, not cold or persistent boot.",
+      "current_implementation_state": "HARDWARE_VERIFIED",
+      "dependencies": [
+        "S0-04"
+      ],
+      "description": "Preserve and validate the established RAM-only BootROM to SYSRAM stage to Linux handoff path.",
+      "existing_evidence": [
+        "2026-12-26 integrated physical boot, LavBoot, lavinit/lavsh and USB console are logged in docs/HARDWARE_BRINGUP_LOG.md."
+      ],
+      "missing_evidence": [],
+      "next_executable_task": "Complete requirement-specific acceptance at the required level; preserve physical-only gates as pending until recorded evidence exists.",
+      "required_acceptance_level": "physical hardware",
+      "requirement_id": "S1-01",
+      "responsible_campaign": "C01",
+      "source": "docs/STAGE0_3_BACKLOG.json",
+      "source_ledger_state": "HARDWARE_VERIFIED"
+    },
+    {
+      "classification": "mandatory",
+      "classification_basis": "Canonical Stage 0\u20133 backlog requirement; preserved without weakening the established gate.",
+      "current_blocker": "No physical EP0 test log for the corrected isolated configuration.",
+      "current_implementation_state": "HARDWARE_PENDING",
+      "dependencies": [
+        "S1-01"
+      ],
+      "description": "Complete and validate physical USB gadget control and endpoint behavior, including EP0 selection and acknowledgement semantics.",
+      "existing_evidence": [
+        "EP0 correction has actual Linux guest/emulator evidence; USB-009 physical silicon test remains pending in docs/PENDING_HARDWARE_TESTS.md.",
+        "Actual HWA Linux guest now completed EP0 descriptor/configuration enumeration and EP1 serial command exchange; physical silicon EP0 acceptance is still pending."
+      ],
+      "missing_evidence": [
+        "No physical EP0 test log for the corrected isolated configuration."
+      ],
+      "next_executable_task": "Complete requirement-specific acceptance at the required level; preserve physical-only gates as pending until recorded evidence exists.",
+      "required_acceptance_level": "physical hardware",
+      "requirement_id": "S1-02",
+      "responsible_campaign": "C02",
+      "source": "docs/STAGE0_3_BACKLOG.json",
+      "source_ledger_state": "HARDWARE_PENDING"
+    },
+    {
+      "classification": "mandatory",
+      "classification_basis": "Canonical Stage 0\u20133 backlog requirement; preserved without weakening the established gate.",
+      "current_blocker": "Concurrent bidirectional traffic, packet edge cases and physical reconnect are not covered by the sequential run.",
+      "current_implementation_state": "HARDWARE_VERIFIED",
+      "dependencies": [
+        "S1-01"
+      ],
+      "description": "Validate EP1 in-flight ownership, interrupt acknowledgement, queue handling, packet boundaries and sequential serial integrity.",
+      "existing_evidence": [
+        "USB-007 physical run: 100/100 exact fixed responses plus varied replies; docs/PENDING_HARDWARE_TESTS.md and docs/HARDWARE_BRINGUP_LOG.md."
+      ],
+      "missing_evidence": [],
+      "next_executable_task": "Complete requirement-specific acceptance at the required level; preserve physical-only gates as pending until recorded evidence exists.",
+      "required_acceptance_level": "host/emulator as specified by requirement",
+      "requirement_id": "S1-03",
+      "responsible_campaign": "C02",
+      "source": "docs/STAGE0_3_BACKLOG.json",
+      "source_ledger_state": "HARDWARE_VERIFIED"
+    },
+    {
+      "classification": "mandatory",
+      "classification_basis": "Canonical Stage 0\u20133 backlog requirement; preserved without weakening the established gate.",
+      "current_blocker": "Physical reconnect requires an operator session; no concurrent stress transcript exists.",
+      "current_implementation_state": "HARDWARE_PENDING",
+      "dependencies": [
+        "S1-03"
+      ],
+      "description": "Run deterministic USB stress, concurrent traffic, interruptions, reconnect and bounded stability acceptance.",
+      "existing_evidence": [
+        "Existing sequential fixed and varied payload evidence is retained; concurrency and cable-reconnect results are explicitly open."
+      ],
+      "missing_evidence": [
+        "Physical reconnect requires an operator session; no concurrent stress transcript exists."
+      ],
+      "next_executable_task": "Complete requirement-specific acceptance at the required level; preserve physical-only gates as pending until recorded evidence exists.",
+      "required_acceptance_level": "host/emulator as specified by requirement",
+      "requirement_id": "S1-04",
+      "responsible_campaign": "C02",
+      "source": "docs/STAGE0_3_BACKLOG.json",
+      "source_ledger_state": "HARDWARE_PENDING"
+    },
+    {
+      "classification": "mandatory",
+      "classification_basis": "Canonical Stage 0\u20133 backlog requirement; preserved without weakening the established gate.",
+      "current_blocker": "Physical RAM-backed USB transfer and cable reconnect test remain pending.",
+      "current_implementation_state": "EMULATOR_VALIDATED",
+      "dependencies": [
+        "S1-03",
+        "S3-03",
+        "S3-04"
+      ],
+      "description": "Integrate the LXF1 receiver with a raw Linux USB TTY, response queue and bounded transfer lifecycle.",
+      "existing_evidence": [
+        "ACTUAL LINUX GUEST ttyGS0 LXF1 PASS: 48,428,030 insts, 82.37 s, guest_error=None on minimal-recovery 0c9059c3 + v3 SD 6f8498fa. Sent 300 B non-repeating binary w/ embedded NULs in <=64 B USB EP1 OUT chunks (5 frames); decoded 5/5 binary ACK frames over EP1 IN; lavxfer_tty restored termios and returned exec exit=0 to lavos#; guest /bin/md5sum /tmp/xfer.bin matched independent MD5 aff9f54d543bf0c7bfe4cb9bf0b32aa9. Post-transfer meminfo: 2400/1072/1248 KiB (Unevictable 0 kB, Slab 484 kB). Evidence: docs/evidence/STAGE0_3/emulator-gateb-lxf1-usb-guest.json."
+      ],
+      "missing_evidence": [],
+      "next_executable_task": "Complete requirement-specific acceptance at the required level; preserve physical-only gates as pending until recorded evidence exists.",
+      "required_acceptance_level": "host/emulator as specified by requirement",
+      "requirement_id": "S1-05",
+      "responsible_campaign": "C02",
+      "source": "docs/STAGE0_3_BACKLOG.json",
+      "source_ledger_state": "EMULATOR_VALIDATED"
+    },
+    {
+      "classification": "mandatory",
+      "classification_basis": "Canonical Stage 0\u20133 backlog requirement; preserved without weakening the established gate.",
+      "current_blocker": "Physical RAM-backed USB transfer and cable reconnect test remain pending.",
+      "current_implementation_state": "EMULATOR_VALIDATED",
+      "dependencies": [
+        "S1-05",
+        "S1-04"
+      ],
+      "description": "Demonstrate host-to-guest LXF1 transfer and exact physical RAM-backed file acceptance.",
+      "existing_evidence": [
+        "ACTUAL LINUX GUEST ttyGS0 LXF1 PASS: 48,428,030 insts, 82.37 s, guest_error=None on minimal-recovery 0c9059c3 + v3 SD 6f8498fa. Sent 300 B non-repeating binary w/ embedded NULs in <=64 B USB EP1 OUT chunks (5 frames); decoded 5/5 binary ACK frames over EP1 IN; lavxfer_tty restored termios and returned exec exit=0 to lavos#; guest /bin/md5sum /tmp/xfer.bin matched independent MD5 aff9f54d543bf0c7bfe4cb9bf0b32aa9. Post-transfer meminfo: 2400/1072/1248 KiB (Unevictable 0 kB, Slab 484 kB). Evidence: docs/evidence/STAGE0_3/emulator-gateb-lxf1-usb-guest.json."
+      ],
+      "missing_evidence": [],
+      "next_executable_task": "Complete requirement-specific acceptance at the required level; preserve physical-only gates as pending until recorded evidence exists.",
+      "required_acceptance_level": "physical hardware",
+      "requirement_id": "S1-06",
+      "responsible_campaign": "C02",
+      "source": "docs/STAGE0_3_BACKLOG.json",
+      "source_ledger_state": "EMULATOR_VALIDATED"
+    },
+    {
+      "classification": "mandatory",
+      "classification_basis": "Canonical Stage 0\u20133 backlog requirement; preserved without weakening the established gate.",
+      "current_blocker": "Physical visible color/orientation/clipping confirmation and supported physical LCD timing remain outstanding; guest performance timer values are not accepted.",
+      "current_implementation_state": "EMULATOR_VALIDATED",
+      "dependencies": [
+        "S1-01"
+      ],
+      "description": "Complete LCD/framebuffer behavior, color/orientation/clipping/readback, concurrent activity and lightweight LavBoot readability.",
+      "existing_evidence": [
+        "Physical integrated fb0/fbr/fbg/fbt and visible printk verified; owner reports printk lines are mixed and untidy. No full performance/readback campaign.",
+        "docs/evidence/optimization/lcd-run-01-02-guest.json (fb_rect_test, edge/interior bounds, benchmark PASS on actual Linux guest)",
+        "HWA guest LCD model matched 18 ordered windows, 7,680 bytes of rectangle payload, all edge/bounds cases, 49 RAMWR starts, 313,600 total pixel bytes, zero overflow, and final RGB565 SHA-256 72ee04df49b4c04c4c13868abf85324c3892d098dce417eedb517b965ea25f2a. Physical visual confirmation and timing remain pending.",
+        "docs/evidence/optimization/lcd-pio-guest-comparison.json records identical original/burst guest RGB565 frame hash, 49 complete windows, 313600 pixel bytes and exact virtual LCD MMIO counts; physical visual confirmation and timing remain pending."
+      ],
+      "missing_evidence": [
+        "Physical visible color/orientation/clipping confirmation and validated physical timing."
+      ],
+      "next_executable_task": "Complete requirement-specific acceptance at the required level; preserve physical-only gates as pending until recorded evidence exists.",
+      "required_acceptance_level": "physical hardware",
+      "requirement_id": "S1-07",
+      "responsible_campaign": "C03",
+      "source": "docs/STAGE0_3_BACKLOG.json",
+      "source_ledger_state": "IN_PROGRESS"
+    },
+    {
+      "classification": "mandatory",
+      "classification_basis": "Canonical Stage 0\u20133 backlog requirement; preserved without weakening the established gate.",
+      "current_blocker": "No conclusive raw scan-versus-event trace distinguishes rollover, scan timing and transport corruption.",
+      "current_implementation_state": "IN_PROGRESS",
+      "dependencies": [
+        "S1-01"
+      ],
+      "description": "Retain all 20 verified individual keypad mappings and classify simultaneous 1+2 behavior with raw matrix evidence.",
+      "existing_evidence": [
+        "All 20 individual keys were physically verified. Repeated simultaneous 1+2 yielded 2+4 and shares KPD_MEM2 word with 3; cause unresolved."
+      ],
+      "missing_evidence": [
+        "No conclusive raw scan-versus-event trace distinguishes rollover, scan timing and transport corruption."
+      ],
+      "next_executable_task": "Complete requirement-specific acceptance at the required level; preserve physical-only gates as pending until recorded evidence exists.",
+      "required_acceptance_level": "physical hardware",
+      "requirement_id": "S1-08",
+      "responsible_campaign": "C03",
+      "source": "docs/STAGE0_3_BACKLOG.json",
+      "source_ledger_state": "IN_PROGRESS"
+    },
+    {
+      "classification": "mandatory",
+      "classification_basis": "Canonical Stage 0\u20133 backlog requirement; preserved without weakening the established gate.",
+      "current_blocker": null,
+      "current_implementation_state": "HARDWARE_VERIFIED",
+      "dependencies": [
+        "S1-01"
+      ],
+      "description": "Validate corrected native keypad LED sysfs path, error reporting and repeated physical toggles.",
+      "existing_evidence": [
+        "Physical repeated ledon/ledoff cycles passed with LCD/fbdev/USB coexistence in docs/HARDWARE_BRINGUP_LOG.md."
+      ],
+      "missing_evidence": [],
+      "next_executable_task": "Recheck current evidence against the acceptance criteria and retain the accepted level only where evidence matches.",
+      "required_acceptance_level": "host/emulator as specified by requirement",
+      "requirement_id": "S1-09",
+      "responsible_campaign": "C03",
+      "source": "docs/STAGE0_3_BACKLOG.json",
+      "source_ledger_state": "HARDWARE_VERIFIED"
+    },
+    {
+      "classification": "mandatory",
+      "classification_basis": "Canonical Stage 0\u20133 backlog requirement; preserved without weakening the established gate.",
+      "current_blocker": "Full calendar register semantics and valid date fields are not established; physical setting remains deferred.",
+      "current_implementation_state": "IN_PROGRESS",
+      "dependencies": [
+        "S0-02"
+      ],
+      "description": "Interpret RTC fields and validate stable read-only calendar snapshots while preserving invalid hardware values.",
+      "existing_evidence": [
+        "Physical seconds progression is recorded; month=0 yields -EINVAL; read masks match pinned legacy source. No physical writes performed.",
+        "Actual Linux RTC diagnostic passed against the explicit synthetic-progressing read-only fixture; valid calendar fields and one-second sample progression were observed. This is emulator evidence only; physical calendar semantics remain unresolved."
+      ],
+      "missing_evidence": [
+        "Full calendar register semantics and valid date fields are not established; physical setting remains deferred."
+      ],
+      "next_executable_task": "Complete requirement-specific acceptance at the required level; preserve physical-only gates as pending until recorded evidence exists.",
+      "required_acceptance_level": "host/emulator as specified by requirement",
+      "requirement_id": "S1-10",
+      "responsible_campaign": "C03",
+      "source": "docs/STAGE0_3_BACKLOG.json",
+      "source_ledger_state": "IN_PROGRESS"
+    },
+    {
+      "classification": "mandatory",
+      "classification_basis": "Canonical Stage 0\u20133 backlog requirement; preserved without weakening the established gate.",
+      "current_blocker": "Physical read-only ROMFS fixture/mount is not available; old CMD0 failures are superseded by later SD-002 evidence and retained historically.",
+      "current_implementation_state": "HARDWARE_VERIFIED",
+      "dependencies": [
+        "S0-02"
+      ],
+      "description": "Preserve physical read-only SDHC support and perform filesystem reads only from an existing supported card without writes.",
+      "existing_evidence": [
+        "SD-001B/C verified CMD0 through CMD13 and 11 repeated CMD17 reads on SD32G; no filesystem mount is claimed.",
+        "The HWA actual Linux guest read the disposable virtual SD through the driver twice and byte-compared sector 0; the virtual controller recorded 43 CMD17 transactions and zero CMD24 writes. Existing physical read-only evidence remains separate."
+      ],
+      "missing_evidence": [],
+      "next_executable_task": "Complete requirement-specific acceptance at the required level; preserve physical-only gates as pending until recorded evidence exists.",
+      "required_acceptance_level": "physical hardware",
+      "requirement_id": "S1-11",
+      "responsible_campaign": "C06",
+      "source": "docs/STAGE0_3_BACKLOG.json",
+      "source_ledger_state": "HARDWARE_VERIFIED"
+    },
+    {
+      "classification": "mandatory",
+      "classification_basis": "Canonical Stage 0\u20133 backlog requirement; preserved without weakening the established gate.",
+      "current_blocker": "Battery voltage (vbat_mv) requires AUXADC conversion; no OCV percentage curve; S3-18 Linux driver remains TODO.",
+      "current_implementation_state": "HOST_VALIDATED",
+      "dependencies": [
+        "S0-02",
+        "S0-06"
+      ],
+      "description": "Research read-only battery/charging status and document backlight/watchdog behavior where supported.",
+      "existing_evidence": [
+        "Cross-checked PMU_CHR_CON0/1/5/9 and PMU_STRUP_CON0 offsets and bitfields against pinned references/re-mt6261 (630d5e3652751ba615e855f7d25c2177e86890c7)."
+      ],
+      "missing_evidence": [],
+      "next_executable_task": "Complete requirement-specific acceptance at the required level; preserve physical-only gates as pending until recorded evidence exists.",
+      "required_acceptance_level": "host/emulator as specified by requirement",
+      "requirement_id": "S1-12",
+      "responsible_campaign": "C09",
+      "source": "docs/STAGE0_3_BACKLOG.json",
+      "source_ledger_state": "HOST_VALIDATED"
+    },
+    {
+      "classification": "mandatory",
+      "classification_basis": "Canonical Stage 0\u20133 backlog requirement; preserved without weakening the established gate.",
+      "current_blocker": "Proprietary DSP initialization dependencies and incomplete public hardware semantics.",
+      "current_implementation_state": "DEFERRED",
+      "dependencies": [
+        "S0-06"
+      ],
+      "description": "Establish an evidence-backed audio and microphone architecture or isolate exact missing DSP/hardware dependencies.",
+      "existing_evidence": [
+        "Handoff reports DSP stuck at INIT; no physical Linux PCM playback/capture evidence."
+      ],
+      "missing_evidence": [
+        "Proprietary DSP initialization dependencies and incomplete public hardware semantics."
+      ],
+      "next_executable_task": "Complete requirement-specific acceptance at the required level; preserve physical-only gates as pending until recorded evidence exists.",
+      "required_acceptance_level": "physical hardware",
+      "requirement_id": "S1-13",
+      "responsible_campaign": "C09",
+      "source": "docs/STAGE0_3_BACKLOG.json",
+      "source_ledger_state": "DEFERRED"
+    },
+    {
+      "classification": "mandatory",
+      "classification_basis": "Canonical Stage 0\u20133 backlog requirement; preserved without weakening the established gate.",
+      "current_blocker": "Functional work is outside system-foundation scope; evidence consolidation remains limited.",
+      "current_implementation_state": "DEFERRED",
+      "dependencies": [
+        "S0-06"
+      ],
+      "description": "Classify FM, Bluetooth and camera research against Stage 0\u20133 scope and defer later-stage functionality explicitly.",
+      "existing_evidence": [
+        "FM audio route, Bluetooth ACK/RX and camera sensor identity remain unresolved in historical handoff."
+      ],
+      "missing_evidence": [
+        "Functional work is outside system-foundation scope; evidence consolidation remains limited."
+      ],
+      "next_executable_task": "Complete requirement-specific acceptance at the required level; preserve physical-only gates as pending until recorded evidence exists.",
+      "required_acceptance_level": "host/emulator as specified by requirement",
+      "requirement_id": "S1-14",
+      "responsible_campaign": "C09",
+      "source": "docs/STAGE0_3_BACKLOG.json",
+      "source_ledger_state": "DEFERRED"
+    },
+    {
+      "classification": "mandatory",
+      "classification_basis": "Canonical Stage 0\u20133 backlog requirement; preserved without weakening the established gate.",
+      "current_blocker": "Full ARM7 exception/abort fidelity and silicon comparison remain incomplete.",
+      "current_implementation_state": "HOST_VALIDATED",
+      "dependencies": [
+        "S0-04"
+      ],
+      "description": "Enforce ARM7EJ-S execution restrictions in LavEmu and test ARM/Thumb, CPSR, unsupported instructions and exception boundaries.",
+      "existing_evidence": [
+        "Focused actual ARM/Thumb tests and CP15/mode rejection are documented; backend is ARM926 Unicorn, not full ARM7EJ-S."
+      ],
+      "missing_evidence": [],
+      "next_executable_task": "Complete requirement-specific acceptance at the required level; preserve physical-only gates as pending until recorded evidence exists.",
+      "required_acceptance_level": "host/emulator as specified by requirement",
+      "requirement_id": "S2-01",
+      "responsible_campaign": "C04",
+      "source": "docs/STAGE0_3_BACKLOG.json",
+      "source_ledger_state": "HOST_VALIDATED"
+    },
+    {
+      "classification": "mandatory",
+      "classification_basis": "Canonical Stage 0\u20133 backlog requirement; preserved without weakening the established gate.",
+      "current_blocker": "No comprehensive matched equivalence and counter-wrap acceptance suite.",
+      "current_implementation_state": "IN_PROGRESS",
+      "dependencies": [
+        "S2-01",
+        "S2-03"
+      ],
+      "description": "Validate strict versus accelerated equivalence, timer progression and performance using matched guest workloads.",
+      "existing_evidence": [
+        "Existing actual guest results and timing notes are available, but reports include unmatched historical workloads and synthetic timer cadence."
+      ],
+      "missing_evidence": [
+        "No comprehensive matched equivalence and counter-wrap acceptance suite."
+      ],
+      "next_executable_task": "Complete requirement-specific acceptance at the required level; preserve physical-only gates as pending until recorded evidence exists.",
+      "required_acceptance_level": "actual Linux guest",
+      "requirement_id": "S2-02",
+      "responsible_campaign": "C04",
+      "source": "docs/STAGE0_3_BACKLOG.json",
+      "source_ledger_state": "IN_PROGRESS"
+    },
+    {
+      "classification": "mandatory",
+      "classification_basis": "Canonical Stage 0\u20133 backlog requirement; preserved without weakening the established gate.",
+      "current_blocker": "Complete peripheral and exception fault coverage remains open.",
+      "current_implementation_state": "EMULATOR_VALIDATED",
+      "dependencies": [
+        "S2-01"
+      ],
+      "description": "Complete actual Linux guest IRQ/timer/MMIO handling and bounded guest-visible progression tests.",
+      "existing_evidence": [
+        "Full bounded actual Linux guest run reached trace checkpoint \u201cinit execution attempt\u201d at 60,007,352 instructions, completed modeled USB EP0 enumeration, issued 63 virtual MSDC commands, and had no guest error. Machine-readable result: docs/evidence/STAGE0_3/emulator-basic-stage3.json. Hardware remains separate."
+      ],
+      "missing_evidence": [],
+      "next_executable_task": "Complete requirement-specific acceptance at the required level; preserve physical-only gates as pending until recorded evidence exists.",
+      "required_acceptance_level": "actual Linux guest",
+      "requirement_id": "S2-03",
+      "responsible_campaign": "C04",
+      "source": "docs/STAGE0_3_BACKLOG.json",
+      "source_ledger_state": "EMULATOR_VALIDATED"
+    },
+    {
+      "classification": "mandatory",
+      "classification_basis": "Canonical Stage 0\u20133 backlog requirement; preserved without weakening the established gate.",
+      "current_blocker": "No evidence-backed complete register/behavior contract for cache, MPU, PMU and audio.",
+      "current_implementation_state": "IN_PROGRESS",
+      "dependencies": [
+        "S0-02",
+        "S0-06"
+      ],
+      "description": "Complete evidence-backed peripheral models for USB, LCD, keypad, RTC, MSDC, NOR/SFI, cache/MPU, battery/power and audio.",
+      "existing_evidence": [
+        "Actual guest slices exist for USB, LCD, keypad, LED, RTC and MMC initialization; multiple models remain host-only or synthetic."
+      ],
+      "missing_evidence": [
+        "No evidence-backed complete register/behavior contract for cache, MPU, PMU and audio."
+      ],
+      "next_executable_task": "Complete requirement-specific acceptance at the required level; preserve physical-only gates as pending until recorded evidence exists.",
+      "required_acceptance_level": "actual Linux guest",
+      "requirement_id": "S2-04",
+      "responsible_campaign": "C04",
+      "source": "docs/STAGE0_3_BACKLOG.json",
+      "source_ledger_state": "IN_PROGRESS"
+    },
+    {
+      "classification": "mandatory",
+      "classification_basis": "Canonical Stage 0\u20133 backlog requirement; preserved without weakening the established gate.",
+      "current_blocker": null,
+      "current_implementation_state": "EMULATOR_VALIDATED",
+      "dependencies": [
+        "S2-03",
+        "S2-04"
+      ],
+      "description": "Complete interactive desktop frontend acceptance with an actual Linux guest and verify lifecycle and user-visible I/O.",
+      "existing_evidence": [
+        "Visible Wayland desktop acceptance 16/16 PASS (docs/evidence/STAGE0_3/emulator-gatef-wayland-frontend.json): 36,906,003 insts in 55.039 s, LCD active, KPLED [3, 0] events, USB serial LavOS shell prompt, pause/resume/reset/shutdown clean."
+      ],
+      "missing_evidence": [],
+      "next_executable_task": "Recheck current evidence against the acceptance criteria and retain the accepted level only where evidence matches.",
+      "required_acceptance_level": "host/emulator as specified by requirement",
+      "requirement_id": "S2-05",
+      "responsible_campaign": "C04",
+      "source": "docs/STAGE0_3_BACKLOG.json",
+      "source_ledger_state": "EMULATOR_VALIDATED"
+    },
+    {
+      "classification": "mandatory",
+      "classification_basis": "Canonical Stage 0\u20133 backlog requirement; preserved without weakening the established gate.",
+      "current_blocker": "Full guest and specialized mode integration remains incomplete.",
+      "current_implementation_state": "IN_PROGRESS",
+      "dependencies": [
+        "S2-03",
+        "S2-04"
+      ],
+      "description": "Extend unified acceptance into clearly separated quick, full guest, peripheral, frontend, writable-storage, persistent-boot and physical evidence modes.",
+      "existing_evidence": [
+        "Updated runner passes 18 quick host acceptance records, the 60M-instruction actual Linux guest profile, and all 6 SYSRAM stage self-test cases. Full specialized mode matrix remains incomplete. Machine-readable result: docs/evidence/STAGE0_3/emulator-basic-stage3.json."
+      ],
+      "missing_evidence": [
+        "Full guest and specialized mode integration remains incomplete."
+      ],
+      "next_executable_task": "Complete requirement-specific acceptance at the required level; preserve physical-only gates as pending until recorded evidence exists.",
+      "required_acceptance_level": "host/emulator as specified by requirement",
+      "requirement_id": "S2-06",
+      "responsible_campaign": "C04",
+      "source": "docs/STAGE0_3_BACKLOG.json",
+      "source_ledger_state": "IN_PROGRESS"
+    },
+    {
+      "classification": "mandatory",
+      "classification_basis": "Canonical Stage 0\u20133 backlog requirement; preserved without weakening the established gate.",
+      "current_blocker": "Linux guest controller integration and proven hardware semantics are absent.",
+      "current_implementation_state": "HOST_VALIDATED",
+      "dependencies": [
+        "S0-02"
+      ],
+      "description": "Preserve and extend virtual NOR/SFI fixtures with read-only base, COW integrity and explicit synthetic profiles.",
+      "existing_evidence": [
+        "NOR helper, overlay recovery, virtual XIP instruction and explicit SFI-profile host tests are recorded in docs/MASTER_ROADMAP.md."
+      ],
+      "missing_evidence": [],
+      "next_executable_task": "Complete requirement-specific acceptance at the required level; preserve physical-only gates as pending until recorded evidence exists.",
+      "required_acceptance_level": "physical hardware",
+      "requirement_id": "S2-07",
+      "responsible_campaign": "C04",
+      "source": "docs/STAGE0_3_BACKLOG.json",
+      "source_ledger_state": "HOST_VALIDATED"
+    },
+    {
+      "classification": "mandatory",
+      "classification_basis": "Canonical Stage 0\u20133 backlog requirement; preserved without weakening the established gate.",
+      "current_blocker": "Physical NOR writes/persistent installation remain strictly unauthorized; synthetic LGFH layout and BootMemorySetup defaults are explicitly labeled.",
+      "current_implementation_state": "EMULATOR_VALIDATED",
+      "dependencies": [
+        "S2-07",
+        "S3-07",
+        "S3-23"
+      ],
+      "description": "Implement modeled persistent cold boot through BootROM, metadata, virtual stage, Linux, MMC rootfs and native shell.",
+      "existing_evidence": [
+        "3/3 unit tests PASS (CRC32/truncation/bad-magic/alignment/both-slots-invalid->USB BootROM recovery). All 3 real-ARM cold-boot scenarios PASSED on minimal-recovery 0c9059c3 in 1m1s: (1) install + normal cold boot -> primary -> actual ARM stage.bin (0x00000009) -> start_kernel() (19.62 s); (2) interrupted update (truncated primary) -> rejected primary -> booted recovery -> start_kernel() (20.11 s); (3) restored primary -> normal cold boot -> start_kernel() (19.99 s). Evidence: docs/evidence/STAGE0_3/emulator-gateg-persistent-boot.json."
+      ],
+      "missing_evidence": [],
+      "next_executable_task": "Complete requirement-specific acceptance at the required level; preserve physical-only gates as pending until recorded evidence exists.",
+      "required_acceptance_level": "actual Linux guest",
+      "requirement_id": "S2-08",
+      "responsible_campaign": "C11",
+      "source": "docs/STAGE0_3_BACKLOG.json",
+      "source_ledger_state": "EMULATOR_VALIDATED"
+    },
+    {
+      "classification": "mandatory",
+      "classification_basis": "Canonical Stage 0\u20133 backlog requirement; preserved without weakening the established gate.",
+      "current_blocker": "Physical NOR writes/persistent installation remain strictly unauthorized; synthetic LGFH layout and BootMemorySetup defaults are explicitly labeled.",
+      "current_implementation_state": "EMULATOR_VALIDATED",
+      "dependencies": [
+        "S2-08"
+      ],
+      "description": "Validate virtual installation, interrupted update, recovery and actual guest boot from disposable NOR overlays.",
+      "existing_evidence": [
+        "3/3 unit tests PASS (CRC32/truncation/bad-magic/alignment/both-slots-invalid->USB BootROM recovery). All 3 real-ARM cold-boot scenarios PASSED on minimal-recovery 0c9059c3 in 1m1s: (1) install + normal cold boot -> primary -> actual ARM stage.bin (0x00000009) -> start_kernel() (19.62 s); (2) interrupted update (truncated primary) -> rejected primary -> booted recovery -> start_kernel() (20.11 s); (3) restored primary -> normal cold boot -> start_kernel() (19.99 s). Evidence: docs/evidence/STAGE0_3/emulator-gateg-persistent-boot.json."
+      ],
+      "missing_evidence": [],
+      "next_executable_task": "Complete requirement-specific acceptance at the required level; preserve physical-only gates as pending until recorded evidence exists.",
+      "required_acceptance_level": "actual Linux guest",
+      "requirement_id": "S2-09",
+      "responsible_campaign": "C11",
+      "source": "docs/STAGE0_3_BACKLOG.json",
+      "source_ledger_state": "EMULATOR_VALIDATED"
+    },
+    {
+      "classification": "mandatory",
+      "classification_basis": "Canonical Stage 0\u20133 backlog requirement; preserved without weakening the established gate.",
+      "current_blocker": "No complete function boundary/call graph for requested init paths.",
+      "current_implementation_state": "IN_PROGRESS",
+      "dependencies": [
+        "S0-06"
+      ],
+      "description": "Recover stock initialization function boundaries and call/xref findings for source-backed hardware documentation.",
+      "existing_evidence": [
+        "Literal xref tooling has four synthetic host tests; systematic function recovery is open."
+      ],
+      "missing_evidence": [
+        "No complete function boundary/call graph for requested init paths."
+      ],
+      "next_executable_task": "Complete requirement-specific acceptance at the required level; preserve physical-only gates as pending until recorded evidence exists.",
+      "required_acceptance_level": "host/emulator as specified by requirement",
+      "requirement_id": "S2-10",
+      "responsible_campaign": "C01",
+      "source": "docs/STAGE0_3_BACKLOG.json",
+      "source_ledger_state": "IN_PROGRESS"
+    },
+    {
+      "classification": "mandatory",
+      "classification_basis": "Canonical Stage 0\u20133 backlog requirement; preserved without weakening the established gate.",
+      "current_blocker": "Full multi-applet sweep and physical BusyBox execution remain open.",
+      "current_implementation_state": "EMULATOR_VALIDATED",
+      "dependencies": [
+        "S3-03",
+        "S3-06"
+      ],
+      "description": "Complete BusyBox 1.36.1 applet dispatch, links, PATH and actual applet execution in NOMMU guest.",
+      "existing_evidence": [
+        "On minimal-recovery 0c9059c3: exec_repro PASSED 7/7 external applet executions including true (exit=0), false (exit=1), echo (ARG-OK, exit=0), env (PATH=/bin:/sbin HOME=/, exit=0), and pipe-echo (PIPE-CHILD-OK, exit=0, sig=0). hush confirmed rc=1 for false and rc=0 for true."
+      ],
+      "missing_evidence": [],
+      "next_executable_task": "Complete requirement-specific acceptance at the required level; preserve physical-only gates as pending until recorded evidence exists.",
+      "required_acceptance_level": "host/emulator as specified by requirement",
+      "requirement_id": "S3-01",
+      "responsible_campaign": "C05",
+      "source": "docs/STAGE0_3_BACKLOG.json",
+      "source_ledger_state": "EMULATOR_VALIDATED"
+    },
+    {
+      "classification": "mandatory",
+      "classification_basis": "Canonical Stage 0\u20133 backlog requirement; preserved without weakening the established gate.",
+      "current_blocker": "Multi-process BusyBox-to-BusyBox pipelines require smaller binary or shared text (XIP/GOTPIC) on 4 MiB PSRAM; physical acceptance of 0c9059c3 remains pending.",
+      "current_implementation_state": "EMULATOR_VALIDATED",
+      "dependencies": [
+        "S3-01",
+        "S3-03"
+      ],
+      "description": "Validate interactive BusyBox hush shell behavior, built-ins, redirection, pipelines, scripts, child execution and exit status.",
+      "existing_evidence": [
+        "Root cause of rc=139/SIGSEGV PROVEN: fs/binfmt_flat.c:605 allocates contiguous order-6 (256 KiB) block per FLAT_FLAG_RAM /bin/busybox instance; v2 acceptance initramfs left insufficient contiguous PSRAM causing -ENOMEM after flush_old_exec() -> fs/exec.c:1430 force_sigsegv(SIGSEGV). Fixed with minimal-recovery kernel 0c9059c3 (-131,072 B). exec_repro PASSED 7/7 (execve-true:0, execve-false:1, execvp-true:0, execvp-false:1, execve-echo:ARG-OK/0, execve-env:PATH+HOME/0, pipe-echo:PIPE-CHILD-OK/0). hush PASSED echo HUSH-OK -> HUSH-OK, false; echo rc=$? -> rc=1, true; echo rc=$? -> rc=0, redirection to /tmp/h.txt read back via lavsh cat, and exit -> exec exit=0. Concurrent 3-instance BusyBox pipe (hush + subshell + cat = 3x256 KiB) returns empty on 4 MiB PSRAM; single-child pipe() works."
+      ],
+      "missing_evidence": [],
+      "next_executable_task": "Complete requirement-specific acceptance at the required level; preserve physical-only gates as pending until recorded evidence exists.",
+      "required_acceptance_level": "actual Linux guest",
+      "requirement_id": "S3-02",
+      "responsible_campaign": "C05",
+      "source": "docs/STAGE0_3_BACKLOG.json",
+      "source_ledger_state": "EMULATOR_VALIDATED"
+    },
+    {
+      "classification": "mandatory",
+      "classification_basis": "Canonical Stage 0\u20133 backlog requirement; preserved without weakening the established gate.",
+      "current_blocker": "Physical dedicated native libc and repeated process smoke fixture remains pending.",
+      "current_implementation_state": "EMULATOR_VALIDATED",
+      "dependencies": [
+        "S0-04"
+      ],
+      "description": "Regression-test native bFLT ABI, uClibc startup, argument/environment layout, relocations, memory, syscalls and child process semantics.",
+      "existing_evidence": [
+        "LIBC-3B actual guest passed argc/argv, envp, malloc/realloc/free, errno, procfs, file I/O, clock_gettime and vfork/waitpid."
+      ],
+      "missing_evidence": [],
+      "next_executable_task": "Complete requirement-specific acceptance at the required level; preserve physical-only gates as pending until recorded evidence exists.",
+      "required_acceptance_level": "physical hardware",
+      "requirement_id": "S3-03",
+      "responsible_campaign": "C05",
+      "source": "docs/STAGE0_3_BACKLOG.json",
+      "source_ledger_state": "EMULATOR_VALIDATED"
+    },
+    {
+      "classification": "mandatory",
+      "classification_basis": "Canonical Stage 0\u20133 backlog requirement; preserved without weakening the established gate.",
+      "current_blocker": "Actual guest and physical interactive hush run with updated lavsh.bflt remains open.",
+      "current_implementation_state": "IN_PROGRESS",
+      "dependencies": [
+        "S3-03",
+        "S3-06"
+      ],
+      "description": "Complete LavInit PID 1 lifecycle/reaping/recovery and improve LavSH error reporting and existing hardware commands.",
+      "existing_evidence": [
+        "Physical b747 session ran lavinit/lavsh; emulator 4c3fc9f9 passed primary SD root transition + 6/6 recovery matrix + echo applet. Updated lavsh.bflt (22,244 B, 150 relocs, SHA-256 c66f247290e2f9dfe83b197db3a446044e896b9f3569e488ae18ea79e21e1baa) adds child stdin routing and multi-arg exec for interactive hush."
+      ],
+      "missing_evidence": [
+        "Actual guest and physical interactive hush run with updated lavsh.bflt remains open."
+      ],
+      "next_executable_task": "Complete requirement-specific acceptance at the required level; preserve physical-only gates as pending until recorded evidence exists.",
+      "required_acceptance_level": "physical hardware",
+      "requirement_id": "S3-04",
+      "responsible_campaign": "C05",
+      "source": "docs/STAGE0_3_BACKLOG.json",
+      "source_ledger_state": "IN_PROGRESS"
+    },
+    {
+      "classification": "mandatory",
+      "classification_basis": "Canonical Stage 0\u20133 backlog requirement; preserved without weakening the established gate.",
+      "current_blocker": "No physical BusyBox/hush/libc fixture acceptance transcript.",
+      "current_implementation_state": "HARDWARE_PENDING",
+      "dependencies": [
+        "S3-01",
+        "S3-02",
+        "S3-03",
+        "S3-04"
+      ],
+      "description": "Demonstrate native BusyBox, interactive shell, libc, child processes, RAM file operations and scripts on the actual phone.",
+      "existing_evidence": [
+        "Physical b747 ran LavInit/LavSH commands; BusyBox and dedicated libc smoke are emulator-validated only.",
+        "The consolidated guest suite passed libc smoke, exec_repro, BusyBox single commands, Hush, and redirection; pipeline exited 139 and concurrent BusyBox child launch failed. The exact guest result is recorded in docs/evidence/optimization/lavtest-hw-a-final-guest-e2e.json. Physical native-user acceptance remains pending."
+      ],
+      "missing_evidence": [
+        "No physical BusyBox/hush/libc fixture acceptance transcript."
+      ],
+      "next_executable_task": "Complete requirement-specific acceptance at the required level; preserve physical-only gates as pending until recorded evidence exists.",
+      "required_acceptance_level": "physical hardware",
+      "requirement_id": "S3-05",
+      "responsible_campaign": "C05",
+      "source": "docs/STAGE0_3_BACKLOG.json",
+      "source_ledger_state": "HARDWARE_PENDING"
+    },
+    {
+      "classification": "mandatory",
+      "classification_basis": "Canonical Stage 0\u20133 backlog requirement; preserved without weakening the established gate.",
+      "current_blocker": "Full multi-applet and physical read-only fixture acceptance remain separate.",
+      "current_implementation_state": "EMULATOR_VALIDATED",
+      "dependencies": [
+        "S3-01",
+        "S3-04"
+      ],
+      "description": "Generate deterministic ROMFS system image with executables, applet dispatch, config, init, recovery, LXF1/LavVM and full manifest.",
+      "existing_evidence": [
+        "Deterministic system-rootfs-sd.img rebuilt with updated lavsh.bflt (c66f2472...) and new lavxfer_tty.bflt (2f7253e6...), 36+1 BusyBox applet symlinks, and full provenance manifest. Prior fixture 1cdb4793... passed primary SD root and echo applet on guest 4c3fc9f9."
+      ],
+      "missing_evidence": [],
+      "next_executable_task": "Complete requirement-specific acceptance at the required level; preserve physical-only gates as pending until recorded evidence exists.",
+      "required_acceptance_level": "actual Linux guest",
+      "requirement_id": "S3-06",
+      "responsible_campaign": "C06",
+      "source": "docs/STAGE0_3_BACKLOG.json",
+      "source_ledger_state": "EMULATOR_VALIDATED"
+    },
+    {
+      "classification": "mandatory",
+      "classification_basis": "Canonical Stage 0\u20133 backlog requirement; preserved without weakening the established gate.",
+      "current_blocker": "Physical SD root acceptance requires a compatible read-only card; no physical storage writes authorized.",
+      "current_implementation_state": "EMULATOR_VALIDATED",
+      "dependencies": [
+        "S3-06",
+        "S1-11"
+      ],
+      "description": "Provide an actual SD-backed primary root filesystem transition with minimal RAM recovery and actionable failure diagnostics.",
+      "existing_evidence": [
+        "Actual Linux guest on 4c3fc9f9 passed primary SD ROMFS root transition (root=/ source=/dev/mmcblk0p1 type=romfs ro=1 f_type=0x7275) AND all 6 recovery cases (no-card, invalid-partition-table, invalid-romfs, missing-init, missing-shell, bad-init-executable) stayed on RAM recovery root with zero errors. Evidence: docs/evidence/STAGE0_3/rootfs/emulator-rootfs-apps-meminfo-acceptance.json and emulator-recovery-matrix-4c3fc9f9.json."
+      ],
+      "missing_evidence": [],
+      "next_executable_task": "Complete requirement-specific acceptance at the required level; preserve physical-only gates as pending until recorded evidence exists.",
+      "required_acceptance_level": "actual Linux guest",
+      "requirement_id": "S3-07",
+      "responsible_campaign": "C06",
+      "source": "docs/STAGE0_3_BACKLOG.json",
+      "source_ledger_state": "EMULATOR_VALIDATED"
+    },
+    {
+      "classification": "mandatory",
+      "classification_basis": "Canonical Stage 0\u20133 backlog requirement; preserved without weakening the established gate.",
+      "current_blocker": "Existing card filesystem suitability is unknown; do not write or expose user files.",
+      "current_implementation_state": "HARDWARE_PENDING",
+      "dependencies": [
+        "S1-11"
+      ],
+      "description": "Inspect physical SD layout read-only and validate filesystem access without exposing private card contents.",
+      "existing_evidence": [
+        "Physical SD is detected/read; no physical ROMFS mount or filesystem read acceptance is documented. Card was not modified."
+      ],
+      "missing_evidence": [
+        "Existing card filesystem suitability is unknown; do not write or expose user files."
+      ],
+      "next_executable_task": "Complete requirement-specific acceptance at the required level; preserve physical-only gates as pending until recorded evidence exists.",
+      "required_acceptance_level": "host/emulator as specified by requirement",
+      "requirement_id": "S3-08",
+      "responsible_campaign": "C06",
+      "source": "docs/STAGE0_3_BACKLOG.json",
+      "source_ledger_state": "HARDWARE_PENDING"
+    },
+    {
+      "classification": "mandatory",
+      "classification_basis": "Canonical Stage 0\u20133 backlog requirement; preserved without weakening the established gate.",
+      "current_blocker": "Physical SD writes remain strictly unauthorized (DEFERRED under S3-13); canonical physical kernel stays CONFIG_MMC_MT6261_RO without VIRT_RW.",
+      "current_implementation_state": "EMULATOR_VALIDATED",
+      "dependencies": [
+        "S1-11"
+      ],
+      "description": "Implement isolated native virtual MMC guest write path with CMD24, protection, bounds, FIFO, completion and fault handling.",
+      "existing_evidence": [
+        "ACTUAL LINUX GUEST ext2 RW PASS (EXT2-RW-3D: PASS): 65,008,887 insts, err=None, cmd17=46, cmd24=38 on 14ad3f81... with disposable ext2-data-4096-run.img (7f6c56d1...). Verified seed read, create, modify, rename, mkdir+nested write, unlink, sync, umount RW, remount RO, persisted readback, final umount. Independent host oracle: e2fsck -fn 0 errors (15/248 files, 92/2016 blocks), debugfs verified /hello.txt, /renamed.txt, /sub/nested.txt and absence of /keep.bin and /created.txt. Evidence: docs/evidence/STAGE0_3/emulator-gatec-ext2-rw.json."
+      ],
+      "missing_evidence": [],
+      "next_executable_task": "Complete requirement-specific acceptance at the required level; preserve physical-only gates as pending until recorded evidence exists.",
+      "required_acceptance_level": "physical hardware",
+      "requirement_id": "S3-09",
+      "responsible_campaign": "C07",
+      "source": "docs/STAGE0_3_BACKLOG.json",
+      "source_ledger_state": "EMULATOR_VALIDATED"
+    },
+    {
+      "classification": "mandatory",
+      "classification_basis": "Canonical Stage 0\u20133 backlog requirement; preserved without weakening the established gate.",
+      "current_blocker": "Physical writable media remains unauthorized.",
+      "current_implementation_state": "EMULATOR_VALIDATED",
+      "dependencies": [
+        "S3-09"
+      ],
+      "description": "Measure writable filesystem candidates and select user-data filesystem while retaining ROMFS for immutable system files.",
+      "existing_evidence": [
+        "ROMFS retained for immutable system partition (+8,224 B Image). ext2 selected for virtual writable user-data partition (+40,992 B Image vs ROMFS-only baseline, full POSIX permissions/rename/mkdir/unlink, verified clean by e2fsck -fn after real Linux guest RW workload with cmd24=38)."
+      ],
+      "missing_evidence": [],
+      "next_executable_task": "Complete requirement-specific acceptance at the required level; preserve physical-only gates as pending until recorded evidence exists.",
+      "required_acceptance_level": "actual Linux guest",
+      "requirement_id": "S3-10",
+      "responsible_campaign": "C07",
+      "source": "docs/STAGE0_3_BACKLOG.json",
+      "source_ledger_state": "EMULATOR_VALIDATED"
+    },
+    {
+      "classification": "mandatory",
+      "classification_basis": "Canonical Stage 0\u20133 backlog requirement; preserved without weakening the established gate.",
+      "current_blocker": "Physical SD writes remain strictly unauthorized (DEFERRED under S3-13); canonical physical kernel stays CONFIG_MMC_MT6261_RO without VIRT_RW.",
+      "current_implementation_state": "EMULATOR_VALIDATED",
+      "dependencies": [
+        "S3-09",
+        "S3-10"
+      ],
+      "description": "Demonstrate actual guest filesystem create/edit/rename/delete/sync/unmount/remount and independent host verification on disposable virtual media.",
+      "existing_evidence": [
+        "ACTUAL LINUX GUEST ext2 RW PASS (EXT2-RW-3D: PASS): 65,008,887 insts, err=None, cmd17=46, cmd24=38 on 14ad3f81... with disposable ext2-data-4096-run.img (7f6c56d1...). Verified seed read, create, modify, rename, mkdir+nested write, unlink, sync, umount RW, remount RO, persisted readback, final umount. Independent host oracle: e2fsck -fn 0 errors (15/248 files, 92/2016 blocks), debugfs verified /hello.txt, /renamed.txt, /sub/nested.txt and absence of /keep.bin and /created.txt. Evidence: docs/evidence/STAGE0_3/emulator-gatec-ext2-rw.json."
+      ],
+      "missing_evidence": [],
+      "next_executable_task": "Complete requirement-specific acceptance at the required level; preserve physical-only gates as pending until recorded evidence exists.",
+      "required_acceptance_level": "actual Linux guest",
+      "requirement_id": "S3-11",
+      "responsible_campaign": "C07",
+      "source": "docs/STAGE0_3_BACKLOG.json",
+      "source_ledger_state": "EMULATOR_VALIDATED"
+    },
+    {
+      "classification": "mandatory",
+      "classification_basis": "Canonical Stage 0\u20133 backlog requirement; preserved without weakening the established gate.",
+      "current_blocker": "Physical SD writable partition remains DEFERRED (S3-13); no physical storage modification authorized.",
+      "current_implementation_state": "HOST_VALIDATED",
+      "dependencies": [
+        "S3-07",
+        "S3-10",
+        "S3-11"
+      ],
+      "description": "Define immutable system and writable data partition roles, paths, limits and recovery behavior for future use.",
+      "existing_evidence": [
+        "Recovery matrix 6/6 PASS (docs/evidence/STAGE0_3/rootfs/emulator-recovery-matrix-4c3fc9f9.json).",
+        "Gate C ext2 RW PASS (docs/evidence/STAGE0_3/emulator-gatec-ext2-rw.json, cmd24=38, e2fsck -fn 0 errors)."
+      ],
+      "missing_evidence": [],
+      "next_executable_task": "Complete requirement-specific acceptance at the required level; preserve physical-only gates as pending until recorded evidence exists.",
+      "required_acceptance_level": "host/emulator as specified by requirement",
+      "requirement_id": "S3-12",
+      "responsible_campaign": "C07",
+      "source": "docs/STAGE0_3_BACKLOG.json",
+      "source_ledger_state": "HOST_VALIDATED"
+    },
+    {
+      "classification": "mandatory",
+      "classification_basis": "Canonical Stage 0\u20133 backlog requirement; preserved without weakening the established gate.",
+      "current_blocker": "Separate owner authorization and complete write-path readiness are required; this is not an implementation failure.",
+      "current_implementation_state": "DEFERRED",
+      "dependencies": [
+        "S3-09",
+        "S3-11"
+      ],
+      "description": "Maintain a physical SD write-readiness assessment with exact technical unknowns and authorization boundary.",
+      "existing_evidence": [
+        "Current physical driver is read-only; physical write is unauthorized and has not been attempted."
+      ],
+      "missing_evidence": [
+        "Separate owner authorization and complete write-path readiness are required; this is not an implementation failure."
+      ],
+      "next_executable_task": "Complete requirement-specific acceptance at the required level; preserve physical-only gates as pending until recorded evidence exists.",
+      "required_acceptance_level": "host/emulator as specified by requirement",
+      "requirement_id": "S3-13",
+      "responsible_campaign": "C07",
+      "source": "docs/STAGE0_3_BACKLOG.json",
+      "source_ledger_state": "DEFERRED"
+    },
+    {
+      "classification": "mandatory",
+      "classification_basis": "Canonical Stage 0\u20133 backlog requirement; preserved without weakening the established gate.",
+      "current_blocker": "No complete matched workload series or growth/allocation-failure capture.",
+      "current_implementation_state": "IN_PROGRESS",
+      "dependencies": [
+        "S3-01",
+        "S3-04",
+        "S3-16"
+      ],
+      "description": "Measure comparable physical and emulator memory boundaries from boot through userspace, MMC, transfer, LavVM and framebuffer activity.",
+      "existing_evidence": [
+        "Physical b747 baseline: 2400/1712/1508 KiB (Slab 456, KernelStack 152). Emulator v1 4c3fc9f9 post-SD-root + echo: 2400/700/1252 KiB (Buffers 256, Cached 720, Slab 504). Emulator v2 9dfa3557 post-hush: 2400/924/864 KiB (Unevictable 484, Slab 516). Emulator minimal-recovery 0c9059c3 post-LXF1 USB transfer: 2400/1072/1248 KiB (Buffers 284, Cached 340, Unevictable 0, Shmem 0, Slab 484 [64/420], KernelStack 152, MmapCopy 60).",
+        "The final HWA guest captured pre/active/post 16 KiB allocation measurements: MemTotal 2396 KiB and MemAvailable 1072/1052/1072 KiB. This is a single virtual profile, not the requested matched A/B/C/D or physical workload matrix; see docs/evidence/optimization/lavtest-hw-a-final-guest-e2e.json."
+      ],
+      "missing_evidence": [
+        "No complete matched workload series or growth/allocation-failure capture."
+      ],
+      "next_executable_task": "Complete requirement-specific acceptance at the required level; preserve physical-only gates as pending until recorded evidence exists.",
+      "required_acceptance_level": "host/emulator as specified by requirement",
+      "requirement_id": "S3-14",
+      "responsible_campaign": "C08",
+      "source": "docs/STAGE0_3_BACKLOG.json",
+      "source_ledger_state": "IN_PROGRESS"
+    },
+    {
+      "classification": "mandatory",
+      "classification_basis": "Canonical Stage 0\u20133 backlog requirement; preserved without weakening the established gate.",
+      "current_blocker": "Physical allocator stability, recovery compatibility, and a supervised memory comparison are pending. SLAB remains the canonical HW-A allocator; SLOB remains an emulator-validated RAM-only experimental profile.",
+      "current_implementation_state": "EMULATOR_VALIDATED",
+      "dependencies": [
+        "S3-14"
+      ],
+      "description": "Evaluate SLAB/SLOB under matched workload including PTY-enabled SLOB and retain reliable allocator choice.",
+      "existing_evidence": [
+        "No-PTY physical SLOB gains ~20 KiB MemAvailable; PTY-enabled SLOB stalls at pty_init in emulator profile.",
+        "docs/evidence/optimization/slob-fourway-guest.json: Actual Linux in LavEmu ran SLAB/SLOB with PTY and without PTY to the normal idle checkpoint. Both PTY-enabled profiles completed the native master/slave and LavSH workload; no-PTY profiles reported the expected ENOENT. In the matched PTY comparison SLOB measured 1,256 KiB pre-workload MemAvailable vs SLAB 1,136 KiB (+120 KiB), and 1,260 vs 1,136 KiB post-workload (+124 KiB); MemTotal was +8 KiB. Instruction counts are not timing results."
+      ],
+      "missing_evidence": [
+        "Physical allocator stability, recovery compatibility, and a supervised memory comparison are pending. SLAB remains the canonical HW-A allocator; SLOB remains an emulator-validated RAM-only experimental profile."
+      ],
+      "next_executable_task": "Keep SLAB as canonical. If the supervised physical session and recovery prerequisites are available, run the bounded SLOB comparison; otherwise carry SLOB as an explicit proposed deferral.",
+      "required_acceptance_level": "host/emulator as specified by requirement",
+      "requirement_id": "S3-15",
+      "responsible_campaign": "C08",
+      "source": "docs/STAGE0_3_BACKLOG.json",
+      "source_ledger_state": "EMULATOR_VALIDATED"
+    },
+    {
+      "classification": "mandatory",
+      "classification_basis": "Canonical Stage 0\u20133 backlog requirement; preserved without weakening the established gate.",
+      "current_blocker": "Physical RAM-only bounded LavVM demo remains pending (S3-17); physical SD writes remain unauthorized.",
+      "current_implementation_state": "EMULATOR_VALIDATED",
+      "dependencies": [
+        "S3-03",
+        "S3-09"
+      ],
+      "description": "Extend LavVM actual guest acceptance to a backing dataset larger than available RAM with bounded cache and fault-safe integrity.",
+      "existing_evidence": [
+        "ACTUAL LINUX GUEST 8 MiB > 2x PSRAM LavVM PASS (LAVVM-8M-3E: PASS): 65,009,474 insts, err=None, cmd17=22, cmd24=58, dataset=8388608, cache=4096, alloc=4384, evict=4, wb=10, rd=12, wr=10. OOB read rejected, reverse-order exact byte-for-byte readback across 0..8 MiB-512 verified. Independent host oracle: e2fsck -fn 0 errors, debugfs confirmed /lavvm_8m.bin Size: 8388608. Evidence: docs/evidence/STAGE0_3/emulator-gated-lavvm-8m.json.",
+        "Final HWA LavVM native diagnostic passed against the bounded RAM-backed 16 KiB fixture with 1 KiB cache; report is included in docs/evidence/optimization/lavtest-hw-a-final-guest-e2e.json."
+      ],
+      "missing_evidence": [],
+      "next_executable_task": "Complete requirement-specific acceptance at the required level; preserve physical-only gates as pending until recorded evidence exists.",
+      "required_acceptance_level": "actual Linux guest",
+      "requirement_id": "S3-16",
+      "responsible_campaign": "C08",
+      "source": "docs/STAGE0_3_BACKLOG.json",
+      "source_ledger_state": "EMULATOR_VALIDATED"
+    },
+    {
+      "classification": "mandatory",
+      "classification_basis": "Canonical Stage 0\u20133 backlog requirement; preserved without weakening the established gate.",
+      "current_blocker": "Requires native physical fixture and RAM-only backing setup.",
+      "current_implementation_state": "HARDWARE_PENDING",
+      "dependencies": [
+        "S3-16",
+        "S3-05"
+      ],
+      "description": "Run a bounded physical LavVM demonstration with read-only backing or verified RAM fixture and no memory exhaustion.",
+      "existing_evidence": [
+        "LavVM actual guest execution is emulator evidence only; no physical demo transcript exists."
+      ],
+      "missing_evidence": [
+        "Requires native physical fixture and RAM-only backing setup."
+      ],
+      "next_executable_task": "Complete requirement-specific acceptance at the required level; preserve physical-only gates as pending until recorded evidence exists.",
+      "required_acceptance_level": "host/emulator as specified by requirement",
+      "requirement_id": "S3-17",
+      "responsible_campaign": "C08",
+      "source": "docs/STAGE0_3_BACKLOG.json",
+      "source_ledger_state": "HARDWARE_PENDING"
+    },
+    {
+      "classification": "mandatory",
+      "classification_basis": "Canonical Stage 0\u20133 backlog requirement; preserved without weakening the established gate.",
+      "current_blocker": "Need register/source semantics and supported interface evidence.",
+      "current_implementation_state": "TODO",
+      "dependencies": [
+        "S0-02",
+        "S0-06"
+      ],
+      "description": "Implement source-backed read-only battery and power-state reporting where supported.",
+      "existing_evidence": [
+        "No Linux battery status acceptance record found."
+      ],
+      "missing_evidence": [
+        "Need register/source semantics and supported interface evidence."
+      ],
+      "next_executable_task": "Complete requirement-specific acceptance at the required level; preserve physical-only gates as pending until recorded evidence exists.",
+      "required_acceptance_level": "physical hardware",
+      "requirement_id": "S3-18",
+      "responsible_campaign": "C09",
+      "source": "docs/STAGE0_3_BACKLOG.json",
+      "source_ledger_state": "TODO"
+    },
+    {
+      "classification": "mandatory",
+      "classification_basis": "Canonical Stage 0\u20133 backlog requirement; preserved without weakening the established gate.",
+      "current_blocker": "Controller semantics and DMA coherency contract cannot be established from current evidence.",
+      "current_implementation_state": "EMULATOR_VALIDATED",
+      "dependencies": [
+        "S0-02",
+        "S0-06"
+      ],
+      "description": "Establish external AHB cache and MPU semantics and a Linux-safe coherency contract before any enablement.",
+      "existing_evidence": [
+        "Audit found no verified Linux-safe maintenance/completion/coherency path; physical cache remains disabled.",
+        "docs/evidence/optimization/config-c-linux-boot.json; docs/evidence/optimization/config-d-xip-cache-boot.json (boot/model only; runtime coherency remains open)"
+      ],
+      "missing_evidence": [],
+      "next_executable_task": "Complete requirement-specific acceptance at the required level; preserve physical-only gates as pending until recorded evidence exists.",
+      "required_acceptance_level": "physical hardware",
+      "requirement_id": "S3-19",
+      "responsible_campaign": "C10",
+      "source": "docs/STAGE0_3_BACKLOG.json",
+      "source_ledger_state": "BLOCKED"
+    },
+    {
+      "classification": "mandatory",
+      "classification_basis": "Canonical Stage 0\u20133 backlog requirement; preserved without weakening the established gate.",
+      "current_blocker": "Linux Image linker/relocation contract is incompatible with current mapping.",
+      "current_implementation_state": "EMULATOR_VALIDATED",
+      "dependencies": [
+        "S2-07",
+        "S3-22"
+      ],
+      "description": "Investigate virtual NOR kernel XIP mapping, linker layout, data/BSS initialization and actual ARM execution feasibility.",
+      "existing_evidence": [
+        "One ARM instruction executes from virtual XIP; raw kernel Image fails current MT6261 linker assertions.",
+        "docs/evidence/optimization/config-b-persistent-gfh-boot.json; docs/evidence/optimization/opt04-xip-recovery-matrix.json (6/6 virtual recovery)"
+      ],
+      "missing_evidence": [],
+      "next_executable_task": "Complete requirement-specific acceptance at the required level; preserve physical-only gates as pending until recorded evidence exists.",
+      "required_acceptance_level": "physical hardware",
+      "requirement_id": "S3-20",
+      "responsible_campaign": "C10",
+      "source": "docs/STAGE0_3_BACKLOG.json",
+      "source_ledger_state": "BLOCKED"
+    },
+    {
+      "classification": "mandatory",
+      "classification_basis": "Canonical Stage 0\u20133 backlog requirement; preserved without weakening the established gate.",
+      "current_blocker": "Physical ARM7EJ-S execution, reviewed persistent NOR placement, recovery compatibility, and measured physical memory savings remain unverified. Only BusyBox true was exercised under XIP; XIP Hush/pipeline and other applets remain untested.",
+      "current_implementation_state": "EMULATOR_VALIDATED",
+      "dependencies": [
+        "S3-03",
+        "S3-06"
+      ],
+      "description": "Investigate bFLT userspace XIP/direct mapping and measure actual memory savings if a prototype is possible.",
+      "existing_evidence": [
+        "docs/evidence/optimization/application-xip-nor-guest.json: actual Linux guest mounted read-only virtual NOR ROMFS and executed the PIC libc-linked bFLT twice at 0x10191140; initialized data/GOT, BSS, stack, arguments, environment, stdio, write syscall, exit status and repeat execution passed.",
+        "The 16,892-byte PIC application text mapped from virtual NOR with 0 copied bytes to RAM per process; initialized data/GOT and BSS remained in RAM.",
+        "Full configured BusyBox PIC/GOTPIC build audited with 213,836-byte executable text and no text relocations; actual Linux guest executed the true applet twice directly from NOR at 0x10191140, mapping the text from virtual NOR and copying 0 bytes to RAM.",
+        "The original 156-byte non-PIC freestanding BSS-store failure remains preserved as negative evidence."
+      ],
+      "missing_evidence": [
+        "Physical ARM7EJ-S application-XIP execution, protected-region review, recovery validation, and measured physical memory savings.",
+        "Actual XIP execution of Hush/pipelines and remaining BusyBox applets; matched physical runtime accounting."
+      ],
+      "next_executable_task": "Keep application XIP gated for physical deployment; after the persistent recovery preflight and explicit supervised approval, run the bounded BusyBox/app XIP check and measure physical memory savings.",
+      "required_acceptance_level": "actual Linux guest",
+      "requirement_id": "S3-21",
+      "responsible_campaign": "C10",
+      "source": "docs/STAGE0_3_BACKLOG.json",
+      "source_ledger_state": "EMULATOR_VALIDATED"
+    },
+    {
+      "classification": "mandatory",
+      "classification_basis": "Canonical Stage 0\u20133 backlog requirement; preserved without weakening the established gate.",
+      "current_blocker": "Complete target read-only region evidence and cold boot records are absent.",
+      "current_implementation_state": "IN_PROGRESS",
+      "dependencies": [
+        "S0-06"
+      ],
+      "description": "Complete read-only NOR layout and boot metadata research with uncertain/private regions explicitly protected.",
+      "existing_evidence": [
+        "Read-only auditors and historical map fixtures exist; actual full device layout is not independently verified."
+      ],
+      "missing_evidence": [
+        "Complete target read-only region evidence and cold boot records are absent."
+      ],
+      "next_executable_task": "Complete requirement-specific acceptance at the required level; preserve physical-only gates as pending until recorded evidence exists.",
+      "required_acceptance_level": "host/emulator as specified by requirement",
+      "requirement_id": "S3-22",
+      "responsible_campaign": "C11",
+      "source": "docs/STAGE0_3_BACKLOG.json",
+      "source_ledger_state": "IN_PROGRESS"
+    },
+    {
+      "classification": "mandatory",
+      "classification_basis": "Canonical Stage 0\u20133 backlog requirement; preserved without weakening the established gate.",
+      "current_blocker": "No proven standalone cold-start initialization or verified physical layout.",
+      "current_implementation_state": "IN_PROGRESS",
+      "dependencies": [
+        "S3-07",
+        "S3-22"
+      ],
+      "description": "Design the minimum persistent boot architecture from BootROM/GFH through RAM initialization, kernel load, SD root and recovery.",
+      "existing_evidence": [
+        "RAM-stage path is physically verified; standalone cold RAM/clock initialization and persistent loader are not."
+      ],
+      "missing_evidence": [
+        "No proven standalone cold-start initialization or verified physical layout."
+      ],
+      "next_executable_task": "Complete requirement-specific acceptance at the required level; preserve physical-only gates as pending until recorded evidence exists.",
+      "required_acceptance_level": "physical hardware",
+      "requirement_id": "S3-23",
+      "responsible_campaign": "C11",
+      "source": "docs/STAGE0_3_BACKLOG.json",
+      "source_ledger_state": "IN_PROGRESS"
+    },
+    {
+      "classification": "mandatory",
+      "classification_basis": "Canonical Stage 0\u20133 backlog requirement; preserved without weakening the established gate.",
+      "current_blocker": "Physical NOR writes/persistent installation remain strictly unauthorized; synthetic LGFH layout and BootMemorySetup defaults are explicitly labeled.",
+      "current_implementation_state": "EMULATOR_VALIDATED",
+      "dependencies": [
+        "S2-08",
+        "S3-23"
+      ],
+      "description": "Demonstrate actual modeled virtual persistent cold boot to native shell through disposable NOR overlay and SD rootfs.",
+      "existing_evidence": [
+        "3/3 unit tests PASS (CRC32/truncation/bad-magic/alignment/both-slots-invalid->USB BootROM recovery). All 3 real-ARM cold-boot scenarios PASSED on minimal-recovery 0c9059c3 in 1m1s: (1) install + normal cold boot -> primary -> actual ARM stage.bin (0x00000009) -> start_kernel() (19.62 s); (2) interrupted update (truncated primary) -> rejected primary -> booted recovery -> start_kernel() (20.11 s); (3) restored primary -> normal cold boot -> start_kernel() (19.99 s). Evidence: docs/evidence/STAGE0_3/emulator-gateg-persistent-boot.json."
+      ],
+      "missing_evidence": [],
+      "next_executable_task": "Complete requirement-specific acceptance at the required level; preserve physical-only gates as pending until recorded evidence exists.",
+      "required_acceptance_level": "host/emulator as specified by requirement",
+      "requirement_id": "S3-24",
+      "responsible_campaign": "C11",
+      "source": "docs/STAGE0_3_BACKLOG.json",
+      "source_ledger_state": "EMULATOR_VALIDATED"
+    },
+    {
+      "classification": "mandatory",
+      "classification_basis": "Canonical Stage 0\u20133 backlog requirement; preserved without weakening the established gate.",
+      "current_blocker": "Physical NOR writes/persistent installation remain strictly unauthorized; synthetic LGFH layout and BootMemorySetup defaults are explicitly labeled.",
+      "current_implementation_state": "EMULATOR_VALIDATED",
+      "dependencies": [
+        "S3-24"
+      ],
+      "description": "Validate disposable virtual installer/update/interruption/recovery by actual guest boot after each state transition.",
+      "existing_evidence": [
+        "3/3 unit tests PASS (CRC32/truncation/bad-magic/alignment/both-slots-invalid->USB BootROM recovery). All 3 real-ARM cold-boot scenarios PASSED on minimal-recovery 0c9059c3 in 1m1s: (1) install + normal cold boot -> primary -> actual ARM stage.bin (0x00000009) -> start_kernel() (19.62 s); (2) interrupted update (truncated primary) -> rejected primary -> booted recovery -> start_kernel() (20.11 s); (3) restored primary -> normal cold boot -> start_kernel() (19.99 s). Evidence: docs/evidence/STAGE0_3/emulator-gateg-persistent-boot.json."
+      ],
+      "missing_evidence": [],
+      "next_executable_task": "Complete requirement-specific acceptance at the required level; preserve physical-only gates as pending until recorded evidence exists.",
+      "required_acceptance_level": "actual Linux guest",
+      "requirement_id": "S3-25",
+      "responsible_campaign": "C11",
+      "source": "docs/STAGE0_3_BACKLOG.json",
+      "source_ledger_state": "EMULATOR_VALIDATED"
+    },
+    {
+      "classification": "mandatory",
+      "classification_basis": "Canonical Stage 0\u20133 backlog requirement; preserved without weakening the established gate.",
+      "current_blocker": "Complete source-to-artifact manifest and reproducibility comparison are needed.",
+      "current_implementation_state": "IN_PROGRESS",
+      "dependencies": [
+        "S0-07",
+        "S1-01",
+        "S1-11",
+        "S3-04"
+      ],
+      "description": "Create final integrated Stage 0\u20133 physical config and artifact provenance without exposing experimental configs as normal boot choices.",
+      "existing_evidence": [
+        "Last physically verified Image identity and Stage 3 memory metrics are documented; canonical build directory/provenance set not fully regenerated in this campaign snapshot."
+      ],
+      "missing_evidence": [
+        "Complete source-to-artifact manifest and reproducibility comparison are needed."
+      ],
+      "next_executable_task": "Complete requirement-specific acceptance at the required level; preserve physical-only gates as pending until recorded evidence exists.",
+      "required_acceptance_level": "host/emulator as specified by requirement",
+      "requirement_id": "S3-26",
+      "responsible_campaign": "C12",
+      "source": "docs/STAGE0_3_BACKLOG.json",
+      "source_ledger_state": "IN_PROGRESS"
+    },
+    {
+      "classification": "mandatory",
+      "classification_basis": "Canonical Stage 0\u20133 backlog requirement; preserved without weakening the established gate.",
+      "current_blocker": "Full guest protocol/reporting works, but HW-03 and HW-05 fail, HW-09 is blocked, guided confirmations remain, and the integrated physical workload is pending.",
+      "current_implementation_state": "IN_PROGRESS",
+      "dependencies": [
+        "S1-05",
+        "S2-06",
+        "S3-07",
+        "S3-11",
+        "S3-16",
+        "S3-24"
+      ],
+      "description": "Run full actual Linux guest integrated acceptance over boot, MMC/rootfs, native userspace, USB/LXF1, LavVM, peripherals, faults and recovery.",
+      "existing_evidence": [
+        "Independent guest slices pass for ROMFS, libc, BusyBox, LavVM and peripherals; no single complete integrated guest run includes all requirements.",
+        "Actual Linux HWA suite ran all 15 diagnostic IDs over scripted USB. EP0/EP1 and protocol validation passed; report correctly retained failures, blocked cases, and user confirmations, so integrated acceptance is not complete. Evidence: docs/evidence/optimization/lavtest-hw-a-final-guest-e2e.json.",
+        "docs/evidence/optimization/lavtest-hw-a-final-guest-e2e.json records the latest 15-test actual Linux guest run: protocol valid; six PASS, two FAIL, one BLOCKED, six USER_CONFIRMATION_REQUIRED; full report generated after failures."
+      ],
+      "missing_evidence": [
+        "Resolve the native concurrency/pipeline limitation or record a reviewed fallback; add actual guest fault/recovery cases; complete guided physical HW-A acceptance."
+      ],
+      "next_executable_task": "Complete requirement-specific acceptance at the required level; preserve physical-only gates as pending until recorded evidence exists.",
+      "required_acceptance_level": "actual Linux guest",
+      "requirement_id": "S3-27",
+      "responsible_campaign": "C12",
+      "source": "docs/STAGE0_3_BACKLOG.json",
+      "source_ledger_state": "IN_PROGRESS"
+    },
+    {
+      "classification": "mandatory",
+      "classification_basis": "Canonical Stage 0\u20133 backlog requirement; preserved without weakening the established gate.",
+      "current_blocker": "Several dedicated physical fixtures and operator-observed USB reconnect tests are not complete.",
+      "current_implementation_state": "IN_PROGRESS",
+      "dependencies": [
+        "S3-05",
+        "S1-06",
+        "S3-17",
+        "S1-07",
+        "S1-08",
+        "S1-09"
+      ],
+      "description": "Complete applicable physical RAM-only P3 acceptance with exact hashes, dedicated native fixture and no persistent storage changes.",
+      "existing_evidence": [
+        "P3 physical integrated boot, LavBoot/fb/keypad, LED and base shell are verified; BusyBox, LXF1, LavVM and filesystem portions remain pending."
+      ],
+      "missing_evidence": [
+        "Several dedicated physical fixtures and operator-observed USB reconnect tests are not complete."
+      ],
+      "next_executable_task": "Complete requirement-specific acceptance at the required level; preserve physical-only gates as pending until recorded evidence exists.",
+      "required_acceptance_level": "physical hardware",
+      "requirement_id": "S3-28",
+      "responsible_campaign": "C12",
+      "source": "docs/STAGE0_3_BACKLOG.json",
+      "source_ledger_state": "IN_PROGRESS"
+    },
+    {
+      "classification": "mandatory",
+      "classification_basis": "Canonical Stage 0\u20133 backlog requirement; preserved without weakening the established gate.",
+      "current_blocker": "Transfer, native startup, SD and framebuffer benchmark coverage is incomplete.",
+      "current_implementation_state": "IN_PROGRESS",
+      "dependencies": [
+        "S1-04",
+        "S1-07",
+        "S1-11",
+        "S3-27",
+        "S3-28"
+      ],
+      "description": "Measure physical and emulator artifact validation, transfer, handoff, shell startup, SD, USB and framebuffer performance on matched workloads.",
+      "existing_evidence": [
+        "Physical boot durations and RAM payload throughput exist for integrated candidates; no comprehensive matched benchmark suite."
+      ],
+      "missing_evidence": [
+        "Transfer, native startup, SD and framebuffer benchmark coverage is incomplete."
+      ],
+      "next_executable_task": "Complete requirement-specific acceptance at the required level; preserve physical-only gates as pending until recorded evidence exists.",
+      "required_acceptance_level": "host/emulator as specified by requirement",
+      "requirement_id": "S3-29",
+      "responsible_campaign": "C12",
+      "source": "docs/STAGE0_3_BACKLOG.json",
+      "source_ledger_state": "IN_PROGRESS"
+    },
+    {
+      "classification": "mandatory",
+      "classification_basis": "Canonical Stage 0\u20133 backlog requirement; preserved without weakening the established gate.",
+      "current_blocker": "Campaign is active; later campaign results and exact regression totals must be added.",
+      "current_implementation_state": "IN_PROGRESS",
+      "dependencies": [
+        "S0-01",
+        "S3-26",
+        "S3-27",
+        "S3-28"
+      ],
+      "description": "Reconcile all Stages 0\u20133 documentation, regression evidence, gate classifications and Stage 4 memory readiness without beginning GUI work.",
+      "existing_evidence": [
+        "Initial cross-document audit found stale hardware queues and NOMMU toolchain text alongside newer accepted Stage 3 evidence."
+      ],
+      "missing_evidence": [
+        "Campaign is active; later campaign results and exact regression totals must be added."
+      ],
+      "next_executable_task": "Complete requirement-specific acceptance at the required level; preserve physical-only gates as pending until recorded evidence exists.",
+      "required_acceptance_level": "host/emulator as specified by requirement",
+      "requirement_id": "S3-30",
+      "responsible_campaign": "C12",
+      "source": "docs/STAGE0_3_BACKLOG.json",
+      "source_ledger_state": "IN_PROGRESS"
+    },
+    {
+      "canonical_requirement_id": "S3-13",
+      "classification": "mandatory",
+      "classification_basis": "Established OPT-A through OPT-J campaign gate; any proposed deferral requires explicit review and does not change the gate.",
+      "current_blocker": "Physical CMD24 write testing requires a separately approved disposable microSD card (existing 32 GB card must not be modified).",
+      "current_implementation_state": "EMULATOR_VALIDATED",
+      "dependencies": [
+        "S3-13"
+      ],
+      "description": "Physical-capable SD write driver (CONFIG_MMC_MT6261_PHYS_RW)",
+      "existing_evidence": [
+        "patches/0045-mmc-mt6261-physical-capable-cmd24-rw.patch (default n, strict 512B, sd_clear_fifo(), 250ms SDCBUSY, 100ms CMD24 timeout)",
+        "build/out/virt-only/mt6261-phys-sd-rw/arch/arm/boot/Image (1,632,640 B, sha256=f964b642807dbef828f447b90030d9bd30d03a4061495c5745dfdc1bd0a60ccc)",
+        "docs/evidence/optimization/run01-phys-rw-ext2-guest.json (passed=true, cmd17=46, cmd24=38, e2fsck_rc=0, 19->22 files, 63->66 blocks, VIRT_RW disabled)"
+      ],
+      "missing_evidence": [
+        "Physical CMD24 write testing requires a separately approved disposable microSD card (existing 32 GB card must not be modified)."
+      ],
+      "next_executable_task": "Complete the missing evidence-backed validation. Where the blocker is supervised physical hardware or approved disposable storage, preserve the gate as pending and prepare the reviewed test plan.",
+      "required_acceptance_level": "physical hardware for final optimization gate",
+      "requirement_id": "OPT-01",
+      "source": "docs/optimization/OPTIMIZATION_BACKLOG.json",
+      "source_ledger_state": "EMULATOR_VALIDATED"
+    },
+    {
+      "canonical_requirement_id": "S3-19",
+      "classification": "mandatory",
+      "classification_basis": "Established OPT-A through OPT-J campaign gate; any proposed deferral requires explicit review and does not change the gate.",
+      "current_blocker": "Physical DMA coherency & matched physical NOR-cache speedup measurement remain pending.",
+      "current_implementation_state": "EMULATOR_VALIDATED",
+      "dependencies": [
+        "S3-19"
+      ],
+      "description": "External AHB cache (0xA0530000) + Linux Config C & D",
+      "existing_evidence": [
+        "patches/0047-arm-mt6261-opt-in-ahb-nor-cache-mpu.patch (CONFIG_MT6261_AHB_CACHE_MPU, default n, NOR-only, PSRAM uncached)",
+        "docs/evidence/optimization/config-c-linux-boot.json (passed=true, RAM-copy+cache, 90M insts, lcd_on=true)",
+        "docs/evidence/optimization/config-d-xip-cache-boot.json (passed=true, XIP+cache from 0x1000a5b0->0x10034b00, 90M insts, nor_pc_confirmed=true, lcd_on=true)"
+      ],
+      "missing_evidence": [
+        "Physical DMA coherency & matched physical NOR-cache speedup measurement remain pending."
+      ],
+      "next_executable_task": "Complete the missing evidence-backed validation. Where the blocker is supervised physical hardware or approved disposable storage, preserve the gate as pending and prepare the reviewed test plan.",
+      "required_acceptance_level": "physical hardware for final optimization gate",
+      "requirement_id": "OPT-02",
+      "source": "docs/optimization/OPTIMIZATION_BACKLOG.json",
+      "source_ledger_state": "EMULATOR_VALIDATED"
+    },
+    {
+      "canonical_requirement_id": "S3-19",
+      "classification": "mandatory",
+      "classification_basis": "Established OPT-A through OPT-J campaign gate; any proposed deferral requires explicit review and does not change the gate.",
+      "current_blocker": "Hardware supports static bus-level protection only (no CP15 MMU/per-process isolation).",
+      "current_implementation_state": "EMULATOR_VALIDATED",
+      "dependencies": [
+        "S3-19"
+      ],
+      "description": "External AHB static MPU (0xA0540000) + Linux region 1",
+      "existing_evidence": [
+        "emulator/lavemu/cache.py (AhbMpuMmioDevice at 0xA0540000, 16 static regions, overlap detection)",
+        "docs/evidence/optimization/config-c-linux-boot.json (region1=0x10000000..0x10200000 attr=0x180, overlaps=[])",
+        "docs/evidence/optimization/config-d-xip-cache-boot.json (region1=0x10000000..0x10200000 attr=0x180, overlaps=[])"
+      ],
+      "missing_evidence": [
+        "Hardware supports static bus-level protection only (no CP15 MMU/per-process isolation)."
+      ],
+      "next_executable_task": "Complete the missing evidence-backed validation. Where the blocker is supervised physical hardware or approved disposable storage, preserve the gate as pending and prepare the reviewed test plan.",
+      "required_acceptance_level": "physical hardware for final optimization gate",
+      "requirement_id": "OPT-03",
+      "source": "docs/optimization/OPTIMIZATION_BACKLOG.json",
+      "source_ledger_state": "EMULATOR_VALIDATED"
+    },
+    {
+      "canonical_requirement_id": "S3-20",
+      "classification": "mandatory",
+      "classification_basis": "Established OPT-A through OPT-J campaign gate; any proposed deferral requires explicit review and does not change the gate.",
+      "current_blocker": "Physical XIP deployment awaits supervised acceptance.",
+      "current_implementation_state": "EMULATOR_VALIDATED",
+      "dependencies": [
+        "S3-20"
+      ],
+      "description": "Kernel Execute In Place (XIP from NOR)",
+      "existing_evidence": [
+        "patches/0043-arm-mt6261-allow-xip-kernel-lds.patch",
+        "build/out/virt-only/lavos-xip-gfh-0x00a000.bin (1,597,628 B, sha256=53932523c7211cf8116938d9907a801aedade3d7579d38b7a5b087f0795f4008)",
+        "docs/evidence/optimization/config-b-persistent-gfh-boot.json (MemTotal=3,808 KiB [+1,408 KiB], MemFree=3,012 KiB [+1,352 KiB])",
+        "docs/evidence/optimization/opt04-xip-recovery-matrix.json (all_passed=true, 6/6 recovery scenarios)"
+      ],
+      "missing_evidence": [
+        "Physical XIP deployment awaits supervised acceptance."
+      ],
+      "next_executable_task": "Complete the missing evidence-backed validation. Where the blocker is supervised physical hardware or approved disposable storage, preserve the gate as pending and prepare the reviewed test plan.",
+      "required_acceptance_level": "physical hardware for final optimization gate",
+      "requirement_id": "OPT-04",
+      "source": "docs/optimization/OPTIMIZATION_BACKLOG.json",
+      "source_ledger_state": "EMULATOR_VALIDATED"
+    },
+    {
+      "canonical_requirement_id": "S3-21",
+      "classification": "mandatory",
+      "classification_basis": "Established OPT-A through OPT-J campaign gate; any proposed deferral requires explicit review and does not change the gate.",
+      "current_blocker": "Physical execution, protected-region review, recovery compatibility, and actual physical memory savings remain pending. The full configured BusyBox true applet passed twice in the actual Linux virtual guest, but XIP Hush/pipelines and other applets remain untested.",
+      "current_implementation_state": "EMULATOR_VALIDATED",
+      "dependencies": [
+        "S3-21"
+      ],
+      "description": "Native application Execute In Place (non-FLAT_FLAG_RAM bFLT XIP)",
+      "existing_evidence": [
+        "docs/evidence/optimization/application-xip-nor-guest.json: actual Linux guest execution of PIC libc-linked GOTPIC bFLT twice from disposable virtual NOR; 16,892 B text mapped from NOR, 0 B copied to RAM.",
+        "Isolated PIC uClibc-ng archive SHA-256 3990db2c9e33128b28267b5b02c98d7d404e3cf27f13373e1444df022483a72b; small app has 25 writable-data relocations and no text relocation.",
+        "Full configured BusyBox PIC/GOTPIC bFLT: 218,148 B file, 213,836 B executable text, 3,796 B initialized data, 3,900 B BSS, 113 writable-data relocations, no text relocations; true applet passed twice in actual Linux guest with text mapped directly from virtual NOR."
+      ],
+      "missing_evidence": [
+        "Physical app-XIP execution, protected-region review, recovery, and actual physical memory savings.",
+        "Actual virtual XIP execution of Hush/pipelines and other BusyBox applets, followed by matched physical runtime accounting."
+      ],
+      "next_executable_task": "Keep the experimental profile gated; run any further applet coverage only in disposable virtual NOR, then retain physical acceptance behind the persistent recovery preflight and supervised deployment gates.",
+      "required_acceptance_level": "physical hardware for final optimization gate",
+      "requirement_id": "OPT-05",
+      "source": "docs/optimization/OPTIMIZATION_BACKLOG.json",
+      "source_ledger_state": "EMULATOR_VALIDATED"
+    },
+    {
+      "canonical_requirement_id": "S3-15",
+      "classification": "mandatory",
+      "classification_basis": "Established OPT-A through OPT-J campaign gate; any proposed deferral requires explicit review and does not change the gate.",
+      "current_blocker": "Physical allocator stability, recovery compatibility, and a supervised memory comparison are pending. SLAB remains the canonical HW-A allocator; SLOB remains an emulator-validated RAM-only experimental profile.",
+      "current_implementation_state": "EMULATOR_VALIDATED",
+      "dependencies": [
+        "S3-15"
+      ],
+      "description": "PTY-enabled SLOB allocator",
+      "existing_evidence": [
+        "Historical matched no-PTY SLOB saved only 20 KiB MemAvailable vs SLAB (2,360 vs 2,340 KiB)",
+        "docs/evidence/optimization/opt06-slob-pty-exact-state.json (slob_with_pty_trace: 43,291,058 insts rcu_idle_exit+0x0 error=null vs slob_no_pty: 4,598,922 insts cpu_startup_entry+0xac error=null)",
+        "docs/evidence/optimization/slob-fourway-guest.json: Actual Linux in LavEmu ran SLAB/SLOB with PTY and without PTY to the normal idle checkpoint. Both PTY-enabled profiles completed the native master/slave and LavSH workload; no-PTY profiles reported the expected ENOENT. In the matched PTY comparison SLOB measured 1,256 KiB pre-workload MemAvailable vs SLAB 1,136 KiB (+120 KiB), and 1,260 vs 1,136 KiB post-workload (+124 KiB); MemTotal was +8 KiB. Instruction counts are not timing results."
+      ],
+      "missing_evidence": [
+        "Physical allocator stability, recovery compatibility, and a supervised memory comparison are pending. SLAB remains the canonical HW-A allocator; SLOB remains an emulator-validated RAM-only experimental profile."
+      ],
+      "next_executable_task": "Keep SLAB as canonical. If the supervised physical session and recovery prerequisites are available, run the bounded SLOB comparison; otherwise carry SLOB as an explicit proposed deferral.",
+      "required_acceptance_level": "physical hardware for final optimization gate",
+      "requirement_id": "OPT-06",
+      "source": "docs/optimization/OPTIMIZATION_BACKLOG.json",
+      "source_ledger_state": "EMULATOR_VALIDATED"
+    },
+    {
+      "canonical_requirement_id": "OPT-I",
+      "classification": "mandatory",
+      "classification_basis": "Established OPT-A through OPT-J campaign gate; any proposed deferral requires explicit review and does not change the gate.",
+      "current_blocker": "Physical LCD latency and visible confirmation remain pending; emulator timing is too coarse for small dirty-region and transfer latency.",
+      "current_implementation_state": "EMULATOR_VALIDATED",
+      "dependencies": [
+        "OPT-I"
+      ],
+      "description": "LCD burst PIO + rectangular dirty-region ioctl + bFLT benchmarks",
+      "existing_evidence": [
+        "patches/0044-lcd-optimize-pio-burst-and-dirty-region-fb.patch (committed 91d7f09)",
+        "patches/0046-lcd-add-rectangular-dirty-region-ioctl.patch (MT6261_FB_IOCTL_FLUSH_RECT)",
+        "docs/evidence/optimization/lcd-run-01-02-guest.json (fb_rect_test rc=0 PASS [interior/edge rc=0, oob/zero EINVAL]; lavfb_bench rc=0; LCD-RUN: ALL-PASS)",
+        "docs/optimization/PHYSICAL_LCD_BENCH_GUIDE.md (fish RAM-boot guide)",
+        "emulator/tests/test_lcd.py (14/14 PASS)",
+        "Actual guest LCD sequence matched all 18 expected windows and per-window RGB565 hashes; 49 RAMWR starts, 313,600 pixel payload bytes and zero overflow were observed. HW-05 rejected unsupported LavEmu latency samples; physical comparison remains pending. Evidence: docs/evidence/optimization/lavtest-hw-a-final-guest-e2e.json.",
+        "docs/evidence/optimization/lcd-pio-guest-comparison.json: original PIO and burst PIO run the same actual guest LCD suite; both produced 49 complete windows, 313600 pixel bytes and framebuffer SHA-256 72ee04df49b4c04c4c13868abf85324c3892d098dce417eedb517b965ea25f2a. Original: 628556 virtual panel MMIO reads, 942875 writes, 33303361 guest instructions. Burst: 1454 reads, 315773 writes, 28573081 guest instructions. Timer samples were invalid under LavEmu; no latency claim."
+      ],
+      "missing_evidence": [
+        "Awaiting physical benchmark latency measurement on Lava A3."
+      ],
+      "next_executable_task": "Complete the missing evidence-backed validation. Where the blocker is supervised physical hardware or approved disposable storage, preserve the gate as pending and prepare the reviewed test plan.",
+      "required_acceptance_level": "physical hardware for final optimization gate",
+      "requirement_id": "OPT-07",
+      "source": "docs/optimization/OPTIMIZATION_BACKLOG.json",
+      "source_ledger_state": "EMULATOR_VALIDATED"
+    },
+    {
+      "classification": "mandatory",
+      "classification_basis": "Explicit ordinary HW-A diagnostic in the closure directive.",
+      "current_blocker": "The actual guest reports Linux version and cmdline and the host binds the profile artifact; native output does not establish physical board identity or host-observed boot duration.",
+      "current_implementation_state": "IN_PROGRESS",
+      "dependencies": [
+        "S1-01"
+      ],
+      "description": "LavTest diagnostic: Boot and identity",
+      "existing_evidence": [
+        "tools/mt6261/userspace/lavtest.c at da31cc7 (initial coordinator only)",
+        "Native boot identity diagnostic ran and reported Linux 3.18.140; USB enumeration passed in LavEmu. Physical board identity and guided confirmation remain pending.",
+        "Latest session emu-1b1ed81c3e ran the native identity diagnostic against artifact 53e9bd5613012bbc9ff1a2ccfac87aa708ace74c6cccd089df879ccbd72fb813; report generated, board identity and host boot-duration confirmation remain pending."
+      ],
+      "missing_evidence": [
+        "Physical Lava A3 board identity confirmation, complete build/config/artifact fields from one device report, host-observed boot duration, and initial physical uptime/interrupt counters."
+      ],
+      "next_executable_task": "Confirm board identity, candidate artifact, cold/RAM boot origin, boot duration, initial uptime, and interrupt counters in the guided physical session.",
+      "required_acceptance_level": "actual Linux guest before physical session; physical hardware for hardware claims",
+      "requirement_id": "HW-01"
+    },
+    {
+      "classification": "mandatory",
+      "classification_basis": "Explicit ordinary HW-A diagnostic in the closure directive.",
+      "current_blocker": "The actual guest has bounded pre/active/post snapshots for one profile; it does not cover the complete requested categories or A/B/C/D comparison.",
+      "current_implementation_state": "PARTIAL",
+      "dependencies": [
+        "S3-15"
+      ],
+      "description": "LavTest diagnostic: Memory accounting",
+      "existing_evidence": [
+        "Native HW-02 completed PASS in actual Linux LavEmu guest session emu-c761301f91; a 16 KiB bounded allocation was touched, checked, and freed.",
+        "Current diagnostic captures only a bounded /proc/meminfo prefix; build/out/hardware-acceptance/reports/emu-c761301f91/ contains the generated report.",
+        "Actual HWA guest memory diagnostic passed with pre/active/post accounting and a 16 KiB allocation. The values are virtual and do not replace the matched physical A/B/C/D memory suite. Evidence: docs/evidence/optimization/lavtest-hw-a-final-guest-e2e.json.",
+        "Latest full HW-A LavEmu report includes bounded pre/active/post /proc/meminfo fields and post-PTY snapshots; MemTotal 2396 KiB. Evidence: docs/evidence/optimization/lavtest-hw-a-final-guest-e2e.json."
+      ],
+      "missing_evidence": [
+        "Matched physical workload snapshots for all requested fields, including application text/data/stack, peripheral buffers, framebuffer, kernel residency, and contiguous allocation observations."
+      ],
+      "next_executable_task": "Run the matched A/B/C/D memory workload through equivalent checkpoints and preserve every requested field.",
+      "required_acceptance_level": "actual Linux guest before physical session; physical hardware for hardware claims",
+      "requirement_id": "HW-02"
+    },
+    {
+      "classification": "mandatory",
+      "classification_basis": "Explicit ordinary HW-A diagnostic in the closure directive.",
+      "current_blocker": "The guest test reports pipeline exit 139 and concurrent BusyBox children failure; all successful cases remain recorded separately.",
+      "current_implementation_state": "PARTIAL",
+      "dependencies": [
+        "S3-07",
+        "S3-08",
+        "S3-09",
+        "LIBC-01"
+      ],
+      "description": "LavTest diagnostic: Native userspace",
+      "existing_evidence": [
+        "Native HW-03 completed PASS in actual Linux LavEmu guest session emu-c761301f91.",
+        "A separate actual Linux guest probe passed signed/unsigned 32-bit and 64-bit formatting, mixed arguments, and spilled variadics in docs/evidence/optimization/native-libc-fmt64-guest.json.",
+        "Actual guest formatted signed/unsigned 32-bit and 64-bit mixed variadic values correctly, and libc smoke, exec_repro, BusyBox true/false, Hush, redirection, and repeated runs passed. Pipeline exited 139 and concurrent children failed. Evidence: docs/evidence/optimization/lavtest-hw-a-final-guest-e2e.json.",
+        "Latest full guest report preserves format PASS, libc smoke, exec_repro, BusyBox true/false, Hush, redirection and repeated-run results separately from pipeline exit 139 and concurrent-child allocation failure."
+      ],
+      "missing_evidence": [
+        "Successful supported pipeline, concurrent native child launches, and full argument/environment/redirection behavior in actual guest and physical session."
+      ],
+      "next_executable_task": "Reproduce the pipeline exit 139 and failed concurrent-child launch with child status and memory snapshots, fix the underlying boundary, and rerun HW-03.",
+      "required_acceptance_level": "actual Linux guest before physical session; physical hardware for hardware claims",
+      "requirement_id": "HW-03"
+    },
+    {
+      "classification": "mandatory",
+      "classification_basis": "Explicit ordinary HW-A diagnostic in the closure directive.",
+      "current_blocker": "Exact guest rectangle windows and RGB565 hashes pass; physical observation is not collected by LavEmu.",
+      "current_implementation_state": "IN_PROGRESS",
+      "dependencies": [
+        "S1-07",
+        "OPT-07"
+      ],
+      "description": "LavTest diagnostic: Display correctness",
+      "existing_evidence": [
+        "tools/mt6261/userspace/lavtest.c at da31cc7 (initial coordinator only)",
+        "Native rectangle diagnostic returned rc=0 with 18 windows, 7,680 payload bytes, two invalid-bound rejections, and no duplicate transfer in the modeled sequence. LavEmu verified ordered windows and full RGB565 frame hash. Guided visible confirmation remains pending. Evidence: docs/evidence/optimization/lavtest-hw-a-final-guest-e2e.json.",
+        "Original and burst profiles each passed the same 18 exact rectangle checks and the full 49-window guest workload; RGB565 frame hashes match. Physical visual result is still required. Evidence: docs/evidence/optimization/lcd-pio-guest-comparison.json."
+      ],
+      "missing_evidence": [
+        "Guided physical confirmation for color/orientation/clipping and repeated updates; virtual model does not establish visible panel output."
+      ],
+      "next_executable_task": "Use the guided display pattern and record visible colors, orientation, clipping, edges, and repeated updates on the physical panel.",
+      "required_acceptance_level": "actual Linux guest before physical session; physical hardware for hardware claims",
+      "requirement_id": "HW-04"
+    },
+    {
+      "classification": "mandatory",
+      "classification_basis": "Explicit ordinary HW-A diagnostic in the closure directive.",
+      "current_blocker": "LavEmu timer samples are zero or inconsistent and the native benchmark rejects them; no physical latency result exists.",
+      "current_implementation_state": "IN_PROGRESS",
+      "dependencies": [
+        "OPT-07"
+      ],
+      "description": "LavTest diagnostic: Display performance",
+      "existing_evidence": [
+        "tools/mt6261/userspace/lavtest.c at da31cc7 (initial coordinator only)",
+        "Native benchmark rejected timer samples; full-frame samples included zero/invalid deltas and no supported performance result. LavEmu instruction timing is not used as physical timing evidence. Evidence: docs/evidence/optimization/lavtest-hw-a-final-guest-e2e.json.",
+        "Both LCD profiles completed the same guest transfer workload; LavEmu timer samples remained invalid for small transfers, so no physical latency is claimed. Evidence: docs/evidence/optimization/lcd-pio-guest-comparison.json."
+      ],
+      "missing_evidence": [
+        "Valid physical timing source and measured full-frame, dirty-row, small/large rectangle, repeated redraw, and throughput distributions."
+      ],
+      "next_executable_task": "Validate the physical timer source and collect minimum, median, and maximum original-versus-optimized LCD workload measurements.",
+      "required_acceptance_level": "actual Linux guest before physical session; physical hardware for hardware claims",
+      "requirement_id": "HW-05"
+    },
+    {
+      "classification": "mandatory",
+      "classification_basis": "Explicit ordinary HW-A diagnostic in the closure directive.",
+      "current_blocker": "The native coordinator returned USER_CONFIRMATION_REQUIRED; no guided key events were present in the virtual run.",
+      "current_implementation_state": "IN_PROGRESS",
+      "dependencies": [
+        "S1-08"
+      ],
+      "description": "LavTest diagnostic: Keypad",
+      "existing_evidence": [
+        "Native keypad diagnostic ran and returned USER_CONFIRMATION_REQUIRED for the 20-key press/release sweep and simultaneous 1+2 rollover. Guided event capture and physical rollover evidence remain pending. Evidence: docs/evidence/optimization/lavtest-hw-a-final-guest-e2e.json."
+      ],
+      "missing_evidence": [
+        "Guided physical press/release for all 20 keys, repeat/debounce/event mapping, supported simultaneous combinations, and raw rollover trace."
+      ],
+      "next_executable_task": "Run the guided key sweep and simultaneous 1+2 capture while preserving expected and detected events.",
+      "required_acceptance_level": "actual Linux guest before physical session; physical hardware for hardware claims",
+      "requirement_id": "HW-06"
+    },
+    {
+      "classification": "mandatory",
+      "classification_basis": "Explicit ordinary HW-A diagnostic in the closure directive.",
+      "current_blocker": "The guest writes on/off values to the modeled sysfs interface but cannot confirm visible hardware output.",
+      "current_implementation_state": "IN_PROGRESS",
+      "dependencies": [
+        "S1-09"
+      ],
+      "description": "LavTest diagnostic: LED",
+      "existing_evidence": [
+        "tools/mt6261/userspace/lavtest.c at da31cc7 (initial coordinator only)",
+        "Native LED on/off requests ran and returned USER_CONFIRMATION_REQUIRED; physical visual confirmation remains pending. Evidence: docs/evidence/optimization/lavtest-hw-a-final-guest-e2e.json."
+      ],
+      "missing_evidence": [
+        "Physical visual confirmation of LED on/off and repeated transitions."
+      ],
+      "next_executable_task": "Confirm and record repeated physical LED transitions during the guided session.",
+      "required_acceptance_level": "actual Linux guest before physical session; physical hardware for hardware claims",
+      "requirement_id": "HW-07"
+    },
+    {
+      "classification": "mandatory",
+      "classification_basis": "Explicit ordinary HW-A diagnostic in the closure directive.",
+      "current_blocker": "Guest test passed only with a synthetic-progressing fixture; this fixture does not validate silicon behavior.",
+      "current_implementation_state": "EMULATOR_VALIDATED",
+      "dependencies": [
+        "S1-10"
+      ],
+      "description": "LavTest diagnostic: RTC",
+      "existing_evidence": [
+        "tools/mt6261/userspace/lavtest.c at da31cc7 (initial coordinator only)",
+        "Actual guest read-only RTC diagnostic passed with a valid synthetic calendar and one-second progression across snapshots; no writes were issued. Physical semantics remain pending. Evidence: docs/evidence/optimization/lavtest-hw-a-final-guest-e2e.json."
+      ],
+      "missing_evidence": [
+        "Physical read-only calendar validity and progression evidence for the actual RTC field semantics."
+      ],
+      "next_executable_task": "Run read-only physical RTC calendar and seconds progression checks; do not modify RTC settings.",
+      "required_acceptance_level": "actual Linux guest before physical session; physical hardware for hardware claims",
+      "requirement_id": "HW-08"
+    },
+    {
+      "classification": "mandatory",
+      "classification_basis": "Explicit ordinary HW-A diagnostic in the closure directive.",
+      "current_blocker": "The guest found no voltage_uV, status, or present fields; AUXADC and electrical behavior are not established.",
+      "current_implementation_state": "NOT_IMPLEMENTED",
+      "dependencies": [
+        "S1-11"
+      ],
+      "description": "LavTest diagnostic: Battery telemetry",
+      "existing_evidence": [
+        "Actual guest checked voltage_uV, status, and present; none were available. No supported read-only battery power_supply interface exists in this profile, so telemetry remains blocked without unverified AUXADC access. Evidence: docs/evidence/optimization/lavtest-hw-a-final-guest-e2e.json."
+      ],
+      "missing_evidence": [
+        "A supported source-backed read-only battery/charging interface and field-level actual guest/physical measurements."
+      ],
+      "next_executable_task": "Search pinned source and existing driver contracts for a safe read-only telemetry interface; otherwise retain blocked status and propose explicit deferral.",
+      "required_acceptance_level": "actual Linux guest before physical session; physical hardware for hardware claims",
+      "requirement_id": "HW-09"
+    },
+    {
+      "classification": "mandatory",
+      "classification_basis": "Explicit ordinary HW-A diagnostic in the closure directive.",
+      "current_blocker": "LavEmu EP0/EP1 and prior guest LXF1 tests pass; current run still requires host-guided exact responses and reconnect evidence.",
+      "current_implementation_state": "PARTIAL",
+      "dependencies": [
+        "S1-05",
+        "S1-06"
+      ],
+      "description": "LavTest diagnostic: USB and LXF1",
+      "existing_evidence": [
+        "Native LavTest commands were sent to actual Linux in LavEmu over scripted USB EP1 and returned strict structured records in session emu-c761301f91.",
+        "The host runner validated 3 native completion records and wrote serial.log, report.json, report.md, measurements.csv, and events.jsonl.",
+        "USB EP0 initial GET_DESCRIPTOR(device) data remains an emulator guest-path failure; later SET_ADDRESS/configuration requests passed.",
+        "Actual Linux EP0 enumeration and EP1 command exchange completed in LavEmu; the HW-10 result correctly remains USER_CONFIRMATION_REQUIRED for exact host round trips, LXF1 and reconnect. Evidence: docs/evidence/optimization/lavtest-hw-a-final-guest-e2e.json."
+      ],
+      "missing_evidence": [
+        "Physical exact repeated host round trips, bounded bulk integrity/throughput, LXF1, reconnect continuity, and interrupt error accounting."
+      ],
+      "next_executable_task": "Use the live host runner for exact round trips, bounded transfer and LXF1, guided reconnect, uptime continuity, and interrupt checks.",
+      "required_acceptance_level": "actual Linux guest before physical session; physical hardware for hardware claims",
+      "requirement_id": "HW-10"
+    },
+    {
+      "classification": "mandatory",
+      "classification_basis": "Explicit ordinary HW-A diagnostic in the closure directive.",
+      "current_blocker": "Virtual guest multi-sector reads now pass, but physical identification/read behavior and filesystem access are not evidenced; HW-A does not mount SD.",
+      "current_implementation_state": "EMULATOR_VALIDATED",
+      "dependencies": [
+        "S1-11"
+      ],
+      "description": "LavTest diagnostic: SD read",
+      "existing_evidence": [
+        "tools/mt6261/userspace/lavtest.c at da31cc7 (initial coordinator only)",
+        "Actual Linux opened a disposable virtual SD read-only and repeated sector-0 read with exact byte comparison; HW-11 PASS, 43 guest CMD17 transactions, zero CMD24. Physical storage remains ordinary-read-only pending the guided session. Evidence: docs/evidence/optimization/lavtest-hw-a-final-guest-e2e.json.",
+        "Latest full guest opened disposable virtual SD read-only; native sector comparison passed; 43 CMD17 and zero CMD24 were observed. Capacity/partition/filesystem and physical read throughput remain outstanding.",
+        "Updated LavTest HW-11 in actual Linux/LavEmu read sectors 0, 1, 1024, 2046, and 2047 twice, compared 5,120 bytes exactly, reported 2,048 sectors and one partition, observed 59 total CMD17/zero CMD24 driver commands; virtual clock throughput only. Evidence: docs/evidence/optimization/lavtest-hw11-multisector-guest.json."
+      ],
+      "missing_evidence": [
+        "Physical card identification, capacity and partitions; physical repeated sector consistency and supported throughput; reviewed read-only filesystem access evidence."
+      ],
+      "next_executable_task": "Run the guided physical read-only card identity/capacity/partition/read workload; only verify filesystem access when an existing supported filesystem is available and mounted safely.",
+      "required_acceptance_level": "actual Linux guest before physical session; physical hardware for hardware claims",
+      "requirement_id": "HW-11"
+    },
+    {
+      "classification": "mandatory",
+      "classification_basis": "Explicit ordinary HW-A diagnostic in the closure directive.",
+      "current_blocker": "The native guest LavVM fixture passed its bounded RAM-backed read/write/eviction/writeback/sync/bounds workload; no approved physical writable storage was used.",
+      "current_implementation_state": "EMULATOR_VALIDATED",
+      "dependencies": [
+        "S3-14"
+      ],
+      "description": "LavTest diagnostic: LavVM",
+      "existing_evidence": [
+        "Actual native LavVM diagnostic passed with reads, temporary writes, eviction/writeback, sync, bounds and data-integrity workload on a 16 KiB RAM fixture. Evidence: docs/evidence/optimization/lavtest-hw-a-final-guest-e2e.json."
+      ],
+      "missing_evidence": [
+        "Physical RAM-backed fixture behavior and larger persistent workloads only on separately approved writable storage."
+      ],
+      "next_executable_task": "Confirm the RAM fixture on physical hardware; keep larger persistent workloads gated on separately approved disposable media.",
+      "required_acceptance_level": "actual Linux guest before physical session; physical hardware for hardware claims",
+      "requirement_id": "HW-12"
+    },
+    {
+      "classification": "mandatory",
+      "classification_basis": "Explicit ordinary HW-A diagnostic in the closure directive.",
+      "current_blocker": "The guest PTY test passed exact byte exchange, LavSH interaction, nine allocations, and pre/post snapshots; physical behavior remains pending.",
+      "current_implementation_state": "EMULATOR_VALIDATED",
+      "dependencies": [
+        "S3-15"
+      ],
+      "description": "LavTest diagnostic: PTY and scheduler",
+      "existing_evidence": [
+        "Actual native PTY master/slave exchanged 18/21 bytes, completed nine allocations, ran LavSH through the PTY, reaped the child and recorded pre/post memory. Evidence: docs/evidence/optimization/lavtest-hw-a-final-guest-e2e.json."
+      ],
+      "missing_evidence": [
+        "Physical PTY allocation, shell, scheduler progress, repeated allocation and memory reclamation evidence."
+      ],
+      "next_executable_task": "Run the bounded PTY/shell/scheduler test in the physical session and inspect reclamation after repeated allocations.",
+      "required_acceptance_level": "actual Linux guest before physical session; physical hardware for hardware claims",
+      "requirement_id": "HW-13"
+    },
+    {
+      "classification": "mandatory",
+      "classification_basis": "Explicit ordinary HW-A diagnostic in the closure directive.",
+      "current_blocker": "LavEmu passes progression, interrupt delta and bounded workloads; emulator timing is not a physical performance result.",
+      "current_implementation_state": "EMULATOR_VALIDATED",
+      "dependencies": [
+        "S1-03"
+      ],
+      "description": "LavTest diagnostic: CPU and timers",
+      "existing_evidence": [
+        "Native HW-14 completed PASS in actual Linux LavEmu guest session emu-c761301f91; clock progressed across sleep using validated clock_gettime/gettimeofday fallback.",
+        "Current output includes selected time source, elapsed milliseconds, and interrupt-file read lengths.",
+        "Actual guest timer advanced 1,000 ms, interrupt count advanced 104, and bounded integer/copy workloads completed. This does not establish physical clock accuracy. Evidence: docs/evidence/optimization/lavtest-hw-a-final-guest-e2e.json."
+      ],
+      "missing_evidence": [
+        "Physical timer accuracy, repeat spread, interrupt progression and measured bounded benchmark/startup values."
+      ],
+      "next_executable_task": "Collect supported physical uptime/timer/interrupt and bounded integer/copy/startup samples with min/median/max where meaningful.",
+      "required_acceptance_level": "actual Linux guest before physical session; physical hardware for hardware claims",
+      "requirement_id": "HW-14"
+    },
+    {
+      "classification": "mandatory",
+      "classification_basis": "Explicit ordinary HW-A diagnostic in the closure directive.",
+      "current_blocker": "The native test only verifies bounded allocation and uptime; the combined peripherals require host/operator coordination and were not run as one workload.",
+      "current_implementation_state": "PARTIAL",
+      "dependencies": [
+        "S1-04",
+        "S1-07",
+        "S1-11"
+      ],
+      "description": "LavTest diagnostic: Integrated stability",
+      "existing_evidence": [
+        "Bounded allocation/touch/reclaim and uptime ran; integrated USB/LCD/MMC/keypad combined workload was not performed automatically and requires guided operator input. Evidence: docs/evidence/optimization/lavtest-hw-a-final-guest-e2e.json."
+      ],
+      "missing_evidence": [
+        "A guided, bounded combined physical run covering command execution, USB, LCD, MMC reads, allocation, keypad, timers, errors, reclamation, and post-workload function."
+      ],
+      "next_executable_task": "Implement or orchestrate the combined bounded workload in the dedicated runner and complete its guided physical phase.",
+      "required_acceptance_level": "actual Linux guest before physical session; physical hardware for hardware claims",
+      "requirement_id": "HW-15"
+    },
+    {
+      "classification": "mandatory",
+      "classification_basis": "Explicit LavTest closure requirement in this campaign.",
+      "current_blocker": "Physical USB runner and complete diagnostic sequence have not run; LavEmu EP0 oracle remains failing at initial device descriptor.",
+      "current_implementation_state": "PARTIAL",
+      "dependencies": [],
+      "description": "Live host orchestration over native USB serial",
+      "existing_evidence": [
+        "tools/lavtest.py contains live serial bridge, RAM boot, artifact verification, structured parsing, timeout/disconnect handling and report generation; host unit tests cover protocol and resumable session state.",
+        "Actual Linux guest session emu-c761301f91 exercised host-generated commands through LavEmu USB EP1 and parsed three results; this is not a physical USB bridge run."
+      ],
+      "missing_evidence": [
+        "A real physical native USB serial session with full target selection, user confirmations, reconnect handling and all applicable diagnostics."
+      ],
+      "next_executable_task": "After virtual EP0 correction and complete guest suite, run the unified CLI against a physical RAM boot during the consolidated acceptance session.",
+      "required_acceptance_level": "host plus actual Linux guest execution",
+      "requirement_id": "LAVTEST-HOST-01"
+    },
+    {
+      "classification": "mandatory",
+      "classification_basis": "Explicit LavTest closure requirement in this campaign.",
+      "current_blocker": "No physical multi-boot/reconnect session has been executed.",
+      "current_implementation_state": "PARTIAL",
+      "dependencies": [],
+      "description": "Resumable multi-boot acceptance session",
+      "existing_evidence": [
+        "Session files persist selected targets, current test/start time, completed results and events; resume skips previously PASS tests. Host tests exercise this logic."
+      ],
+      "missing_evidence": [
+        "Resume across a real USB reconnect, RAM reboot, profile/configuration transition and guided confirmation; cross-profile evidence import."
+      ],
+      "next_executable_task": "Retain independent accepted records during the virtual full-suite failure matrix, then verify physical resume during supervised acceptance.",
+      "required_acceptance_level": "host plus actual Linux guest execution",
+      "requirement_id": "LAVTEST-SESSION-01"
+    },
+    {
+      "classification": "mandatory",
+      "classification_basis": "Explicit LavTest closure requirement in this campaign.",
+      "current_blocker": "Current report is a three-test actual guest sample and is not the consolidated acceptance report.",
+      "current_implementation_state": "PARTIAL",
+      "dependencies": [],
+      "description": "Consolidated JSON/Markdown/CSV/serial/events report",
+      "existing_evidence": [
+        "Actual guest session emu-c761301f91 generated report.json, report.md, measurements.csv, serial.log and events.jsonl for three native tests.",
+        "Reports distinguish guest diagnostic pass from overall guest profile failure."
+      ],
+      "missing_evidence": [
+        "Full diagnostics, user-confirmed visual results, configuration comparisons, all host observations, and final remaining-requirement mapping."
+      ],
+      "next_executable_task": "Generate consolidated report from full applicable LavEmu suite and validate failed, skipped, blocked, pending, confirmation and abort outcomes.",
+      "required_acceptance_level": "host plus actual Linux guest execution",
+      "requirement_id": "LAVTEST-REPORT-01"
+    },
+    {
+      "classification": "mandatory",
+      "classification_basis": "Explicit LavTest closure requirement in this campaign.",
+      "current_blocker": "HW-LCD-A and HW-LCD-B are built and guest-run; profile hashes validate. HW-APP-XIP remains supervised/physical-pending and HW-SLOB remains experimental; physical readiness is not implied by the manifest.",
+      "current_implementation_state": "PARTIAL",
+      "dependencies": [],
+      "description": "Complete reviewed profile manifest",
+      "existing_evidence": [
+        "Manifest contains HW-A, HW-LCD-A, HW-LCD-B, HW-B, HW-C, HW-D, HW-SD-RW, HW-RECOVERY, HW-APP-XIP and HW-SLOB profiles.",
+        "python3 tools/lavtest.py verify validates primary and declared auxiliary artifact hashes across 10 profiles; unready/experimental profiles remain gated.",
+        "HW-APP-XIP records both small PIC application and larger PIC BusyBox guest artifacts and their disposable virtual NOR fixtures.",
+        "HW-LCD-A original-PIO and HW-LCD-B burst-PIO profiles now point to built, hash-verified images and have actual Linux guest results in docs/evidence/optimization/lcd-pio-guest-comparison.json."
+      ],
+      "missing_evidence": [
+        "Diagnostic applicability and runtime memory requirements per profile; physical readiness for experimental profiles; exact final payload set and recovery dependencies."
+      ],
+      "next_executable_task": "Keep experimental profiles gated; complete physical RAM-only acceptance and review each profile\u2019s exact acceptance conditions.",
+      "required_acceptance_level": "host plus actual Linux guest execution",
+      "requirement_id": "LAVTEST-BUNDLE-01"
+    },
+    {
+      "classification": "mandatory",
+      "classification_basis": "Explicit LavTest closure requirement in this campaign.",
+      "current_blocker": "TUI flow is host-tested only; no physical interaction session is available in this run.",
+      "current_implementation_state": "HOST_VALIDATED",
+      "dependencies": [],
+      "description": "LavFlash Hardware Acceptance view",
+      "existing_evidence": [
+        "LavFlash TUI has a Hardware Acceptance entry with profile, test, counts, elapsed time, identity, confirmation and report path; tools.lavflash.test_tui passes pseudo-terminal checks."
+      ],
+      "missing_evidence": [
+        "Actual host-to-device run and live progress/abort/resume interaction during a physical session."
+      ],
+      "next_executable_task": "Exercise the menu through the primary command during ordinary RAM-only physical acceptance.",
+      "required_acceptance_level": "host plus actual Linux guest execution",
+      "requirement_id": "LAVTEST-LAVFLASH-01"
+    },
+    {
+      "classification": "mandatory",
+      "classification_basis": "Explicit LavTest closure requirement in this campaign.",
+      "current_blocker": "Import packets deliberately require requirement-specific review; one diagnostic never changes canonical backlog state automatically.",
+      "current_implementation_state": "HOST_VALIDATED",
+      "dependencies": [],
+      "description": "Requirement-specific evidence import",
+      "existing_evidence": [
+        "docs/acceptance/lavtest_requirement_map.json maps each HW-01\u2026HW-15 diagnostic to canonical Stage 0\u20133 and optimization requirement IDs with explicit conditions.",
+        "python3 tools/lavtest.py import-evidence build/out/hardware-acceptance/reports/emu-1b1ed81c3e/report.json generated a 23-reference review packet; canonical ledgers were unchanged.",
+        "tools/test_lavtest.py verifies reviewed imports preserve canonical state and reject untrusted profile/artifact identities."
+      ],
+      "missing_evidence": [
+        "Human review of candidate packets and requirement-specific physical evidence before any canonical state change."
+      ],
+      "next_executable_task": "Review the generated requirement map and candidate packet; retain physical acceptance gates until matching physical evidence exists.",
+      "required_acceptance_level": "host plus actual Linux guest execution",
+      "requirement_id": "LAVTEST-EVIDENCE-01"
+    },
+    {
+      "classification": "mandatory",
+      "classification_basis": "Explicit LavTest closure requirement in this campaign.",
+      "current_blocker": "The actual full suite produces validated reports with honest non-pass states; fault injection, interrupted-session recovery, and physical bridge/reconnect remain open.",
+      "current_implementation_state": "PARTIAL",
+      "dependencies": [],
+      "description": "Actual LavEmu guest-to-host LavTest end-to-end execution",
+      "existing_evidence": [
+        "Actual Linux HWA guest boot, automatic three-command host script, actual native LavTest execution, strict live record parsing, report generation and memory reclamation were exercised in emu-c761301f91.",
+        "HW-02, HW-03 and HW-14 passed; whole guest profile failed because initial EP0 GET_DESCRIPTOR response was empty under current emulator path.",
+        "The actual HWA Linux guest ran all 15 diagnostics using the host orchestration command and returned a valid structured report. Failures and confirmation-required states remained non-pass. Evidence: docs/evidence/optimization/lavtest-hw-a-final-guest-e2e.json.",
+        "Latest actual Linux HWA guest booted, completed USB EP0/EP1 command exchange, ran all 15 diagnostics, parsed v2 records, and generated JSON/Markdown/CSV/serial/events reports after non-pass results. Full report session: build/out/hardware-acceptance/reports/emu-1b1ed81c3e/.",
+        "Updated final-image HW-11 subset passed against the disposable 1 MiB virtual card with exact multi-sector comparisons and zero CMD24; the profile still makes no hardware claim."
+      ],
+      "missing_evidence": [
+        "Actual guest fault injection and recovery/resume matrix for malformed records, timeout, disconnect, missing payload/peripheral, confirmation, abort, and report-after-failure, plus physical bridge validation."
+      ],
+      "next_executable_task": "Exercise actual guest transport/storage fault cases and resume/recovery paths with bounded budgets, then retain independent accepted records.",
+      "required_acceptance_level": "host plus actual Linux guest execution",
+      "requirement_id": "LAVTEST-E2E-01"
+    },
+    {
+      "classification": "mandatory",
+      "classification_basis": "Explicit LavTest closure requirement in this campaign.",
+      "current_blocker": "The complete closure-campaign repository regression has not yet been run on the current working tree.",
+      "current_implementation_state": "NOT_RUN",
+      "dependencies": [],
+      "description": "Complete applicable repository regression",
+      "existing_evidence": [],
+      "missing_evidence": [
+        "No complete closure-campaign regression result exists at da31cc7."
+      ],
+      "next_executable_task": "Run all repository test suites, actual guest profiles and README/hash validation after implementation changes; preserve exact counts and failures.",
+      "required_acceptance_level": "host plus actual Linux guest execution",
+      "requirement_id": "LAVTEST-REGRESSION-01"
+    }
+  ],
+  "schema": "lavos-pre-stage4-closure-v1",
+  "stage_scope": "Stage 0\u20133 and optimization closure; Stage 4 and later remain out of scope.",
+  "updated": "2026-12-28"
+}

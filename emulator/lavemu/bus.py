@@ -1,5 +1,7 @@
 """Sparse, strict MMIO models for LavEmu."""
 
+import hashlib
+
 
 class MmioFault(ValueError):
     pass
@@ -258,6 +260,9 @@ class VirtualRtcRegisters:
     """Explicit synthetic or observed read-only calendar fixture for MT6261 RTC.
 
     - ``synthetic-valid`` (default): fixed 2024-02-29 12:34:56 test fixture.
+    - ``synthetic-progressing``: same valid calendar, advancing one second
+      after each stable read-time pair. This checks driver reads without
+      claiming an emulated wall-clock rate.
     - ``rtc-001-invalid-month``: replays the 2026-12-26 physical RTC-001
       raw sample (sec=22, min=44, hour=0, day=23, weekday=7, month=0, year=2)
       where seconds advance while month remains zero (-EINVAL).
@@ -287,6 +292,15 @@ class VirtualRtcRegisters:
             0x28: 0,   # invalid month -> tm_mon = -1 -> -EINVAL
             0x2c: 2,
         },
+        "synthetic-progressing": {
+            0x14: 56,
+            0x18: 34,
+            0x1c: 12,
+            0x20: 29,
+            0x24: 4,
+            0x28: 2,
+            0x2c: 24,
+        },
     }
 
     def __init__(self, profile="synthetic-valid"):
@@ -296,6 +310,7 @@ class VirtualRtcRegisters:
         self.values = {self.base + offset: value
                        for offset, value in self.PROFILES[profile].items()}
         self.events = []
+        self._second_reads = 0
 
     def advance_seconds(self, seconds=1):
         """Advance the seconds counter without fabricating a valid month."""
@@ -311,6 +326,10 @@ class VirtualRtcRegisters:
         value = self.values[address]
         self.events.append({"operation": "read", "address": address,
                             "width": size, "value": value})
+        if self.profile == "synthetic-progressing" and address == self.base + 0x14:
+            self._second_reads += 1
+            if self._second_reads % 2 == 0:
+                self.advance_seconds()
         return value
 
     def write(self, address, size, value):
@@ -343,6 +362,10 @@ class VirtualLcdPanel:
         self.panel_id = self.IDS[panel]
         self.registers = {0x18: 0, 0x1c: 0, 0x28: 0, 0x2c: 1}
         self.registers.update({0x04: 0, 0x0c: 0, 0x80: 0})
+        self.mmio_read_count = 0
+        self.mmio_write_count = 0
+        self.mmio_reads_by_offset = {}
+        self.mmio_writes_by_offset = {}
         self.commands = []
         self.command_count = 0
         self.data_byte_count = 0
@@ -364,8 +387,21 @@ class VirtualLcdPanel:
         self.pixel_high = None
         self.pixel_count = 0
         self.pixel_overflow = 0
+        self.pixel_bytes_written = 0
+        self.window_history = []
+        self._active_window = None
+        self._active_window_hash = None
         self.framebuffer = bytearray(self.WIDTH * self.HEIGHT * 2)
         self.events = []
+
+    def window_history_snapshot(self):
+        history = []
+        for record in self.window_history:
+            result = dict(record)
+            if record is self._active_window and self._active_window_hash is not None:
+                result["pixel_sha256"] = self._active_window_hash.hexdigest()
+            history.append(result)
+        return history
 
     def _event(self, item):
         if len(self.events) < 128:
@@ -373,6 +409,9 @@ class VirtualLcdPanel:
 
     def read(self, address, size):
         offset = address - self.base
+        self.mmio_read_count += 1
+        key = "0x%04x" % offset
+        self.mmio_reads_by_offset[key] = self.mmio_reads_by_offset.get(key, 0) + 1
         if offset == 0x00 and size == 4:
             return 0
         if offset == 0x18 and size == 2:
@@ -403,6 +442,9 @@ class VirtualLcdPanel:
 
     def write(self, address, size, value):
         offset = address - self.base
+        self.mmio_write_count += 1
+        key = "0x%04x" % offset
+        self.mmio_writes_by_offset[key] = self.mmio_writes_by_offset.get(key, 0) + 1
         if offset in (0x04, 0x0c, 0x10) and size == 2:
             if offset == 0x0c and value not in (0, 1, 0x8000):
                 raise MmioFault("unmodelled LCD_START value 0x%x" % value)
@@ -448,6 +490,11 @@ class VirtualLcdPanel:
                 raise MmioFault("LCD command interrupted an incomplete address window")
             if self.ram_write and self.pixel_high is not None:
                 raise MmioFault("LCD command interrupted a partial RGB565 pixel")
+            if self.ram_write and value != 0x3c:
+                if self._active_window is not None and self._active_window_hash is not None:
+                    self._active_window["pixel_sha256"] = self._active_window_hash.hexdigest()
+                self._active_window = None
+                self._active_window_hash = None
             self.command_count += 1
             if len(self.commands) < 512:
                 self.commands.append(value)
@@ -464,6 +511,14 @@ class VirtualLcdPanel:
                 self.ramwr_pending = True
                 self.ramwr_start_step = 0
                 self.ramwr_armed = False
+                x0, y0, x1, y1 = self.window
+                self._active_window = {
+                    "window": [x0, y0, x1, y1],
+                    "expected_pixels": (x1 - x0 + 1) * (y1 - y0 + 1),
+                    "pixel_count": 0,
+                }
+                self.window_history.append(self._active_window)
+                self._active_window_hash = hashlib.sha256()
             elif value != 0x3c:
                 self.ram_write = False
                 self.pixel_high = None
@@ -518,6 +573,11 @@ class VirtualLcdPanel:
                  x0 + self.pixel_count % width) * 2
         self.framebuffer[index:index + 2] = bytes((rgb565 >> 8, rgb565 & 0xff))
         self.pixel_count += 1
+        self.pixel_bytes_written += 2
+        if self._active_window is not None:
+            packed = bytes((rgb565 >> 8, rgb565 & 0xff))
+            self._active_window["pixel_count"] += 1
+            self._active_window_hash.update(packed)
 
     def framebuffer_sha256(self):
         import hashlib
@@ -755,13 +815,18 @@ class ScriptedUsbDevice(UsbDeviceControl):
                  host_memory=False, host_rootfs=False, host_recovery=False,
                  host_rootfs_apps=False, host_hush=False,
                  host_serial_race=False,
-                 ep1_irq_delay=512):
+                 host_commands=None, host_responses=None,
+                 ep1_irq_delay=512, reset_recovery_instructions=10000):
         super().__init__(host_reset=True)
-        self.host_serial = (host_serial or host_led or host_rtc or host_memory or host_rootfs or
+        self.host_serial = (host_serial or bool(host_commands) or host_led or host_rtc or host_memory or host_rootfs or
                             host_rootfs_apps or host_hush or
                             host_recovery or
                             host_serial_race)
         self.host_serial_race = host_serial_race
+        if (not isinstance(reset_recovery_instructions, int) or
+                reset_recovery_instructions <= 0):
+            raise ValueError("USB reset recovery interval must be positive")
+        self.reset_recovery_instructions = reset_recovery_instructions
         # Synthetic completion/IRQ separation makes the TXPKTRDY-clear window
         # reproducible; it is not a measurement of silicon latency.
         if not isinstance(ep1_irq_delay, int) or ep1_irq_delay < 0:
@@ -775,8 +840,25 @@ class ScriptedUsbDevice(UsbDeviceControl):
         self.host_rootfs = host_rootfs or host_rootfs_apps or host_recovery or host_hush
         self.host_hush = host_hush
         self.host_recovery = host_recovery
+        if (host_commands is None) != (host_responses is None):
+            raise ValueError("scripted host commands and responses must be paired")
+        if host_commands is not None:
+            if (not host_commands or len(host_commands) != len(host_responses) or
+                    any(not isinstance(command, bytes) or not command.endswith(b"\n")
+                        for command in host_commands) or
+                    any(not isinstance(response, bytes) or not response
+                        for response in host_responses)):
+                raise ValueError("invalid scripted serial command/response list")
+            self.host_commands = list(host_commands)
+            self.host_responses_expected = list(host_responses)
+            self.host_rootfs = True
+        else:
+            self.host_commands = None
+            self.host_responses_expected = None
         self.host_enumerate = host_enumerate or self.host_serial
-        if host_led:
+        if self.host_commands is not None:
+            commands, responses = self.host_commands, self.host_responses_expected
+        elif host_led:
             commands, responses = self.LED_COMMANDS, self.LED_RESPONSES
         elif host_rtc:
             commands = self.RTC_COMMANDS
@@ -831,6 +913,9 @@ class ScriptedUsbDevice(UsbDeviceControl):
         self.ep1_count = 0
         self.host_ep1_in_packets = []
         self.host_ep1_out_payloads = []
+        self.host_ep1_out_packets = []
+        self.host_command_index = 0
+        self.host_command_offset = 0
         self.ep1_out_consumed = bytearray()
         self.serial_test_complete = False
         self.serial_verified_commands = 0
@@ -866,6 +951,10 @@ class ScriptedUsbDevice(UsbDeviceControl):
         self._inject_irq()
 
     def _validate_response(self):
+        if self.ep0_setup is None:
+            self.events.append({"action": "ignored EP0 completion without active SETUP",
+                                "instruction": self.instruction})
+            return
         request = self.ep0_setup[1]
         data = bytes(self.ep0_response)
         valid = False
@@ -941,8 +1030,22 @@ class ScriptedUsbDevice(UsbDeviceControl):
             self._inject_irq()
             self.await_irq_eoi = "status_out"
         elif action == "ep1_out":
-            payload = self.serial_commands[len(self.host_ep1_out_payloads)]
-            self.host_ep1_out_payloads.append(payload)
+            if self.host_commands is not None:
+                command = self.serial_commands[self.host_command_index]
+                start = self.host_command_offset
+                payload = command[start:start + 64]
+                self.host_command_offset += len(payload)
+                self.host_ep1_out_packets.append(payload)
+                if self.host_command_offset == len(command):
+                    self.host_ep1_out_payloads.append(command)
+                    self.host_command_index += 1
+                    self.host_command_offset = 0
+                else:
+                    self._schedule("ep1_out", 2048)
+            else:
+                payload = self.serial_commands[len(self.host_ep1_out_payloads)]
+                self.host_ep1_out_payloads.append(payload)
+                self.host_ep1_out_packets.append(payload)
             self.ep1_out_fifo.extend(payload)
             self.ep1_count = len(payload)
             self.ep1_out_csr |= 1
@@ -978,7 +1081,7 @@ class ScriptedUsbDevice(UsbDeviceControl):
         action, self.await_irq_eoi = self.await_irq_eoi, None
         if action == "status_out":
             self._validate_response()
-        elif action == "ep0_ack" and self.ep0_final:
+        elif action == "ep0_ack" and self.ep0_final and self.ep0_setup is not None:
             length = self.ep0_setup[6] | self.ep0_setup[7] << 8
             if length:
                 self._schedule("status_out")
@@ -1003,7 +1106,9 @@ class ScriptedUsbDevice(UsbDeviceControl):
         if offset == 0x06:
             result, self.bus_status = self.bus_status, 0
             if result & 4 and self.host_enumerate:
-                self._schedule("setup")
+                self._schedule("setup", self.reset_recovery_instructions)
+                self.events.append({"action": "virtual USB reset recovery interval",
+                                    "instructions": self.reset_recovery_instructions})
             return result
         if offset == 0x07:
             return self.tx_enable
@@ -1078,7 +1183,8 @@ class ScriptedUsbDevice(UsbDeviceControl):
             if value & 0x40:
                 self.ep0_csr &= ~1
                 self.ep0_rx.clear()
-                if self.ep0_count == 0 and self.host_step < len(self.SETUPS):
+                if (self.ep0_count == 0 and self.host_step < len(self.SETUPS) and
+                        self.ep0_setup is not None):
                     self.await_irq_eoi = "status_out"
             if value & 0x80:
                 self.ep0_csr &= ~0x10
@@ -1264,7 +1370,8 @@ class ScriptedUsbDevice(UsbDeviceControl):
                                        self.serial_scan_offset + len(echo))
             if position < 0:
                 return
-            if normalized[self.serial_scan_offset:position] != echo:
+            if (self.host_commands is None and
+                    normalized[self.serial_scan_offset:position] != echo):
                 self.serial_integrity_errors.append({
                     "command": command.decode("ascii", "replace"),
                     "reason": "unexpected bytes before response"})
@@ -1284,6 +1391,11 @@ class ScriptedUsbDevice(UsbDeviceControl):
             if command == b"help\n":
                 valid_trailers = (terminator,
                                   self.EXPECTED_HELP_FB_SUFFIX + terminator)
+            if self.host_commands is not None:
+                # Structured LavTest output is intentionally longer than a
+                # fixed help/status response. The host-side parser validates
+                # every record after the next real shell prompt arrives.
+                valid_trailers = (trailing,)
             if trailing not in valid_trailers:
                 self.serial_integrity_errors.append({
                     "command": command.decode("ascii", "replace"),
@@ -1782,6 +1894,7 @@ class MsdcController:
 
     def __init__(self, card=None, r2_register_order=None,
                  condd_reset_asserted=False, data_fault=None,
+                 data_fault_opcode=None, data_fault_argument=None,
                  allow_cmd24_write=False):
         from .sdcard import VirtualSdCard
         self.card = card or VirtualSdCard()
@@ -1789,9 +1902,19 @@ class MsdcController:
             raise ValueError("R2 register order must be a permutation of four CID words")
         if data_fault not in (None, "timeout", "crc"):
             raise ValueError("unknown MSDC data fault profile: %r" % (data_fault,))
+        if data_fault_opcode is not None and not 0 <= data_fault_opcode <= 63:
+            raise ValueError("MSDC data fault opcode must be in range 0..63")
+        if data_fault_opcode is not None and data_fault is None:
+            raise ValueError("MSDC data fault opcode requires a fault profile")
+        if data_fault_argument is not None and not 0 <= data_fault_argument <= 0xffffffff:
+            raise ValueError("MSDC data fault argument must be a 32-bit value")
+        if data_fault_argument is not None and data_fault is None:
+            raise ValueError("MSDC data fault argument requires a fault profile")
         self.r2_register_order = r2_register_order
         self.condd_reset_asserted = bool(condd_reset_asserted)
         self.data_fault = data_fault
+        self.data_fault_opcode = data_fault_opcode
+        self.data_fault_argument = data_fault_argument
         self.allow_cmd24_write = bool(allow_cmd24_write)
         self.pending_write = None
         self.tx_fifo = []
@@ -1863,9 +1986,11 @@ class MsdcController:
                 arg = self.pending_write
                 self.pending_write = None
                 self.tx_fifo = []
-                if self.data_fault == "timeout":
+                fault_active = (self.data_fault_opcode in (None, 24) and
+                                self.data_fault_argument in (None, arg))
+                if self.data_fault == "timeout" and fault_active:
                     self.data_status = self.DAT_TIMEOUT
-                elif self.data_fault == "crc":
+                elif self.data_fault == "crc" and fault_active:
                     self.data_status = self.DAT_CRCERR
                 else:
                     self.card.execute(24, arg, data=payload)
@@ -1916,10 +2041,12 @@ class MsdcController:
                 raise MmioFault("MSDC0 data payload must be word-aligned")
             self.command_status = self.READY
             self.responses[0x30] = self.card._r1_status(ready_for_data=True)
-            if self.data_fault == "timeout":
+            fault_active = (self.data_fault_opcode in (None, opcode) and
+                            self.data_fault_argument in (None, argument))
+            if self.data_fault == "timeout" and fault_active:
                 self.fifo = []
                 self.data_status = self.DAT_TIMEOUT
-            elif self.data_fault == "crc":
+            elif self.data_fault == "crc" and fault_active:
                 self.fifo = []
                 self.data_status = self.DAT_CRCERR
             else:

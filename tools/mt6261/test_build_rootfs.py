@@ -34,6 +34,17 @@ class BuildRootfsTests(unittest.TestCase):
             self.assertEqual(manifest["files"]["bin/sh"]["type"], "symlink")
             self.assertEqual(manifest["files"]["bin/sh"]["target"], "busybox")
             self.assertEqual(manifest["files"]["bin"]["type"], "directory")
+            self.assertEqual(manifest["files"]["dev/pts"]["type"], "directory")
+            fstab = (
+                "devtmpfs /dev devtmpfs defaults 0 0\n"
+                "devpts /dev/pts devpts mode=620 0 0\n"
+                "proc /proc proc defaults 0 0\n"
+                "sysfs /sys sysfs defaults 0 0\n"
+                "/dev/mmcblk0p1 / romfs ro 0 0\n"
+                "tmpfs /tmp tmpfs size=262144 0 0\n"
+            ).encode()
+            self.assertEqual(manifest["files"]["etc/fstab"]["sha256"],
+                             hashlib.sha256(fstab).hexdigest())
             self.assertEqual(manifest["disk_sha256"], hashlib.sha256(image.read_bytes()).hexdigest())
 
     def test_unsafe_paths_and_symlink_targets_are_rejected(self):

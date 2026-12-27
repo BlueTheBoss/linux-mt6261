@@ -1,0 +1,101 @@
+From: LavOS <lavos@localhost>
+Subject: [PATCH] video: mt6261: initialize framebuffer without LCD printk console
+
+Keep LCD initialization and the framebuffer available to native acceptance
+diagnostics while avoiding per-character printk writes to the slow PIO panel.
+
+--- a/arch/arm/Kconfig
++++ b/arch/arm/Kconfig
+@@ -849,12 +849,16 @@
+ 
+ config MT6261_LCD_FRAMEBUFFER
+ 	bool "MT6261 write-only framebuffer through LCD PIO"
+-	depends on MT6261_LAVBOOT_CONSOLE && FB
++	depends on ARCH_MT6261 && FB && !MT6261_LCD_DIAG && !MT6261_EARLY_LCD
+ 	select FB_SYS_FOPS
+ 	help
+ 	  Register a 128x160 RGB565 framebuffer backed by a 40 KiB kernel
+ 	  shadow buffer. Userspace read/write is supported; mmap is not.
+ 	  Pixel updates use the same bounded PIO path as the LavBoot console.
++
++config MT6261_LCD_DRIVER
++	bool
++	default y if MT6261_LAVBOOT_CONSOLE || MT6261_LCD_FRAMEBUFFER
+ 
+ config MT6261_LCD_PATTERN
+ 	bool "MT6261 serial-controlled LCD patterns"
+--- a/arch/arm/mach-mt6261/Makefile
++++ b/arch/arm/mach-mt6261/Makefile
+@@ -1,6 +1,6 @@
+ obj-y := board.o
+ obj-$(CONFIG_MT6261_LCD_DIAG) += lcd_console.o
+-obj-$(CONFIG_MT6261_LAVBOOT_CONSOLE) += lcd_console.o
++obj-$(CONFIG_MT6261_LCD_DRIVER) += lcd_console.o
+ obj-$(CONFIG_MT6261_EARLY_LCD) += lcd_console.o
+ obj-$(CONFIG_MT6261_MSDC_R2_DIAG) += msdc_r2_diag.o
+ obj-$(CONFIG_MMC_MT6261_RO) += msdc_r2_diag.o msdc_host.o
+--- a/arch/arm/mach-mt6261/lcd_console.c
++++ b/arch/arm/mach-mt6261/lcd_console.c
+@@ -419,8 +419,9 @@
+ #define LAVBOOT_TOP 20
+ #define LAVBOOT_ROW_H 10
+ #define LAVBOOT_CHAR_W 6
++static bool lcd_live;
++#ifdef CONFIG_MT6261_LAVBOOT_CONSOLE
+ static unsigned int cursor_x, cursor_y;
+-static bool lcd_live;
+ static void lavboot_advance_line(void)
+ {
+ 	cursor_x = 0;
+@@ -512,6 +513,7 @@
+ #endif
+ 	.index = -1,
+ };
++#endif
+ #endif
+ 
+ #ifdef CONFIG_MT6261_LCD_FRAMEBUFFER
+@@ -789,21 +791,26 @@
+ }
+ late_initcall(mt6261_lcd_diag);
+ #else
++#if defined(CONFIG_MT6261_LAVBOOT_CONSOLE) || defined(CONFIG_MT6261_LCD_FRAMEBUFFER)
++static int __init mt6261_lcd_output_init(void)
++{
+ #ifdef CONFIG_MT6261_LAVBOOT_CONSOLE
+-static int __init mt6261_lavboot_console_init(void)
+-{
+ 	pr_info("LavBoot: initializing LCD console after timer setup\n");
+ 	cursor_x = 0;
+ 	cursor_y = 0;
++#else
++	pr_info("LavBoot: initializing LCD framebuffer after timer setup\n");
++#endif
+ 	lcd_live = false;
+ 	if (!lcd_setup() || !fill(0, 0, LCD_W, LCD_H, 0) ||
+ 	    !sif_cmd(0x29) || !lcd_delay_ms(16)) {
+ 		lcd_live = false;
+-		pr_warn("LavBoot: LCD init failed; Linux boot continues without LCD console\n");
++		pr_warn("LavBoot: LCD init failed; Linux boot continues without LCD output\n");
+ 		return -ETIMEDOUT;
+ 	}
+ 	backlight_on();
+ 	lcd_live = true;
++#ifdef CONFIG_MT6261_LAVBOOT_CONSOLE
+ 	cursor_x = 4;
+ 	cursor_y = 4;
+ 	{
+@@ -817,9 +824,12 @@
+ 	cursor_y = LAVBOOT_TOP;
+ 	register_console(&mt6261_lcd_console);
+ 	pr_info("LavBoot: LCD printk console registered\n");
++#else
++	pr_info("LavBoot: LCD framebuffer output initialized without printk console\n");
++#endif
+ 	return 0;
+ }
+-console_initcall(mt6261_lavboot_console_init);
++console_initcall(mt6261_lcd_output_init);
+ #endif
+ 
+ #ifdef CONFIG_MT6261_EARLY_LCD

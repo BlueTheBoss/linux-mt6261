@@ -1,0 +1,37 @@
+From: LavOS <lavos@localhost>
+Subject: [PATCH] arm: mt6261: allow live LCD printk console without boot replay
+
+Keep the HWA LCD console and framebuffer active while avoiding replaying the
+full early printk ring buffer to a slow PIO panel during acceptance boot. Other
+profiles retain the established replay behavior.
+
+--- a/arch/arm/Kconfig
++++ b/arch/arm/Kconfig
+@@ -839,6 +839,14 @@
+ 	  console_initcall stage, after the platform GPT timer is ready.
+ 	  Register a printk console and replay buffered kernel messages.
+ 
++config MT6261_LAVBOOT_CONSOLE_NO_REPLAY
++	bool "MT6261 LCD console skips buffered printk replay"
++	depends on MT6261_LAVBOOT_CONSOLE
++	help
++	  Keep the live MT6261 LCD printk console registered without rendering
++	  the buffered messages produced before the LCD console was initialized.
++	  The messages remain in the kernel log and other consoles are unaffected.
++
+ config MT6261_LCD_FRAMEBUFFER
+ 	bool "MT6261 write-only framebuffer through LCD PIO"
+ 	depends on MT6261_LAVBOOT_CONSOLE && FB
+--- a/arch/arm/mach-mt6261/lcd_console.c
++++ b/arch/arm/mach-mt6261/lcd_console.c
+@@ -503,7 +503,9 @@
+ static struct console mt6261_lcd_console = {
+ 	.name = "lcd",
+ 	.write = lcd_console_write,
+-#ifdef CONFIG_MT6261_LAVBOOT_CONSOLE
++#if defined(CONFIG_MT6261_LAVBOOT_CONSOLE_NO_REPLAY)
++	.flags = 0,
++#elif defined(CONFIG_MT6261_LAVBOOT_CONSOLE)
+ 	.flags = CON_PRINTBUFFER,
+ #else
+ 	.flags = CON_BOOT | CON_PRINTBUFFER,

@@ -1,0 +1,69 @@
+{
+  "schema": "lavos-hw-a-lavtest-actual-guest-evidence-v1",
+  "validation_level": "actual_linux_guest_in_lavemu",
+  "session_id": "emu-cd7b5f7b83",
+  "profile": "HW-A",
+  "artifact": {
+    "path": "build/out/mt6261-hardware-acceptance/arch/arm/boot/Image",
+    "sha256": "a48566824838f796baff6a5992718f7d5ac6ddc5252e1b0d23c4600d224fb64f",
+    "bytes": 1771872,
+    "config_sha256": "fc9f5624aace4f0ff9e9274fe91e09b8ff65e5989eb47cf0f3618df562fcc341"
+  },
+  "kernel_booted": true,
+  "host_automation": {
+    "scripted_usb_commands": 4,
+    "usb_ep1_completed": true,
+    "protocol_validated": true,
+    "parsed_result_count": 4
+  },
+  "results": [
+    {
+      "id": "HW-03",
+      "requirement": "LIBC-01",
+      "state": "PASS",
+      "result": "signed/unsigned 32-bit, signed/unsigned 64-bit and mixed/spilled variadics match",
+      "measurements": "format_cases=6",
+      "failure": "",
+      "cleanup": "none",
+      "validation": "actual_linux_guest"
+    },
+    {
+      "id": "HW-02",
+      "requirement": "S3-15",
+      "state": "PASS",
+      "result": "meminfo=read; bounded allocation and touch verified",
+      "measurements": "probe_alloc_bytes=16384 pre_meminfo=MemTotal:           2404 kB/MemFree:            1124 kB/MemAvailable:       1144 kB/Buffers:               0 kB/Cached:              468 kB/SwapCached:    ",
+      "failure": "",
+      "cleanup": "probe_allocation_freed",
+      "validation": "actual_linux_guest"
+    },
+    {
+      "id": "HW-13",
+      "requirement": "S3-15",
+      "state": "PASS",
+      "result": "master/slave byte checks, LavSH shell over PTY, and repeated allocation passed",
+      "measurements": "master_to_slave_bytes=18 slave_to_master_bytes=21 allocation_cycles=9 shell_exit=0",
+      "failure": "",
+      "cleanup": "slave_and_master_closed; child_reaped",
+      "validation": "actual_linux_guest"
+    },
+    {
+      "id": "HW-14",
+      "requirement": "S1-03",
+      "state": "PASS",
+      "result": "monotonic clock progressed across sleep",
+      "measurements": "elapsed_ms=1000 time_source=gettimeofday_fallback irq_before_bytes=122 irq_after_bytes=122",
+      "failure": "",
+      "cleanup": "none",
+      "validation": "actual_linux_guest"
+    }
+  ],
+  "usb_ep0": {
+    "passed": false,
+    "initial_device_descriptor_response": "",
+    "failure": "initial GET_DESCRIPTOR(device) returned an empty data packet; following address, configuration descriptor, set-configuration and get-configuration steps validated"
+  },
+  "guest_exit_code": 1,
+  "overall_profile_passed": false,
+  "hardware_verified": false
+}
