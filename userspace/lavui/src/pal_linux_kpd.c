@@ -71,7 +71,20 @@ void lavui_pal_input_shutdown(void)
 
 int lavui_pal_input_poll(lav_key_event_t *out, uint32_t now_ms)
 {
+    /* Linux 3.18.140 ARM32 emits 16-byte input_event (32-bit timeval), while
+     * modern uClibc-ng headers expose 24-byte 64-bit timeval. Read the exact
+     * kernel wire layout so native /dev/input/event0 events never misalign. */
+#if defined(__arm__) && !defined(__aarch64__)
+    struct {
+        uint32_t tv_sec;
+        uint32_t tv_usec;
+        uint16_t type;
+        uint16_t code;
+        int32_t value;
+    } ev;
+#else
     struct input_event ev;
+#endif
 
     if (g_kpd_fd >= 0) {
         while (read(g_kpd_fd, &ev, sizeof(ev)) == (ssize_t)sizeof(ev)) {
