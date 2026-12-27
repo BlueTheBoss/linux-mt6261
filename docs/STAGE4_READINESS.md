@@ -12,7 +12,8 @@ Status: **HANDOFF DOCUMENT ONLY — Stage 4 / LVGL / GUI implementation has NOT 
 
 - **SoC / CPU:** MediaTek MT6261, ARM7EJ-S (ARMv5TEJ, cacheless, no conventional MMU/CP15).
 - **Kernel:** Linux `3.18.140` NOMMU, built with `arm-none-eabi-gcc 16.2.0` + `binutils 2.47`.
-- **Memory:** `4 MiB` PSRAM (`DRAM_BASE=0x00000000`, `DRAM_SIZE=0x003fb000`), `4 MiB` NOR (`0x10000000`, read-only/unwritten).
+- **Memory:** `4 MiB` PSRAM (`DRAM_BASE=0x00000000`, `DRAM_SIZE=0x003fb000`), `4 MiB` Winbond `0xef7016` NOR (`0x10000000`).
+- **Persistent boot (`Gate I`):** **`HARDWARE_VERIFIED`** — `lavos-gfh-0x00a000.bin` (`0258908b…`, `1,601,728` B) installed in `0x00A000..0x1FC000` via LavFlash (`F`) with readback verification and `RTC_BBPU=0x430C` power latch. Cold-boots straight into Linux `3.18.140` (`lavos# `, `MemAvailable 1,472 kB`, `Err: 0`). Stock backup `50878839…` retained outside Git for rollback.
 - **Display:** `128 × 160` RGB565 PIO LCD + native `/dev/fb0` (`write`/`read` only, no `mmap`, `40,960 B` framebuffer).
 - **Input:** 20 individual keypad keys physically verified (`/dev/input/event0`, `mt6261-kpd`). Simultaneous `1+2` rollover anomaly remains documented.
 - **LED:** Native LED class registered at `/sys/class/leds/lavos:keypad/brightness` (physically verified `ledon`/`ledoff`).

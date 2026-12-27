@@ -2196,3 +2196,12 @@ unmodeled; it will not guess status bits or synthesize successful commands.
 - **Finding:** Releasing the power button immediately powered the phone off because `nor_boot_stub.S` had not yet latched `RTC_BBPU` (`0xA0710000 |= 0x430C`, `RTC_WRTGR = 1`, poll `CBUSY` bit `0x0040`, matching `references/re-mt6261/firmware/main.c:297`).
 - **Fix built & emulator-verified:** Updated `tools/mt6261/nor_boot_stub.S` with the 16-retry `RTC_BBPU` latch (`432` B stub, total `1,601,728` B, SHA-256 `0258908bc734e783008331a88553ad5d9fb1043ea00dd48d98ba6ee95e6538d4`, erase `0x188000`, `438,080` B headroom below `0x1FC000`). Verified under LavEmu: `wdt_after=0x2200`, `bbpu_after=0x430c`, `wrtgr_after=1`, `copied_sha256=0c9059c3…`.
 - **LavFlash extended:** Added guarded **`F`** (Persistent NOR flash into `0x00A000..0x1FC000` with explicit `FLASH` confirmation and mandatory post-write readback SHA-256 verification) and **`R`** (Read-only 2-pass verified 4 MiB NOR backup) to `tools/lavflash/core.py` & `tui.py`. `8/8` LavFlash tests pass.
+
+### Gate I — Power-Latched Physical Persistent Boot Verified (`PB-09`–`PB-11`, 2026-12-27)
+
+- **Installed via LavFlash (`F`)** (`flash` cancelled; `FLASH` confirmed; readback verified):
+  - `build/out/lavos-persistent/lavos-gfh-0x00a000.bin` (`1,601,728` B, erase `0x188000`, `438,080` B headroom below `0x1FC000`)
+  - Readback SHA-256: **`0258908bc734e783008331a88553ad5d9fb1043ea00dd48d98ba6ee95e6538d4`** (exact match)
+- **Physical cold boot (`PB-10`/`PB-11`):** Phone stays powered ON after releasing power button (`RTC_BBPU |= 0x430C`), boots Linux `3.18.140` from SPI NOR with zero host RAM injection, enumerates `0525:a4a6`.
+- **Console evidence (`C`):** `uname` (`Linux version 3.18.140`), `rootfs` (`f_type=0x858458f6`), `MemTotal 2,400 kB` / `MemFree 1,660 kB` / **`MemAvailable 1,472 kB`** / `Unevictable 0 kB` / `Shmem 0 kB` / `Slab 456 kB` / `KernelStack 152 kB`, `uptime 53.55 46.76`, `mt6261-gpt1: 5,623`, `mt6261-usb: 217`, `Err: 0`, `ledon` → `LED ON`, `ledoff` → `LED OFF`, `echo PERSISTENT-LATCH-OK`.
+- **Evidence JSON:** [pb09-pb10-physical-persistent-boot.json](evidence/STAGE0_3/persistent/pb09-pb10-physical-persistent-boot.json).

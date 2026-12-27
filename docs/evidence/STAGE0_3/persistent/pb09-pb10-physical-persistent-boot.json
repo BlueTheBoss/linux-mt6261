@@ -1,0 +1,72 @@
+{
+  "schema": "lavos-physical-persistent-boot-v1",
+  "date": "2026-12-27",
+  "hardware_verified": true,
+  "device": {
+    "brom_version": "0x05",
+    "hw_id": "6261:8000",
+    "sw_id": "CB01:0001",
+    "nor_jedec_id": "0xef7016",
+    "nor_size_bytes": 4194304,
+    "nor_sr1": "0x94",
+    "nor_sr2": "0x03",
+    "nor_sr3": "0x60"
+  },
+  "backup": {
+    "pass1_sha256": "508788397d712b79440673d9df0f7dd58077cab96b1aeedd6333b2b015db74c2",
+    "pass2_sha256": "508788397d712b79440673d9df0f7dd58077cab96b1aeedd6333b2b015db74c2",
+    "repeat_read_match": true,
+    "stored_outside_git": true
+  },
+  "artifact": {
+    "path": "build/out/lavos-persistent/lavos-gfh-0x00a000.bin",
+    "slot_start": "0x00a000",
+    "slot_end": "0x1fc000",
+    "erase_len": "0x188000",
+    "size_bytes": 1601728,
+    "headroom_bytes": 438080,
+    "entry_addr": "0x1000a5b0",
+    "stub_sha256": "115c0636dc6c523d7acd9dbf139c45f7168f424cf31a9afab93178f8c34909b6",
+    "image_sha256": "0c9059c31142fa8359a3730187482e44ecf13818d38141d041f878b1c3b4e9c9",
+    "gfh_sha256": "0258908bc734e783008331a88553ad5d9fb1043ea00dd48d98ba6ee95e6538d4",
+    "readback_sha256": "0258908bc734e783008331a88553ad5d9fb1043ea00dd48d98ba6ee95e6538d4",
+    "readback_verified": true
+  },
+  "installer": "tools/lavflash.py (key F, explicit FLASH confirmation, lowercase 'flash' cancelled)",
+  "boot_mode": "Physical cold boot from SPI NOR (no host RAM injection)",
+  "rtc_bbpu_latch": "0xA0710000 |= 0x430C + RTC_WRTGR=1 (phone stays powered on after releasing power button)",
+  "commands": {
+    "uname": "Linux version 3.18.140 (builder@mt6261-build) (gcc version 16.2.0 (Arch Repository) ) #1 2026-12-23 00:00:00 UTC",
+    "rootfs": "root=/ source=unconfirmed f_type=0x858458f6",
+    "uptime": "53.55 46.76",
+    "interrupts": {
+      "gpt1_irq_23": 5623,
+      "usb_irq_25": 217,
+      "err": 0
+    },
+    "ledon": "LED ON",
+    "ledoff": "LED OFF",
+    "echo": "PERSISTENT-LATCH-OK"
+  },
+  "meminfo_kib": {
+    "MemTotal": 2400,
+    "MemFree": 1660,
+    "MemAvailable": 1472,
+    "Buffers": 0,
+    "Cached": 64,
+    "Active": 48,
+    "Inactive": 16,
+    "Unevictable": 0,
+    "MmapCopy": 60,
+    "Slab": 456,
+    "SReclaimable": 40,
+    "SUnreclaim": 416,
+    "KernelStack": 152,
+    "Shmem": 0
+  },
+  "protected_regions_untouched": [
+    "0x000000..0x00a000 (signed BL1/EXT_BL)",
+    "0x1fc000..0x200000 (settings pool)",
+    "0x200000..0x400000 (PSL-locked / FTL / NVRAM / calibration)"
+  ]
+}
