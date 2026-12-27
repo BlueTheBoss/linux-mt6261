@@ -1,0 +1,88 @@
+{
+  "schema": "lavos-optimization-backlog-v1",
+  "baseline_commit": "48debaf",
+  "updated": "2026-12-27",
+  "items": [
+    {
+      "id": "OPT-01",
+      "canonical_id": "S3-13",
+      "title": "Physical SD write support (CMD24)",
+      "priority": "Critical",
+      "status": "EMULATOR_VALIDATED",
+      "physical_status": "DEFERRED_AWAITING_DISPOSABLE_CARD",
+      "evidence": [
+        "patches/0040-mmc-mt6261-virtual-only-cmd24.patch (default n)",
+        "docs/evidence/STAGE0_3/emulator-gatec-ext2-rw.json (EXT2-RW-3D: PASS, cmd24=38, e2fsck clean)"
+      ],
+      "blocker": "Physical SD write testing requires a separately approved disposable test card (existing 32 GB card must not be modified)."
+    },
+    {
+      "id": "OPT-02",
+      "canonical_id": "S3-19",
+      "sub_objective": "cache",
+      "title": "External AHB cache (0xA0530000)",
+      "priority": "Very high",
+      "status": "SOURCE_SUPPORTED",
+      "physical_status": "HARDWARE_PENDING",
+      "evidence": [
+        "references/re-mt6261/MPU_RESEARCH.md",
+        "references/re-mt6261/firmware/main.c:3637-3655 (NOR XIP + .psram_fb region attrs 0x180, CACHE_OP=3, CACHE_CON|=0x0D)",
+        "docs/optimization/AHB_CACHE_REGISTER_MAP.md"
+      ],
+      "blocker": "DMA coherency and Linux integration contract not yet validated on emulator or physical hardware."
+    },
+    {
+      "id": "OPT-03",
+      "canonical_id": "S3-19",
+      "sub_objective": "mpu",
+      "title": "External AHB MPU (0xA0540000)",
+      "priority": "High",
+      "status": "SOURCE_SUPPORTED",
+      "physical_status": "HARDWARE_PENDING",
+      "evidence": [
+        "references/re-mt6261/MPU_RESEARCH.md (16 static bus-level regions, RSTART/REND; NO CP15 MMU/MPU)",
+        "docs/optimization/MPU_REGISTER_MAP.md"
+      ],
+      "blocker": "Exact boot encoding of RSTART(0)=0x102 vs descriptor API raw address+attr remains unresolved; hardware cannot provide full MMU-equivalent process isolation."
+    },
+    {
+      "id": "OPT-04",
+      "canonical_id": "S3-20",
+      "title": "Kernel Execute In Place (XIP from NOR)",
+      "priority": "High",
+      "status": "SOURCE_SUPPORTED",
+      "physical_status": "HARDWARE_PENDING",
+      "evidence": [
+        "arm-none-eabi-size -A build/out/mt6261-stage0-3-minimal-recovery/vmlinux (.text 1,113,856 B + .rodata 266,288 B = ~1.37 MiB eligible; .data 67,936 B + .bss 90,904 B = 155 KiB RAM)",
+        "docs/optimization/KERNEL_XIP_RESEARCH.md"
+      ],
+      "blocker": "Isolated CONFIG_XIP_KERNEL linker/startup port and virtual NOR XIP execution not yet built."
+    },
+    {
+      "id": "OPT-05",
+      "canonical_id": "S3-21",
+      "title": "Native application Execute In Place (bFLT XIP)",
+      "priority": "High",
+      "status": "SOURCE_SUPPORTED",
+      "physical_status": "HARDWARE_PENDING",
+      "evidence": [
+        "fs/binfmt_flat.c:542 supports uncompressed non-FLAT_FLAG_RAM XIP on CPU-addressable storage",
+        "docs/optimization/APPLICATION_XIP_RESEARCH.md"
+      ],
+      "blocker": "Ordinary SD is not CPU-addressable; true app XIP requires mapped NOR or XIP-capable linear ROMFS window plus toolchain/bFLT profile."
+    },
+    {
+      "id": "OPT-06",
+      "canonical_id": "S3-15",
+      "title": "PTY-enabled SLOB allocator",
+      "priority": "Medium",
+      "status": "BLOCKED",
+      "physical_status": "HARDWARE_PENDING",
+      "evidence": [
+        "Historical matched no-PTY SLOB saved only 20 KiB MemAvailable vs SLAB (2,360 vs 2,340 KiB)",
+        "configs/mt6261_emulator_rtc_slob_defconfig"
+      ],
+      "blocker": "Needs bounded LavEmu repro of historical pty_init() stall; SLAB remains canonical baseline."
+    }
+  ]
+}
