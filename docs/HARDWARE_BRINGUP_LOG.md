@@ -2205,3 +2205,8 @@ unmodeled; it will not guess status bits or synthesize successful commands.
 - **Physical cold boot (`PB-10`/`PB-11`):** Phone stays powered ON after releasing power button (`RTC_BBPU |= 0x430C`), boots Linux `3.18.140` from SPI NOR with zero host RAM injection, enumerates `0525:a4a6`.
 - **Console evidence (`C`):** `uname` (`Linux version 3.18.140`), `rootfs` (`f_type=0x858458f6`), `MemTotal 2,400 kB` / `MemFree 1,660 kB` / **`MemAvailable 1,472 kB`** / `Unevictable 0 kB` / `Shmem 0 kB` / `Slab 456 kB` / `KernelStack 152 kB`, `uptime 53.55 46.76`, `mt6261-gpt1: 5,623`, `mt6261-usb: 217`, `Err: 0`, `ledon` → `LED ON`, `ledoff` → `LED OFF`, `echo PERSISTENT-LATCH-OK`.
 - **Evidence JSON:** [pb09-pb10-physical-persistent-boot.json](evidence/STAGE0_3/persistent/pb09-pb10-physical-persistent-boot.json).
+
+### `PB-12` & `CL-03` Physical Results (2026-12-27)
+- **`PB-12` (Repeated persistent cold boot):** **CONFIRMED** by owner on physical hardware.
+- **`CL-03` (USB disconnect & reconnect):** **FAILED** on physical hardware (`0258908b…`).
+  - Root-cause audit of `mt6261_udc.c` (`patches/0013` line 300) vs `references/re-mt6261/firmware/hal/usb_serial.c:244–271` identified missing bus-reset re-arm steps: `ep0.q` not flushed, `SOUTPKTRDY` not cleared on EP0 CSR, `INTRTXE`/`INTRRXE`/`INTRUSBE` and `POWER=0x10` (`SWRSTENAB`) not restored on `bus & RESET`.
