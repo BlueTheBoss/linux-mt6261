@@ -2210,3 +2210,9 @@ unmodeled; it will not guess status bits or synthesize successful commands.
 - **`PB-12` (Repeated persistent cold boot):** **CONFIRMED** by owner on physical hardware.
 - **`CL-03` (USB disconnect & reconnect):** **FAILED** on physical hardware (`0258908b…`).
   - Root-cause audit of `mt6261_udc.c` (`patches/0013` line 300) vs `references/re-mt6261/firmware/hal/usb_serial.c:244–271` identified missing bus-reset re-arm steps: `ep0.q` not flushed, `SOUTPKTRDY` not cleared on EP0 CSR, `INTRTXE`/`INTRRXE`/`INTRUSBE` and `POWER=0x10` (`SWRSTENAB`) not restored on `bus & RESET`.
+
+### `a980ba3d…` Physical Check — LED Confirmed, `CL-03` Still Failing (2026-12-27)
+- Flashed via LavFlash (`F`), readback verified: `a980ba3d512acf3deadda502ba1c4309dcbd358a985f245968963b3a84dfe69c`.
+- **Visual keypad LED:** **CONFIRMED** (`ledon`/`ledoff` both physically work on `a980ba3d…`).
+- **Memory:** `MemTotal 2,400 kB`, `MemFree 1,660 kB`, `MemAvailable 1,472 kB`, `Unevictable 0 kB`, `Shmem 0 kB`, `Slab 456 kB`, `KernelStack 152 kB`.
+- **`CL-03` (USB reconnect):** **STILL FAILED** — `0525:a4a6` does not re-appear in `lsusb` after unplug/replug even with `patches/0041`. Next step: inspect host kernel USB log (`sudo dmesg`) on replug to distinguish silent PHY/pullup detach from descriptor/reset error.
