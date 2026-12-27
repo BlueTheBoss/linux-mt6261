@@ -1,187 +1,56 @@
-# LavOS Stage 4 — Graphical Environment Implementation
+# LavOS Stage 4 Implementation — Graphical Environment & LVGL
 
-Status: `IN_PROGRESS` (independent development on `stage4/gui`; formal milestone acceptance and physical hardware validation remain pending).
+- **Branch**: `stage4/gui` (isolated worktree `/home/armevox/linux-mt6261-gui`)
+- **Base commit**: `da31cc7` (`origin/main`)
+- **Previous milestone**: `122728b`
+- **Status**: `EMULATOR_VALIDATED` (**native ARMv5TEJ Linux + LVGL 8.3.11 executed inside LavEmu**); physical hardware acceptance remains `HARDWARE_PENDING`.
 
-## 1. Baseline & Workspace Isolation
+## Verified Native LavEmu Execution Evidence
 
-| Item | Value |
+| Property | Value |
 |---|---|
-| Worktree | `/home/armevox/linux-mt6261-gui` |
-| Branch | `stage4/gui` |
-| Starting commit | `da31cc7` (`origin/main` / `main`) |
-| Primary Codex worktree | `/home/armevox/linux-mt6261` (read-only reference; never modified) |
-| Target SoC / CPU | MediaTek MT6261, ARM7EJ-S (ARMv5TEJ), NOMMU, soft-float |
-| Target memory | 4 MiB PSRAM, 4 MiB NOR flash (XIP base `0x10000000`) |
-| Target display | 128 × 160 RGB565 (ST7735S / GC9106 variants) |
-| Kernel baseline | Linux 3.18.140 NOMMU |
-| Native executable format | bFLT v4 (`-march=armv5te -marm -msoft-float -Os`) |
-| C library | uClibc-ng `1.0.50` static NOMMU |
-| Official design spec | `docs/design/DESIGN_LANGUAGE.md` + `docs/design/tokens.json` + `docs/design/references/*.svg` |
+| Kernel defconfig | `configs/mt6261_gui_dev_defconfig` (RAM-copy, SLAB, no experimental XIP/MPU/SLOB) |
+| Kernel Image | `build/out/mt6261-gui-dev/arch/arm/boot/Image` (`1.2 MiB`) |
+| Kernel SHA-256 | `dde4b14deb0600e8111aaf413d4e38fdb3835f3f6f32eb51310796eb98f2949e` |
+| PID 1 runner | `tools/mt6261/userspace/gui_run_init.c` (`21,396` B bFLT v4, SHA-256 `cc4fc2e720f50d362ffe746cdd2452f00c0bdd5845bfbc73cc9987df7522205c`) |
+| LavShell bFLT | `build/out/lavshell.bflt` (`324,808` B, SHA-256 `541879f8bf950d93b9c31f2eba22d18fa473f054c6eb6a9ee065dbecc95157c6`) |
+| bFLT audit | `PASS` (`text=319,940` B, `data=212` B, `bss=46,344` B, `stack=16,384` B, `est_ram=382,880` B, `relocs=1,148`) |
+| LavEmu run | `90,038,596` instructions, `error: None`, `virtual_lcd_ramwr: 2,910`, `virtual_lcd_bytes: 1,303,107`, `pixel_overflow: 0` |
+| Emulated LCD capture | `build/out/acceptance-gui/lavemu-gui-lcd.ppm` (`128×160` RGB565 → exact Obsidian Home screen, real guest clock `06:57`, `MON 22 JAN`, unavailable battery `--` dash) |
+| Dirty-rect efficiency | Headless init `40,960` B → single Home focus move `11,592` B (**-71.7%**) |
 
-## 2. Layered Architecture
+> [!NOTE]
+> `build/out/acceptance-gui/lavemu-gui-lcd.png` is a genuine ARMv5TEJ Linux 3.18.140 guest render through `pal_linux_fb.c` → `MT6261_FB_IOCTL_FLUSH_RECT` → MT6261 PIO framebuffer → ST7735S virtual LCD. No `mmap()`, no duplicate `write()`, no host rendering substitution.
 
+## UI Refinement Summary (Modern Monochrome Brutalism)
+
+- **Typography & Notes**: Replaced chunky `unscii_8` in `Notes` with readable proportional `Montserrat 10`; visible `_` cursor; input mode displayed **once** (soft-key center only); `unscii_8` reserved for `Terminal` and raw file viewer.
+- **Status bar & soft keys**: Unavailable battery displays a distinct dashed outline (never implies 0%); soft keys sit at `y=148` below divider `y=145` for clean bottom clearance.
+- **Home**: Removed hardcoded `OFFLINE`; shows connectivity only when known, or `SIM`/`HOST` in simulator modes, clean blank in native offline guest. Preserves incremental 2-tile focus update (`-71.7%` bytes).
+- **Launcher**: Dynamic scrolling 2-column grid supporting up to 16 apps with scrollbar (currently 10 built-in apps).
+- **Lock**: Removed redundant `PRESS OK TO UNLOCK` text; single `UNLOCK` soft-key action.
+- **Quick Settings**: Backlight slider explicitly marked disabled/unavailable (`BACKLIGHT (HW N/A)`) until a verified MT6261 driver exists.
+- **Files**: No `..` at `/`; compact 9×9 folder icon instead of `/`; clear parent label `.. (Up)`; mono viewer.
+- **System**: Prefers `MemAvailable` over `MemFree` with smart KiB/MiB formatting, readable uptime (`1h 05m`), untruncated kernel release (`3.18.140`), dynamic list-row value column width so no label truncates.
+- **Settings**: User-facing hierarchy (`Appearance`, `Display`, `Storage`, `System`, `Developer`, `About LavOS`) with sub-pages.
+- **Themes**: Both `Obsidian` and `Paper` validated in headless regression (`GUI-07: PASS`).
+- **Environment separation**: `LAV_ENV_TARGET_SIM` (default for host/headless with deterministic MT6261 fixtures), `LAV_ENV_HOST`, and `LAV_ENV_NATIVE` (real guest `/proc` & RTC).
+
+## Developer Commands (fish)
+
+```fish
+# Build headless, SDL2 simulator, and ARMv5TEJ bFLT
+make -C userspace/lavshell headless sim bflt
+
+# Launch interactive desktop simulator (4x nearest-neighbor)
+./build/out/lavshell-sim
+
+# Run Stage 4-5 acceptance suite (host + headless)
+python3 tools/lavgui_acceptance.py
+
+# Run LavEmu native Linux + LVGL boot
+python3 -m emulator.lavemu direct-image build/out/mt6261-gui-dev/arch/arm/boot/Image \
+    --execution-profile accelerated --instructions 90000000 \
+    --lcd-panel st7735s --lcd-ppm build/out/acceptance-gui/lavemu-gui-lcd.ppm \
+    --allow-upll-word-access --usb-host-rtc
 ```
-+-------------------------------------------------------------------+
-|  7. Built-in / Native Applications                                |
-|     Files | Terminal | System | Processes | Settings | Notes      |
-+-------------------------------------------------------------------+
-|  6. Application Runtime & SDK (Stage 5: liblavapp)                |
-|     Lifecycle | Manifest | Navigation | Storage | Settings        |
-+-------------------------------------------------------------------+
-|  5. LavShell (Graphical System Shell)                             |
-|     Home | Launcher | Lock Screen | Quick Settings | Power Menu   |
-|     Notifications | Context Menu | Status Telemetry               |
-+-------------------------------------------------------------------+
-|  4. LavOS Design System (Modern Monochrome Brutalism)             |
-|     Obsidian & Paper themes | Sharp 0px geometry | Bitmap icons   |
-|     Optimized LVGL fonts | Reusable components | Multi-tap input  |
-+-------------------------------------------------------------------+
-|  3. LVGL 8.3.11 Rendering Engine (pinned, MIT)                    |
-|     RGB565 16-bit | Partial draw buffer | Dirty-rect flushing     |
-+-------------------------------------------------------------------+
-|  2. Platform Abstraction Layer (PAL)                              |
-|     Display (fbdev + ioctl) | Keypad (evdev) | Clock (monotonic)  |
-|     Telemetry (/proc, /sys, RTC) | Host SDL2 backend (simulator)  |
-+-------------------------------------------------------------------+
-|  1. Linux 3.18.140 NOMMU Kernel & Drivers                         |
-|     /dev/fb0 (patches 0032/0044/0046) | /dev/input/event0 (0016)  |
-+-------------------------------------------------------------------+
-```
-
-Naming note: `LavSH` is the existing Stage 3 command shell (`tools/mt6261/userspace/lavsh.c`). The graphical system shell is named **`LavShell`** (`userspace/lavshell/`) to keep them strictly distinct.
-
-## 3. Process & Memory Architecture Decision
-
-On a 4 MiB NOMMU platform without shared libraries (`ld.so`), spawning a separate bFLT executable per app would duplicate the entire LVGL engine, font bitmaps, and design system in PSRAM for every process.
-
-| Model | RAM Cost per Switch | Fault Isolation | Decision |
-|---|---|---|---|
-| Separate LVGL bFLT per app | ~180–350 KiB duplicated | NOMMU (none anyway) | Rejected for core apps |
-| **Single shared `LavShell` runtime + single active app view** | **~0 KiB extra code; bounded per-app state struct** | Explicit lifecycle & error boundary | **Selected canonical architecture** |
-| Optional standalone native `.bflt` app via `vfork()`+`execve()` | Full binary + stack | Separate task | Supported by SDK/manifest for external/heavy tools (e.g. `busybox`, CLI tools) |
-
-### Partial Draw Buffer Analysis (RGB565, 128 px wide = 256 B/row)
-
-| Buffer height | Single buffer | Double buffer | Trade-off |
-|---|---:|---:|---|
-| 5 rows | 1,280 B | 2,560 B | Very low RAM, high ioctl call overhead |
-| 10 rows | 2,560 B | 5,120 B | Good balance for tight RAM-copy kernel |
-| **16 rows** | **4,096 B** | **8,192 B** | **Matches `docs/optimization/MEMORY_BUDGET.md` page alignment** |
-| 20 rows | 5,120 B | 10,240 B | Fewer flush calls, aligns cleanly with row bands |
-| 40 rows | 10,240 B | 20,480 B | Higher RAM cost |
-| Full (160 rows) | 40,960 B | 81,920 B | Avoid — kernel already holds a 40 KiB shadow buffer |
-
-Default build configuration: **16-row single partial draw buffer (4,096 B)** with compile-time override (`LAVOS_DRAW_BUF_ROWS=10|16|20|40`) to benchmark against Config A (RAM-copy) and Config B (XIP) memory budgets.
-
-## 4. Module Layout
-
-```
-userspace/
-  lavui/                # Core GUI runtime, PAL, LVGL config, fonts, design system
-    lv_conf.h           # Pinned LVGL 8.3.11 minimal config (no float, no GPU, no FS bloat)
-    include/
-      lavui_pal.h       # Display, input, clock, telemetry abstraction
-      lavui_theme.h     # Obsidian & Paper semantic tokens (from docs/design/tokens.json)
-      lavui_fonts.h     # Subset bitmap font declarations
-      lavui_icons.h     # Crisp 14x14 monochrome icon bitmaps (from SVG references)
-      lavui_widgets.h   # Reusable Modern Monochrome Brutalist components
-      lavui_textin.h    # Multi-tap keypad text entry state machine
-    src/
-      lavui_theme.c
-      lavui_icons.c
-      lavui_widgets.c
-      lavui_textin.c
-      pal_linux_fb.c    # /dev/fb0 MT6261_FB_IOCTL_FLUSH_RECT + write() fallback
-      pal_linux_kpd.c   # /dev/input/event0 EV_KEY + configurable keymap + long press
-      pal_linux_time.c  # CLOCK_MONOTONIC tick + poll()-based idle wait
-      pal_linux_sys.c   # Real /proc/meminfo, /proc/uptime, /proc/stat, RTC, battery
-      pal_sdl.c         # Desktop SDL2 128x160 integer-scaled simulator backend
-      pal_headless.c    # Headless pixel-buffer + deterministic input runner (tests/CI)
-  lavshell/             # Stage 4 graphical shell + Stage 5 built-in apps
-    src/
-      lavshell_main.c   # Shared entry point for native bFLT, SDL2 sim, and headless test
-      lavshell_shell.c  # Home, Launcher, Lock, Quick Settings, Notifications, Power Menu
-      lavshell_apps.c   # Built-in apps: Files, Terminal, System, Processes, Settings, Notes
-  lavsdk/               # Stage 5 application SDK headers, manifest parser, example app
-    include/lavsdk.h
-    src/lavsdk_manifest.c
-    examples/hello_lavos/
-```
-
-## 5. Discovered Native Display & Input ABIs
-
-### Display (`/dev/fb0`)
-- Resolution: `128 × 160`, RGB565 little-endian in userspace buffer (`px[0]` = low byte, `px[1]` = high byte).
-- Kernel driver (`arch/arm/mach-mt6261/lcd_console.c`, patches `0032`, `0044`, `0046`):
-  - **No `mmap()` support** (`FBINFO_DEFAULT`, `fb_mmap` not implemented on NOMMU).
-  - **Rectangular flush ioctl** (patch `0046`):
-    ```c
-    struct mt6261_fb_rect {
-        uint16_t x, y, w, h;
-        const uint16_t *pixels;
-    };
-    #define MT6261_FB_IOCTL_FLUSH_RECT _IOW('L', 1, struct mt6261_fb_rect)
-    ```
-    Copies only the `(x, y, w, h)` pixels into `lcd_fb_shadow` and executes a single `pixel_window` + `sif_wait` + `sif_data_burst` PIO transfer. **Do not call `write()` before `ioctl()`** or pixels will be transferred twice.
-  - **Fallback path**: If `ioctl()` returns `ENOTTY` (older kernel without patch `0046`), fall back to `lseek()` + `write()` for the dirty row span.
-
-### Input (`/dev/input/event0`)
-- Driver: `mt6261-kpd` polled keypad (patch `0016`), debounce 20 ms, poll interval 10 ms.
-- Verified individual key codes (20 keys):
-  - `KEY_F1` (left soft key), `KEY_F2` (right soft key / back)
-  - `KEY_UP`, `KEY_DOWN`, `KEY_LEFT`, `KEY_RIGHT`, `KEY_OK`, `KEY_SEND`
-  - `KEY_0`..`KEY_9`, `KEY_KPASTERISK`, `KEY_NUMERIC_POUND`
-- Event format: standard Linux `struct input_event` (`EV_KEY`, `code`, `value`: 0=release, 1=press, 2=repeat).
-- No simultaneous multi-key combinations assumed.
-
-### Timing
-- `CLOCK_MONOTONIC` via `clock_gettime()` (verified in `lavfb_bench.c` and `libc_smoke.c`).
-- Idle waiting via `poll()` on the keypad fd with timeout equal to `lv_timer_handler()` return value (bounded 1–250 ms) to avoid busy looping.
-
-## 6. LVGL Selection
-
-Pinned release: **LVGL `v8.3.11`** (MIT License).
-Why `v8.3.11` over `v9.x`:
-- Mature, smaller flash/RAM footprint with predictable static allocations.
-- No heavy rendering pipeline abstraction overhead or mandatory extra draw-unit threading.
-- Proven ARMv5TE / GCC soft-float compatibility with zero C99/C11 toolchain friction.
-- First-class partial-buffer dirty-rectangle flushing, keypad `LV_INDEV_TYPE_KEYPAD`, and subset bitmap fonts.
-- MIT license compatible with LavOS GPL-2.0-only userspace and third-party notices.
-
-## 7. Measured Build & Rendering Artifacts (2026-12-27)
-
-### Native ARMv5TEJ bFLT (`build/out/lavshell.bflt`)
-| Metric | Value |
-|---|---:|
-| LVGL version | `v8.3.11` (MIT, SHA-256 `83b7325a...db46`) |
-| Compiler / ABI | `arm-none-eabi-gcc -march=armv5te -marm -msoft-float -Os`, uClibc-ng `1.0.50` static NOMMU |
-| File size | `312,524` B (`305.2 KiB`) |
-| `.text` / `.data` / `.bss` | `308,592` B / `216` B / `43,212` B (includes 32 KiB static LVGL heap + 4 KiB 16-row partial draw buffer) |
-| Stack | `16,384` B |
-| Relocations | `913` |
-| Estimated total RAM | **`368,404` B (`359.8 KiB`)** |
-| SHA-256 | `57551300dc5ea5d88ac9ab2c865a7db5ee11dfe15118b93cd39b62d9e4e2e5c0` |
-| `audit_bflt.py` | **PASS** (`issues: []`) |
-
-### Dirty-Rect Transfer Measurement (`build/out/lavshell-headless`)
-| Operation | Flushes | Pixels | Bytes | Notes |
-|---|---:|---:|---:|---|
-| Full screen init (`128 × 160`) | `10` | `20,480` | `40,960` B | 16-row (`4,096` B) partial draw buffer |
-| Home focus move (before incremental) | `10` | `20,480` | `40,960` B | Full screen rebuild |
-| Home focus move (**after incremental**) | **`3`** | **`5,796`** | **`11,592` B** | **-71.7% bytes transferred** |
-
-### Headless Screenshots Generated (`build/out/shots/`)
-`home-obsidian.ppm`, `home-paper.ppm`, `launcher.ppm`, `lock.ppm`, `quick-settings.ppm`, `system.ppm`, `files.ppm`, `settings.ppm`, `notes.ppm` (all visually verified at 4× nearest-neighbor).
-
-## 8. Implementation Checklist
-
-- [x] Repository discovery & interface audit
-- [x] Design documentation & token mapping (`docs/STAGE4_IMPLEMENTATION.md`, `docs/GUI_DEPENDENCIES.md`)
-- [x] Pin & fetch LVGL `v8.3.11` under ignored `build/deps/lvgl-8.3.11`
-- [x] Implement `lv_conf.h` and `userspace/lavui/` (PAL, themes, icons, widgets, text input)
-- [x] Build & audit native ARMv5TEJ `lavshell.bflt` (`audit_bflt.py` PASS, `359.8 KiB` RAM)
-- [x] Implement `userspace/lavshell/` (Home, Launcher, Lock, Quick Settings, Notifications, Power Menu)
-- [x] Implement desktop SDL2 simulator (`build/out/lavshell-sim`, exact 128×160, 4× integer scaled)
-- [x] Incremental partial dirty-rect focus update (`-71.7%` transfer bytes)
-- [ ] Run `lavshell.bflt` inside LavEmu ARM Linux guest (pending guest rootfs packaging + Codex baseline sync)
-- [ ] Physical MT6261 hardware acceptance (pending device access)
