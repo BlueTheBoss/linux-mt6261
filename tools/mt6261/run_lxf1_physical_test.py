@@ -67,7 +67,7 @@ class BridgeSession:
         raise TimeoutError(f"timed out waiting for {marker!r}; got {bytes(buf[-200:])!r}")
 
     def read_frame(self, timeout: float = 10.0) -> xp.Frame:
-        dec = xp.StreamDecoder()
+        dec = xp.FrameStreamDecoder()
         deadline = time.monotonic() + timeout
         while time.monotonic() < deadline:
             r, _, _ = select.select([self.master], [], [], 0.1)
