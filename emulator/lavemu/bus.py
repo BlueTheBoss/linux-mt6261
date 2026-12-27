@@ -17,6 +17,7 @@ class BootMemorySetup:
     size = 0x00021000  # Unicorn maps MMIO regions on page boundaries.
     EMI_REMAP = 0xA0510000
     CACHE_CON = 0xA0530000
+    CACHE_OP = 0xA0530004
 
     def __init__(self, cache_con=0x010c, emi_remap=3):
         self.values = {self.CACHE_CON: cache_con, self.EMI_REMAP: emi_remap}
@@ -32,6 +33,11 @@ class BootMemorySetup:
         return value
 
     def write(self, address, size, value):
+        if address == self.CACHE_OP and size == 4 and value == 3:
+            # Documented cold-boot cache invalidate/clear (start.S:69-70).
+            self.events.append({"operation": "write", "address": address,
+                                "width": size, "value": value})
+            return
         if size != 2 or address not in self.values:
             raise MmioFault("unmodelled boot setup write 0x%08x width=%d" %
                             (address, size))
