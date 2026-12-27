@@ -220,15 +220,14 @@ int main(int argc, char **argv, char **envp)
 		}
 	}
 
-	if (access("/bin/lavsh", X_OK) == 0) {
-		klog("<6>LAVINIT-3C: starting recovery /bin/lavsh\n");
-		(void)run_child_and_wait("/bin/lavsh", rec_argv, sh_env);
-	}
-
-	/* Reap any remaining zombies safely without exiting PID 1. */
+	/* Keep recovery /bin/lavsh available across USB disconnects/exits. */
 	for (;;) {
 		while (waitpid(-1, NULL, WNOHANG) > 0)
 			;
+		if (access("/bin/lavsh", X_OK) == 0) {
+			klog("<6>LAVINIT-3C: starting recovery /bin/lavsh\n");
+			(void)run_child_and_wait("/bin/lavsh", rec_argv, sh_env);
+		}
 		nanosleep(&idle, NULL);
 	}
 	return 0;

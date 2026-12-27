@@ -261,22 +261,27 @@ int main(int argc, char **argv)
 
 	kmsg_fd = open("/dev/kmsg", O_WRONLY);
 	out("<6>LAVSH-3C: ready (started from execve)\n");
-	for (tries = 0; tries < 10; tries++) {
-		tty_fd = open("/dev/ttyGS0", O_RDWR);
-		if (tty_fd >= 0)
-			break;
-		sleep(1);
-	}
-	if (tty_fd < 0)
-		return 0;
-
-	write_all(tty_fd, "LavOS shell ready. Type help.\n", 30);
 	for (;;) {
+		if (tty_fd < 0) {
+			for (tries = 0; tries < 30; tries++) {
+				tty_fd = open("/dev/ttyGS0", O_RDWR);
+				if (tty_fd >= 0)
+					break;
+				sleep(1);
+			}
+			if (tty_fd < 0)
+				return 0;
+			write_all(tty_fd, "LavOS shell ready. Type help.\n", 30);
+		}
 		ssize_t n;
 		write_all(tty_fd, "lavos# ", 7);
 		n = read(tty_fd, line, sizeof(line) - 1);
-		if (n <= 0)
-			break;
+		if (n <= 0) {
+			close(tty_fd);
+			tty_fd = -1;
+			sleep(1);
+			continue;
+		}
 		line[n] = '\0';
 		handle_line(line);
 	}
