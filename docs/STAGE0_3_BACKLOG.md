@@ -1,6 +1,6 @@
 # LavOS Stage 0–3 unified backlog
 
-Updated: 2026-12-27  |  Snapshot source: `65a49b3` (synced with [STAGE0_3_BACKLOG.json](STAGE0_3_BACKLOG.json))
+Updated: 2026-12-27  |  Snapshot source: `ef31b29` (synced with [STAGE0_3_BACKLOG.json](STAGE0_3_BACKLOG.json))
 
 This ledger deduplicates overlapping requirements across the roadmap, hardware queue, progress records, hardware specifications, emulator documentation, legacy research and source limitations. It records 61 canonical work items with per-item and per-artifact evidence classifications; hardware evidence is never transferred to a different hash.
 
@@ -10,10 +10,10 @@ Machine-readable source: [STAGE0_3_BACKLOG.json](STAGE0_3_BACKLOG.json).
 
 | State | Count |
 |---|---:|
-| `TODO` | 2 |
+| `TODO` | 1 |
 | `IN_PROGRESS` | 22 |
 | `IMPLEMENTED` | 0 |
-| `HOST_VALIDATED` | 4 |
+| `HOST_VALIDATED` | 5 |
 | `EMULATOR_VALIDATED` | 17 |
 | `HARDWARE_VERIFIED` | 4 |
 | `HARDWARE_PENDING` | 5 |
@@ -497,14 +497,14 @@ Total canonical items: **61**.
 
 #### S1-12 — Research read-only battery/charging status and document backlight/watchdog behavior where supported.
 
-- **State / priority:** `TODO` / P2
+- **State / priority:** `HOST_VALIDATED` / P2
 - **Originating requirement:** C09 §§41–42; docs/BATTERY_RAM_VALIDATION.md; docs/KNOWN_HARDWARE_ISSUES.md
 - **Dependencies:** S0-02, S0-06
 - **Acceptance criteria:** Use source-backed status decoding and bounded read-only interfaces; document tested behavior and unresolved semantics without power-control or undocumented register writes.
-- **Implementation:** Existing board PMU and backlight/watchdog source references
-- **Test evidence:** No current Linux read-only battery status acceptance identified; charging/voltage changes are outside authorization.
-- **Artifact identity:** No acceptance artifact
-- **Remaining blocker:** Supported status interfaces and register provenance need evidence-backed review.
+- **Implementation:** docs/hardware/PMU_READ_ONLY.md (source-backed 16-bit read-only PMU status registers from references/re-mt6261);; docs/hardware/PERIPHERAL_CLOSURE_NOTES.md (CL-05..CL-07 notes).
+- **Test evidence:** Cross-checked PMU_CHR_CON0/1/5/9 and PMU_STRUP_CON0 offsets and bitfields against pinned references/re-mt6261 (630d5e3652751ba615e855f7d25c2177e86890c7).
+- **Artifact identity:** docs/hardware/PMU_READ_ONLY.md; pinned submodule 630d5e3652751ba615e855f7d25c2177e86890c7
+- **Remaining blocker:** Battery voltage (vbat_mv) requires AUXADC conversion; no OCV percentage curve; S3-18 Linux driver remains TODO.
 
 #### S1-13 — Establish an evidence-backed audio and microphone architecture or isolate exact missing DSP/hardware dependencies.
 

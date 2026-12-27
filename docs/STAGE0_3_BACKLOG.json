@@ -1,6 +1,6 @@
 {
   "schema": "lavos-stage0-3-backlog-v1",
-  "snapshot_commit": "65a49b3",
+  "snapshot_commit": "ef31b29",
   "source_branch": "main",
   "inventory_note": "Deduplicated cross-document and source inventory. The request estimates approximately 200 original overlapping entries; source files do not provide one canonical count.",
   "states": [
@@ -392,7 +392,7 @@
       "id": "S1-12",
       "description": "Research read-only battery/charging status and document backlight/watchdog behavior where supported.",
       "originating_requirement": "C09 \u00a7\u00a741\u201342; docs/BATTERY_RAM_VALIDATION.md; docs/KNOWN_HARDWARE_ISSUES.md",
-      "state": "TODO",
+      "state": "HOST_VALIDATED",
       "priority": "P2",
       "dependencies": [
         "S0-02",
@@ -400,13 +400,14 @@
       ],
       "acceptance_criteria": "Use source-backed status decoding and bounded read-only interfaces; document tested behavior and unresolved semantics without power-control or undocumented register writes.",
       "implementation": [
-        "Existing board PMU and backlight/watchdog source references"
+        "docs/hardware/PMU_READ_ONLY.md (source-backed 16-bit read-only PMU status registers from references/re-mt6261);",
+        "docs/hardware/PERIPHERAL_CLOSURE_NOTES.md (CL-05..CL-07 notes)."
       ],
       "test_evidence": [
-        "No current Linux read-only battery status acceptance identified; charging/voltage changes are outside authorization."
+        "Cross-checked PMU_CHR_CON0/1/5/9 and PMU_STRUP_CON0 offsets and bitfields against pinned references/re-mt6261 (630d5e3652751ba615e855f7d25c2177e86890c7)."
       ],
-      "artifact_identity": "No acceptance artifact",
-      "remaining_blocker": "Supported status interfaces and register provenance need evidence-backed review.",
+      "artifact_identity": "docs/hardware/PMU_READ_ONLY.md; pinned submodule 630d5e3652751ba615e855f7d25c2177e86890c7",
+      "remaining_blocker": "Battery voltage (vbat_mv) requires AUXADC conversion; no OCV percentage curve; S3-18 Linux driver remains TODO.",
       "responsible_campaign": "C09"
     },
     {
@@ -1276,10 +1277,10 @@
     }
   ],
   "state_counts": {
-    "TODO": 2,
+    "TODO": 1,
     "IN_PROGRESS": 22,
     "IMPLEMENTED": 0,
-    "HOST_VALIDATED": 4,
+    "HOST_VALIDATED": 5,
     "EMULATOR_VALIDATED": 17,
     "HARDWARE_VERIFIED": 4,
     "HARDWARE_PENDING": 5,
