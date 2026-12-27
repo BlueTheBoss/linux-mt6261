@@ -1,0 +1,55 @@
+{
+  "selector": 24,
+  "initialization": {
+    "stage": "pcm_start",
+    "result": null
+  },
+  "load": {
+    "result": 0,
+    "segments": [
+      [
+        255,
+        4,
+        268872784
+      ],
+      [
+        24,
+        4,
+        268872564
+      ]
+    ]
+  },
+  "handshake": {
+    "expected": [
+      34952,
+      34952
+    ],
+    "observed": [
+      34952,
+      34952
+    ]
+  },
+  "selector_word": {
+    "observed": 32768
+  },
+  "task_registration": {
+    "expected": true,
+    "observed": true
+  },
+  "event": {
+    "expected_key": 5,
+    "observed_key": null,
+    "expected_callback": 4029691825,
+    "observed_callback": 4029691825,
+    "delivered": null
+  },
+  "irq_ack_error": null,
+  "timeout_reason": "waiting for READY",
+  "dsp_state": null,
+  "pcm_state": [
+    "INIT"
+  ],
+  "observation_log": [
+    "Synthetic timeout fixture. No hardware observations."
+  ]
+}

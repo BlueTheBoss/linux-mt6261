@@ -1,0 +1,277 @@
+{
+  "alice_sha256": "f236ca9051d8926e1c742ed9d74354c69e48767b1cd3cd7690ce6b408b404fcf",
+  "branches": [
+    {
+      "mode": 0,
+      "next_pc": "0xf030390c",
+      "selector": 24
+    },
+    {
+      "mode": 1,
+      "next_pc": "0xf02ae2ac",
+      "selector": 24
+    }
+  ],
+  "cases": [
+    {
+      "ctrl_input": 1,
+      "ctrl_output": 1,
+      "event": 5,
+      "pending": 1,
+      "pending_after": 0,
+      "pointers_after": [
+        16,
+        32
+      ],
+      "registered": true,
+      "saved_geometry": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ctrl_input": 2,
+      "ctrl_output": 4,
+      "event": 5,
+      "pending": 1,
+      "pending_after": 0,
+      "pointers_after": [
+        0,
+        0
+      ],
+      "registered": true,
+      "saved_geometry": [
+        32,
+        16,
+        48
+      ]
+    },
+    {
+      "ctrl_input": 2,
+      "ctrl_output": 2,
+      "event": 6,
+      "pending": 0,
+      "pending_after": 0,
+      "pointers_after": [
+        16,
+        32
+      ],
+      "registered": true,
+      "saved_geometry": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ctrl_input": 2,
+      "ctrl_output": 2,
+      "event": 5,
+      "pending": 0,
+      "pending_after": 0,
+      "pointers_after": [
+        16,
+        32
+      ],
+      "registered": false,
+      "saved_geometry": [
+        0,
+        0,
+        0
+      ]
+    }
+  ],
+  "lanes": [
+    {
+      "handler_arg": 5,
+      "input": 5,
+      "lane": 0,
+      "mask": 16
+    },
+    {
+      "handler_arg": 5,
+      "input": 5,
+      "lane": 1,
+      "mask": 32
+    },
+    {
+      "handler_arg": 5,
+      "input": 5,
+      "lane": 2,
+      "mask": 64
+    },
+    {
+      "handler_arg": null,
+      "input": 5,
+      "lane": 0,
+      "mask": 32
+    },
+    {
+      "handler_arg": null,
+      "input": 34952,
+      "lane": 0,
+      "mask": 16
+    },
+    {
+      "handler_arg": 34952,
+      "input": 34952,
+      "lane": 1,
+      "mask": 32
+    },
+    {
+      "handler_arg": null,
+      "input": 0,
+      "lane": 2,
+      "mask": 64
+    }
+  ],
+  "scope": "isolated AP fragments, supplied events and mailbox inputs",
+  "secondary_sha256": "9d303042c11cd2ff4d00af1d01f5b04fe1df54f6bfe3c890d856dbfba1546a32",
+  "segments": [
+    {
+      "bank": 4,
+      "bytes": 207,
+      "decoded_sha256": "4533fcc69b6f98ba0009c0c008563e3379e1b5a45a4b53f83fa0cd057325bc31",
+      "selector": 255,
+      "stored": true,
+      "word": 1024
+    },
+    {
+      "bank": 4,
+      "bytes": 5073,
+      "decoded_sha256": "071c6b7d21869208abe88ead9f79bc93be9ef3cd1943ae57a7a8e578169370fd",
+      "selector": 24,
+      "stored": true,
+      "word": 1120
+    },
+    {
+      "bank": 4,
+      "bytes": 15855,
+      "decoded_sha256": "d9fff00dd9e7dcc8370c7a7d1a7dec6c6ea2e433377becb1ec982f6ee81613d9",
+      "selector": 5,
+      "stored": false,
+      "word": 3072
+    },
+    {
+      "bank": 4,
+      "bytes": 20364,
+      "decoded_sha256": "cb4d0fdf30367a9289f6ed2b72b20c06b34790f10adecc15d1f3cff911e4416b",
+      "selector": 7,
+      "stored": false,
+      "word": 1120
+    },
+    {
+      "bank": 4,
+      "bytes": 438,
+      "decoded_sha256": "855bdb334c030382a8418b21f406afbc5550972b217d96d285491e91327f7fa7",
+      "selector": 25,
+      "stored": false,
+      "word": 3072
+    },
+    {
+      "bank": 4,
+      "bytes": 24990,
+      "decoded_sha256": "73105987cc51af29b1fdc0b0854531840a01e51d4badf279fb8a37ab4e6657ef",
+      "selector": 6001,
+      "stored": false,
+      "word": 1120
+    },
+    {
+      "bank": 4,
+      "bytes": 25638,
+      "decoded_sha256": "a3e6c66b93a42d8bdabec4f5a2278bdef7e504b4f9ec4d12c87e8a6141f747ec",
+      "selector": 6002,
+      "stored": false,
+      "word": 1120
+    },
+    {
+      "bank": 4,
+      "bytes": 9825,
+      "decoded_sha256": "387501829d5aea7e302e3356d7018495effb00cf4f014d4eef9436f591bd71c3",
+      "selector": 6003,
+      "stored": false,
+      "word": 1120
+    },
+    {
+      "bank": 6,
+      "bytes": 1028,
+      "decoded_sha256": "af835b2631bb46fdc937fb153285811a0a509aaaeb514a15bc8ee6bfb8cb35ef",
+      "selector": 5,
+      "stored": false,
+      "word": 5120
+    },
+    {
+      "bank": 3,
+      "bytes": 5862,
+      "decoded_sha256": "e89e1ccfc1d085cf2db6bd1dfcfd65e6c8a66a9e7a677cc1306058a5b4593b27",
+      "selector": 5,
+      "stored": false,
+      "word": 512
+    },
+    {
+      "bank": 3,
+      "bytes": 3598,
+      "decoded_sha256": "1fe940c9ec8ed7b48d8ee023ddc1f116df031bdb8be84bbae337a744fd35b11c",
+      "selector": 7,
+      "stored": false,
+      "word": 1024
+    },
+    {
+      "bank": 3,
+      "bytes": 66,
+      "decoded_sha256": "3d048a4a7bd18ef1010f81f2f5d7737149b34022b3dfb0231fc13f94d8e44e46",
+      "selector": 30,
+      "stored": false,
+      "word": 16128
+    },
+    {
+      "bank": 3,
+      "bytes": 3066,
+      "decoded_sha256": "f4dc7130953decab3d34ac3c98fc41e9551e2b3ff756bb1deeb946432bdc43fe",
+      "selector": 6001,
+      "stored": false,
+      "word": 1024
+    },
+    {
+      "bank": 3,
+      "bytes": 2782,
+      "decoded_sha256": "90a028aca4b88f7e98380d252fece7280819f0ff450b7b8850c1ffba1dde19c8",
+      "selector": 6002,
+      "stored": false,
+      "word": 1024
+    },
+    {
+      "bank": 3,
+      "bytes": 1894,
+      "decoded_sha256": "814b6f41ce13fa0434fc80cfa181237095fa57bfba9260e11c5d1c12c3679c68",
+      "selector": 6003,
+      "stored": false,
+      "word": 1024
+    }
+  ],
+  "stock_sha256": "104b56708d6a5706304b5d0ec796b6853650c877a052a9568287847d1e589c7e",
+  "tasks": [
+    {
+      "descriptor": "0xf036c218",
+      "entry": "0x1024eb1f",
+      "factory": "0x1024d76d",
+      "index": 43,
+      "init": "0x1024eb11"
+    },
+    {
+      "descriptor": "0xf036c300",
+      "entry": "0x1024eb39",
+      "factory": "0x1024d761",
+      "index": 44,
+      "init": "0x0"
+    },
+    {
+      "descriptor": "0xf036da58",
+      "entry": "0x1024ec4d",
+      "factory": "0x1024d785",
+      "index": 97,
+      "init": "0xf0177a39"
+    }
+  ]
+}
