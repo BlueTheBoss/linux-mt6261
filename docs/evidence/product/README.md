@@ -28,3 +28,13 @@
   render in 10-row chunks. Source inspection found the first time poll forced
   that redraw; the current source now initializes the poll state from the
   initial system snapshot. Rebuild and hardware validation remain open.
+
+## PE-03 native memory and buddy snapshot
+
+- Report: [`pe03-memory-buddy-lavemu.json`](pe03-memory-buddy-lavemu.json)
+- Level: `EMULATOR_VALIDATED`; `hardware_verified` is `false`.
+- Scope: exact isolated hardware-acceptance Image and freshly compiled native
+  LavTest ran through actual Linux in LavEmu. The test recorded three
+  `/proc/meminfo` and `/proc/buddyinfo` snapshots around a 16 KiB touched
+  allocation. The highest reported free buddy order was 6 (256 KiB) in this
+  virtual run; that does not establish the physical GUI failure mechanism.

@@ -270,9 +270,11 @@
       ],
       "evidence": [
         "docs/MEMORY_PROFILE.md",
-        "docs/END_OF_DAY_CHECKPOINT.md"
+        "docs/END_OF_DAY_CHECKPOINT.md",
+        "tools/mt6261/userspace/lavtest.c",
+        "docs/evidence/product/pe03-memory-buddy-lavemu.json"
       ],
-      "blocker": null
+      "blocker": "LavTest now captures meminfo and buddy orders around a 16 KiB probe in LavEmu; lifecycle, heap/stack/LVGL high-water, and largest-allocation coverage remain."
     },
     {
       "id": "PE03-02",
@@ -289,9 +291,10 @@
         "Bounded diagnostics identify the failed bFLT allocation/exec stage and corroborate or reject order-7 fragmentation hypothesis."
       ],
       "evidence": [
-        "docs/END_OF_DAY_CHECKPOINT.md"
+        "docs/END_OF_DAY_CHECKPOINT.md",
+        "docs/evidence/product/pe03-memory-buddy-lavemu.json"
       ],
-      "blocker": "Buddy allocator evidence is absent; contiguous allocation failure is currently a hypothesis."
+      "blocker": "The virtual profile's highest free buddy order is 6; physical failure-stage and buddy data are absent, so this does not establish the GUI v1-v4 failure cause."
     },
     {
       "id": "PE03-03",

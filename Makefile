@@ -70,6 +70,7 @@ menuconfig: prepare-kernel
 
 build: reference-config
 	@if grep -qx 'CONFIG_ARCH_MT6261=y' "$(BUILD_DIR)/.config"; then \
+		set -e; \
 		if [ -n "$(MT6261_INITRAMFS_LIST)" ]; then \
 			test -r "$(MT6261_INITRAMFS_LIST)" || { echo "Missing custom initramfs list: $(MT6261_INITRAMFS_LIST)"; exit 2; }; \
 			initramfs_list="$(abspath $(MT6261_INITRAMFS_LIST))"; \
@@ -86,13 +87,13 @@ build: reference-config
 		"$(PREPARED_SRC)/scripts/config" --file "$(BUILD_DIR)/.config" \
 			--enable BLK_DEV_INITRD --set-str INITRAMFS_SOURCE "$$initramfs_list"; \
 		$(KERNEL_MAKE) olddefconfig; \
-		$(KERNEL_MAKE) prepare; \
 		mkdir -p "$(BUILD_DIR)/arch/arm/include/generated/asm" \
 			"$(BUILD_DIR)/arch/arm/include/generated/uapi/asm"; \
 		cp -au "$(PREPARED_SRC)/arch/arm/include/generated/asm/." \
 			"$(BUILD_DIR)/arch/arm/include/generated/asm/"; \
 		cp -au "$(PREPARED_SRC)/arch/arm/include/generated/uapi/asm/." \
 			"$(BUILD_DIR)/arch/arm/include/generated/uapi/asm/"; \
+		$(KERNEL_MAKE) prepare; \
 		$(KERNEL_MAKE) -j$(JOBS) Image; \
 	else \
 		$(KERNEL_MAKE) -j$(JOBS) zImage; \

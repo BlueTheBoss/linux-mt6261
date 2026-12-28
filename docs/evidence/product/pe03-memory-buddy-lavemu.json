@@ -1,0 +1,173 @@
+{
+  "candidate": {
+    "bytes": 1804864,
+    "configuration": "configs/mt6261_hardware_acceptance_defconfig",
+    "initramfs_list_sha256": "7a0a346da76c6c6f08c046a97b85a5b57335106aa95a4d56b383ebe298625aa7",
+    "kernel": "Linux 3.18.140",
+    "lavtest_bflt_bytes": 65760,
+    "lavtest_bflt_sha256": "fdd662de827610d57b1f13a09df921a8e18bc98b2a2d37b637717b0e62c614c8",
+    "manifest_path": "build/out/pe03-memory-diag/initramfs/diagnostic-manifest.json",
+    "manifest_sha256": "a069ab603b9e91b4429cbd564c419cbe0035b4f91a6566949efb046d128671cf",
+    "patch_count": 53,
+    "path": "build/out/mt6261-pe03-memory/arch/arm/boot/Image",
+    "sha256": "ef6e745b230f033f7fcae0ad05d67513d6808430aac29b1bb50da1214dcba1fe"
+  },
+  "generated_at": "2026-12-29",
+  "hardware_verified": false,
+  "known_limits": [
+    "Actual Linux guest under LavEmu; no physical memory result.",
+    "Direct-image mode skips SYSRAM handoff and BootROM protocol.",
+    "Only the diagnostic process pre/active/post 16 KiB probe is measured; boot, app lifecycle, storage, USB-load, heap/stack/LVGL high-water, and failure-stage snapshots are not included.",
+    "buddyinfo totals are aggregated across nodes and zones and cannot establish allocation success or the GUI v1-v4 SIGSEGV cause."
+  ],
+  "lavemu": {
+    "backend": "Unicorn 2.1.4 ARM926 candidate with LavEmu CP15 guard",
+    "error": null,
+    "execution_profile": "accelerated",
+    "hardware_verified": false,
+    "instruction_budget": 100000000,
+    "instruction_count": 19889850,
+    "kernel_checkpoint_reached": true,
+    "lcd_model": "lcd-002",
+    "mode": "direct-image; skips SYSRAM stage and BootROM protocol",
+    "synthetic_rtc_profile": "synthetic-progressing",
+    "usb_enumeration_complete": true,
+    "usb_serial_complete": true
+  },
+  "native_lavtest": {
+    "buddy": {
+      "aggregation": "free blocks summed across all reported nodes and zones",
+      "counts": {
+        "active": {
+          "free_blocks_by_order_ascending": [
+            4,
+            3,
+            2,
+            1,
+            2,
+            2,
+            2,
+            0,
+            0,
+            0,
+            0
+          ],
+          "highest_observed_free_order": 6,
+          "largest_observed_free_buddy_block_bytes": 262144
+        },
+        "post": {
+          "free_blocks_by_order_ascending": [
+            3,
+            2,
+            2,
+            2,
+            2,
+            2,
+            2,
+            0,
+            0,
+            0,
+            0
+          ],
+          "highest_observed_free_order": 6,
+          "largest_observed_free_buddy_block_bytes": 262144
+        },
+        "pre": {
+          "free_blocks_by_order_ascending": [
+            3,
+            2,
+            2,
+            2,
+            2,
+            2,
+            2,
+            0,
+            0,
+            0,
+            0
+          ],
+          "highest_observed_free_order": 6,
+          "largest_observed_free_buddy_block_bytes": 262144
+        }
+      },
+      "interpretation": "highest order is an observed free buddy block; it does not guarantee a userspace allocation can obtain that block",
+      "order_indexing": "ascending, order 0 first",
+      "orders": 11,
+      "page_bytes": 4096
+    },
+    "cleanup": "probe_allocation_freed",
+    "meminfo_kib": {
+      "active": {
+        "avail": 1080,
+        "buf": 0,
+        "cached": 516,
+        "free": 1000,
+        "kstack": 152,
+        "mmcopy": 168,
+        "slab": 548,
+        "srec": 48,
+        "sunrec": 500,
+        "total": 2392,
+        "unevict": 0
+      },
+      "post": {
+        "avail": 1100,
+        "buf": 0,
+        "cached": 516,
+        "free": 1020,
+        "kstack": 152,
+        "mmcopy": 148,
+        "slab": 548,
+        "srec": 48,
+        "sunrec": 500,
+        "total": 2392,
+        "unevict": 0
+      },
+      "pre": {
+        "avail": 1100,
+        "buf": 0,
+        "cached": 516,
+        "free": 1020,
+        "kstack": 152,
+        "mmcopy": 148,
+        "slab": 548,
+        "srec": 48,
+        "sunrec": 500,
+        "total": 2392,
+        "unevict": 0
+      }
+    },
+    "memory_fields_kib_order": [
+      "total",
+      "free",
+      "avail",
+      "slab",
+      "srec",
+      "sunrec",
+      "kstack",
+      "buf",
+      "cached",
+      "unevict",
+      "mmcopy"
+    ],
+    "probe_alloc_bytes": 16384,
+    "probe_touch_stride_bytes": 256,
+    "raw_completion_record": "LAVTEST|2|pe03mem|HW-02|S3-15|HW-A|unknown|complete|PASS|18684|19292|bounded allocation, touch, reclamation, and memory snapshots verified|mi_order=total,free,avail,slab,srec,sunrec,kstack,buf,cached,unevict,mmcopy;mi_unit=KiB;buddy_count_order0first;buddy_orders=11;page_bytes=4096;mi_pre=2392,1020,1100,548,48,500,152,0,516,0,148;b_pre=3,2,2,2,2,2,2,0,0,0,0;h_pre=6;mi_active=2392,1000,1080,548,48,500,152,0,516,0,168;b_active=4,3,2,1,2,2,2,0,0,0,0;h_active=6;mi_post=2392,1020,1100,548,48,500,152,0,516,0,148;b_post=3,2,2,2,2,2,2,0,0,0,0;h_post=6;probe_alloc_bytes=16384;touch_stride_bytes=256||probe_allocation_freed|actual_linux_guest",
+    "result": "bounded allocation, touch, reclamation, and memory snapshots verified",
+    "session": "pe03mem",
+    "state": "PASS",
+    "test_id": "HW-02",
+    "validation": "actual_linux_guest"
+  },
+  "requirement": "PE03-01",
+  "schema": "lavos-product-evidence-v1",
+  "source": {
+    "assembler": "GNU assembler 2.47.20260726",
+    "git_head": "c67f440",
+    "lavtest_c_sha256": "e1d12d74f507060f0ab4d102edd596a0cf7907644abe0a7d38ce707672ecd11e",
+    "makefile_sha256": "35658a90592456460010dfd425e575bcf9ee133c11f6a89ef7c6b07476c1b5d9",
+    "toolchain": "arm-none-eabi-gcc 16.2.0",
+    "working_tree_modified": true
+  },
+  "validation_status": "EMULATOR_VALIDATED"
+}

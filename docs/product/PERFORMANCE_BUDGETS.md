@@ -29,6 +29,7 @@ Emulator timing is not a physical throughput measurement.
 | GUI v5 runtime memory | `MemTotal=2912 kB`, `MemFree=1268 kB` before GUI and `1220 kB` after, `MemAvailable=1136 kB`, `Slab=1080 kB`, `KernelStack=112 kB`. | Single physical checkpoint; not a general profile or post-transition campaign. |
 | Kernel XIP guest | 171,128-byte kernel RAM span and 1,408 KiB virtual `MemTotal` gain versus one RAM-copy guest profile. | LavEmu only; no physical XIP claim. |
 | Dirty-region guest | Focus move emitted 11,592 bytes compared with a 40,960-byte home initialization. | Guest output evidence; physical transfer timing is not measured. |
+| Native memory diagnostic guest | Three meminfo and buddy snapshots passed around a 16 KiB probe; highest observed free buddy order was 6 (256 KiB). | One virtual HWA profile only; not physical allocator evidence or proof of the v1-v4 GUI failure mechanism. |
 
 ## Comparison matrix
 

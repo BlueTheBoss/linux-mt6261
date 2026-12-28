@@ -25,6 +25,7 @@ extern char **environ;
 #define PROFILE_MAX 24
 #define HASH_MAX 65
 #define DETAIL_MAX 512
+#define BUDDY_MAX_ORDERS 16
 
 static char session_id[SESSION_MAX] = "native";
 static char profile_id[PROFILE_MAX] = "HW-A";
@@ -188,6 +189,10 @@ static int read_text(const char *path, char *buf, size_t size)
 
 struct memory_snapshot {
 	long values[11];
+	unsigned long buddy_blocks[BUDDY_MAX_ORDERS];
+	unsigned int buddy_orders;
+	long page_bytes;
+	int buddy_valid;
 };
 
 static const char *const memory_keys[11] = {
@@ -196,10 +201,59 @@ static const char *const memory_keys[11] = {
 	"MmapCopy"
 };
 
+/* /proc/buddyinfo reports one count per order, independently for each node
+ * and zone. Aggregate counts by order while preserving the highest observed
+ * free order; consumers can derive its nominal block size from page_bytes.
+ * This is allocator evidence, not a guarantee that a userspace allocation
+ * can use that block (zones, reserved pages, and concurrent allocations also
+ * constrain it).
+ */
+static int read_buddy_snapshot(struct memory_snapshot *snapshot)
+{
+	char text[2048];
+	char *line, *line_context = NULL;
+	unsigned int common_orders = 0;
+	long page_bytes = sysconf(_SC_PAGESIZE);
+
+	if (page_bytes <= 0 ||
+	    read_text("/proc/buddyinfo", text, sizeof(text)) <= 0)
+		return -1;
+
+	for (line = strtok_r(text, "\n", &line_context); line;
+	     line = strtok_r(NULL, "\n", &line_context)) {
+		char *token, *token_context = NULL;
+		unsigned int field = 0, order = 0;
+
+		for (token = strtok_r(line, " \t", &token_context); token;
+		     token = strtok_r(NULL, " \t", &token_context)) {
+			char *end;
+			unsigned long count;
+			if (field++ < 4)
+				continue;
+			if (order >= BUDDY_MAX_ORDERS)
+				return -1;
+			count = strtoul(token, &end, 10);
+			if (end == token || *end != '\0')
+				return -1;
+			snapshot->buddy_blocks[order++] += count;
+		}
+		if (order == 0 || (common_orders && common_orders != order))
+			return -1;
+		common_orders = order;
+	}
+	if (!common_orders)
+		return -1;
+	snapshot->buddy_orders = common_orders;
+	snapshot->page_bytes = page_bytes;
+	snapshot->buddy_valid = 1;
+	return 0;
+}
+
 static int read_memory_snapshot(struct memory_snapshot *snapshot)
 {
 	char text[2048];
 	int i;
+	memset(snapshot, 0, sizeof(*snapshot));
 	for (i = 0; i < 11; i++)
 		snapshot->values[i] = -1;
 	if (read_text("/proc/meminfo", text, sizeof(text)) <= 0)
@@ -218,6 +272,7 @@ static int read_memory_snapshot(struct memory_snapshot *snapshot)
 		if (*value >= '0' && *value <= '9')
 			snapshot->values[i] = (long)strtoul(value, NULL, 10);
 	}
+	(void)read_buddy_snapshot(snapshot);
 	return 0;
 }
 
@@ -225,23 +280,51 @@ static size_t append_memory_snapshot(char *dst, size_t size, size_t used,
 				     const char *label,
 				     const struct memory_snapshot *snapshot)
 {
-	static const char *const short_names[11] = {
-		"total", "free", "avail", "slab", "srec", "sunrec",
-		"kstack", "buf", "cached", "unevict", "mmcopy"
-	};
 	int i;
 	int n;
 	if (used >= size)
 		return size;
 	n = snprintf(dst + used, size > used ? size - used : 0,
-		     "%s%s_kb=", used ? ";" : "", label);
+		     "%smi_%s=", used ? ";" : "", label);
 	if (n < 0 || (size_t)n >= (size > used ? size - used : 0))
 		return size;
 	used += (size_t)n;
 	for (i = 0; i < 11; i++) {
 		n = snprintf(dst + used, size > used ? size - used : 0,
-			     "%s%s:%ld", i ? "," : "", short_names[i],
+			     "%s%ld", i ? "," : "",
 			     snapshot->values[i]);
+		if (n < 0 || (size_t)n >= (size > used ? size - used : 0))
+			return size;
+		used += (size_t)n;
+	}
+	n = snprintf(dst + used, size > used ? size - used : 0,
+		     ";b_%s=", label);
+	if (n < 0 || (size_t)n >= (size > used ? size - used : 0))
+		return size;
+	used += (size_t)n;
+	if (!snapshot->buddy_valid) {
+		n = snprintf(dst + used, size > used ? size - used : 0, "NA;h_%s=NA",
+			     label);
+		return n < 0 || (size_t)n >= (size > used ? size - used : 0) ?
+			size : used + (size_t)n;
+	}
+	for (i = 0; i < (int)snapshot->buddy_orders; i++) {
+		n = snprintf(dst + used, size > used ? size - used : 0,
+			     "%s%lu", i ? "," : "",
+			     snapshot->buddy_blocks[i]);
+		if (n < 0 || (size_t)n >= (size > used ? size - used : 0))
+			return size;
+		used += (size_t)n;
+	}
+	{
+		int highest = -1;
+		for (i = (int)snapshot->buddy_orders - 1; i >= 0; i--)
+			if (snapshot->buddy_blocks[i]) {
+				highest = i;
+				break;
+			}
+		n = snprintf(dst + used, size > used ? size - used : 0,
+			     ";h_%s=%d", label, highest);
 		if (n < 0 || (size_t)n >= (size > used ? size - used : 0))
 			return size;
 		used += (size_t)n;
@@ -453,6 +536,7 @@ static void test_memory(void)
 	struct memory_snapshot before, active, after;
 	volatile unsigned char *p;
 	size_t i, used = 0, bytes = 16384;
+	int n;
 	TEST_START("HW-02", "S3-15", t);
 	int ok = read_memory_snapshot(&before) == 0;
 	if (!ok) {
@@ -479,7 +563,15 @@ static void test_memory(void)
 	snprintf(result, sizeof(result), "%s",
 		 ok ? "bounded allocation, touch, reclamation, and memory snapshots verified" :
 		 "memory snapshot or data integrity check failed");
-	measures[0] = '\0';
+	n = snprintf(measures, sizeof(measures),
+		     "mi_order=total,free,avail,slab,srec,sunrec,kstack,buf,cached,unevict,mmcopy;"
+		     "mi_unit=KiB;buddy_count_order0first;buddy_orders=%u;page_bytes=%ld",
+		     before.buddy_valid ? before.buddy_orders : 0,
+		     before.buddy_valid ? before.page_bytes : 0L);
+	if (n < 0 || (size_t)n >= sizeof(measures))
+		measures[0] = '\0';
+	else
+		used = (size_t)n;
 	used = append_memory_snapshot(measures, sizeof(measures), used, "pre", &before);
 	used = append_memory_snapshot(measures, sizeof(measures), used, "active", &active);
 	used = append_memory_snapshot(measures, sizeof(measures), used, "post", &after);

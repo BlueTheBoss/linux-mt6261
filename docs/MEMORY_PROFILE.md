@@ -146,6 +146,35 @@ output (SHA-256
 The physical `MEM-002` comparison remains `HARDWARE_PENDING`. Emulator results
 do not replace that hardware test.
 
+## PE-03 LavTest buddy-order profile (2026-12-29)
+
+The hardware-acceptance `memory` test now captures `/proc/meminfo` and
+`/proc/buddyinfo` before, during, and after its bounded 16 KiB allocation and
+touch probe. Buddy block counts are summed by order across reported nodes and
+zones, with the highest nonzero order recorded for each snapshot. The derived
+block size is only the nominal size of an observed free buddy block; zone
+constraints, reserved pages, fragmentation, and concurrent allocations mean
+it does not guarantee a userspace allocation can obtain that block.
+
+The separate candidate Image
+`build/out/mt6261-pe03-memory/arch/arm/boot/Image` (1,804,864 bytes,
+SHA-256 `ef6e745b230f033f7fcae0ad05d67513d6808430aac29b1bb50da1214dcba1fe`)
+booted as an actual Linux guest in LavEmu and completed native LavTest over
+virtual USB serial. The guest reported `MemTotal=2,392 KiB`; before/active/after
+`MemAvailable` was 1,100/1,080/1,100 KiB. Buddy order counts (ascending from
+order 0) were `3,2,2,2,2,2,2,0,0,0,0` before, `4,3,2,1,2,2,2,0,0,0,0`
+during, and the initial vector after freeing the probe. Thus the highest
+observed free order was 6, a nominal 256 KiB block, in this virtual profile;
+there were no order-7 blocks in these snapshots. This does not prove why GUI
+v1-v4 faulted physically, and the probe was 16 KiB rather than a reproduction
+of the suspected GUI allocation. The exact raw LavTest record and artifact
+identity are retained in
+`docs/evidence/product/pe03-memory-buddy-lavemu.json`.
+
+This diagnostic is one step toward PE03-01. Boot/app transitions, storage and
+USB-load snapshots, heap/stack/LVGL high-water, and largest-allocation failure
+instrumentation remain open. Physical acceptance remains pending.
+
 ## Focused SLOB initcall trace and matched no-PTY comparison (2026-12-26)
 
 Patch 0025 adds an opt-in four-word record at reserved trace RAM `0x3100`.
