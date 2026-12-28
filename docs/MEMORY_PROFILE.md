@@ -157,8 +157,8 @@ constraints, reserved pages, fragmentation, and concurrent allocations mean
 it does not guarantee a userspace allocation can obtain that block.
 
 The separate candidate Image
-`build/out/mt6261-pe03-memory/arch/arm/boot/Image` (1,804,864 bytes,
-SHA-256 `ef6e745b230f033f7fcae0ad05d67513d6808430aac29b1bb50da1214dcba1fe`)
+`build/out/mt6261-pe03-memory-v2/arch/arm/boot/Image` (1,804,864 bytes,
+SHA-256 `5bbb18eaf62be11d92051e2560846677b5f9a8f5438c91080cb25f538e49e409`)
 booted as an actual Linux guest in LavEmu and completed native LavTest over
 virtual USB serial. The guest reported `MemTotal=2,392 KiB`; before/active/after
 `MemAvailable` was 1,100/1,080/1,100 KiB. Buddy order counts (ascending from
@@ -167,7 +167,9 @@ during, and the initial vector after freeing the probe. Thus the highest
 observed free order was 6, a nominal 256 KiB block, in this virtual profile;
 there were no order-7 blocks in these snapshots. This does not prove why GUI
 v1-v4 faulted physically, and the probe was 16 KiB rather than a reproduction
-of the suspected GUI allocation. The exact raw LavTest record and artifact
+of the suspected GUI allocation. The LavTest record also reports the nominal
+largest buddy block directly as 262,144 bytes for all three snapshots. The
+exact raw record and artifact
 identity are retained in
 `docs/evidence/product/pe03-memory-buddy-lavemu.json`.
 

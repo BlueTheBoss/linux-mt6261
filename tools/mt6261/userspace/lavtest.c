@@ -303,7 +303,8 @@ static size_t append_memory_snapshot(char *dst, size_t size, size_t used,
 		return size;
 	used += (size_t)n;
 	if (!snapshot->buddy_valid) {
-		n = snprintf(dst + used, size > used ? size - used : 0, "NA;h_%s=NA",
+		n = snprintf(dst + used, size > used ? size - used : 0,
+			     "NA;lb_%s=NA",
 			     label);
 		return n < 0 || (size_t)n >= (size > used ? size - used : 0) ?
 			size : used + (size_t)n;
@@ -318,13 +319,16 @@ static size_t append_memory_snapshot(char *dst, size_t size, size_t used,
 	}
 	{
 		int highest = -1;
+		unsigned long largest_bytes = 0;
 		for (i = (int)snapshot->buddy_orders - 1; i >= 0; i--)
 			if (snapshot->buddy_blocks[i]) {
 				highest = i;
 				break;
 			}
+		if (highest >= 0)
+			largest_bytes = (unsigned long)snapshot->page_bytes << highest;
 		n = snprintf(dst + used, size > used ? size - used : 0,
-			     ";h_%s=%d", label, highest);
+			     ";lb_%s=%lu", label, largest_bytes);
 		if (n < 0 || (size_t)n >= (size > used ? size - used : 0))
 			return size;
 		used += (size_t)n;
@@ -565,7 +569,8 @@ static void test_memory(void)
 		 "memory snapshot or data integrity check failed");
 	n = snprintf(measures, sizeof(measures),
 		     "mi_order=total,free,avail,slab,srec,sunrec,kstack,buf,cached,unevict,mmcopy;"
-		     "mi_unit=KiB;buddy_count_order0first;buddy_orders=%u;page_bytes=%ld",
+		     "mi_unit=KiB;buddy_count_order0first;buddy_orders=%u;page_bytes=%ld;"
+		     "lb_unit=bytes",
 		     before.buddy_valid ? before.buddy_orders : 0,
 		     before.buddy_valid ? before.page_bytes : 0L);
 	if (n < 0 || (size_t)n >= sizeof(measures))
