@@ -173,9 +173,10 @@ exact raw record and artifact
 identity are retained in
 `docs/evidence/product/pe03-memory-buddy-lavemu.json`.
 
-This diagnostic is one step toward PE03-01. Boot/app transitions, storage and
-USB-load snapshots, heap/stack/LVGL high-water, and largest-allocation failure
-instrumentation remain open. Physical acceptance remains pending.
+The v2 diagnostic is one step toward PE03-01. A v4 candidate adds a bounded
+anonymous mmap probe through order 7 and records memory while the successful
+mapping is live. Boot/app transitions, storage and USB-load snapshots, and
+heap/stack/LVGL high-water remain open. Physical acceptance remains pending.
 
 ## Retained LavShell bFLT mapping estimate
 
@@ -202,6 +203,23 @@ reported as SIGSEGV. These facts make contiguous allocation failure a
 source-supported hypothesis, not proof of the historical physical cause.
 Source hashes, profile identity, and the calculation are in
 `docs/evidence/product/pe03-bflt-mapping-audit.json`.
+
+The fresh HWA candidate `build/out/mt6261-pe03-memory-v4/arch/arm/boot/Image`
+(1,804,864 bytes, SHA-256
+`a00690b10bcbbf49191ec31b35244a4854f926ad720f895a15ee36cd32006056`) ran the
+native `memory` test through virtual USB in LavEmu. In two runs, anonymous
+private mmap failed at order 7 with `ENOMEM`, then succeeded at order 6
+(262,144 bytes), was touched, snapshotted while live, and unmapped. During the
+mapping, `MmapCopy` rose from 148 to 404 KiB and the order-6 buddy count fell
+from 2 to 1; after unmap both returned to their pre-probe values. `MemFree`
+also returned to 1,020 KiB. `MemAvailable` remained 256 KiB lower after the
+probe, while `Unevictable` rose by 468 KiB; this reproducible change is an
+unresolved memory-accounting observation and is not presented as a clean
+reclamation result. The probe caps temporary requests at 512 KiB and an order-7
+success would only prove availability up to that cap. Full raw records and
+artifact identities are in
+`docs/evidence/product/pe03-memory-mmap-lavemu.json`. This remains LavEmu-only
+evidence and does not establish the physical GUI v1-v4 failure cause.
 
 ## Focused SLOB initcall trace and matched no-PTY comparison (2026-12-26)
 

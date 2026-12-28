@@ -60,3 +60,12 @@ not present in the current output, and no physical allocation-stage trace was
 collected; the earlier fragmentation explanation remains a hypothesis. The
 separately measured LavEmu buddy snapshot does not establish physical allocator
 state. See `evidence/product/pe03-bflt-mapping-audit.json`.
+
+The new LavTest v4 guest also attempted an anonymous 512 KiB mapping and got
+`ENOMEM`, then mapped/touched/unmapped 256 KiB successfully in two matching
+LavEmu runs. The buddy order-6 count and `MmapCopy` returned to their pre-probe
+values, while `MemAvailable` remained 256 KiB lower and `Unevictable` rose by
+468 KiB. That repeated accounting shift remains open. It is not physical
+evidence and does not close the GUI v1-v4 failure investigation; the exact
+candidate and raw records are in
+`evidence/product/pe03-memory-mmap-lavemu.json`.

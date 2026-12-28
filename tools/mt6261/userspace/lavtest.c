@@ -10,6 +10,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/mman.h>
 #include <sys/ioctl.h>
 #include <sys/stat.h>
 #include <sys/time.h>
@@ -24,8 +25,9 @@ extern char **environ;
 #define SESSION_MAX 32
 #define PROFILE_MAX 24
 #define HASH_MAX 65
-#define DETAIL_MAX 512
+#define DETAIL_MAX 768
 #define BUDDY_MAX_ORDERS 16
+#define MEMORY_PROBE_MAX_ORDER 7
 
 static char session_id[SESSION_MAX] = "native";
 static char profile_id[PROFILE_MAX] = "HW-A";
@@ -194,6 +196,79 @@ struct memory_snapshot {
 	long page_bytes;
 	int buddy_valid;
 };
+
+struct contiguous_probe {
+	long page_bytes;
+	int highest_success_order;
+	unsigned int failed_orders_mask;
+	int first_failure_errno;
+	int unmap_succeeded;
+};
+
+static int read_memory_snapshot(struct memory_snapshot *snapshot);
+
+/* Probe the same anonymous private mapping path used by NOMMU userspace.
+ * Descend from order 7 and stop at the first successful mapping, so this
+ * diagnostic never reserves more than 512 KiB at once. On Linux NOMMU the
+ * kernel backs the whole mapping at mmap time; writing one byte on every page
+ * checks that the returned storage is accessible. A success at the cap means
+ * only that an order-7 request worked, not that larger orders were measured.
+ */
+static int probe_largest_contiguous_mapping(struct contiguous_probe *probe,
+					    struct memory_snapshot *active)
+{
+	int i, order;
+	long page_bytes = sysconf(_SC_PAGESIZE);
+
+	memset(probe, 0, sizeof(*probe));
+	memset(active, 0, sizeof(*active));
+	for (i = 0; i < 11; i++)
+		active->values[i] = -1;
+	probe->highest_success_order = -1;
+	probe->first_failure_errno = 0;
+	if (page_bytes <= 0 || page_bytes > 65536)
+		return -1;
+	probe->page_bytes = page_bytes;
+	for (order = MEMORY_PROBE_MAX_ORDER; order >= 0; order--) {
+		size_t bytes = (size_t)page_bytes << order;
+		volatile unsigned char *mapping;
+		size_t offset;
+		int saved_errno;
+
+		mapping = (volatile unsigned char *)mmap(NULL, bytes,
+			PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+		if (mapping == MAP_FAILED) {
+			saved_errno = errno;
+			probe->failed_orders_mask |= 1U << order;
+			if (!probe->first_failure_errno)
+				probe->first_failure_errno = saved_errno;
+			if (saved_errno != ENOMEM)
+				return -1;
+			continue;
+		}
+		probe->highest_success_order = order;
+
+		for (offset = 0; offset < bytes; offset += (size_t)page_bytes)
+			mapping[offset] = (unsigned char)(0xa5U ^ (offset / page_bytes));
+		for (offset = 0; offset < bytes; offset += (size_t)page_bytes)
+			if (mapping[offset] !=
+			    (unsigned char)(0xa5U ^ (offset / page_bytes))) {
+				probe->unmap_succeeded =
+					munmap((void *)mapping, bytes) == 0;
+				return -1;
+			}
+		if (read_memory_snapshot(active) != 0) {
+			probe->unmap_succeeded =
+				munmap((void *)mapping, bytes) == 0;
+			return -1;
+		}
+		if (munmap((void *)mapping, bytes) != 0)
+			return -1;
+		probe->unmap_succeeded = 1;
+		return 0;
+	}
+	return -1;
+}
 
 static const char *const memory_keys[11] = {
 	"MemTotal", "MemFree", "MemAvailable", "Slab", "SReclaimable",
@@ -537,10 +612,11 @@ static void test_memory(void)
 {
 	uint32_t t = monotonic_ms();
 	char result[DETAIL_MAX], measures[DETAIL_MAX];
-	struct memory_snapshot before, active, after;
+	struct memory_snapshot before, active, map_active, after;
+	struct contiguous_probe contiguous;
 	volatile unsigned char *p;
 	size_t i, used = 0, bytes = 16384;
-	int n;
+	int n, contiguous_rc;
 	TEST_START("HW-02", "S3-15", t);
 	int ok = read_memory_snapshot(&before) == 0;
 	if (!ok) {
@@ -562,11 +638,14 @@ static void test_memory(void)
 		if (p[i] != (unsigned char)i)
 			ok = 0;
 	free((void *)p);
+	contiguous_rc = probe_largest_contiguous_mapping(&contiguous, &map_active);
+	if (contiguous_rc != 0)
+		ok = 0;
 	if (read_memory_snapshot(&after) != 0)
 		ok = 0;
 	snprintf(result, sizeof(result), "%s",
-		 ok ? "bounded allocation, touch, reclamation, and memory snapshots verified" :
-		 "memory snapshot or data integrity check failed");
+		 ok ? "bounded allocation and contiguous mmap probes, touch, reclamation, and memory snapshots verified" :
+		 "memory snapshot, allocation, or contiguous mmap probe failed");
 	n = snprintf(measures, sizeof(measures),
 		     "mi_order=total,free,avail,slab,srec,sunrec,kstack,buf,cached,unevict,mmcopy;"
 		     "mi_unit=KiB;buddy_count_order0first;buddy_orders=%u;page_bytes=%ld;"
@@ -579,12 +658,26 @@ static void test_memory(void)
 		used = (size_t)n;
 	used = append_memory_snapshot(measures, sizeof(measures), used, "pre", &before);
 	used = append_memory_snapshot(measures, sizeof(measures), used, "active", &active);
+	used = append_memory_snapshot(measures, sizeof(measures), used, "map", &map_active);
 	used = append_memory_snapshot(measures, sizeof(measures), used, "post", &after);
 	if (used < sizeof(measures))
 		snprintf(measures + used, sizeof(measures) - used,
-			 ";probe_alloc_bytes=%u;touch_stride_bytes=256", (unsigned)bytes);
+			 ";probe_alloc_bytes=%u;touch_stride_bytes=256;anon_mmap_max_order=%d;"
+			 "anon_mmap_max_bytes=%lu;anon_mmap_failed_orders=0x%02x;"
+			 "anon_mmap_cap_order=%u;anon_mmap_errno=%d;anon_mmap_unmapped=%u",
+			 (unsigned)bytes, contiguous.highest_success_order,
+			 contiguous.highest_success_order >= 0 ?
+			 (unsigned long)contiguous.page_bytes <<
+				contiguous.highest_success_order : 0UL,
+			 contiguous.failed_orders_mask, MEMORY_PROBE_MAX_ORDER,
+			 contiguous.first_failure_errno, contiguous.unmap_succeeded);
 	finish("HW-02", "S3-15", t, ok ? "PASS" : "FAIL", result, measures,
-	       ok ? "" : "bounded memory integrity or snapshot failure", "probe_allocation_freed");
+	       ok ? "" : "bounded memory integrity, snapshot, or anon mmap failure",
+	       contiguous.highest_success_order >= 0 && contiguous.unmap_succeeded ?
+	       "16KiB allocation freed;anon_mmap unmapped" :
+	       contiguous.highest_success_order >= 0 ?
+	       "16KiB allocation freed;anon_mmap unmap failed" :
+	       "16KiB allocation freed;anon_mmap no successful mapping");
 }
 
 static void test_libc(void)

@@ -1,0 +1,96 @@
+{
+  "generated_at": "2026-12-29",
+  "status": "EMULATOR_VALIDATED",
+  "hardware_verified": false,
+  "candidate": {
+    "kernel": "Linux 3.18.140",
+    "configuration": "configs/mt6261_hardware_acceptance_defconfig",
+    "configuration_sha256": "53beffcdd31d1bba4caac168071b272889510a7af5c43dae45a35b95e327413d",
+    "patch_count": 53,
+    "image": "build/out/mt6261-pe03-memory-v4/arch/arm/boot/Image",
+    "image_bytes": 1804864,
+    "image_sha256": "a00690b10bcbbf49191ec31b35244a4854f926ad720f895a15ee36cd32006056",
+    "initramfs_list": "build/out/pe03-memory-diag-v4/initramfs/initramfs.list",
+    "initramfs_list_bytes": 1701,
+    "initramfs_list_sha256": "7e1299ffe182918f09ef50e6051d7955b6a00a85f28d194f7097e203dd25abde",
+    "initramfs_manifest": "build/out/pe03-memory-diag-v4/initramfs/diagnostic-manifest.json",
+    "initramfs_manifest_sha256": "906b1d991b284748a87feed8d113b8a24b9690845cd62d649c6cc51466a97ef1",
+    "lavtest_bflt_bytes": 66804,
+    "lavtest_bflt_sha256": "0fee7fecc1a716cfa5f87e5bd6865afc122fbcdcbd33958df9cfd2a53aee74d0",
+    "lavtest_source_sha256": "fe7f05ea595e19725be55755adb4090f5993f88c564117532237a8809c3dac83"
+  },
+  "build_audit": {
+    "result": "HOST_VALIDATED",
+    "arm_image_audit": "tools/mt6261/audit.py passed",
+    "kernel_entry": "0x00008000",
+    "kernel_linked_ram_span_bytes": 1895836,
+    "staging_package": "build/out/mt6261-pe03-memory-v4/handoff/staged-image.bin",
+    "staging_package_bytes": 1804880,
+    "staging_package_sha256": "2ba8b91e875c3848622a094e2704e549fc44c0255f307125d8242bc71c55b7b6",
+    "stage_bytes": 556,
+    "stage_sha256": "2efb47bbc62f2abb96b8b22c9c7908c0f77d4d947cd2cfafd5911c1394abe9f3",
+    "staged_payload_crc32": "299e7dde"
+  },
+  "lavemu": {
+    "backend": "Unicorn 2.1.4 ARM926 candidate with LavEmu CP15 guard",
+    "mode": "direct-image; skips SYSRAM stage and BootROM protocol",
+    "execution_profile": "accelerated",
+    "rtc_profile": "synthetic-progressing",
+    "msdc_profile": "no-card",
+    "instruction_budget": 100000000,
+    "instruction_count": 20681058,
+    "guest_error": null,
+    "kernel_checkpoint_reached": true,
+    "usb_enumeration_complete": true,
+    "usb_serial_complete": true
+  },
+  "native_lavtest": {
+    "target": "memory",
+    "requirement": "S3-15",
+    "state": "PASS",
+    "session_id": "emu-105d3f22e9",
+    "actual_linux_guest": true,
+    "anonymous_mapping_probe": {
+      "page_bytes": 4096,
+      "largest_successful_order": 6,
+      "largest_successful_bytes": 262144,
+      "tested_order_cap": 7,
+      "failed_orders_mask_hex": "0x80",
+      "highest_failed_order": 7,
+      "highest_failed_errno": 12,
+      "errno_name": "ENOMEM",
+      "touch_stride_bytes": 4096,
+      "unmap_succeeded": true
+    },
+    "meminfo_kib_fields": [
+      "MemTotal", "MemFree", "MemAvailable", "Slab", "SReclaimable",
+      "SUnreclaim", "KernelStack", "Buffers", "Cached", "Unevictable",
+      "MmapCopy"
+    ],
+    "meminfo_pre": [2392, 1020, 1100, 548, 48, 500, 152, 0, 516, 0, 148],
+    "meminfo_16k_probe_active": [2392, 1000, 1080, 548, 48, 500, 152, 0, 516, 0, 168],
+    "meminfo_contiguous_map_active": [2392, 764, 588, 548, 48, 500, 152, 0, 516, 468, 404],
+    "meminfo_post_unmap": [2392, 1020, 844, 548, 48, 500, 152, 0, 516, 468, 148],
+    "buddy_orders_order0_first": {
+      "pre": [3, 2, 2, 2, 2, 2, 2, 0, 0, 0, 0],
+      "16k_probe_active": [4, 3, 2, 1, 2, 2, 2, 0, 0, 0, 0],
+      "contiguous_map_active": [3, 2, 2, 2, 2, 2, 1, 0, 0, 0, 0],
+      "post_unmap": [3, 2, 2, 2, 2, 2, 2, 0, 0, 0, 0]
+    },
+    "raw_completion_record": "LAVTEST|2|emu-105d3f22e9|HW-02|S3-15|HW-A|a00690b10bcbbf49191ec31b35244a4854f926ad720f895a15ee36cd32006056|complete|PASS|18753|20045|bounded allocation and contiguous mmap probes, touch, reclamation, and memory snapshots verified|mi_order=total,free,avail,slab,srec,sunrec,kstack,buf,cached,unevict,mmcopy;mi_unit=KiB;buddy_count_order0first;buddy_orders=11;page_bytes=4096;lb_unit=bytes;mi_pre=2392,1020,1100,548,48,500,152,0,516,0,148;b_pre=3,2,2,2,2,2,2,0,0,0,0;lb_pre=262144;mi_active=2392,1000,1080,548,48,500,152,0,516,0,168;b_active=4,3,2,1,2,2,2,0,0,0,0;lb_active=262144;mi_map=2392,764,588,548,48,500,152,0,516,468,404;b_map=3,2,2,2,2,2,1,0,0,0,0;lb_map=262144;mi_post=2392,1020,844,548,48,500,152,0,516,468,148;b_post=3,2,2,2,2,2,2,0,0,0,0;lb_post=262144;probe_alloc_bytes=16384;touch_stride_bytes=256;anon_mmap_max_order=6;anon_mmap_max_bytes=262144;anon_mmap_failed_orders=0x80;anon_mmap_cap_order=7;anon_mmap_errno=12;anon_mmap_unmapped=1||16KiB allocation freed;anon_mmap unmapped|actual_linux_guest"
+  },
+  "repeat_run": {
+    "session_id": "emu-8e8c15c5d1",
+    "image_sha256": "a00690b10bcbbf49191ec31b35244a4854f926ad720f895a15ee36cd32006056",
+    "state": "PASS",
+    "anonymous_mapping_result": "order 7 failed with ENOMEM; order 6 succeeded and was unmapped",
+    "memory_and_buddy_result": "same recorded pre, active, mapping-active, and post snapshots as the first run"
+  },
+  "limitations": [
+    "LavEmu only; no physical memory result.",
+    "The probe tries anonymous private mmap orders from 7 downward and stops on the first success; its largest temporary mapping is capped at 512 KiB. A success at the cap would be a lower bound, not a global maximum.",
+    "The 512 KiB request failed with ENOMEM in this guest state. The result belongs to this HWA initramfs and guest boot, not the historical physical GUI v1-v4 launch state.",
+    "MemFree, MmapCopy, and buddy counts returned to pre-probe values after unmap, but MemAvailable remained 256 KiB lower and Unevictable increased by 468 KiB. This accounting change is reproducible in two runs and needs separate investigation; the probe does not claim all memory metrics returned to baseline.",
+    "This image uses direct-image mode, a synthetic RTC, and no SD card; it does not validate persistent boot, GUI memory pressure, or hardware allocation behavior."
+  ]
+}

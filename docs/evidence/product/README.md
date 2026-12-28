@@ -49,3 +49,16 @@
   stack overhead is not captured by this static report and can change the
   requested order; neither this estimate nor the separate LavEmu buddy snapshot
   proves the historical physical v1-v4 failure mechanism.
+
+## PE-03 bounded NOMMU mmap probe
+
+- Report: [`pe03-memory-mmap-lavemu.json`](pe03-memory-mmap-lavemu.json)
+- Level: `EMULATOR_VALIDATED`; `hardware_verified` is `false`.
+- Scope: fresh HWA candidate and native LavTest in an actual Linux LavEmu
+  guest. The diagnostic tries anonymous private mmap orders from 7 downward
+  and stops on the first success. It received `ENOMEM` at order 7 (512 KiB),
+  then allocated, touched, snapshotted, and unmapped order 6 (256 KiB). It
+  passed twice with the same observation.
+  `MemFree`, `MmapCopy`, and buddy counts returned to pre-probe values; the
+  `MemAvailable`/`Unevictable` change is recorded as an unresolved emulator
+  accounting observation. No physical GUI failure is explained by this run.
