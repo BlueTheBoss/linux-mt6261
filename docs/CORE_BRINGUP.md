@@ -77,7 +77,9 @@ handoff.
 
 GPT1 has auto-repeat and one-shot controls. The driver uses auto-repeat
 and derives a **provisional** 16 kcounts/s from the legacy 80-count,
-approximately 5 ms setting. GPT4 is modeled as a 32-bit free-running
+approximately 5 ms setting; at `CONFIG_HZ=100`, Linux programs a 160-count,
+approximately 10 ms period. The rate is source-derived, not independently
+measured. GPT4 is modeled as a 32-bit free-running
 counter at the legacy nominal 26.041 MHz, with an expected wrap after about
 165 seconds. The source is tied to the hardware timebase described in
 `docs/HARDWARE_NOTES.md:185`, independent of CPU PLL. Exact tick frequency,

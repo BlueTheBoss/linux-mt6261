@@ -31,6 +31,33 @@ The nominal GPT4 rate of 26,041,000 Hz implies a 32-bit wrap after about
 hardware rate is close to that assumption. That expectation is not a physical
 result.
 
+## Source cross-check and rate provenance
+
+The GPT1 value is source-derived rather than independently measured. The
+pinned firmware writes `GPT1_PS &= ~0xf` and `GPT1_DAT = 80`, with a comment
+that this is approximately 5 ms at the power-on prescaler. The Linux driver
+uses the same prescaler write, assumes 16,000 input counts per second, and
+programs `GPT1_DAT = rate / HZ`. With `CONFIG_HZ=100`, that is 160 counts per
+10 ms tick. The arithmetic is internally consistent with the firmware's
+80-count estimate, but the timer input frequency and physical tick period
+still need a host-correlated hardware capture.
+
+The firmware identifies GPT4 as a free-running 26 MHz timer and repeatedly
+converts it using 26,041 ticks per millisecond. GPT4's control bit is enabled
+if clear, while its data counter is read for elapsed-time deltas. This is
+consistent source usage, not an independent frequency calibration. The Linux
+driver registers the counter at 26,041,000 Hz and relies on the clocksource
+framework to extend the 32-bit counter across wraps. A materially different
+physical input rate would scale monotonic time, timeouts, and scheduler-facing
+time conversions together.
+
+The reported GUI date jump and the timer-rate question remain separate
+observations. The development libc previously used a 64-bit userspace time
+layout against Linux 3.18's 32-bit syscall ABI; that defect is corrected in
+the development profiles, but the original physical GUI artifact has not
+been re-run with the corrected ABI. The current evidence therefore does not
+assign the physical symptom to either the GPT rate or the libc mismatch.
+
 ## Host comparison
 
 `tools/mt6261/capture_timing.py` sends the diagnostic command over the USB
