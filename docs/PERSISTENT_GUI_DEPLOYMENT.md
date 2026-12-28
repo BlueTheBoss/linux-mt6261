@@ -21,7 +21,9 @@
 | **Boot stub** | `build/out/lavos-persistent/nor_boot_stub.bin` | `432` B | — | — | — | — | `0cbdc67b85e9e840efb1026712c2f340041ebc547ea395f13205659d0986916d` | **HARDWARE_VERIFIED** (16-retry `RTC_BBPU` latch) |
 
 > [!NOTE]
-> The packaged v5/v6 kernel was built from the earlier prepared tree (`mt6261-gui-dev`), **not** rebuilt yet from the complete unified `configs/mt6261_lavos_gui_dev_defconfig` (patches `0050–0052`). A clean unified rebuild is the top priority for the next session.
+> A separate development Image was freshly built from the current pinned source and all 52 patches using `configs/mt6261_lavos_gui_dev_defconfig`. Its SHA-256 is `f535c73771cda94eca7fcc9d5c2f5eea98a4f87aa71f32b59c0ba9fed24e2921`; it reached the retained v6 shell home screen in LavEmu using direct-image mode and a synthetic RTC. That development Image has not been packaged into or installed as either persistent artifact above. The source-built current LavShell and physical acceptance remain open. See [`evidence/product/pe01-integrated-lavemu.json`](evidence/product/pe01-integrated-lavemu.json).
+
+> A later timing candidate was rebuilt from all 53 patches after correcting the uClibc/Linux 3.18 time ABI. Its Image SHA-256 is `a19b30c47de1ad30885f73f5870a26bd2827146e42cd651f8c6ade2adb07262f`. LavEmu ran `lavtime` through virtual USB serial; this is emulator-only evidence and is not a persistent installation candidate. See [`evidence/product/pe02-time-abi-lavemu.json`](evidence/product/pe02-time-abi-lavemu.json).
 
 > [!WARNING]
 > `build/out/lavos-persistent/lavos-gfh-0x00a000.bin` currently holds **GUI v6** (`d706022b...`). Keep your verified private 4 MiB NOR backup available for recovery; do **not** commit private backups to Git.

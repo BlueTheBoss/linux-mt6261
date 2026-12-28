@@ -11,6 +11,7 @@ OBJ_ARM  := $(ROOT)/build/obj-lavshell-arm
 DRAW_BUF_ROWS ?= 16
 STACK_SIZE    ?= 16384
 LV_MEM_SIZE   ?= 32768
+LAVOS_COMPACT_FONTS ?= 0
 
 SYSROOT  ?= /home/armevox/linux-mt6261/build/toolchain-nommu/sysroot
 CROSS    ?= arm-none-eabi-
@@ -26,6 +27,9 @@ COMMON_DEFS := \
 	-DLV_CONF_INCLUDE_SIMPLE \
 	-DLAVUI_DRAW_BUF_ROWS=$(DRAW_BUF_ROWS) \
 	-DLV_MEM_SIZE=$(LV_MEM_SIZE)
+ifeq ($(LAVOS_COMPACT_FONTS),1)
+COMMON_DEFS += -DLAVOS_COMPACT_FONTS
+endif
 
 # Minimal LVGL source set (core, draw + sw only, font, hal, misc, widgets, flex)
 LVGL_SRCS := $(shell find $(LVGL_DIR)/src/core \
@@ -90,7 +94,7 @@ $(OUT_DIR)/lavshell-sim: $(APP_SRCS) $(SIM_PAL_SRCS)
 
 bflt: $(OUT_DIR)/lavshell.bflt
 
-$(OUT_DIR)/lavshell.bflt: $(APP_SRCS) $(TARGET_PAL_SRCS)
+$(OUT_DIR)/lavshell.bflt: $(APP_SRCS) $(TARGET_PAL_SRCS) $(LVGL_SRCS) $(wildcard $(LVGL_DIR)/lvgl.h $(LVGL_DIR)/lv_conf.h $(LVGL_DIR)/src/*.h $(ROOT)/userspace/lavui/include/*.h $(ROOT)/userspace/lavshell/include/*.h $(ROOT)/userspace/lavsdk/include/*.h)
 	@mkdir -p $(OUT_DIR) $(OBJ_ARM)
 	@set -e; \
 	LIBGCC="$$($(CROSS)gcc -march=armv5te -marm -msoft-float -print-libgcc-file-name)"; \

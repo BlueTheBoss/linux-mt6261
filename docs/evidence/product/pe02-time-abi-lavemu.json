@@ -1,0 +1,124 @@
+{
+  "generated_at": "2026-12-29",
+  "guest_diagnostic": {
+    "done": {
+      "gpt4_wraps_observed": "0",
+      "samples": "1",
+      "total_monotonic_ns": "1899855996",
+      "total_realtime_ns": "1899855996",
+      "total_uptime_ns": "1890000000"
+    },
+    "registers": {
+      "gpt1_control": "0x0000c000",
+      "gpt1_interrupt_count": "1889",
+      "gpt1_match_register": "0x000000a0",
+      "gpt1_prescaler_register": "0x00000000",
+      "gpt4_control": "0x00000001",
+      "gpt4_raw": "0x1d5e9ba6",
+      "proc_interrupt_count": "1898"
+    },
+    "sample": {
+      "gpt1_irq_delta": "118",
+      "gpt1_irq_end": "2063",
+      "gpt1_irq_start": "1945",
+      "gpt4_delta_ticks": "30704501",
+      "gpt4_end": "0x1fe8d410",
+      "gpt4_start": "0x1e14509b",
+      "gpt4_wrapped": "0",
+      "index": "1",
+      "monotonic_elapsed_ns": "1176343996",
+      "monotonic_end_ns": "20680148995",
+      "monotonic_start_ns": "19503804999",
+      "realtime_elapsed_ns": "1176343996",
+      "realtime_end_ns": "20680341999",
+      "realtime_start_ns": "19503998003",
+      "sleep_requested_ns": "1000000000",
+      "uptime_elapsed_ns": "1160000000",
+      "uptime_end_ns": "20660000000",
+      "uptime_start_ns": "19500000000"
+    },
+    "start": {
+      "clocksource": "mt6261-gpt4",
+      "gpt1_rate_assumed_hz": "16000",
+      "gpt4_rate_assumed_hz": "26041000",
+      "gpt4_wrap_nominal_ms": "164930",
+      "kernel_hz": "100",
+      "monotonic_start_ns": "19130298990",
+      "realtime_start_ns": "19130491993",
+      "sample_interval_ns": "1000000000",
+      "samples": "1",
+      "time_t_bytes": "4",
+      "timespec_bytes": "8",
+      "uptime_start_ns": "19120000000"
+    },
+    "transcript": "LAVTIME-START samples=1 sample_interval_ns=1000000000 time_t_bytes=4 timespec_bytes=8 clocksource=mt6261-gpt4 kernel_hz=100 gpt4_rate_assumed_hz=26041000 gpt1_rate_assumed_hz=16000 gpt4_wrap_nominal_ms=164930 monotonic_start_ns=19130298990 realtime_start_ns=19130491993 uptime_start_ns=19120000000\nLAVTIME-REGS gpt4_raw=0x1d5e9ba6 gpt4_control=0x00000001 gpt1_control=0x0000c000 gpt1_match_register=0x000000a0 gpt1_prescaler_register=0x00000000 gpt1_interrupt_count=1889 proc_interrupt_count=1898\nLAVTIME-SAMPLE index=1 sleep_requested_ns=1000000000 monotonic_start_ns=19503804999 monotonic_end_ns=20680148995 monotonic_elapsed_ns=1176343996 realtime_start_ns=19503998003 realtime_end_ns=20680341999 realtime_elapsed_ns=1176343996 uptime_start_ns=19500000000 uptime_end_ns=20660000000 uptime_elapsed_ns=1160000000 gpt4_start=0x1e14509b gpt4_end=0x1fe8d410 gpt4_delta_ticks=30704501 gpt4_wrapped=0 gpt1_irq_start=1945 gpt1_irq_end=2063 gpt1_irq_delta=118\nLAVTIME-DONE samples=1 gpt4_wraps_observed=0 total_monotonic_ns=1899855996 total_realtime_ns=1899855996 total_uptime_ns=1890000000"
+  },
+  "initramfs_manifest": {
+    "lavtime_sha256": "adcb1fc03ecee6f91620d5b8bd1dc1b7f75cc418aa97129fd399130e8842cfc4",
+    "path": "build/out/mt6261-lavos-timing-abi/gui-userspace/manifest.json",
+    "sha256": "52d463e04c770f1b87d385cf43f11b82745bf117e03806e9d677d8dbcae5e14d",
+    "shell_provenance": "retained GUI v6 artifact; not rebuilt from current source",
+    "shell_sha256": "51dcab3f726dcc6563600d065d2423a469cba4558adb27cdf1c7476bb8670d92"
+  },
+  "interpretation": [
+    "The guest ran lavtime through the enumerated virtual USB gadget serial channel and received the completion marker.",
+    "The observed 4-byte time_t and 8-byte timespec match the Linux 3.18 ARM legacy syscall structure sizes.",
+    "LavEmu uses accelerated synthetic timer and RTC models; the 12.06-second host emulator runtime is not a silicon timing comparison.",
+    "The physical clocksource rate, real elapsed-time accuracy, and root cause of the earlier device calendar symptom remain HARDWARE_PENDING."
+  ],
+  "kernel_build_audit": {
+    "arm_layout_audit": "passed",
+    "kernel_resident_ram_span_bytes": 1404636,
+    "status": "HOST_VALIDATED",
+    "vmlinux_bss_bytes": 89436,
+    "vmlinux_data_bytes": 343644,
+    "vmlinux_text_bytes": 965552
+  },
+  "kernel_image": {
+    "bytes": 1315200,
+    "path": "build/out/mt6261-lavos-timing-abi/arch/arm/boot/Image",
+    "sha256": "a19b30c47de1ad30885f73f5870a26bd2827146e42cd651f8c6ade2adb07262f"
+  },
+  "lavemu": {
+    "emulator_host_runtime_seconds": 12.061005,
+    "execution_profile": "accelerated",
+    "guest_error": null,
+    "hardware_verified": false,
+    "instruction_budget": 90000000,
+    "instruction_count": 21538244,
+    "lcd": {
+      "display_on": true,
+      "framebuffer_bytes": 40960,
+      "framebuffer_sha256": "02b1c2234680617802901a77eae606ad02e4ddb4282ccbc60061eac5b2d90bba",
+      "panel_profile": "st7735s",
+      "pixel_count_last_window": 20480,
+      "pixel_overflow": 0
+    },
+    "mode": "direct-image; skips SYSRAM stage and BootROM protocol",
+    "rtc_profile": "synthetic-progressing",
+    "usb_commands_verified": 1,
+    "usb_serial_complete": true
+  },
+  "profile": "configs/mt6261_lavos_gui_dev_defconfig",
+  "requirement": "PE02-01",
+  "schema": "lavos-product-evidence-v1",
+  "source": {
+    "git_head": "b079d0156d7aa24561b696e409a6835b6098b458",
+    "kernel_source": "Linux 3.18.140",
+    "kernel_source_commit": "6b1ae527b1fdee86e81da0cb26ced75731c6c0fa",
+    "libc_defconfig": "configs/uclibc_mt6261_nommu_defconfig",
+    "patch_count": 53,
+    "patch_series": "patches/series",
+    "working_tree_modified": true
+  },
+  "toolchain_abi": {
+    "libc_archive_bytes": 940560,
+    "libc_archive_sha256": "48cd9ccaea6bf35831672e4695daee6c8830e0b2e1f52ab05f3020765cd4fcac",
+    "reason": "Linux 3.18 ARM has the legacy 32-bit time syscall ABI and no clock_gettime64 syscall; generated userspace timespec must match it.",
+    "time64_enabled": false,
+    "time_t_bytes": 4,
+    "timespec_bytes": 8,
+    "uClibc_version": "1.0.50"
+  },
+  "validation_status": "EMULATOR_VALIDATED"
+}

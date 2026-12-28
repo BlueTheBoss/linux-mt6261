@@ -1,0 +1,99 @@
+--- a/arch/arm/Kconfig
++++ b/arch/arm/Kconfig
+@@ -814,6 +814,15 @@
+ 	help
+ 	  Park with interrupts masked at the platform IRQ callback.
+ 
++config MT6261_TIMER_DIAG
++	bool "MT6261 read-only GPT timing diagnostics"
++	depends on ARCH_MT6261 && PROC_FS && !MT6261_IRQ_GATE
++	default n
++	help
++	  Expose bounded read-only GPT register and interrupt snapshots at
++	  /proc/mt6261-timing. The nominal GPT4 rate is reported as an
++	  assumption; GPT status is never read because it is read-clear.
++
+ config MT6261_DIAG_PULSES
+ 	bool "MT6261 long keypad LED boot checkpoint pulses"
+ 	depends on ARCH_MT6261
+--- a/arch/arm/mach-mt6261/core.c
++++ b/arch/arm/mach-mt6261/core.c
+@@ -1,9 +1,13 @@
+ // SPDX-License-Identifier: GPL-2.0-only
++#include <linux/atomic.h>
+ #include <linux/clocksource.h>
+ #include <linux/init.h>
+ #include <linux/interrupt.h>
+ #include <linux/irq.h>
+ #include <linux/kernel.h>
++#include <linux/module.h>
++#include <linux/proc_fs.h>
++#include <linux/seq_file.h>
+ #include <asm/exception.h>
+ #include <asm/mach/irq.h>
+ #include <asm/mach/time.h>
+@@ -35,6 +39,8 @@
+ #define GPT1_NOMINAL_RATE 16000
+ #define GPT4_NOMINAL_RATE 26041000
+ 
++static atomic_t mt6261_gpt1_interrupts = ATOMIC_INIT(0);
++
+ #ifdef CONFIG_MT6261_USB_ATTACH_PROBE
+ /* Ordered and valued from pinned re-mt6261 firmware/hal/usb_serial.c.
+  * Connect only the pull-up; EP0 and USB IRQ service are not enabled. */
+@@ -155,6 +161,7 @@
+ 	if (!(GPT_STA & GPT1_TO))
+ 		return IRQ_NONE;
+ 
++	atomic_inc(&mt6261_gpt1_interrupts);
+ 	timer_tick();
+ 	if (observed_ticks > HZ)
+ 		return IRQ_HANDLED;
+@@ -201,6 +208,47 @@
+ 	GPT1_CON = GPT1_REPEAT_ENABLE;
+ }
+ 
++#ifdef CONFIG_MT6261_TIMER_DIAG
++static int mt6261_timing_show(struct seq_file *m, void *v)
++{
++	/* GPT_STA is deliberately excluded: reading it acknowledges/clears IRQ. */
++	seq_printf(m, "clocksource=mt6261-gpt4\n");
++	seq_printf(m, "kernel_hz=%u\n", HZ);
++	seq_printf(m, "gpt4_nominal_rate_hz=%u\n", GPT4_NOMINAL_RATE);
++	seq_printf(m, "gpt4_raw=0x%08x\n", GPT4_DAT);
++	seq_printf(m, "gpt4_control=0x%08x\n", GPT4_CON);
++	seq_printf(m, "gpt1_nominal_rate_hz=%u\n", GPT1_NOMINAL_RATE);
++	seq_printf(m, "gpt1_control=0x%08x\n", GPT1_CON);
++	seq_printf(m, "gpt1_match_register=0x%08x\n", GPT1_DAT);
++	seq_printf(m, "gpt1_prescaler_register=0x%08x\n", GPT1_PS);
++	seq_printf(m, "gpt1_interrupt_count=%u\n",
++		   atomic_read(&mt6261_gpt1_interrupts));
++	return 0;
++}
++
++static int mt6261_timing_open(struct inode *inode, struct file *file)
++{
++	return single_open(file, mt6261_timing_show, NULL);
++}
++
++static const struct file_operations mt6261_timing_fops = {
++	.owner = THIS_MODULE,
++	.open = mt6261_timing_open,
++	.read = seq_read,
++	.llseek = seq_lseek,
++	.release = single_release,
++};
++
++static int __init mt6261_timing_diag_init(void)
++{
++	if (!proc_create("mt6261-timing", 0444, NULL,
++			  &mt6261_timing_fops))
++		return -ENOMEM;
++	return 0;
++}
++late_initcall(mt6261_timing_diag_init);
++#endif
++
+ #ifdef CONFIG_MT6261_AHB_CACHE_MPU
+ /* Source-verified NOR XIP cache + static MPU sequence (OPT-02 / OPT-03):
+  * references/re-mt6261/firmware/main.c:3637-3655.

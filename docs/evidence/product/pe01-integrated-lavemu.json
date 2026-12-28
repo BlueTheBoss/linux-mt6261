@@ -1,0 +1,63 @@
+{
+  "schema": "lavos-product-evidence-v1",
+  "requirement": "PE01-07",
+  "validation_status": "EMULATOR_VALIDATED",
+  "generated_at": "2026-12-29",
+  "source": {
+    "git_head": "b079d0156d7aa24561b696e409a6835b6098b458",
+    "working_tree_modified": true,
+    "kernel_source": "Linux 3.18.140",
+    "kernel_source_commit": "6b1ae527b1fdee86e81da0cb26ced75731c6c0fa",
+    "patch_count": 52,
+    "patch_series": "patches/series"
+  },
+  "profile": "configs/mt6261_lavos_gui_dev_defconfig",
+  "kernel_image": {
+    "path": "build/out/mt6261-lavos-gui-dev/arch/arm/boot/Image",
+    "bytes": 1307008,
+    "sha256": "f535c73771cda94eca7fcc9d5c2f5eea98a4f87aa71f32b59c0ba9fed24e2921"
+  },
+  "host_build_audit": {
+    "status": "HOST_VALIDATED",
+    "toolchain": "arm-none-eabi-gcc (Arch Repository) 16.2.0",
+    "architecture": "ARMv5TEJ / NOMMU",
+    "patches_applied": 52,
+    "arm_layout_audit": "passed",
+    "kernel_resident_ram_span_bytes": 1396444,
+    "vmlinux": {
+      "text_bytes": 965240,
+      "data_bytes": 332100,
+      "bss_bytes": 89436
+    },
+    "staged_image": {
+      "bytes": 1307024,
+      "sha256": "cc72c7f8ccc6d5f5a6c7aa1d009dc6725738ff45eeddde323e1bd41e4f155bc3"
+    }
+  },
+  "initramfs_manifest": {
+    "path": "build/out/mt6261-lavos-gui-dev/gui-userspace/manifest.json",
+    "sha256": "b0a4c1c4fe4e4e0395e90b1cb7fcbd45570ca12e4d16b512634ff9f2d67a5b80",
+    "shell_provenance": "retained GUI v6 artifact; not rebuilt from current source",
+    "shell_sha256": "51dcab3f726dcc6563600d065d2423a469cba4558adb27cdf1c7476bb8670d92",
+    "initramfs_list_sha256": "321cc18f5d0a6ff2af0db463d54f8fde9d646755e7b59d5cf72a01a5143fa04c"
+  },
+  "lavemu": {
+    "mode": "direct-image; skips SYSRAM stage and BootROM protocol",
+    "execution_profile": "accelerated",
+    "instruction_budget": 90000000,
+    "instruction_count": 90032082,
+    "start_kernel_checkpoint_reached": true,
+    "trace_checkpoint_name": "init execution attempt",
+    "error": null,
+    "rtc_profile": "synthetic-progressing",
+    "lcd_panel": "st7735s",
+    "lcd_display_on": true,
+    "hardware_verified": false
+  },
+  "screenshot": {
+    "path": "docs/evidence/product/pe01-integrated-lavemu-home.png",
+    "dimensions": "128x160",
+    "sha256": "380a455a2d841b1002cfe9614a60e26d0539e09187b598bbbc1052d73a8b0ced"
+  },
+  "result": "LavEmu displayed the retained v6 LavShell home screen from the fresh unified Image and integrated initramfs. This validates the direct-image integration path only; persistent boot, full recovery behavior, and physical timing remain unverified."
+}

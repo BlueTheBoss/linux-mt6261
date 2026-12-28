@@ -9,6 +9,14 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class ConfigContractTests(unittest.TestCase):
+    def test_nommu_uclibc_configs_use_linux_318_compatible_time_abi(self):
+        for path in (
+            "configs/uclibc_mt6261_nommu_defconfig",
+            "configs/uclibc_mt6261_nommu_pic_defconfig",
+        ):
+            config = (ROOT / path).read_text()
+            self.assertIn("# UCLIBC_USE_TIME64 is not set", config)
+
     def test_hardware_acceptance_has_working_unix98_devpts(self):
         config = (ROOT / "configs/mt6261_hardware_acceptance_defconfig").read_text()
         self.assertIn("CONFIG_UNIX98_PTYS=y", config)

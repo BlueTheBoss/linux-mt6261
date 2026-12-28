@@ -8,6 +8,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import tarfile
@@ -66,6 +67,9 @@ def build(jobs: int) -> dict:
         raise RuntimeError("effective uClibc config lost DOPIC or FLAT")
     if "\n# ARCH_USE_MMU is not set\n" not in "\n" + effective:
         raise RuntimeError("effective uClibc config unexpectedly enabled MMU")
+    if ("\nUCLIBC_USE_TIME64=y\n" in "\n" + effective or
+            "\n# UCLIBC_USE_TIME64 is not set\n" not in "\n" + effective):
+        raise RuntimeError("effective uClibc config is incompatible with Linux 3.18 ARM time syscalls")
     if ("-msingle-pic-base -mpic-register=r10" not in effective or
             "-fno-unwind-tables -fno-asynchronous-unwind-tables" not in effective or
             "-mno-pic-data-is-text-relative" not in effective):
@@ -74,12 +78,17 @@ def build(jobs: int) -> dict:
                 WORK / "build.log", env)
     run_checked(["make", "HOSTCC=gcc -std=gnu11", f"PREFIX={sysroot}", "install"],
                 source, WORK / "install.log", env)
+    header = (sysroot / "usr/include/bits/uClibc_config.h").read_text(encoding="utf-8")
+    types = (sysroot / "usr/include/bits/typesizes.h").read_text(encoding="utf-8")
+    if ("#define __UCLIBC_USE_TIME64__ 1" in header or
+            not re.search(r"^#define __TIME_T_TYPE\s+__SLONGWORD_TYPE$", types, re.MULTILINE)):
+        raise RuntimeError("installed PIC sysroot does not use 32-bit Linux 3.18 time ABI")
     libc = sysroot / "usr/lib/libc.a"
     if not libc.is_file():
         raise RuntimeError("PIC build did not install usr/lib/libc.a")
     result = {
         "schema": "lavos-mt6261-pic-uclibc-profile-v1",
-        "profile": "isolated ARM EABI, ARMv5TE, soft-float, NOMMU, bFLT, PIC-only uClibc-ng 1.0.50",
+        "profile": "isolated ARM EABI, ARMv5TE, soft-float, NOMMU, bFLT, PIC-only uClibc-ng 1.0.50, Linux 3.18 32-bit time ABI",
         "pic_register": "r10",
         "compiler_flags": "-fPIC -fno-unwind-tables -fno-asynchronous-unwind-tables -mno-pic-data-is-text-relative -msingle-pic-base -mpic-register=r10",
         "got_convention": "single PIC base in r10; Linux 3.18 ARM NOMMU start_thread initializes r10 to mm->start_data",

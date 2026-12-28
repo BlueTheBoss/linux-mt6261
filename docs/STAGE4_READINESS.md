@@ -4,6 +4,16 @@ Updated: 2026-12-27
 Repository: `linux-mt6261` (`main`), based on `da31cc7` with uncommitted closure work.
 Stage 4, LVGL, graphical shell, and consumer applications have not started.
 
+> **Historical snapshot, superseded 2026-12-29.** The Stage 4/5 implementation
+> was later consolidated into canonical `main`. LavShell v5 was physically
+> displayed on Lava A3; v6 remains hardware-pending. The fresh unified GUI
+> kernel build and full application acceptance remain open. Use
+> [`product/PRODUCT_ENGINEERING_PLAN.md`](product/PRODUCT_ENGINEERING_PLAN.md),
+> [`product/PRODUCT_REQUIREMENTS.json`](product/PRODUCT_REQUIREMENTS.json),
+> and [`PERSISTENT_GUI_DEPLOYMENT.md`](PERSISTENT_GUI_DEPLOYMENT.md) for the
+> current status. The dated estimates and guest results below remain historical
+> evidence for their identified artifacts.
+
 All later graphical interface decisions remain governed by the official
 [design language](design/DESIGN_LANGUAGE.md) and [SVG references](design/README.md).
 

@@ -27,6 +27,9 @@ import sys
 ROOT = Path(__file__).resolve().parents[2]
 BACKLOG_PATH = ROOT / "docs" / "STAGE0_3_BACKLOG.json"
 OPT_PATH = ROOT / "docs" / "optimization" / "OPTIMIZATION_BACKLOG.json"
+PRODUCT_PATH = ROOT / "docs" / "product" / "PRODUCT_REQUIREMENTS.json"
+APP_MATRIX_PATH = ROOT / "docs" / "product" / "APP_ACCEPTANCE_MATRIX.json"
+PRODUCT_PROGRESS_PATH = ROOT / "docs" / "product" / "PRODUCT_PROGRESS.md"
 README_PATH = ROOT / "README.md"
 SVG_DIR = ROOT / "docs" / "assets" / "progress"
 
@@ -95,6 +98,54 @@ def validate_ledgers(backlog: dict, opt: dict) -> list[str]:
     return errors
 
 
+def validate_product(product: dict) -> list[str]:
+    errors: list[str] = []
+    items = product.get("requirements", [])
+    seen: set[str] = set()
+    batches = {f"PE-{i:02d}" for i in range(1, 14)}
+    required = {
+        "id", "batch", "area", "description", "dependencies", "priority",
+        "implementation_status", "validation_status", "acceptance_criteria",
+        "evidence", "blocker",
+    }
+    for item in items:
+        rid = item.get("id", "")
+        if not rid:
+            errors.append("PRODUCT_REQUIREMENTS item missing id")
+        elif rid in seen:
+            errors.append(f"duplicate PRODUCT_REQUIREMENTS id: {rid}")
+        seen.add(rid)
+        missing = required.difference(item)
+        if missing:
+            errors.append(f"{rid or 'PRODUCT_REQUIREMENTS item'} missing fields: {sorted(missing)}")
+        if item.get("batch") not in batches:
+            errors.append(f"invalid product batch {item.get('batch')!r} for {rid}")
+        for field in ("implementation_status", "validation_status"):
+            if item.get(field) not in VALID_STATES:
+                errors.append(f"invalid {field} {item.get(field)!r} for {rid}")
+        if not item.get("acceptance_criteria"):
+            errors.append(f"empty acceptance_criteria for {rid}")
+    return errors
+
+
+def product_stats(product: dict) -> dict:
+    items = [
+        item for item in product["requirements"]
+        if item["implementation_status"] not in EXCLUDED_STATES
+    ]
+    total = len(items)
+    impl_complete = sum(
+        item["implementation_status"] in {"IMPLEMENTED", "HOST_VALIDATED", "EMULATOR_VALIDATED", "HARDWARE_VERIFIED"}
+        for item in items
+    )
+    validated = sum(item["validation_status"] in VALIDATED_STATES for item in items)
+    hardware = sum(item["validation_status"] == "HARDWARE_VERIFIED" for item in items)
+    return {
+        "items": items, "total": total, "implemented": impl_complete,
+        "validated": validated, "hardware": hardware,
+    }
+
+
 def compute_stats(backlog: dict, opt: dict) -> dict:
     b_items = [i for i in backlog["items"] if i["state"] not in EXCLUDED_STATES]
     b_total = len(b_items)
@@ -144,7 +195,8 @@ def render_progress_block(stats: dict) -> str:
         f"| Stage 0–3 emulator+silicon coverage | — | **{b_emu_plus}/{b_tot}** ({b_emu_plus/b_tot*100:.1f}%) | Excludes host-only checks |",
         f"| Stage 0–3 physical silicon verified | ![Stage 0-3 hardware](docs/assets/progress/stage0_3_hardware.svg) | **{b_hw}/{b_tot}** ({b_hw/b_tot*100:.1f}%) | `PENDING/IP/TODO:{stats['b_pending']}` `BLK:{stats['b_blocked']}` `DEF:{stats['b_deferred']}` |",
         f"| Optimization (OPT-01..OPT-07) emu/host | ![Optimization](docs/assets/progress/optimization.svg) | **{o_val}/{o_tot}** ({o_val/o_tot*100:.1f}%) | Physical verified: **{o_hw}/{o_tot}** |",
-        "| Stage 4–7 (GUI / Apps / Comms / Prod) | Not started (unscoped) | — | Future phases 10–13 not decomposed into acceptance ledger |",
+        f"| Product engineering PE-01..PE-13 implementation | — | **{stats['p_implemented']}/{stats['p_total']}** | Supplemental product ledger; implementation state only. |",
+        f"| Product engineering PE-01..PE-13 validation | ![Product validated](docs/assets/progress/product.svg) | **{stats['p_validated']}/{stats['p_total']}** | `HARDWARE_VERIFIED:{stats['p_hardware']}`; physical coverage is separate. |",
     ])
 
 
@@ -160,6 +212,74 @@ def render_opt_block(stats: dict) -> str:
             f"{item.get('blocker', '—')} |"
         )
     return "\n".join(lines)
+
+
+def render_product_progress(product: dict) -> str:
+    stats = product_stats(product)
+    lines = [
+        "# Product Engineering Progress",
+        "",
+        "Generated from [`PRODUCT_REQUIREMENTS.json`](PRODUCT_REQUIREMENTS.json). Implementation and validation are separate counts; the original Stage and OPT ledgers remain separate.",
+        "",
+        "| Batch | Requirements | Implemented | Validated | Hardware verified |",
+        "|---|---:|---:|---:|---:|",
+    ]
+    for n in range(1, 14):
+        batch = f"PE-{n:02d}"
+        items = [item for item in stats["items"] if item["batch"] == batch]
+        if not items:
+            continue
+        implemented = sum(item["implementation_status"] in {"IMPLEMENTED", "HOST_VALIDATED", "EMULATOR_VALIDATED", "HARDWARE_VERIFIED"} for item in items)
+        validated = sum(item["validation_status"] in VALIDATED_STATES for item in items)
+        hardware = sum(item["validation_status"] == "HARDWARE_VERIFIED" for item in items)
+        lines.append(f"| {batch} | {len(items)} | {implemented} | {validated} | {hardware} |")
+    lines.extend([
+        "",
+        f"**Total:** {stats['total']} applicable requirements; **{stats['implemented']}** implementation-complete; **{stats['validated']}** host/emulator/hardware validated; **{stats['hardware']}** hardware verified.",
+        "",
+        "These are ledger counts, not a release-completion percentage. A requirement closes only when its own acceptance criteria and evidence pass.",
+        "",
+    ])
+    return "\n".join(lines)
+
+
+def render_app_matrix(product: dict) -> dict:
+    lookup = {item["id"]: item for item in product["requirements"]}
+    app_names = {
+        "PE07-01": "Files", "PE07-02": "Terminal", "PE07-03": "System",
+        "PE07-04": "Processes", "PE07-05": "Settings", "PE07-06": "Notes",
+        "PE07-07": "Calculator", "PE07-08": "Packages", "PE07-09": "Music",
+        "PE07-10": "Clock", "PE08-01": "Calendar", "PE08-02": "Tasks",
+        "PE08-03": "Contacts", "PE08-04": "Text Editor", "PE08-05": "Reader",
+        "PE08-06": "Gallery and Image Viewer", "PE08-07": "Archive Manager",
+        "PE08-08": "Converter", "PE08-09": "Storage Manager",
+        "PE08-10": "Logs and Diagnostics", "PE08-11": "Backup and Restore",
+        "PE08-12": "Updater", "PE08-13": "Optional Lightweight Applications",
+    }
+    apps = []
+    for rid, name in app_names.items():
+        item = lookup[rid]
+        apps.append({
+            "id": rid, "name": name,
+            "scope": "core" if rid.startswith("PE07") else "extended",
+            "dependencies": item["dependencies"],
+            "implementation_status": item["implementation_status"],
+            "validation_status": item["validation_status"],
+            "acceptance_criteria": item["acceptance_criteria"],
+            "evidence": item["evidence"], "blocker": item["blocker"],
+        })
+    shared = lookup["PE07-00"]
+    return {
+        "schema": "lavos-app-acceptance-matrix-v1",
+        "updated": product.get("updated"),
+        "shared_contract": {
+            "requirement_id": "PE07-00",
+            "implementation_status": shared["implementation_status"],
+            "validation_status": shared["validation_status"],
+            "criteria": shared["acceptance_criteria"],
+        },
+        "applications": apps,
+    }
 
 
 def replace_marker(text: str, name: str, body: str) -> str:
@@ -189,23 +309,33 @@ def main() -> int:
 
     backlog = json.loads(BACKLOG_PATH.read_text(encoding="utf-8"))
     opt = json.loads(OPT_PATH.read_text(encoding="utf-8"))
+    product = json.loads(PRODUCT_PATH.read_text(encoding="utf-8"))
 
-    errors = validate_ledgers(backlog, opt)
+    errors = validate_ledgers(backlog, opt) + validate_product(product)
     if errors:
         for e in errors:
             print(f"ERROR: {e}", file=sys.stderr)
         return 1
 
     stats = compute_stats(backlog, opt)
+    pstats = product_stats(product)
+    stats["p_total"] = pstats["total"]
+    stats["p_implemented"] = pstats["implemented"]
+    stats["p_validated"] = pstats["validated"]
+    stats["p_hardware"] = pstats["hardware"]
     svgs = {
         "stage0_3_validated.svg": render_svg_bar("Stage 0-3 Valid", stats["b_val"], stats["b_total"], "#111111"),
         "stage0_3_hardware.svg": render_svg_bar("Stage 0-3 Silicon", stats["b_hw"], stats["b_total"], "#333333"),
         "optimization.svg": render_svg_bar("OPT-01..07 Valid", stats["o_val"], stats["o_total"], "#111111"),
+        "product.svg": render_svg_bar("Product validated", pstats["validated"], pstats["total"], "#111111"),
     }
 
     readme = README_PATH.read_text(encoding="utf-8")
     updated = replace_marker(readme, "PROGRESS", render_progress_block(stats))
     updated = replace_marker(updated, "OPTIMIZATION", render_opt_block(stats))
+    progress_markdown = render_product_progress(product)
+    app_matrix = render_app_matrix(product)
+    app_matrix_text = json.dumps(app_matrix, indent=2, ensure_ascii=False) + "\n"
 
     if args.check:
         stale = []
@@ -213,6 +343,10 @@ def main() -> int:
             p = SVG_DIR / fname
             if not p.exists() or p.read_text(encoding="utf-8") != content:
                 stale.append(str(p.relative_to(ROOT)))
+        if not PRODUCT_PROGRESS_PATH.exists() or PRODUCT_PROGRESS_PATH.read_text(encoding="utf-8") != progress_markdown:
+            stale.append(str(PRODUCT_PROGRESS_PATH.relative_to(ROOT)))
+        if not APP_MATRIX_PATH.exists() or APP_MATRIX_PATH.read_text(encoding="utf-8") != app_matrix_text:
+            stale.append(str(APP_MATRIX_PATH.relative_to(ROOT)))
         if updated != readme:
             stale.append("README.md")
         broken = check_local_links(updated)
@@ -228,6 +362,8 @@ def main() -> int:
     SVG_DIR.mkdir(parents=True, exist_ok=True)
     for fname, content in svgs.items():
         (SVG_DIR / fname).write_text(content, encoding="utf-8")
+    PRODUCT_PROGRESS_PATH.write_text(progress_markdown, encoding="utf-8")
+    APP_MATRIX_PATH.write_text(app_matrix_text, encoding="utf-8")
     README_PATH.write_text(updated, encoding="utf-8")
     broken = check_local_links(updated)
     if broken:

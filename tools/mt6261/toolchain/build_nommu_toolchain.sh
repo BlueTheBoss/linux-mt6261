@@ -22,6 +22,19 @@ if [[ ! -d "$WORK/uClibc-ng-${UCLIBC_VER}" ]]; then
 fi
 cp "$ROOT/configs/uclibc_mt6261_nommu_defconfig" "$WORK/uClibc-ng-${UCLIBC_VER}/.config"
 make -C "$WORK/uClibc-ng-${UCLIBC_VER}" olddefconfig
+if grep -q '^UCLIBC_USE_TIME64=y$' "$WORK/uClibc-ng-${UCLIBC_VER}/.config"; then
+    echo "uClibc time64 is incompatible with the Linux 3.18 ARM syscall ABI" >&2
+    exit 1
+fi
 make -C "$WORK/uClibc-ng-${UCLIBC_VER}" -j"$(nproc)" PREFIX="$SYSROOT"
 make -C "$WORK/uClibc-ng-${UCLIBC_VER}" HOSTCC="gcc -std=gnu11" PREFIX="$SYSROOT" install
+if grep -q '^#define __UCLIBC_USE_TIME64__ 1$' "$SYSROOT/usr/include/bits/uClibc_config.h"; then
+    echo "installed uClibc headers still select the time64 ABI" >&2
+    exit 1
+fi
+if ! grep -q '^#define __TIME_T_TYPE[[:space:]]*__SLONGWORD_TYPE$' \
+    "$SYSROOT/usr/include/bits/typesizes.h"; then
+    echo "installed ARM time_t is not the 32-bit Linux 3.18 ABI" >&2
+    exit 1
+fi
 echo "LavOS NOMMU sysroot ready at $SYSROOT"

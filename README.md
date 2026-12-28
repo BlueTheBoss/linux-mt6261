@@ -2,11 +2,11 @@
 
 **LavOS** is an independent, genuine **Linux 3.18.140 NOMMU** port for the **Lava A3** feature phone (MediaTek MT6261, ARM7EJ-S ARMv5TEJ, 4 MiB PSRAM, 4 MiB SPI NOR, 128×160 RGB565 LCD).
 
-> **Current milestone:** Stage 0–3 Unified Closure & Optimization Campaign (`OPT-01`–`OPT-07`). Persistent battery-powered SPI NOR cold boot, USB serial + LXF1 file transfer, LCD/fbdev, keypad, LED, and read-only SDHC are **physically verified**. **Stage 4 (LVGL / GUI) has NOT started.**
+> **Current milestone:** Persistent boot and LavShell v5 have physical evidence. A fresh unified GUI-profile Linux Image and initramfs have been built and the exact Image reached the LavShell home screen in LavEmu using the retained v6 shell and a synthetic RTC. This direct-image run is emulator evidence, not a persistent-boot or hardware result. The current-source LavShell rebuild is blocked by the unavailable pinned LVGL source; complete application acceptance remains open.
 
 ## Overall Progress
 
-Progress bars are generated deterministically from [`docs/STAGE0_3_BACKLOG.json`](docs/STAGE0_3_BACKLOG.json) and [`docs/optimization/OPTIMIZATION_BACKLOG.json`](docs/optimization/OPTIMIZATION_BACKLOG.json) following [`docs/roadmap/PROGRESS_POLICY.md`](docs/roadmap/PROGRESS_POLICY.md). Host/emulator validation and physical silicon verification are tracked separately.
+Progress is generated deterministically from the Stage 0–3, optimization, and supplemental product ledgers. Implementation coverage and host/emulator validation remain separate from physical silicon verification.
 
 <!-- BEGIN:GENERATED:PROGRESS -->
 | Metric | Progress Bar | Count / Total | Notes |
@@ -15,7 +15,8 @@ Progress bars are generated deterministically from [`docs/STAGE0_3_BACKLOG.json`
 | Stage 0–3 emulator+silicon coverage | — | **23/61** (37.7%) | Excludes host-only checks |
 | Stage 0–3 physical silicon verified | ![Stage 0-3 hardware](docs/assets/progress/stage0_3_hardware.svg) | **4/61** (6.6%) | `PENDING/IP/TODO:28` `BLK:2` `DEF:3` |
 | Optimization (OPT-01..OPT-07) emu/host | ![Optimization](docs/assets/progress/optimization.svg) | **7/7** (100.0%) | Physical verified: **0/7** |
-| Stage 4–7 (GUI / Apps / Comms / Prod) | Not started (unscoped) | — | Future phases 10–13 not decomposed into acceptance ledger |
+| Product engineering PE-01..PE-13 implementation | — | **19/96** | Supplemental product ledger; implementation state only. |
+| Product engineering PE-01..PE-13 validation | ![Product validated](docs/assets/progress/product.svg) | **38/96** | `HARDWARE_VERIFIED:1`; physical coverage is separate. |
 <!-- END:GENERATED:PROGRESS -->
 
 ## Key Physically Verified Capabilities
@@ -24,6 +25,7 @@ Progress bars are generated deterministically from [`docs/STAGE0_3_BACKLOG.json`
 - **Native NOMMU userspace:** Static non-PIC `uClibc-ng 1.0.50` + `bFLT v4` executables (`lavinit`, `lavsh`, `lavxfer_tty`, BusyBox `1.36.1`).
 - **USB gadget serial (`0525:a4a6`) & reconnect (`CL-03`):** Hardened reset/reconnect (`patches/0041`), automatic `LavFlash` attachment, and physical `LXF1` framed binary transfer (`CL-02`, `2,953.6 B/s`, embedded `0x00`s, corrupt-frame rejection).
 - **Display & input:** `128×160` RGB565 PIO LCD (`LavBoot` printk console + `/dev/fb0`), 20 individually verified keypad keys, and keypad LED class (`/sys/class/leds/lavos:keypad/brightness`).
+- **Graphical system:** LavShell GUI v5 was physically displayed after persistent cold boot. A fresh unified Image displayed the retained v6 shell in LavEmu; v6 physical responsiveness remains pending.
 - **Storage:** Physical read-only SDHC (`CMD0`–`CMD13`, 11× `CMD17`, `/dev/mmcblk0p1`). Physical SD writes remain disabled until a disposable test card is approved.
 - **Tooling:** `LavFlash` (curses TUI for RAM boot, guarded NOR flash `F`, 2-pass backup `R`) and `LavEmu` (Unicorn ARM emulator + PySide6 Wayland frontend `16/16`).
 
@@ -44,13 +46,13 @@ Progress bars are generated deterministically from [`docs/STAGE0_3_BACKLOG.json`
 | Stage | Scope | Status | Phases Covered | Notes |
 |---|---|---|---|---|
 | **Stage 0** | Foundations & developer tooling | `HARDWARE_VERIFIED` | Phase 01, 02 | Cross-toolchain, patch series, `LavFlash`, `LavBoot`, hardware spec validator |
-| **Stage 1** | Physical hardware bring-up | `HARDWARE_VERIFIED` (core) | Phase 03, 04, 07 | RAM boot, IRQ/GPT, LCD/fb0, 20 keys, LED, USB-007; audio (`feat/audio-dsp`) owned by Astra |
+| **Stage 1** | Physical hardware bring-up | `HARDWARE_VERIFIED` (core) | Phase 03, 04, 07 | RAM boot, IRQ/GPT, LCD/fb0, 20 keys, LED, USB-007; preserved audio research does not establish physical audio output |
 | **Stage 2** | `LavEmu` emulator & fidelity | `EMULATOR_VALIDATED` | — | Unicorn ARMv5, strict MMIO bus, Wayland Qt frontend (`16/16`), virtual NOR/SD/USB/LCD/cache/MPU |
 | **Stage 3** | Native system foundations & optimization | `IN_PROGRESS` (closing) | Phase 05, 06, 08, 09 | Persistent boot (`Gate I`), `LXF1` (`Gate B`), Kernel XIP (`OPT-04`, emu), burst PIO LCD (`OPT-07`, emu), AHB cache/MPU (`OPT-02/03`, emu); physical XIP & disposable-card SD writes pending |
-| **Stage 4** | LVGL & graphical system | `TODO` (not started) | Phase 10 | Follow [`docs/design/DESIGN_LANGUAGE.md`](docs/design/DESIGN_LANGUAGE.md) (Modern Monochrome Brutalism) |
-| **Stage 5** | Applications, SDK & package manager | `TODO` (not started) | Phase 11 | Native apps, SDK packaging, app store/format |
-| **Stage 6** | Connectivity & communication | `TODO` (not started) | Phase 12 | GSM/SMS/BT/FM/GPRS research & integration |
-| **Stage 7** | Production stability & release readiness | `TODO` (not started) | Phase 13 | Long-term soak, OTA/recovery hardening, release artifacts |
+| **Stage 4** | LVGL & graphical system | `IN_PROGRESS` | Phase 10 | Unified Image and retained v6 shell reached the home screen in LavEmu; source-built current LavShell and physical v6 response remain open. See [`docs/product/PRODUCT_PROGRESS.md`](docs/product/PRODUCT_PROGRESS.md). |
+| **Stage 5** | Applications, SDK & package manager | `IN_PROGRESS` | Phase 11 | Ten built-in application prototypes and native package tooling exist; complete functionality and native package lifecycle remain open. |
+| **Stage 6** | Connectivity & communication | `IN_PROGRESS` (research) | Phase 12 | Hardware capability research remains; modem, networking and communication features are not established. |
+| **Stage 7** | Production stability & release readiness | `IN_PROGRESS` (planning and tooling) | Phase 13 | Recovery and acceptance tooling exist; release hardening and full stability campaigns remain open. |
 
 <details>
 <summary>Phase 01–13 Reference Index</summary>
@@ -66,10 +68,10 @@ Progress bars are generated deterministically from [`docs/STAGE0_3_BACKLOG.json`
 | 07 | Hardware drivers & peripherals | `IN_PROGRESS` (LCD, KPD, LED verified; rollover/RTC/audio open) |
 | 08 | Memory management & optimization | `EMULATOR_VALIDATED` (XIP `+1,408 KiB`, AHB cache/MPU, SLAB canonical) |
 | 09 | Persistent installation & recovery | `HARDWARE_VERIFIED` (`Gate I`, `RTC_BBPU` latch, 2-pass backup) |
-| 10 | Graphical system & LVGL | `TODO` (unscoped) |
-| 11 | Applications & SDK | `TODO` (unscoped) |
-| 12 | Connectivity & communication | `TODO` (unscoped) |
-| 13 | Production stability & release readiness | `TODO` (unscoped) |
+| 10 | Graphical system & LVGL | `IN_PROGRESS` (v5 physical display; retained-v6 unified guest screen; source-built shell and full acceptance open) |
+| 11 | Applications & SDK | `IN_PROGRESS` (prototypes exist; app contracts and native lifecycle open) |
+| 12 | Connectivity & communication | `IN_PROGRESS` (research; functionality hardware-pending) |
+| 13 | Production stability & release readiness | `IN_PROGRESS` (recovery/test foundations exist; hardening open) |
 
 </details>
 
@@ -112,7 +114,7 @@ Progress bars are generated deterministically from [`docs/STAGE0_3_BACKLOG.json`
 | Persistent cold boot (`RTC_BBPU`) | Working | `HARDWARE_VERIFIED` | Battery-powered standalone boot |
 | Kernel XIP (`CONFIG_XIP_KERNEL`) | Working (emu) | `EMULATOR_VALIDATED` | `53932523…`, `6/6` virtual recovery scenarios pass |
 | External AHB cache / MPU | Modelled | `EMULATOR_VALIDATED` | `AhbCacheMpuModel` + ARM MMIO probe pass; silicon DMA test pending |
-| App XIP (non-`FLAT_FLAG_RAM` bFLT) | Planned | `SOURCE_SUPPORTED` | `438 KiB` aligned NOR headroom budgeted |
+| App XIP (non-`FLAT_FLAG_RAM` bFLT) | Working in LavEmu | `EMULATOR_VALIDATED` | PIC/GOTPIC app and a BusyBox `true` probe ran from virtual NOR; physical acceptance and broader app coverage remain pending |
 | LCD (`128×160` RGB565) & `/dev/fb0` | Working | `HARDWARE_VERIFIED` / `OPT-07` emu | Burst PIO + dirty-row patch `0044` ready for physical bench |
 | LCD DMA | Not used | `SOURCE_SUPPORTED` | BareOS keeps `dma_dead=1u` (PIO sufficient) |
 | Keypad (20 keys) | Working | `HARDWARE_VERIFIED` | Individual keys OK; `1+2` simultaneous rollover open |
@@ -121,12 +123,15 @@ Progress bars are generated deterministically from [`docs/STAGE0_3_BACKLOG.json`
 | SDHC read-only | Working | `HARDWARE_VERIFIED` | `CMD0`–`CMD13`, 11× `CMD17`, `/dev/mmcblk0p1` |
 | SDHC writes (`CMD24` / `ext2`) | Emu only | `EMULATOR_VALIDATED` | Deferred on hardware until disposable test card approved |
 | RTC (read-only) | Partial | `HARDWARE_VERIFIED` | Seconds counter ticks; calendar month anomalous |
-| Audio DSP | Parallel | External (`feat/audio-dsp`) | Owned by Astra in `/home/armevox/linux-mt6261-audio` |
+| Audio DSP | Research preserved | `HARDWARE_PENDING` | See `archive/audio-dsp-721c35a`; physical output is not established |
 | FM / BT / Camera / GSM / GPRS / SMS | Not implemented | `TODO` | Stage 6 scope |
 
 ## Build & Development Workflow (`fish`)
 
 ```fish
+# Build the reproducible unified GUI candidate (fetches pinned LVGL when missing)
+make gui-image JOBS=4
+
 # Run LavFlash RAM-boot / guarded NOR flash TUI
 python3 tools/lavflash.py
 
@@ -141,17 +146,23 @@ python3 tools/docs/generate_readme.py --check
 
 - **Physical SD writes (`OPT-01` / `S3-13`):** Blocked on hardware by lack of an approved disposable test card (existing 32 GB card must not be modified).
 - **Physical Kernel XIP (`OPT-04` / `S3-20`):** Virtually verified (`53932523…`, `6/6` recovery scenarios); not yet flashed over working RAM-copy installation (`48debaf` / `206fadbc…`).
-- **PTY-enabled SLOB (`OPT-06` / `S3-15`):** Historical `pty_init()` stall; `SLAB` remains canonical.
+- **SLOB (`OPT-06` / `S3-15`):** The later matched LavEmu four-way matrix passed with and without PTY. SLAB remains canonical until SLOB physical stability and recovery are checked; the no-PTY physical comparison showed only a modest available-memory gain.
+- **Fast physical time and slow GUI input:** Observed with GUI v5; the GPT/RTC timing root cause is not established. GUI v6 redraw behavior has not been confirmed physically.
+- **Unified GUI build:** The clean kernel and integrated initramfs are now host-built and audited; the retained v6 shell has not yet been run in LavEmu. A fresh LavShell rebuild remains blocked on the absent pinned LVGL source.
+- **Application completeness:** The ten built-in applications have interfaces and selected software tests, but most do not yet meet the complete product acceptance contract.
 - **Keypad `1+2` rollover:** Reported as `2+4` simultaneous codes.
 - **Linux `3.18.140` kernel age:** Selected intentionally as the minimal NOMMU baseline for 4 MiB PSRAM.
-- **Audio DSP:** Independently developed on `feat/audio-dsp`.
+- **Audio DSP:** Preserved in the `archive/audio-dsp-721c35a` reference tag; physical output remains unverified and is not integrated into the product profile.
 
 ## Documentation Index
 
 - Master roadmap: [`docs/MASTER_ROADMAP.md`](docs/MASTER_ROADMAP.md)
+- Product engineering ledger: [`docs/product/PRODUCT_ENGINEERING_PLAN.md`](docs/product/PRODUCT_ENGINEERING_PLAN.md) · [`docs/product/PRODUCT_REQUIREMENTS.json`](docs/product/PRODUCT_REQUIREMENTS.json) · [`docs/product/PRODUCT_PROGRESS.md`](docs/product/PRODUCT_PROGRESS.md)
+- Application acceptance matrix: [`docs/product/APP_ACCEPTANCE_MATRIX.json`](docs/product/APP_ACCEPTANCE_MATRIX.json)
 - Optimization plan & backlog: [`docs/optimization/OPTIMIZATION_MASTER_PLAN.md`](docs/optimization/OPTIMIZATION_MASTER_PLAN.md) · [`docs/optimization/OPTIMIZATION_BACKLOG.json`](docs/optimization/OPTIMIZATION_BACKLOG.json)
 - Progress policy: [`docs/roadmap/PROGRESS_POLICY.md`](docs/roadmap/PROGRESS_POLICY.md)
 - Stage 4 readiness handoff: [`docs/STAGE4_READINESS.md`](docs/STAGE4_READINESS.md)
+- GUI dependencies and pinned LVGL source: [`docs/GUI_DEPENDENCIES.md`](docs/GUI_DEPENDENCIES.md) · [`sources/lvgl.lock`](sources/lvgl.lock)
 - Design language: [`docs/design/DESIGN_LANGUAGE.md`](docs/design/DESIGN_LANGUAGE.md)
 - Hardware log & pending queue: [`docs/HARDWARE_BRINGUP_LOG.md`](docs/HARDWARE_BRINGUP_LOG.md) · [`docs/PENDING_HARDWARE_TESTS.md`](docs/PENDING_HARDWARE_TESTS.md)
 - Original handoff: [`docs/HANDOFF.md`](docs/HANDOFF.md)

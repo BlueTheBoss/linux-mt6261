@@ -22,6 +22,9 @@ DOPIC=y
 # UCLIBC_HAS_LIBICONV is not set
 # UCLIBC_HAS_GETTEXT_AWARENESS is not set
 # UCLIBC_HAS_FLOATS is not set
+# Linux 3.18.140 ARM does not provide the time64 syscall ABI. Keep the
+# userspace time_t/timespec layout compatible with its 32-bit time syscalls.
+# UCLIBC_USE_TIME64 is not set
 UCLIBC_HAS_STDIO_BUFFERS=y
 UCLIBC_HAS_STDIO_BUFSIZ_1024=y
 UCLIBC_HAS_STRING_GENERIC_OPT=y

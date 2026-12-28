@@ -1,5 +1,5 @@
 # Unified LavOS Persistent GUI Development Config (experimental candidate).
-# Integrates Codex Stage 0-3 patches (0001-0052: decoupled fb0, burst PIO,
+# Integrates Codex Stage 0-3 patches (0001-0053: decoupled fb0, burst PIO,
 # no-replay LavBoot, polled keypad, USB gadget serial, RTC, devtmpfs, procfs,
 # sysfs, tmpfs) with Stage 4-5 LavShell (LVGL 8.3.11, 10 built-in apps).
 #
@@ -54,6 +54,9 @@ CONFIG_KEYBOARD_MT6261=y
 # CONFIG_ENABLE_MUST_CHECK is not set
 # CONFIG_BLOCK is not set
 CONFIG_TTY=y
+CONFIG_UNIX98_PTYS=y
+CONFIG_DEVPTS_MULTIPLE_INSTANCES=y
+# CONFIG_LEGACY_PTYS is not set
 CONFIG_SYSFS=y
 CONFIG_SHMEM=y
 CONFIG_TMPFS=y
@@ -66,6 +69,7 @@ CONFIG_AEABI=y
 CONFIG_PRINTK=y
 CONFIG_ARCH_MT6261=y
 # CONFIG_MT6261_IRQ_GATE is not set
+CONFIG_MT6261_TIMER_DIAG=y
 CONFIG_MT6261_LCD_DRIVER=y
 # CONFIG_MT6261_LAVBOOT_CONSOLE is not set
 CONFIG_FB=y

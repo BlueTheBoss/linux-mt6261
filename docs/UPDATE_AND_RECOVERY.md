@@ -1,18 +1,22 @@
-# Update and recovery architecture proposal
+# Update and recovery architecture
 
-Status: design proposal only. No installer, flash writer, persistent image,
-or recovery path has been tested. See
-[`PERSISTENT_BOOT_READINESS.md`](PERSISTENT_BOOT_READINESS.md) for the
-current installation gates.
+Updated: 2026-12-29
+
+Persistent boot from the reviewed NOR slot and an owner-operated guarded
+`LavFlash` workflow have physical evidence. GUI v5 was physically displayed;
+GUI v6 is a separate hardware-pending candidate. This does not establish a
+transactional A/B updater, rollback after a failed product update, or a
+complete release recovery campaign. Current retained artifact identities are
+in [`PERSISTENT_GUI_DEPLOYMENT.md`](PERSISTENT_GUI_DEPLOYMENT.md).
 
 ## Storage roles
 
-Do not plan two complete kernel images in NOR. The legacy primary slot is
-reported as `0x00A000–0x1FC000` (about 1.93 MiB), while the current RAM Image
-is about 0.98 MB before a cold-boot stage and container metadata. The exact
-available NOR space is not revalidated and the slot is occupied by the
-existing firmware. Preserve NOR for the minimum boot and recovery code only
-if a replacement contract is independently proven.
+Do not plan two complete kernel images in NOR. The reviewed LavOS installation
+window is `0x00A000–0x1FC000`, exactly 2,039,808 bytes (1,992 KiB, about
+1.945 MiB). The bootloader below `0x00A000`, settings pool at
+`0x1FC000–0x200000`, and upper flash regions remain protected. The retained v5
+and v6 persistent bundles each fit within the reviewed window; this is not
+permission to enlarge it or rewrite protected areas.
 
 Candidate architecture after that gate:
 
@@ -56,24 +60,24 @@ untrusted update; signature policy remains a separate security decision.
 
 ## Recovery modes
 
-The first recovery mechanism should remain the already exercised RAM-only
-BootROM loader, followed by a host-provided recovery kernel. The legacy
-flasher's backup/restore code and old GFH behavior are reference evidence,
-not a verified LavOS recovery system. Do not rely on USB enumeration after a
-fault as the only recovery signal.
+Keep the separately retained known-good recovery image, native USB recovery
+shell, and private verified NOR backups. A recovery test must identify its
+exact artifact and not rely on USB enumeration after a fault as the only
+signal. The legacy flasher's backup/restore code and old GFH behavior remain
+reference evidence, not proof of transactional update recovery.
 
-Before installation readiness, demonstrate all of the following without
-touching protected regions: exact-device identification, full private backup
-readback, hash verification, loader validation, RAM-only execution of the
-candidate first stage, and a recovery procedure that restores a known-good
-image. Any future installer must default to a parsed dry-run plan and require
-a separate explicit owner authorization for a concrete persistent write.
+For future update readiness, preserve exact-device identification, full
+private backup readback, hash verification, loader validation, RAM-only
+execution of candidates where supported, and a recovery procedure that
+restores a known-good image. Persistent writes continue to require a reviewed
+candidate and explicit owner operation through the guarded workflow.
 
-## Current blockers
+## Remaining update blockers
 
-- Cold boot initialization and the Linux loader contract are not implemented.
-- No Linux NOR or SD boot image has been generated.
-- NOR free-space and actual current-device contents are not verified.
-- SD driver, root filesystem and durable manifest update are not implemented.
-- Recovery after a changed boot slot has not been tested.
-- No persistent write is authorized by this proposal.
+- Transactional A/B updates and automatic rollback are not implemented.
+- Durable app-data filesystem and update manifest semantics are incomplete.
+- Recovery after an interrupted product update has not been demonstrated.
+- Device contents must be re-identified and backed up for every physical write
+  session; prior evidence is specific to its recorded artifact/session.
+- Physical SD writes remain outside the accepted workflow until a separately
+  approved disposable card or region is available.

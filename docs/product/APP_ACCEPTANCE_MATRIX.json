@@ -1,0 +1,441 @@
+{
+  "schema": "lavos-app-acceptance-matrix-v1",
+  "updated": "2026-12-29",
+  "shared_contract": {
+    "requirement_id": "PE07-00",
+    "implementation_status": "IN_PROGRESS",
+    "validation_status": "TODO",
+    "criteria": [
+      "Every app passes empty, normal, invalid, large, low-memory, missing-storage, repeat-open, and interrupted-operation cases."
+    ]
+  },
+  "applications": [
+    {
+      "id": "PE07-01",
+      "name": "Files",
+      "scope": "core",
+      "dependencies": [
+        "PE07-00"
+      ],
+      "implementation_status": "IN_PROGRESS",
+      "validation_status": "TODO",
+      "acceptance_criteria": [
+        "Real bounded directory navigation, file operations, associations, search, properties, and recoverable errors."
+      ],
+      "evidence": [
+        "userspace/lavshell/src/lavshell_apps.c",
+        "docs/STAGE5_IMPLEMENTATION.md"
+      ],
+      "blocker": "Existing interface or prototype does not yet establish the full acceptance contract."
+    },
+    {
+      "id": "PE07-02",
+      "name": "Terminal",
+      "scope": "core",
+      "dependencies": [
+        "PE07-00"
+      ],
+      "implementation_status": "IN_PROGRESS",
+      "validation_status": "TODO",
+      "acceptance_criteria": [
+        "Actual PTY and LavSH, history/editing, scrollback, child cleanup, and supported ANSI behavior."
+      ],
+      "evidence": [
+        "userspace/lavshell/src/lavshell_apps.c",
+        "docs/STAGE5_IMPLEMENTATION.md"
+      ],
+      "blocker": "Existing interface or prototype does not yet establish the full acceptance contract."
+    },
+    {
+      "id": "PE07-03",
+      "name": "System",
+      "scope": "core",
+      "dependencies": [
+        "PE07-00"
+      ],
+      "implementation_status": "IN_PROGRESS",
+      "validation_status": "TODO",
+      "acceptance_criteria": [
+        "Actual hardware, kernel, uptime, memory, storage, boot mode, and capability values."
+      ],
+      "evidence": [
+        "userspace/lavshell/src/lavshell_apps.c",
+        "docs/STAGE5_IMPLEMENTATION.md"
+      ],
+      "blocker": "Existing interface or prototype does not yet establish the full acceptance contract."
+    },
+    {
+      "id": "PE07-04",
+      "name": "Processes",
+      "scope": "core",
+      "dependencies": [
+        "PE07-00"
+      ],
+      "implementation_status": "IN_PROGRESS",
+      "validation_status": "TODO",
+      "acceptance_criteria": [
+        "Live process state/details, safe termination, and race-safe inspection."
+      ],
+      "evidence": [
+        "userspace/lavshell/src/lavshell_apps.c",
+        "docs/STAGE5_IMPLEMENTATION.md"
+      ],
+      "blocker": "Existing interface or prototype does not yet establish the full acceptance contract."
+    },
+    {
+      "id": "PE07-05",
+      "name": "Settings",
+      "scope": "core",
+      "dependencies": [
+        "PE07-00"
+      ],
+      "implementation_status": "IN_PROGRESS",
+      "validation_status": "TODO",
+      "acceptance_criteria": [
+        "Every active setting performs its operation and persists where storage is writable."
+      ],
+      "evidence": [
+        "userspace/lavshell/src/lavshell_apps.c",
+        "docs/STAGE5_IMPLEMENTATION.md"
+      ],
+      "blocker": "Existing interface or prototype does not yet establish the full acceptance contract."
+    },
+    {
+      "id": "PE07-06",
+      "name": "Notes",
+      "scope": "core",
+      "dependencies": [
+        "PE07-00"
+      ],
+      "implementation_status": "IN_PROGRESS",
+      "validation_status": "TODO",
+      "acceptance_criteria": [
+        "Multiple persistent notes support create/edit/rename/delete/search/import/export and interrupted-edit recovery."
+      ],
+      "evidence": [
+        "userspace/lavshell/src/lavshell_apps.c",
+        "docs/STAGE5_IMPLEMENTATION.md"
+      ],
+      "blocker": "Existing interface or prototype does not yet establish the full acceptance contract."
+    },
+    {
+      "id": "PE07-07",
+      "name": "Calculator",
+      "scope": "core",
+      "dependencies": [
+        "PE07-00"
+      ],
+      "implementation_status": "IN_PROGRESS",
+      "validation_status": "TODO",
+      "acceptance_criteria": [
+        "Correct precedence, parentheses, numeric bounds, history/memory, and explicit invalid/divide-by-zero handling."
+      ],
+      "evidence": [
+        "userspace/lavshell/src/lavshell_apps.c",
+        "docs/STAGE5_IMPLEMENTATION.md"
+      ],
+      "blocker": "Existing interface or prototype does not yet establish the full acceptance contract."
+    },
+    {
+      "id": "PE07-08",
+      "name": "Packages",
+      "scope": "core",
+      "dependencies": [
+        "PE07-00"
+      ],
+      "implementation_status": "IN_PROGRESS",
+      "validation_status": "TODO",
+      "acceptance_criteria": [
+        "Validated install/remove/update transaction with hashes, dependencies, space checks, recovery, and launcher registration."
+      ],
+      "evidence": [
+        "userspace/lavshell/src/lavshell_apps.c",
+        "docs/STAGE5_IMPLEMENTATION.md"
+      ],
+      "blocker": "Existing interface or prototype does not yet establish the full acceptance contract."
+    },
+    {
+      "id": "PE07-09",
+      "name": "Music",
+      "scope": "core",
+      "dependencies": [
+        "PE07-00"
+      ],
+      "implementation_status": "IN_PROGRESS",
+      "validation_status": "TODO",
+      "acceptance_criteria": [
+        "Library, metadata, queue/playlists, controls, streaming decode, and bounded PCM buffering."
+      ],
+      "evidence": [
+        "userspace/lavshell/src/lavshell_apps.c",
+        "docs/STAGE5_IMPLEMENTATION.md"
+      ],
+      "blocker": "Existing interface or prototype does not yet establish the full acceptance contract."
+    },
+    {
+      "id": "PE07-10",
+      "name": "Clock",
+      "scope": "core",
+      "dependencies": [
+        "PE07-00"
+      ],
+      "implementation_status": "IN_PROGRESS",
+      "validation_status": "TODO",
+      "acceptance_criteria": [
+        "Accurate local time, stopwatch, countdown, persistent labeled alarms, and supported repeat rules."
+      ],
+      "evidence": [
+        "userspace/lavshell/src/lavshell_apps.c",
+        "docs/STAGE5_IMPLEMENTATION.md"
+      ],
+      "blocker": "Existing interface or prototype does not yet establish the full acceptance contract."
+    },
+    {
+      "id": "PE08-01",
+      "name": "Calendar",
+      "scope": "extended",
+      "dependencies": [
+        "PE06-01",
+        "PE06-05",
+        "PE05-04"
+      ],
+      "implementation_status": "TODO",
+      "validation_status": "TODO",
+      "acceptance_criteria": [
+        "Month/day views, event CRUD, search, reminders, and persistence work."
+      ],
+      "evidence": [
+        "docs/product/APP_ACCEPTANCE_MATRIX.json"
+      ],
+      "blocker": "Shared app and persistent-data APIs are not yet complete."
+    },
+    {
+      "id": "PE08-02",
+      "name": "Tasks",
+      "scope": "extended",
+      "dependencies": [
+        "PE06-01",
+        "PE06-05",
+        "PE05-04"
+      ],
+      "implementation_status": "TODO",
+      "validation_status": "TODO",
+      "acceptance_criteria": [
+        "Tasks support create/edit/complete, priorities, dates, categories, sort, search, and persistence."
+      ],
+      "evidence": [
+        "docs/product/APP_ACCEPTANCE_MATRIX.json"
+      ],
+      "blocker": "Shared app and persistent-data APIs are not yet complete."
+    },
+    {
+      "id": "PE08-03",
+      "name": "Contacts",
+      "scope": "extended",
+      "dependencies": [
+        "PE06-01",
+        "PE06-05",
+        "PE05-04"
+      ],
+      "implementation_status": "TODO",
+      "validation_status": "TODO",
+      "acceptance_criteria": [
+        "Contacts support CRUD, multiple numbers, search, import/export, and persistence."
+      ],
+      "evidence": [
+        "docs/product/APP_ACCEPTANCE_MATRIX.json"
+      ],
+      "blocker": "Shared app and persistent-data APIs are not yet complete."
+    },
+    {
+      "id": "PE08-04",
+      "name": "Text Editor",
+      "scope": "extended",
+      "dependencies": [
+        "PE06-01",
+        "PE06-05",
+        "PE05-04"
+      ],
+      "implementation_status": "TODO",
+      "validation_status": "TODO",
+      "acceptance_criteria": [
+        "Native files support bounded editing, save/save-as, search, navigation, read-only, and unsaved-change handling."
+      ],
+      "evidence": [
+        "docs/product/APP_ACCEPTANCE_MATRIX.json"
+      ],
+      "blocker": "Shared app and persistent-data APIs are not yet complete."
+    },
+    {
+      "id": "PE08-05",
+      "name": "Reader",
+      "scope": "extended",
+      "dependencies": [
+        "PE06-01",
+        "PE06-05",
+        "PE05-04"
+      ],
+      "implementation_status": "TODO",
+      "validation_status": "TODO",
+      "acceptance_criteria": [
+        "Streaming reader supports text formats, page navigation, bookmarks, search, and saved position."
+      ],
+      "evidence": [
+        "docs/product/APP_ACCEPTANCE_MATRIX.json"
+      ],
+      "blocker": "Shared app and persistent-data APIs are not yet complete."
+    },
+    {
+      "id": "PE08-06",
+      "name": "Gallery and Image Viewer",
+      "scope": "extended",
+      "dependencies": [
+        "PE06-01",
+        "PE06-05",
+        "PE05-04"
+      ],
+      "implementation_status": "TODO",
+      "validation_status": "TODO",
+      "acceptance_criteria": [
+        "Viewer supports proven formats, incremental decode, fit/zoom/pan, properties, and bounded thumbnails."
+      ],
+      "evidence": [
+        "docs/product/APP_ACCEPTANCE_MATRIX.json"
+      ],
+      "blocker": "Shared app and persistent-data APIs are not yet complete."
+    },
+    {
+      "id": "PE08-07",
+      "name": "Archive Manager",
+      "scope": "extended",
+      "dependencies": [
+        "PE06-01",
+        "PE06-05",
+        "PE05-04"
+      ],
+      "implementation_status": "TODO",
+      "validation_status": "TODO",
+      "acceptance_criteria": [
+        "Safe archive inspection/extraction includes progress, cancellation, integrity and space checks."
+      ],
+      "evidence": [
+        "docs/product/APP_ACCEPTANCE_MATRIX.json"
+      ],
+      "blocker": "Shared app and persistent-data APIs are not yet complete."
+    },
+    {
+      "id": "PE08-08",
+      "name": "Converter",
+      "scope": "extended",
+      "dependencies": [
+        "PE06-01",
+        "PE06-05",
+        "PE05-04"
+      ],
+      "implementation_status": "TODO",
+      "validation_status": "TODO",
+      "acceptance_criteria": [
+        "Offline unit conversions use correct formulas and bounded numeric handling."
+      ],
+      "evidence": [
+        "docs/product/APP_ACCEPTANCE_MATRIX.json"
+      ],
+      "blocker": "Shared app and persistent-data APIs are not yet complete."
+    },
+    {
+      "id": "PE08-09",
+      "name": "Storage Manager",
+      "scope": "extended",
+      "dependencies": [
+        "PE06-01",
+        "PE06-05",
+        "PE05-04"
+      ],
+      "implementation_status": "TODO",
+      "validation_status": "TODO",
+      "acceptance_criteria": [
+        "Shows mounted volumes/capacity and safely cleans app-owned temporary data."
+      ],
+      "evidence": [
+        "docs/product/APP_ACCEPTANCE_MATRIX.json"
+      ],
+      "blocker": "Shared app and persistent-data APIs are not yet complete."
+    },
+    {
+      "id": "PE08-10",
+      "name": "Logs and Diagnostics",
+      "scope": "extended",
+      "dependencies": [
+        "PE06-01",
+        "PE06-05",
+        "PE05-04"
+      ],
+      "implementation_status": "TODO",
+      "validation_status": "TODO",
+      "acceptance_criteria": [
+        "Bounded searchable logs and timing/memory/storage diagnostics export through LavTest evidence."
+      ],
+      "evidence": [
+        "docs/product/APP_ACCEPTANCE_MATRIX.json"
+      ],
+      "blocker": "Shared app and persistent-data APIs are not yet complete."
+    },
+    {
+      "id": "PE08-11",
+      "name": "Backup and Restore",
+      "scope": "extended",
+      "dependencies": [
+        "PE06-01",
+        "PE06-05",
+        "PE05-04"
+      ],
+      "implementation_status": "TODO",
+      "validation_status": "TODO",
+      "acceptance_criteria": [
+        "Versioned user-data backup verifies integrity and handles incompatible versions."
+      ],
+      "evidence": [
+        "docs/product/APP_ACCEPTANCE_MATRIX.json"
+      ],
+      "blocker": "Shared app and persistent-data APIs are not yet complete."
+    },
+    {
+      "id": "PE08-12",
+      "name": "Updater",
+      "scope": "extended",
+      "dependencies": [
+        "PE06-01",
+        "PE06-05",
+        "PE05-04"
+      ],
+      "implementation_status": "TODO",
+      "validation_status": "TODO",
+      "acceptance_criteria": [
+        "Shows identity/compatibility/integrity/status and uses reviewed recovery-aware update workflow."
+      ],
+      "evidence": [
+        "docs/product/APP_ACCEPTANCE_MATRIX.json"
+      ],
+      "blocker": "Shared app and persistent-data APIs are not yet complete."
+    },
+    {
+      "id": "PE08-13",
+      "name": "Optional Lightweight Applications",
+      "scope": "extended",
+      "dependencies": [
+        "PE06-01",
+        "PE06-05",
+        "PE05-04"
+      ],
+      "implementation_status": "DEFERRED",
+      "validation_status": "TODO",
+      "acceptance_criteria": [
+        "Evaluate additional small utilities and include only measured, useful fits."
+      ],
+      "evidence": [
+        "docs/product/APP_ACCEPTANCE_MATRIX.json"
+      ],
+      "blocker": "Optional feature; revisit after required suite and budgets."
+    }
+  ]
+}

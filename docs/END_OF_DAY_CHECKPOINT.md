@@ -41,3 +41,10 @@
 5. Integrate and validate graphical PTY Terminal.
 6. Further reduce native GUI memory (clock glyph subsetting, `LavShell` XIP clearing the 11 `libgcc` unwind relocs).
 7. Resume remaining Stage 0–5 closure requirements and later audio DSP (`archive/audio-dsp-721c35a`).
+# Superseded baseline note — 2026-12-29
+
+The GUI kernel build status below was current when this checkpoint was written.
+PE-01 later rebuilt Linux from the pinned source and all 52 patches, audited
+the unified GUI-profile Image, and ran that exact Image in LavEmu with the
+retained v6 shell. See [`evidence/product/pe01-integrated-lavemu.json`](evidence/product/pe01-integrated-lavemu.json).
+The source-built current LavShell and physical acceptance remain open.

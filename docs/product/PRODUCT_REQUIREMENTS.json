@@ -1,0 +1,1984 @@
+{
+  "schema": "lavos-product-requirements-v1",
+  "updated": "2026-12-29",
+  "source_of_truth": "Supplemental PE ledger; existing Stage 0-7 and Phase 01-13 ledgers remain authoritative for their original requirements.",
+  "status_vocabulary": [
+    "IMPLEMENTED",
+    "HOST_VALIDATED",
+    "EMULATOR_VALIDATED",
+    "HARDWARE_VERIFIED",
+    "HARDWARE_PENDING",
+    "BLOCKED",
+    "DEFERRED",
+    "FAILED",
+    "SUPERSEDED",
+    "NOT_APPLICABLE",
+    "IN_PROGRESS",
+    "TODO"
+  ],
+  "requirements": [
+    {
+      "id": "PE01-01",
+      "batch": "PE-01",
+      "area": "baseline",
+      "description": "Reconcile the canonical repository, retained artifacts, hardware evidence, and current product state.",
+      "dependencies": [
+        "STAGE0-3",
+        "OPT-01..OPT-07"
+      ],
+      "priority": "P0",
+      "implementation_status": "IMPLEMENTED",
+      "validation_status": "HOST_VALIDATED",
+      "acceptance_criteria": [
+        "HEAD, branch, configs, patch series, retained v5/v6 artifacts, and evidence references are inventoried."
+      ],
+      "evidence": [
+        "docs/END_OF_DAY_CHECKPOINT.md",
+        "docs/PERSISTENT_GUI_DEPLOYMENT.md",
+        "git:b079d01"
+      ],
+      "blocker": null
+    },
+    {
+      "id": "PE01-02",
+      "batch": "PE-01",
+      "area": "build",
+      "description": "Produce a clean Linux 3.18.140 unified GUI Image from the pinned source and complete tracked patch series.",
+      "dependencies": [
+        "PE01-01"
+      ],
+      "priority": "P0",
+      "implementation_status": "IMPLEMENTED",
+      "validation_status": "HOST_VALIDATED",
+      "acceptance_criteria": [
+        "Pinned source and the complete tracked patch series prepare cleanly; current GUI profile resolves; fresh Image identity and architecture/layout audit pass."
+      ],
+      "evidence": [
+        "build/out/mt6261-lavos-gui-dev/arch/arm/boot/Image",
+        "build/out/mt6261-lavos-gui-dev/handoff/sizes.txt",
+        "sources/kernel.lock",
+        "patches/series",
+        "docs/evidence/product/pe01-integrated-lavemu.json",
+        "docs/evidence/product/pe02-time-abi-lavemu.json"
+      ],
+      "blocker": null
+    },
+    {
+      "id": "PE01-03",
+      "batch": "PE-01",
+      "area": "build",
+      "description": "Build native userspace and LavShell against the unified profile, generate a fresh GUI initramfs, and run the exact Image in LavEmu.",
+      "dependencies": [
+        "PE01-02",
+        "PE10-01"
+      ],
+      "priority": "P0",
+      "implementation_status": "IN_PROGRESS",
+      "validation_status": "TODO",
+      "acceptance_criteria": [
+        "Fresh initramfs contains rebuilt current LavShell, GUI runner, recovery shell, and BusyBox; actual guest reaches GUI and recovery paths. A retained-shell integration run is recorded separately and does not close this requirement."
+      ],
+      "evidence": [
+        "build/out/mt6261-lavos-gui-dev/gui-userspace/manifest.json",
+        "build/out/mt6261-lavos-gui-dev/gui-userspace/initramfs.list"
+      ],
+      "blocker": "Fresh LavShell source build is blocked because pinned LVGL source is absent and GitHub DNS resolution is unavailable. The retained-v6 integration profile is separately labeled."
+    },
+    {
+      "id": "PE01-04",
+      "batch": "PE-01",
+      "area": "configuration",
+      "description": "Define deterministic recovery, development, hardware acceptance, GUI, XIP, allocator, cache/MPU, writable-storage, and release profiles.",
+      "dependencies": [
+        "PE01-02"
+      ],
+      "priority": "P1",
+      "implementation_status": "IN_PROGRESS",
+      "validation_status": "TODO",
+      "acceptance_criteria": [
+        "Every profile has a documented purpose, shared fragments where practical, and config validation."
+      ],
+      "evidence": [
+        "configs/"
+      ],
+      "blocker": null
+    },
+    {
+      "id": "PE01-05",
+      "batch": "PE-01",
+      "area": "documentation",
+      "description": "Reconcile stale paths, statuses, capacities, artifacts, and GUI claims across README and roadmap docs.",
+      "dependencies": [
+        "PE01-01"
+      ],
+      "priority": "P0",
+      "implementation_status": "IMPLEMENTED",
+      "validation_status": "EMULATOR_VALIDATED",
+      "acceptance_criteria": [
+        "README, roadmap, deployment documentation, generated progress, and product evidence index agree with current evidence."
+      ],
+      "evidence": [
+        "README.md",
+        "docs/MASTER_ROADMAP.md",
+        "docs/PERSISTENT_GUI_DEPLOYMENT.md",
+        "docs/evidence/product/README.md",
+        "python3 tools/docs/generate_readme.py --check"
+      ],
+      "blocker": null
+    },
+    {
+      "id": "PE01-06",
+      "batch": "PE-01",
+      "area": "startup",
+      "description": "Integrate persistent boot, LavInit, mounts, device setup, GUI startup, crash recovery, and USB recovery shell.",
+      "dependencies": [
+        "PE01-03",
+        "PE05-02"
+      ],
+      "priority": "P0",
+      "implementation_status": "IN_PROGRESS",
+      "validation_status": "TODO",
+      "acceptance_criteria": [
+        "GUI and recovery shell start from one fresh native image; missing SD and GUI failure retain recovery access."
+      ],
+      "evidence": [
+        "tools/mt6261/userspace/gui_run_init.c",
+        "build/out/mt6261-lavos-gui-dev/gui-userspace/manifest.json"
+      ],
+      "blocker": "Emulator evidence covers the retained-v6 GUI startup path only. GUI failure fallback, missing-SD recovery, and physical startup behavior remain to be validated."
+    },
+    {
+      "id": "PE01-07",
+      "batch": "PE-01",
+      "area": "guest-validation",
+      "description": "Run the fresh unified Image with the explicitly retained v6 LavShell initramfs in LavEmu and preserve exact artifact and screenshot evidence.",
+      "dependencies": [
+        "PE01-02"
+      ],
+      "priority": "P0",
+      "implementation_status": "IMPLEMENTED",
+      "validation_status": "EMULATOR_VALIDATED",
+      "acceptance_criteria": [
+        "The exact fresh Image has no emulator error, reaches the guest init execution attempt, displays a 128x160 LavShell home screen with the synthetic RTC profile identified, and records hardware_verified=false."
+      ],
+      "evidence": [
+        "docs/evidence/product/pe01-integrated-lavemu.json",
+        "docs/evidence/product/pe01-integrated-lavemu-home.png"
+      ],
+      "blocker": null
+    },
+    {
+      "id": "PE02-01",
+      "batch": "PE-02",
+      "area": "timing",
+      "description": "Build native timer diagnostics for GPT1/GPT4, monotonic/realtime clocks, uptime, IRQ counts, sleeps, and wraps.",
+      "dependencies": [
+        "PE01-02"
+      ],
+      "priority": "P0",
+      "implementation_status": "IMPLEMENTED",
+      "validation_status": "EMULATOR_VALIDATED",
+      "acceptance_criteria": [
+        "A read-only kernel proc interface and native sampler report GPT4 raw values, GPT1 configuration and IRQ counts, Linux clocks, uptime, requested/observed sleeps, and modulo counter deltas; a host monotonic capture records an independent comparison."
+      ],
+      "evidence": [
+        "patches/0053-arm-mt6261-add-read-only-timing-diagnostics.patch",
+        "tools/mt6261/userspace/lavtime.c",
+        "tools/mt6261/capture_timing.py",
+        "tools/mt6261/test_capture_timing.py",
+        "docs/product/TIMING_DIAGNOSTIC.md",
+        "configs/uclibc_mt6261_nommu_defconfig",
+        "configs/uclibc_mt6261_nommu_pic_defconfig",
+        "docs/evidence/product/pe02-time-abi-lavemu.json"
+      ],
+      "blocker": "The diagnostic and ABI path ran in LavEmu, but no physical candidate has been run with an independently timed serial capture."
+    },
+    {
+      "id": "PE02-02",
+      "batch": "PE-02",
+      "area": "timing",
+      "description": "Identify the physical clockevent/clocksource rate and calendar conversion defects.",
+      "dependencies": [
+        "PE02-01"
+      ],
+      "priority": "P0",
+      "implementation_status": "IN_PROGRESS",
+      "validation_status": "HARDWARE_PENDING",
+      "acceptance_criteria": [
+        "Measured counter progression and independently elapsed host time explain the physical fast-time observation."
+      ],
+      "evidence": [
+        "docs/END_OF_DAY_CHECKPOINT.md",
+        "docs/HARDWARE_BRINGUP_LOG.md",
+        "docs/evidence/product/pe02-time-abi-lavemu.json"
+      ],
+      "blocker": "The userspace time64 mismatch is corrected in the development toolchain, but the original physical calendar symptom and raw GPT rates have not been measured on device."
+    },
+    {
+      "id": "PE02-03",
+      "batch": "PE-02",
+      "area": "timing",
+      "description": "Correct clocksource, clockevent, scheduler, sleep, RTC interpretation, and LVGL tick behavior.",
+      "dependencies": [
+        "PE02-02"
+      ],
+      "priority": "P0",
+      "implementation_status": "IN_PROGRESS",
+      "validation_status": "HARDWARE_PENDING",
+      "acceptance_criteria": [
+        "Monotonic time and elapsed time agree within documented tolerance; sleeps and UI timers are stable."
+      ],
+      "evidence": [
+        "patches/"
+      ],
+      "blocker": null
+    },
+    {
+      "id": "PE02-04",
+      "batch": "PE-02",
+      "area": "input",
+      "description": "Measure and reduce physical keypad-to-display latency through IRQ, evdev, LVGL, and LCD transfer.",
+      "dependencies": [
+        "PE02-03",
+        "PE04-02"
+      ],
+      "priority": "P0",
+      "implementation_status": "IN_PROGRESS",
+      "validation_status": "HARDWARE_PENDING",
+      "acceptance_criteria": [
+        "Instrumented path shows predictable response below 100 ms where physically achievable and no multi-second stalls."
+      ],
+      "evidence": [
+        "docs/END_OF_DAY_CHECKPOINT.md",
+        "docs/evidence/optimization/lavtest-hw-a-final-guest-e2e.json"
+      ],
+      "blocker": "v5 reports slow keypad input; v6 physical responsiveness is pending."
+    },
+    {
+      "id": "PE03-01",
+      "batch": "PE-03",
+      "area": "memory",
+      "description": "Create repeatable boot, app, transition, storage, and USB memory/fragmentation profiling.",
+      "dependencies": [
+        "PE01-03"
+      ],
+      "priority": "P0",
+      "implementation_status": "IN_PROGRESS",
+      "validation_status": "TODO",
+      "acceptance_criteria": [
+        "Record meminfo, slab, buddy orders, heap/stack/LVGL high-water, largest contiguous allocation, and before/after transitions."
+      ],
+      "evidence": [
+        "docs/MEMORY_PROFILE.md",
+        "docs/END_OF_DAY_CHECKPOINT.md"
+      ],
+      "blocker": null
+    },
+    {
+      "id": "PE03-02",
+      "batch": "PE-03",
+      "area": "memory",
+      "description": "Establish the failure mechanism behind GUI v1–v4 SIGSEGV and distinguish it from application defects.",
+      "dependencies": [
+        "PE03-01"
+      ],
+      "priority": "P0",
+      "implementation_status": "IN_PROGRESS",
+      "validation_status": "HARDWARE_PENDING",
+      "acceptance_criteria": [
+        "Bounded diagnostics identify the failed bFLT allocation/exec stage and corroborate or reject order-7 fragmentation hypothesis."
+      ],
+      "evidence": [
+        "docs/END_OF_DAY_CHECKPOINT.md"
+      ],
+      "blocker": "Buddy allocator evidence is absent; contiguous allocation failure is currently a hypothesis."
+    },
+    {
+      "id": "PE03-03",
+      "batch": "PE-03",
+      "area": "xip",
+      "description": "Complete kernel XIP support and compare against RAM-copy with boot, recovery, and device validation.",
+      "dependencies": [
+        "PE01-02",
+        "PE13-07"
+      ],
+      "priority": "P1",
+      "implementation_status": "IMPLEMENTED",
+      "validation_status": "EMULATOR_VALIDATED",
+      "acceptance_criteria": [
+        "Guest RAM residency improvement is reproducible; physical candidate is separately identified and retains recovery compatibility."
+      ],
+      "evidence": [
+        "docs/evidence/optimization/config-b-xip-guest.json",
+        "docs/evidence/optimization/opt04-xip-recovery-matrix.json"
+      ],
+      "blocker": "Physical XIP remains pending."
+    },
+    {
+      "id": "PE03-04",
+      "batch": "PE-03",
+      "area": "xip",
+      "description": "Complete native application XIP with PIC/GOTPIC text, writable RAM data, and repeated-launch checks.",
+      "dependencies": [
+        "PE03-01",
+        "PE10-02"
+      ],
+      "priority": "P1",
+      "implementation_status": "IMPLEMENTED",
+      "validation_status": "EMULATOR_VALIDATED",
+      "acceptance_criteria": [
+        "Text stays in NOR, writable data/BSS stay in RAM, relocations are valid, and repeated real guest launches pass."
+      ],
+      "evidence": [
+        "docs/evidence/optimization/application-xip-nor-guest.json",
+        "docs/evidence/optimization/opt05-xip-bflt-prototype.json"
+      ],
+      "blocker": "Physical execution and broad BusyBox/app coverage remain pending."
+    },
+    {
+      "id": "PE03-05",
+      "batch": "PE-03",
+      "area": "xip",
+      "description": "Resolve LavShell libgcc unwind text relocations and demonstrate full LavShell XIP execution.",
+      "dependencies": [
+        "PE03-04",
+        "PE01-03"
+      ],
+      "priority": "P1",
+      "implementation_status": "IN_PROGRESS",
+      "validation_status": "TODO",
+      "acceptance_criteria": [
+        "No required text relocations remain; GUI, apps, themes, callbacks, input, and lifecycle run from NOR in LavEmu."
+      ],
+      "evidence": [
+        "docs/STAGE4_5_CLOSURE.json"
+      ],
+      "blocker": "11 libgcc unwind relocations remain unresolved."
+    },
+    {
+      "id": "PE03-06",
+      "batch": "PE-03",
+      "area": "memory",
+      "description": "Run matched SLAB/SLOB tests with PTY, GUI, storage, USB, repeated launches, and long-duration stability.",
+      "dependencies": [
+        "PE03-01",
+        "PE06-01"
+      ],
+      "priority": "P1",
+      "implementation_status": "IMPLEMENTED",
+      "validation_status": "EMULATOR_VALIDATED",
+      "acceptance_criteria": [
+        "Matched profiles report RAM, fragmentation, failures, latency, and stability; default allocator follows evidence."
+      ],
+      "evidence": [
+        "docs/evidence/optimization/slob-fourway-guest.json"
+      ],
+      "blocker": "Physical SLOB adoption and longer soak remain pending; SLAB remains canonical."
+    },
+    {
+      "id": "PE03-07",
+      "batch": "PE-03",
+      "area": "footprint",
+      "description": "Reduce kernel footprint while preserving the supported product device and recovery set.",
+      "dependencies": [
+        "PE01-04",
+        "PE03-01"
+      ],
+      "priority": "P1",
+      "implementation_status": "TODO",
+      "validation_status": "TODO",
+      "acceptance_criteria": [
+        "Each removed subsystem is justified by config and guest regressions; diagnostic profile remains available."
+      ],
+      "evidence": [
+        "configs/mt6261_lavos_gui_dev_defconfig"
+      ],
+      "blocker": null
+    },
+    {
+      "id": "PE03-08",
+      "batch": "PE-03",
+      "area": "footprint",
+      "description": "Reduce native application text, data, stacks, duplicate code, assets, and unsupported instructions.",
+      "dependencies": [
+        "PE03-01",
+        "PE10-01"
+      ],
+      "priority": "P1",
+      "implementation_status": "IN_PROGRESS",
+      "validation_status": "HOST_VALIDATED",
+      "acceptance_criteria": [
+        "Size and ARMv5TE disassembly audits pass; measured memory improves without feature regressions."
+      ],
+      "evidence": [
+        "tools/mt6261/audit_bflt.py",
+        "docs/END_OF_DAY_CHECKPOINT.md"
+      ],
+      "blocker": null
+    },
+    {
+      "id": "PE03-09",
+      "batch": "PE-03",
+      "area": "fonts",
+      "description": "Subset compact fonts and glyph resources while retaining readability and theme parity.",
+      "dependencies": [
+        "PE09-01",
+        "PE03-08"
+      ],
+      "priority": "P2",
+      "implementation_status": "IN_PROGRESS",
+      "validation_status": "HOST_VALIDATED",
+      "acceptance_criteria": [
+        "Unused glyphs are removed and every screen/theme has correct readable glyph rendering."
+      ],
+      "evidence": [
+        "docs/END_OF_DAY_CHECKPOINT.md",
+        "docs/STAGE4_5_CLOSURE.json"
+      ],
+      "blocker": null
+    },
+    {
+      "id": "PE03-10",
+      "batch": "PE-03",
+      "area": "lifecycle",
+      "description": "Add lazy app initialization, bounded caches, teardown, state restore, and allocation-failure recovery.",
+      "dependencies": [
+        "PE06-01",
+        "PE03-01"
+      ],
+      "priority": "P1",
+      "implementation_status": "TODO",
+      "validation_status": "TODO",
+      "acceptance_criteria": [
+        "Repeated app transitions return to bounded memory and recover cleanly from allocation failure."
+      ],
+      "evidence": [
+        "userspace/lavshell/src/lavshell_apps.c"
+      ],
+      "blocker": null
+    },
+    {
+      "id": "PE03-11",
+      "batch": "PE-03",
+      "area": "lavvm",
+      "description": "Complete LavVM as a bounded storage-backed buffer layer with dirty tracking and write recovery.",
+      "dependencies": [
+        "PE05-02",
+        "PE03-01"
+      ],
+      "priority": "P2",
+      "implementation_status": "IN_PROGRESS",
+      "validation_status": "HOST_VALIDATED",
+      "acceptance_criteria": [
+        "Reads/writes, eviction, sync, errors, interrupted writes, and bounded resident cache pass host/guest checks."
+      ],
+      "evidence": [
+        "userspace/lavvm/README.md",
+        "docs/evidence/STAGE0_3/emulator-gated-lavvm-8m.json"
+      ],
+      "blocker": null
+    },
+    {
+      "id": "PE03-12",
+      "batch": "PE-03",
+      "area": "cache_mpu",
+      "description": "Validate AHB cache and static MPU behavior, coherency, and product value.",
+      "dependencies": [
+        "PE03-01",
+        "PE13-07"
+      ],
+      "priority": "P2",
+      "implementation_status": "IMPLEMENTED",
+      "validation_status": "EMULATOR_VALIDATED",
+      "acceptance_criteria": [
+        "NOR cache, uncached MMIO, DMA assumptions, and static region config are documented and tested."
+      ],
+      "evidence": [
+        "docs/evidence/optimization/config-c-d-cache-mpu-arm-probe.json"
+      ],
+      "blocker": "Physical behavior and benefit remain unverified."
+    },
+    {
+      "id": "PE04-01",
+      "batch": "PE-04",
+      "area": "graphics",
+      "description": "Measure original and burst PIO LCD full-frame and partial-frame throughput on supported hardware.",
+      "dependencies": [
+        "PE01-06"
+      ],
+      "priority": "P1",
+      "implementation_status": "IMPLEMENTED",
+      "validation_status": "EMULATOR_VALIDATED",
+      "acceptance_criteria": [
+        "RGB565 output is identical; physical transfer latency and CPU stall costs are recorded before performance claims."
+      ],
+      "evidence": [
+        "docs/evidence/optimization/lcd-pio-guest-comparison.json"
+      ],
+      "blocker": "LavEmu wall-clock timing is not a silicon throughput measurement."
+    },
+    {
+      "id": "PE04-02",
+      "batch": "PE-04",
+      "area": "graphics",
+      "description": "Implement exact dirty rectangles, safe merging/clipping, and minimal row transfers.",
+      "dependencies": [
+        "PE01-06"
+      ],
+      "priority": "P1",
+      "implementation_status": "IMPLEMENTED",
+      "validation_status": "EMULATOR_VALIDATED",
+      "acceptance_criteria": [
+        "Pixel hashes match and a focus change avoids a full-frame transfer."
+      ],
+      "evidence": [
+        "docs/STAGE4_5_CLOSURE.json",
+        "patches/0044-lcd-burst-pio-and-rectangular-fb-flush.patch"
+      ],
+      "blocker": "Physical latency benefit remains pending."
+    },
+    {
+      "id": "PE04-03",
+      "batch": "PE-04",
+      "area": "graphics",
+      "description": "Compare draw-buffer row profiles and select a memory/latency balanced default.",
+      "dependencies": [
+        "PE04-01",
+        "PE03-01"
+      ],
+      "priority": "P1",
+      "implementation_status": "IN_PROGRESS",
+      "validation_status": "EMULATOR_VALIDATED",
+      "acceptance_criteria": [
+        "8/10/16/20-row profiles report RAM, transfer count, latency, fragmentation, and visual output."
+      ],
+      "evidence": [
+        "docs/STAGE4_5_CLOSURE.json"
+      ],
+      "blocker": "Physical comparative timing is pending."
+    },
+    {
+      "id": "PE04-04",
+      "batch": "PE-04",
+      "area": "graphics",
+      "description": "Use event-driven rendering with no idle full-screen refresh and bounded time-region updates.",
+      "dependencies": [
+        "PE02-03",
+        "PE04-02"
+      ],
+      "priority": "P0",
+      "implementation_status": "IN_PROGRESS",
+      "validation_status": "HARDWARE_PENDING",
+      "acceptance_criteria": [
+        "Idle frame writes approach zero; navigation feedback is immediate and periodic updates affect only required regions."
+      ],
+      "evidence": [
+        "docs/END_OF_DAY_CHECKPOINT.md"
+      ],
+      "blocker": "v6 redraw throttle is built, but physical responsiveness is unverified."
+    },
+    {
+      "id": "PE04-05",
+      "batch": "PE-04",
+      "area": "graphics",
+      "description": "Profile and optimize ARMv5TE rendering, text, icons, scaling, and widget lifecycle.",
+      "dependencies": [
+        "PE04-02",
+        "PE03-08"
+      ],
+      "priority": "P2",
+      "implementation_status": "TODO",
+      "validation_status": "TODO",
+      "acceptance_criteria": [
+        "Benchmarks identify hot paths and optimizations preserve RGB565 and visual output."
+      ],
+      "evidence": [
+        "userspace/lavui/src/"
+      ],
+      "blocker": null
+    },
+    {
+      "id": "PE04-06",
+      "batch": "PE-04",
+      "area": "graphics",
+      "description": "Automate framebuffer, clipping, orientation, themes, focus, scrolling, and lifecycle visual acceptance.",
+      "dependencies": [
+        "PE04-02",
+        "PE09-06"
+      ],
+      "priority": "P1",
+      "implementation_status": "IN_PROGRESS",
+      "validation_status": "EMULATOR_VALIDATED",
+      "acceptance_criteria": [
+        "Native-size and nearest-neighbor screenshots plus pixel hashes cover representative states."
+      ],
+      "evidence": [
+        "build/out/gui-retained/acceptance-gui/",
+        "docs/STAGE4_5_CLOSURE.json"
+      ],
+      "blocker": null
+    },
+    {
+      "id": "PE05-01",
+      "batch": "PE-05",
+      "area": "storage",
+      "description": "Complete native SD detect, SDHC init, bounds, read/write emulation, timeout, retry, and persistence.",
+      "dependencies": [
+        "PE01-02"
+      ],
+      "priority": "P1",
+      "implementation_status": "IMPLEMENTED",
+      "validation_status": "EMULATOR_VALIDATED",
+      "acceptance_criteria": [
+        "Virtual disposable storage passes read/write/remount/reboot checks; physical reads remain tied to existing evidence."
+      ],
+      "evidence": [
+        "docs/SD_INVESTIGATION.md",
+        "docs/evidence/optimization/run01-phys-rw-ext2-guest.json"
+      ],
+      "blocker": "Physical write acceptance requires a separately authorized disposable card."
+    },
+    {
+      "id": "PE05-02",
+      "batch": "PE-05",
+      "area": "storage",
+      "description": "Define a resilient system, app, data, home, media, temporary, and log filesystem layout.",
+      "dependencies": [
+        "PE05-01",
+        "PE01-06"
+      ],
+      "priority": "P1",
+      "implementation_status": "IN_PROGRESS",
+      "validation_status": "TODO",
+      "acceptance_criteria": [
+        "Read-only recovery/system, optional writable storage, missing-card operation, integrity checks, and safe unmount are demonstrated."
+      ],
+      "evidence": [
+        "docs/STORAGE_AND_MEMORY.md"
+      ],
+      "blocker": null
+    },
+    {
+      "id": "PE05-03",
+      "batch": "PE-05",
+      "area": "storage",
+      "description": "Add bounded sector cache, streaming, incremental indexing, and measured storage batching.",
+      "dependencies": [
+        "PE05-01",
+        "PE03-01"
+      ],
+      "priority": "P2",
+      "implementation_status": "TODO",
+      "validation_status": "TODO",
+      "acceptance_criteria": [
+        "Memory/throughput tradeoffs are measured and large operations remain cancellable and bounded."
+      ],
+      "evidence": [
+        "docs/STORAGE_AND_MEMORY.md"
+      ],
+      "blocker": null
+    },
+    {
+      "id": "PE05-04",
+      "batch": "PE-05",
+      "area": "storage",
+      "description": "Provide atomic persistent APIs for settings and application data with interruption recovery.",
+      "dependencies": [
+        "PE05-02",
+        "PE06-02"
+      ],
+      "priority": "P1",
+      "implementation_status": "TODO",
+      "validation_status": "TODO",
+      "acceptance_criteria": [
+        "Settings, notes, contacts, events, and tasks survive restart or report recovery from malformed/partial files."
+      ],
+      "evidence": [
+        "userspace/lavsdk/README.md"
+      ],
+      "blocker": null
+    },
+    {
+      "id": "PE05-05",
+      "batch": "PE-05",
+      "area": "transfer",
+      "description": "Complete LXF1 host and native GUI transfer including large/binary/interrupted/reconnected cases.",
+      "dependencies": [
+        "PE05-01",
+        "PE05-02"
+      ],
+      "priority": "P1",
+      "implementation_status": "IMPLEMENTED",
+      "validation_status": "HARDWARE_PENDING",
+      "acceptance_criteria": [
+        "Binary CRC, progress, retries, temp cleanup, path safety, insufficient space, cancel, and reconnect cases pass."
+      ],
+      "evidence": [
+        "userspace/lavxfer/README.md",
+        "docs/evidence/STAGE0_3/persistent/cl02-physical-lxf1.json"
+      ],
+      "blocker": "Physical evidence covers a small transfer; broad GUI and large-file acceptance remains pending."
+    },
+    {
+      "id": "PE06-01",
+      "batch": "PE-06",
+      "area": "services",
+      "description": "Implement discover, launch, activate, suspend, restore, close, and crash recovery lifecycle.",
+      "dependencies": [
+        "PE03-10",
+        "PE05-04"
+      ],
+      "priority": "P1",
+      "implementation_status": "IN_PROGRESS",
+      "validation_status": "TODO",
+      "acceptance_criteria": [
+        "Built-in and external apps follow bounded lifecycle and recover after a child crash."
+      ],
+      "evidence": [
+        "userspace/lavshell/src/lavshell_shell.c",
+        "userspace/lavsdk/include/lavsdk.h"
+      ],
+      "blocker": null
+    },
+    {
+      "id": "PE06-02",
+      "batch": "PE-06",
+      "area": "services",
+      "description": "Create persistent settings APIs for supported appearance, display, input, time, and system options.",
+      "dependencies": [
+        "PE05-04"
+      ],
+      "priority": "P1",
+      "implementation_status": "IN_PROGRESS",
+      "validation_status": "HOST_VALIDATED",
+      "acceptance_criteria": [
+        "Every enabled setting changes real behavior and persists; unavailable hardware controls are marked unavailable."
+      ],
+      "evidence": [
+        "userspace/lavshell/src/lavshell_apps.c",
+        "userspace/lavui/src/lavui_theme.c"
+      ],
+      "blocker": null
+    },
+    {
+      "id": "PE06-03",
+      "batch": "PE-06",
+      "area": "services",
+      "description": "Implement bounded notifications, history, priorities, dismissal, and service event integration.",
+      "dependencies": [
+        "PE06-01",
+        "PE06-02"
+      ],
+      "priority": "P2",
+      "implementation_status": "TODO",
+      "validation_status": "TODO",
+      "acceptance_criteria": [
+        "System, storage, transfer, and alarm events can be created and dismissed without unbounded memory growth."
+      ],
+      "evidence": [
+        "userspace/lavui/"
+      ],
+      "blocker": null
+    },
+    {
+      "id": "PE06-04",
+      "batch": "PE-06",
+      "area": "services",
+      "description": "Complete shared keypad text entry, cursor, selection, delete, clipboard, and mode controls.",
+      "dependencies": [
+        "PE01-06"
+      ],
+      "priority": "P1",
+      "implementation_status": "IN_PROGRESS",
+      "validation_status": "HOST_VALIDATED",
+      "acceptance_criteria": [
+        "Multitap and editing controls work consistently across all apps and fit actual keypad behavior."
+      ],
+      "evidence": [
+        "userspace/lavui/src/lavui_textin.c",
+        "docs/STAGE4_5_CLOSURE.json"
+      ],
+      "blocker": null
+    },
+    {
+      "id": "PE06-05",
+      "batch": "PE-06",
+      "area": "services",
+      "description": "Provide small shared APIs for files, dialogs, clipboard, settings, notifications, time, storage, and errors.",
+      "dependencies": [
+        "PE06-01",
+        "PE06-02"
+      ],
+      "priority": "P1",
+      "implementation_status": "IN_PROGRESS",
+      "validation_status": "TODO",
+      "acceptance_criteria": [
+        "Apps use shared APIs and failure behavior is consistent."
+      ],
+      "evidence": [
+        "userspace/lavsdk/include/lavsdk.h"
+      ],
+      "blocker": null
+    },
+    {
+      "id": "PE06-06",
+      "batch": "PE-06",
+      "area": "services",
+      "description": "Implement incremental resource-aware search for apps, files, notes, contacts, and settings.",
+      "dependencies": [
+        "PE05-03",
+        "PE06-05"
+      ],
+      "priority": "P2",
+      "implementation_status": "TODO",
+      "validation_status": "TODO",
+      "acceptance_criteria": [
+        "Search is bounded, cancellable, and returns correct results without loading whole large files."
+      ],
+      "evidence": [
+        "userspace/lavshell/src/lavshell_apps.c"
+      ],
+      "blocker": null
+    },
+    {
+      "id": "PE06-07",
+      "batch": "PE-06",
+      "area": "services",
+      "description": "Implement supported idle, lock, screen timeout, shutdown, and truthful battery reporting.",
+      "dependencies": [
+        "PE02-03",
+        "PE06-02"
+      ],
+      "priority": "P2",
+      "implementation_status": "IN_PROGRESS",
+      "validation_status": "TODO",
+      "acceptance_criteria": [
+        "Only evidence-backed hardware controls are exposed; unsupported backlight and power functions stay unavailable."
+      ],
+      "evidence": [
+        "docs/design/HARDWARE_CONSIDERATIONS.md"
+      ],
+      "blocker": null
+    },
+    {
+      "id": "PE07-00",
+      "batch": "PE-07",
+      "area": "apps",
+      "description": "Apply a complete app quality contract to every core app: navigation, states, errors, persistence, bounds, teardown, themes, tests, and native execution.",
+      "dependencies": [
+        "PE06-01",
+        "PE06-05",
+        "PE09-02"
+      ],
+      "priority": "P0",
+      "implementation_status": "IN_PROGRESS",
+      "validation_status": "TODO",
+      "acceptance_criteria": [
+        "Every app passes empty, normal, invalid, large, low-memory, missing-storage, repeat-open, and interrupted-operation cases."
+      ],
+      "evidence": [
+        "docs/STAGE5_IMPLEMENTATION.md",
+        "docs/STAGE4_5_CLOSURE.json"
+      ],
+      "blocker": null
+    },
+    {
+      "id": "PE07-01",
+      "batch": "PE-07",
+      "area": "core_app",
+      "description": "Complete the native Files application.",
+      "dependencies": [
+        "PE07-00"
+      ],
+      "priority": "P0",
+      "implementation_status": "IN_PROGRESS",
+      "validation_status": "TODO",
+      "acceptance_criteria": [
+        "Real bounded directory navigation, file operations, associations, search, properties, and recoverable errors."
+      ],
+      "evidence": [
+        "userspace/lavshell/src/lavshell_apps.c",
+        "docs/STAGE5_IMPLEMENTATION.md"
+      ],
+      "blocker": "Existing interface or prototype does not yet establish the full acceptance contract."
+    },
+    {
+      "id": "PE07-02",
+      "batch": "PE-07",
+      "area": "core_app",
+      "description": "Complete the native Terminal application.",
+      "dependencies": [
+        "PE07-00"
+      ],
+      "priority": "P0",
+      "implementation_status": "IN_PROGRESS",
+      "validation_status": "TODO",
+      "acceptance_criteria": [
+        "Actual PTY and LavSH, history/editing, scrollback, child cleanup, and supported ANSI behavior."
+      ],
+      "evidence": [
+        "userspace/lavshell/src/lavshell_apps.c",
+        "docs/STAGE5_IMPLEMENTATION.md"
+      ],
+      "blocker": "Existing interface or prototype does not yet establish the full acceptance contract."
+    },
+    {
+      "id": "PE07-03",
+      "batch": "PE-07",
+      "area": "core_app",
+      "description": "Complete the native System application.",
+      "dependencies": [
+        "PE07-00"
+      ],
+      "priority": "P0",
+      "implementation_status": "IN_PROGRESS",
+      "validation_status": "TODO",
+      "acceptance_criteria": [
+        "Actual hardware, kernel, uptime, memory, storage, boot mode, and capability values."
+      ],
+      "evidence": [
+        "userspace/lavshell/src/lavshell_apps.c",
+        "docs/STAGE5_IMPLEMENTATION.md"
+      ],
+      "blocker": "Existing interface or prototype does not yet establish the full acceptance contract."
+    },
+    {
+      "id": "PE07-04",
+      "batch": "PE-07",
+      "area": "core_app",
+      "description": "Complete the native Processes application.",
+      "dependencies": [
+        "PE07-00"
+      ],
+      "priority": "P0",
+      "implementation_status": "IN_PROGRESS",
+      "validation_status": "TODO",
+      "acceptance_criteria": [
+        "Live process state/details, safe termination, and race-safe inspection."
+      ],
+      "evidence": [
+        "userspace/lavshell/src/lavshell_apps.c",
+        "docs/STAGE5_IMPLEMENTATION.md"
+      ],
+      "blocker": "Existing interface or prototype does not yet establish the full acceptance contract."
+    },
+    {
+      "id": "PE07-05",
+      "batch": "PE-07",
+      "area": "core_app",
+      "description": "Complete the native Settings application.",
+      "dependencies": [
+        "PE07-00"
+      ],
+      "priority": "P0",
+      "implementation_status": "IN_PROGRESS",
+      "validation_status": "TODO",
+      "acceptance_criteria": [
+        "Every active setting performs its operation and persists where storage is writable."
+      ],
+      "evidence": [
+        "userspace/lavshell/src/lavshell_apps.c",
+        "docs/STAGE5_IMPLEMENTATION.md"
+      ],
+      "blocker": "Existing interface or prototype does not yet establish the full acceptance contract."
+    },
+    {
+      "id": "PE07-06",
+      "batch": "PE-07",
+      "area": "core_app",
+      "description": "Complete the native Notes application.",
+      "dependencies": [
+        "PE07-00"
+      ],
+      "priority": "P0",
+      "implementation_status": "IN_PROGRESS",
+      "validation_status": "TODO",
+      "acceptance_criteria": [
+        "Multiple persistent notes support create/edit/rename/delete/search/import/export and interrupted-edit recovery."
+      ],
+      "evidence": [
+        "userspace/lavshell/src/lavshell_apps.c",
+        "docs/STAGE5_IMPLEMENTATION.md"
+      ],
+      "blocker": "Existing interface or prototype does not yet establish the full acceptance contract."
+    },
+    {
+      "id": "PE07-07",
+      "batch": "PE-07",
+      "area": "core_app",
+      "description": "Complete the native Calculator application.",
+      "dependencies": [
+        "PE07-00"
+      ],
+      "priority": "P0",
+      "implementation_status": "IN_PROGRESS",
+      "validation_status": "TODO",
+      "acceptance_criteria": [
+        "Correct precedence, parentheses, numeric bounds, history/memory, and explicit invalid/divide-by-zero handling."
+      ],
+      "evidence": [
+        "userspace/lavshell/src/lavshell_apps.c",
+        "docs/STAGE5_IMPLEMENTATION.md"
+      ],
+      "blocker": "Existing interface or prototype does not yet establish the full acceptance contract."
+    },
+    {
+      "id": "PE07-08",
+      "batch": "PE-07",
+      "area": "core_app",
+      "description": "Complete the native Packages application.",
+      "dependencies": [
+        "PE07-00"
+      ],
+      "priority": "P0",
+      "implementation_status": "IN_PROGRESS",
+      "validation_status": "TODO",
+      "acceptance_criteria": [
+        "Validated install/remove/update transaction with hashes, dependencies, space checks, recovery, and launcher registration."
+      ],
+      "evidence": [
+        "userspace/lavshell/src/lavshell_apps.c",
+        "docs/STAGE5_IMPLEMENTATION.md"
+      ],
+      "blocker": "Existing interface or prototype does not yet establish the full acceptance contract."
+    },
+    {
+      "id": "PE07-09",
+      "batch": "PE-07",
+      "area": "core_app",
+      "description": "Complete the native Music application.",
+      "dependencies": [
+        "PE07-00"
+      ],
+      "priority": "P0",
+      "implementation_status": "IN_PROGRESS",
+      "validation_status": "TODO",
+      "acceptance_criteria": [
+        "Library, metadata, queue/playlists, controls, streaming decode, and bounded PCM buffering."
+      ],
+      "evidence": [
+        "userspace/lavshell/src/lavshell_apps.c",
+        "docs/STAGE5_IMPLEMENTATION.md"
+      ],
+      "blocker": "Existing interface or prototype does not yet establish the full acceptance contract."
+    },
+    {
+      "id": "PE07-10",
+      "batch": "PE-07",
+      "area": "core_app",
+      "description": "Complete the native Clock application.",
+      "dependencies": [
+        "PE07-00"
+      ],
+      "priority": "P0",
+      "implementation_status": "IN_PROGRESS",
+      "validation_status": "TODO",
+      "acceptance_criteria": [
+        "Accurate local time, stopwatch, countdown, persistent labeled alarms, and supported repeat rules."
+      ],
+      "evidence": [
+        "userspace/lavshell/src/lavshell_apps.c",
+        "docs/STAGE5_IMPLEMENTATION.md"
+      ],
+      "blocker": "Existing interface or prototype does not yet establish the full acceptance contract."
+    },
+    {
+      "id": "PE08-01",
+      "batch": "PE-08",
+      "area": "extended_app",
+      "description": "Implement the Calendar application.",
+      "dependencies": [
+        "PE06-01",
+        "PE06-05",
+        "PE05-04"
+      ],
+      "priority": "P2",
+      "implementation_status": "TODO",
+      "validation_status": "TODO",
+      "acceptance_criteria": [
+        "Month/day views, event CRUD, search, reminders, and persistence work."
+      ],
+      "evidence": [
+        "docs/product/APP_ACCEPTANCE_MATRIX.json"
+      ],
+      "blocker": "Shared app and persistent-data APIs are not yet complete."
+    },
+    {
+      "id": "PE08-02",
+      "batch": "PE-08",
+      "area": "extended_app",
+      "description": "Implement the Tasks application.",
+      "dependencies": [
+        "PE06-01",
+        "PE06-05",
+        "PE05-04"
+      ],
+      "priority": "P2",
+      "implementation_status": "TODO",
+      "validation_status": "TODO",
+      "acceptance_criteria": [
+        "Tasks support create/edit/complete, priorities, dates, categories, sort, search, and persistence."
+      ],
+      "evidence": [
+        "docs/product/APP_ACCEPTANCE_MATRIX.json"
+      ],
+      "blocker": "Shared app and persistent-data APIs are not yet complete."
+    },
+    {
+      "id": "PE08-03",
+      "batch": "PE-08",
+      "area": "extended_app",
+      "description": "Implement the Contacts application.",
+      "dependencies": [
+        "PE06-01",
+        "PE06-05",
+        "PE05-04"
+      ],
+      "priority": "P2",
+      "implementation_status": "TODO",
+      "validation_status": "TODO",
+      "acceptance_criteria": [
+        "Contacts support CRUD, multiple numbers, search, import/export, and persistence."
+      ],
+      "evidence": [
+        "docs/product/APP_ACCEPTANCE_MATRIX.json"
+      ],
+      "blocker": "Shared app and persistent-data APIs are not yet complete."
+    },
+    {
+      "id": "PE08-04",
+      "batch": "PE-08",
+      "area": "extended_app",
+      "description": "Implement the Text Editor application.",
+      "dependencies": [
+        "PE06-01",
+        "PE06-05",
+        "PE05-04"
+      ],
+      "priority": "P2",
+      "implementation_status": "TODO",
+      "validation_status": "TODO",
+      "acceptance_criteria": [
+        "Native files support bounded editing, save/save-as, search, navigation, read-only, and unsaved-change handling."
+      ],
+      "evidence": [
+        "docs/product/APP_ACCEPTANCE_MATRIX.json"
+      ],
+      "blocker": "Shared app and persistent-data APIs are not yet complete."
+    },
+    {
+      "id": "PE08-05",
+      "batch": "PE-08",
+      "area": "extended_app",
+      "description": "Implement the Reader application.",
+      "dependencies": [
+        "PE06-01",
+        "PE06-05",
+        "PE05-04"
+      ],
+      "priority": "P2",
+      "implementation_status": "TODO",
+      "validation_status": "TODO",
+      "acceptance_criteria": [
+        "Streaming reader supports text formats, page navigation, bookmarks, search, and saved position."
+      ],
+      "evidence": [
+        "docs/product/APP_ACCEPTANCE_MATRIX.json"
+      ],
+      "blocker": "Shared app and persistent-data APIs are not yet complete."
+    },
+    {
+      "id": "PE08-06",
+      "batch": "PE-08",
+      "area": "extended_app",
+      "description": "Implement the Gallery application.",
+      "dependencies": [
+        "PE06-01",
+        "PE06-05",
+        "PE05-04"
+      ],
+      "priority": "P2",
+      "implementation_status": "TODO",
+      "validation_status": "TODO",
+      "acceptance_criteria": [
+        "Viewer supports proven formats, incremental decode, fit/zoom/pan, properties, and bounded thumbnails."
+      ],
+      "evidence": [
+        "docs/product/APP_ACCEPTANCE_MATRIX.json"
+      ],
+      "blocker": "Shared app and persistent-data APIs are not yet complete."
+    },
+    {
+      "id": "PE08-07",
+      "batch": "PE-08",
+      "area": "extended_app",
+      "description": "Implement the Archive Manager application.",
+      "dependencies": [
+        "PE06-01",
+        "PE06-05",
+        "PE05-04"
+      ],
+      "priority": "P2",
+      "implementation_status": "TODO",
+      "validation_status": "TODO",
+      "acceptance_criteria": [
+        "Safe archive inspection/extraction includes progress, cancellation, integrity and space checks."
+      ],
+      "evidence": [
+        "docs/product/APP_ACCEPTANCE_MATRIX.json"
+      ],
+      "blocker": "Shared app and persistent-data APIs are not yet complete."
+    },
+    {
+      "id": "PE08-08",
+      "batch": "PE-08",
+      "area": "extended_app",
+      "description": "Implement the Converter application.",
+      "dependencies": [
+        "PE06-01",
+        "PE06-05",
+        "PE05-04"
+      ],
+      "priority": "P2",
+      "implementation_status": "TODO",
+      "validation_status": "TODO",
+      "acceptance_criteria": [
+        "Offline unit conversions use correct formulas and bounded numeric handling."
+      ],
+      "evidence": [
+        "docs/product/APP_ACCEPTANCE_MATRIX.json"
+      ],
+      "blocker": "Shared app and persistent-data APIs are not yet complete."
+    },
+    {
+      "id": "PE08-09",
+      "batch": "PE-08",
+      "area": "extended_app",
+      "description": "Implement the Storage Manager application.",
+      "dependencies": [
+        "PE06-01",
+        "PE06-05",
+        "PE05-04"
+      ],
+      "priority": "P2",
+      "implementation_status": "TODO",
+      "validation_status": "TODO",
+      "acceptance_criteria": [
+        "Shows mounted volumes/capacity and safely cleans app-owned temporary data."
+      ],
+      "evidence": [
+        "docs/product/APP_ACCEPTANCE_MATRIX.json"
+      ],
+      "blocker": "Shared app and persistent-data APIs are not yet complete."
+    },
+    {
+      "id": "PE08-10",
+      "batch": "PE-08",
+      "area": "extended_app",
+      "description": "Implement the Logs and Diagnostics application.",
+      "dependencies": [
+        "PE06-01",
+        "PE06-05",
+        "PE05-04"
+      ],
+      "priority": "P2",
+      "implementation_status": "TODO",
+      "validation_status": "TODO",
+      "acceptance_criteria": [
+        "Bounded searchable logs and timing/memory/storage diagnostics export through LavTest evidence."
+      ],
+      "evidence": [
+        "docs/product/APP_ACCEPTANCE_MATRIX.json"
+      ],
+      "blocker": "Shared app and persistent-data APIs are not yet complete."
+    },
+    {
+      "id": "PE08-11",
+      "batch": "PE-08",
+      "area": "extended_app",
+      "description": "Implement the Backup and Restore application.",
+      "dependencies": [
+        "PE06-01",
+        "PE06-05",
+        "PE05-04"
+      ],
+      "priority": "P2",
+      "implementation_status": "TODO",
+      "validation_status": "TODO",
+      "acceptance_criteria": [
+        "Versioned user-data backup verifies integrity and handles incompatible versions."
+      ],
+      "evidence": [
+        "docs/product/APP_ACCEPTANCE_MATRIX.json"
+      ],
+      "blocker": "Shared app and persistent-data APIs are not yet complete."
+    },
+    {
+      "id": "PE08-12",
+      "batch": "PE-08",
+      "area": "extended_app",
+      "description": "Implement the Updater application.",
+      "dependencies": [
+        "PE06-01",
+        "PE06-05",
+        "PE05-04"
+      ],
+      "priority": "P2",
+      "implementation_status": "TODO",
+      "validation_status": "TODO",
+      "acceptance_criteria": [
+        "Shows identity/compatibility/integrity/status and uses reviewed recovery-aware update workflow."
+      ],
+      "evidence": [
+        "docs/product/APP_ACCEPTANCE_MATRIX.json"
+      ],
+      "blocker": "Shared app and persistent-data APIs are not yet complete."
+    },
+    {
+      "id": "PE08-13",
+      "batch": "PE-08",
+      "area": "extended_app",
+      "description": "Implement the Optional Apps application.",
+      "dependencies": [
+        "PE06-01",
+        "PE06-05",
+        "PE05-04"
+      ],
+      "priority": "P2",
+      "implementation_status": "DEFERRED",
+      "validation_status": "TODO",
+      "acceptance_criteria": [
+        "Evaluate additional small utilities and include only measured, useful fits."
+      ],
+      "evidence": [
+        "docs/product/APP_ACCEPTANCE_MATRIX.json"
+      ],
+      "blocker": "Optional feature; revisit after required suite and budgets."
+    },
+    {
+      "id": "PE09-01",
+      "batch": "PE-09",
+      "area": "experience",
+      "description": "Complete shared design tokens for color, type, spacing, geometry, focus, controls, and states.",
+      "dependencies": [
+        "PE01-01"
+      ],
+      "priority": "P1",
+      "implementation_status": "IMPLEMENTED",
+      "validation_status": "HOST_VALIDATED",
+      "acceptance_criteria": [
+        "All apps consume common tokens and both themes preserve approved Modern Monochrome Brutalism."
+      ],
+      "evidence": [
+        "docs/design/DESIGN_TOKENS.md",
+        "docs/design/tokens.json"
+      ],
+      "blocker": null
+    },
+    {
+      "id": "PE09-02",
+      "batch": "PE-09",
+      "area": "experience",
+      "description": "Refine shell home, launcher, lock, quick settings, notifications, recents, and app search.",
+      "dependencies": [
+        "PE06-01",
+        "PE06-03",
+        "PE06-06"
+      ],
+      "priority": "P1",
+      "implementation_status": "IN_PROGRESS",
+      "validation_status": "EMULATOR_VALIDATED",
+      "acceptance_criteria": [
+        "Shell controls are functional, status is truthful, and navigation has no dead ends."
+      ],
+      "evidence": [
+        "docs/END_OF_DAY_CHECKPOINT.md",
+        "build/out/gui-retained/acceptance-gui/"
+      ],
+      "blocker": null
+    },
+    {
+      "id": "PE09-03",
+      "batch": "PE-09",
+      "area": "experience",
+      "description": "Apply consistent keypad navigation, focus, back/options, text entry, and soft-key meanings.",
+      "dependencies": [
+        "PE06-04",
+        "PE07-00"
+      ],
+      "priority": "P0",
+      "implementation_status": "IN_PROGRESS",
+      "validation_status": "HOST_VALIDATED",
+      "acceptance_criteria": [
+        "Every screen supports predictable key navigation in Obsidian and Paper."
+      ],
+      "evidence": [
+        "docs/design/INTERACTION_GUIDELINES.md"
+      ],
+      "blocker": null
+    },
+    {
+      "id": "PE09-04",
+      "batch": "PE-09",
+      "area": "experience",
+      "description": "Add lightweight, truthful progress, completion, error, empty, loading, and confirmation feedback.",
+      "dependencies": [
+        "PE06-05"
+      ],
+      "priority": "P1",
+      "implementation_status": "IN_PROGRESS",
+      "validation_status": "TODO",
+      "acceptance_criteria": [
+        "Long work is cancellable and states are meaningful without decorative animation."
+      ],
+      "evidence": [
+        "docs/design/COMPONENTS.md"
+      ],
+      "blocker": null
+    },
+    {
+      "id": "PE09-05",
+      "batch": "PE-09",
+      "area": "experience",
+      "description": "Refine typography, glyphs, icons, and practical accessibility at native panel size.",
+      "dependencies": [
+        "PE03-09",
+        "PE09-01"
+      ],
+      "priority": "P1",
+      "implementation_status": "IN_PROGRESS",
+      "validation_status": "EMULATOR_VALIDATED",
+      "acceptance_criteria": [
+        "Both themes have readable text, clear focus, consistent icons, and optional reduced motion/large text where feasible."
+      ],
+      "evidence": [
+        "docs/design/DESIGN_LANGUAGE.md",
+        "docs/design/DESIGN_TOKENS.md"
+      ],
+      "blocker": null
+    },
+    {
+      "id": "PE09-06",
+      "batch": "PE-09",
+      "area": "experience",
+      "description": "Capture and review every major app state in both themes at native and enlarged nearest-neighbor sizes.",
+      "dependencies": [
+        "PE07-00",
+        "PE09-05"
+      ],
+      "priority": "P1",
+      "implementation_status": "IN_PROGRESS",
+      "validation_status": "EMULATOR_VALIDATED",
+      "acceptance_criteria": [
+        "Screens include empty/error/dialog/long list/input/progress cases with no clipping or placeholders."
+      ],
+      "evidence": [
+        "build/out/gui-retained/shots/",
+        "build/out/gui-retained/shots-baseline/"
+      ],
+      "blocker": null
+    },
+    {
+      "id": "PE10-01",
+      "batch": "PE-10",
+      "area": "sdk",
+      "description": "Complete ARMv5TE-compatible LavSDK build, ABI, app entry, storage, settings, UI, and lifecycle APIs.",
+      "dependencies": [
+        "PE06-05"
+      ],
+      "priority": "P1",
+      "implementation_status": "IN_PROGRESS",
+      "validation_status": "HOST_VALIDATED",
+      "acceptance_criteria": [
+        "New developers build a valid native bFLT app with documented constraints and audits."
+      ],
+      "evidence": [
+        "userspace/lavsdk/README.md",
+        "userspace/lavsdk/include/lavsdk.h"
+      ],
+      "blocker": null
+    },
+    {
+      "id": "PE10-02",
+      "batch": "PE-10",
+      "area": "sdk",
+      "description": "Define and validate a versioned application package with manifest, inventory, dependency and integrity checks.",
+      "dependencies": [
+        "PE10-01",
+        "PE07-08"
+      ],
+      "priority": "P1",
+      "implementation_status": "IMPLEMENTED",
+      "validation_status": "HOST_VALIDATED",
+      "acceptance_criteria": [
+        "Malformed archives, traversal, wrong architecture/ABI, hash mismatch, and overwrite attempts fail safely."
+      ],
+      "evidence": [
+        "tools/lavos_app_package.py",
+        "tools/test_lavos_app_package.py"
+      ],
+      "blocker": null
+    },
+    {
+      "id": "PE10-03",
+      "batch": "PE-10",
+      "area": "sdk",
+      "description": "Demonstrate external app build, package, transfer, install, discovery, run, update, and uninstall inside native Linux.",
+      "dependencies": [
+        "PE10-01",
+        "PE10-02",
+        "PE06-01"
+      ],
+      "priority": "P0",
+      "implementation_status": "IN_PROGRESS",
+      "validation_status": "EMULATOR_VALIDATED",
+      "acceptance_criteria": [
+        "Full package lifecycle operates in actual ARM guest; host-only simulation is insufficient."
+      ],
+      "evidence": [
+        "docs/STAGE5_IMPLEMENTATION.md",
+        "build/out/gui-retained/hello_lavos.lavpkg"
+      ],
+      "blocker": null
+    },
+    {
+      "id": "PE10-04",
+      "batch": "PE-10",
+      "area": "sdk",
+      "description": "Provide first-app, complete-app, packaging, debugging, emulator, design, and memory guides.",
+      "dependencies": [
+        "PE10-01"
+      ],
+      "priority": "P2",
+      "implementation_status": "IN_PROGRESS",
+      "validation_status": "HOST_VALIDATED",
+      "acceptance_criteria": [
+        "A developer can build, package, test, debug, and optimize a new app from docs."
+      ],
+      "evidence": [
+        "userspace/lavsdk/README.md"
+      ],
+      "blocker": null
+    },
+    {
+      "id": "PE11-01",
+      "batch": "PE-11",
+      "area": "multimedia",
+      "description": "Reconcile and continue existing DSP/audio research without restarting prior investigation.",
+      "dependencies": [
+        "PE01-01"
+      ],
+      "priority": "P1",
+      "implementation_status": "IN_PROGRESS",
+      "validation_status": "TODO",
+      "acceptance_criteria": [
+        "Firmware/init/mailbox/PCM/AFE findings and historical INIT-to-READY blocker are retained with ownership/evidence."
+      ],
+      "evidence": [
+        "archive/audio-dsp-721c35a",
+        "docs/"
+      ],
+      "blocker": null
+    },
+    {
+      "id": "PE11-02",
+      "batch": "PE-11",
+      "area": "multimedia",
+      "description": "Complete WAV parsing, practical decoding, streaming PCM, controls, and underrun/error handling.",
+      "dependencies": [
+        "PE11-01",
+        "PE06-05"
+      ],
+      "priority": "P2",
+      "implementation_status": "IN_PROGRESS",
+      "validation_status": "HOST_VALIDATED",
+      "acceptance_criteria": [
+        "Software pipeline passes synthetic audio tests with bounded buffers and explicit output-device status."
+      ],
+      "evidence": [
+        "userspace/lavui/src/lavui_audio.c",
+        "docs/STAGE4_5_CLOSURE.json"
+      ],
+      "blocker": null
+    },
+    {
+      "id": "PE11-03",
+      "batch": "PE-11",
+      "area": "multimedia",
+      "description": "Select and implement a lightweight native audio interface only after hardware behavior is established.",
+      "dependencies": [
+        "PE11-01",
+        "PE11-02"
+      ],
+      "priority": "P2",
+      "implementation_status": "TODO",
+      "validation_status": "HARDWARE_PENDING",
+      "acceptance_criteria": [
+        "Supported format/rate/interrupt/memory behavior is documented and physical output is independently verified."
+      ],
+      "evidence": [
+        "docs/KNOWN_HARDWARE_ISSUES.md"
+      ],
+      "blocker": "DSP remains in historical INIT-to-READY failure state; no physical audio output is established."
+    },
+    {
+      "id": "PE11-04",
+      "batch": "PE-11",
+      "area": "multimedia",
+      "description": "Determine actual FM, camera, and Bluetooth board capabilities from primary evidence.",
+      "dependencies": [
+        "PE11-01"
+      ],
+      "priority": "P3",
+      "implementation_status": "TODO",
+      "validation_status": "TODO",
+      "acceptance_criteria": [
+        "Each subsystem is classified present/absent/unknown with source evidence and feasibility decision."
+      ],
+      "evidence": [
+        "references/re-mt6261/README.md"
+      ],
+      "blocker": null
+    },
+    {
+      "id": "PE12-01",
+      "batch": "PE-12",
+      "area": "connectivity",
+      "description": "Evaluate USB networking against the actual UDC endpoints and recovery serial path.",
+      "dependencies": [
+        "PE01-02",
+        "PE03-01"
+      ],
+      "priority": "P2",
+      "implementation_status": "TODO",
+      "validation_status": "TODO",
+      "acceptance_criteria": [
+        "A bounded physical-compatible design and memory/throughput cost are evidenced before enabling."
+      ],
+      "evidence": [
+        "patches/"
+      ],
+      "blocker": null
+    },
+    {
+      "id": "PE12-02",
+      "batch": "PE-12",
+      "area": "connectivity",
+      "description": "Implement truthful network status and lightweight secure network services when a supported interface exists.",
+      "dependencies": [
+        "PE12-01"
+      ],
+      "priority": "P2",
+      "implementation_status": "TODO",
+      "validation_status": "HARDWARE_PENDING",
+      "acceptance_criteria": [
+        "DNS, HTTP/TLS and time sync use explicit network availability and no insecure silent downgrade."
+      ],
+      "evidence": [
+        "docs/"
+      ],
+      "blocker": null
+    },
+    {
+      "id": "PE12-03",
+      "batch": "PE-12",
+      "area": "connectivity",
+      "description": "Establish integrated modem, SIM, radio, and data architecture from supported evidence.",
+      "dependencies": [
+        "PE11-04"
+      ],
+      "priority": "P3",
+      "implementation_status": "TODO",
+      "validation_status": "TODO",
+      "acceptance_criteria": [
+        "SoC path, firmware, shared memory, control, registration, and data interfaces are documented."
+      ],
+      "evidence": [
+        "docs/KNOWN_HARDWARE_ISSUES.md"
+      ],
+      "blocker": "Integrated modem support and conventional AT interface are not established."
+    },
+    {
+      "id": "PE12-04",
+      "batch": "PE-12",
+      "area": "connectivity",
+      "description": "Implement communication apps only when their underlying service is functional.",
+      "dependencies": [
+        "PE06-01",
+        "PE12-02",
+        "PE12-03"
+      ],
+      "priority": "P3",
+      "implementation_status": "DEFERRED",
+      "validation_status": "NOT_APPLICABLE",
+      "acceptance_criteria": [
+        "Phone/message/network/mail screens are enabled only for verified service capabilities."
+      ],
+      "evidence": [
+        "docs/KNOWN_HARDWARE_ISSUES.md"
+      ],
+      "blocker": "Depends on unverified network and modem service foundations."
+    },
+    {
+      "id": "PE13-01",
+      "batch": "PE-13",
+      "area": "hardening",
+      "description": "Audit allocation, files, parsing, missing devices, full storage, interruptions, crashes, and unsupported features.",
+      "dependencies": [
+        "PE07-00",
+        "PE08-10"
+      ],
+      "priority": "P0",
+      "implementation_status": "TODO",
+      "validation_status": "TODO",
+      "acceptance_criteria": [
+        "Every failure path produces a bounded recoverable state and useful diagnostics."
+      ],
+      "evidence": [
+        "docs/product/APP_ACCEPTANCE_MATRIX.json"
+      ],
+      "blocker": null
+    },
+    {
+      "id": "PE13-02",
+      "batch": "PE-13",
+      "area": "hardening",
+      "description": "Run bounded cold-boot, app-transition, storage, USB, theme, idle, and memory-pressure stability campaigns.",
+      "dependencies": [
+        "PE13-01",
+        "PE03-10"
+      ],
+      "priority": "P0",
+      "implementation_status": "TODO",
+      "validation_status": "TODO",
+      "acceptance_criteria": [
+        "No leaks, fragmentation growth, stuck input, or unrecoverable system state over agreed cycles."
+      ],
+      "evidence": [
+        "docs/product/PERFORMANCE_BUDGETS.md"
+      ],
+      "blocker": null
+    },
+    {
+      "id": "PE13-03",
+      "batch": "PE-13",
+      "area": "hardening",
+      "description": "Implement practical package, archive, input, file, credential, and update safeguards within NOMMU limits.",
+      "dependencies": [
+        "PE10-02",
+        "PE13-01"
+      ],
+      "priority": "P1",
+      "implementation_status": "IN_PROGRESS",
+      "validation_status": "HOST_VALIDATED",
+      "acceptance_criteria": [
+        "Boundary and malformed-input tests pass; limitations of no-MMU isolation are explicit."
+      ],
+      "evidence": [
+        "tools/test_lavos_app_package.py",
+        "userspace/lavsdk/README.md"
+      ],
+      "blocker": null
+    },
+    {
+      "id": "PE13-04",
+      "batch": "PE-13",
+      "area": "hardening",
+      "description": "Preserve verified recovery and provide identity-checked, documented recovery procedures.",
+      "dependencies": [
+        "PE01-06"
+      ],
+      "priority": "P0",
+      "implementation_status": "IMPLEMENTED",
+      "validation_status": "HARDWARE_VERIFIED",
+      "acceptance_criteria": [
+        "Known-good recovery artifacts remain separately identifiable and recovery process is reproducible."
+      ],
+      "evidence": [
+        "docs/PERSISTENT_GUI_DEPLOYMENT.md",
+        "docs/evidence/STAGE0_3/persistent/pb09-pb10-physical-persistent-boot.json"
+      ],
+      "blocker": null
+    },
+    {
+      "id": "PE13-05",
+      "batch": "PE-13",
+      "area": "hardening",
+      "description": "Record reproducible source, patch, config, toolchain, library, artifact size, and hash identities.",
+      "dependencies": [
+        "PE01-02"
+      ],
+      "priority": "P1",
+      "implementation_status": "IN_PROGRESS",
+      "validation_status": "HOST_VALIDATED",
+      "acceptance_criteria": [
+        "A clean build can be traced to exact source and emits a machine-readable manifest."
+      ],
+      "evidence": [
+        "sources/kernel.lock",
+        "toolchains/arm-none-eabi.lock"
+      ],
+      "blocker": null
+    },
+    {
+      "id": "PE13-06",
+      "batch": "PE-13",
+      "area": "hardening",
+      "description": "Enforce NOR window, erase rounding, protected-region boundaries, and release profile inventory programmatically.",
+      "dependencies": [
+        "PE13-05"
+      ],
+      "priority": "P0",
+      "implementation_status": "IMPLEMENTED",
+      "validation_status": "HOST_VALIDATED",
+      "acceptance_criteria": [
+        "Payload and erase-rounded bounds are calculated against 0x00A000–0x1FC000 and protected overlap is rejected."
+      ],
+      "evidence": [
+        "docs/PERSISTENT_GUI_DEPLOYMENT.md",
+        "tools/lavflash.py"
+      ],
+      "blocker": null
+    },
+    {
+      "id": "PE13-07",
+      "batch": "PE-13",
+      "area": "performance",
+      "description": "Maintain measurable versioned boot, latency, memory, application, rendering, and stability budgets.",
+      "dependencies": [
+        "PE01-01"
+      ],
+      "priority": "P0",
+      "implementation_status": "IN_PROGRESS",
+      "validation_status": "TODO",
+      "acceptance_criteria": [
+        "Targets are labeled aspirational until measured; every accepted value names artifact and validation level."
+      ],
+      "evidence": [
+        "docs/product/PERFORMANCE_BUDGETS.md"
+      ],
+      "blocker": null
+    },
+    {
+      "id": "PE13-08",
+      "batch": "PE-13",
+      "area": "performance",
+      "description": "Maintain matched one-variable comparisons for XIP, allocator, cache, LCD, buffers, fonts, lifecycle, and storage.",
+      "dependencies": [
+        "PE13-07",
+        "PE03-01"
+      ],
+      "priority": "P1",
+      "implementation_status": "IN_PROGRESS",
+      "validation_status": "EMULATOR_VALIDATED",
+      "acceptance_criteria": [
+        "Each comparison includes source/config, binary/RAM/perf, functional regressions, and tradeoffs."
+      ],
+      "evidence": [
+        "docs/evidence/optimization/"
+      ],
+      "blocker": null
+    },
+    {
+      "id": "PE13-09",
+      "batch": "PE-13",
+      "area": "performance",
+      "description": "Track continuous size, memory, instruction, boot, launch, LCD, and regression budgets.",
+      "dependencies": [
+        "PE13-07"
+      ],
+      "priority": "P1",
+      "implementation_status": "TODO",
+      "validation_status": "TODO",
+      "acceptance_criteria": [
+        "Build/evidence updates flag significant regressions and require evidence-backed justification."
+      ],
+      "evidence": [
+        "tools/docs/generate_readme.py"
+      ],
+      "blocker": null
+    },
+    {
+      "id": "PE13-10",
+      "batch": "PE-13",
+      "area": "emulator",
+      "description": "Improve LavEmu ARM/device fidelity while keeping unknown MMIO visible and synthetic models labeled.",
+      "dependencies": [
+        "PE01-01"
+      ],
+      "priority": "P1",
+      "implementation_status": "IN_PROGRESS",
+      "validation_status": "EMULATOR_VALIDATED",
+      "acceptance_criteria": [
+        "CPU, memory, IRQ, timer, LCD, keypad, USB, SD, RTC, cache/MPU, and audio model boundaries are tested."
+      ],
+      "evidence": [
+        "docs/emulation/ARCHITECTURE.md",
+        "emulator/lavemu/"
+      ],
+      "blocker": null
+    },
+    {
+      "id": "PE13-11",
+      "batch": "PE-13",
+      "area": "emulator",
+      "description": "Complete responsive LavEmu frontend controls, fixtures, status, screenshots, and reproducible input scripts.",
+      "dependencies": [
+        "PE13-10"
+      ],
+      "priority": "P2",
+      "implementation_status": "IMPLEMENTED",
+      "validation_status": "EMULATOR_VALIDATED",
+      "acceptance_criteria": [
+        "Pause/resume/reset, profile and SD fixture selection, status, and captures are acceptance-tested."
+      ],
+      "evidence": [
+        "docs/evidence/STAGE0_3/emulator-gatef-wayland-frontend.json"
+      ],
+      "blocker": null
+    },
+    {
+      "id": "PE13-12",
+      "batch": "PE-13",
+      "area": "flash",
+      "description": "Improve LavFlash selection, manifests, identities, progress, readback, backup inventory, and cancellation.",
+      "dependencies": [
+        "PE13-04",
+        "PE13-06"
+      ],
+      "priority": "P1",
+      "implementation_status": "IN_PROGRESS",
+      "validation_status": "HOST_VALIDATED",
+      "acceptance_criteria": [
+        "Recovery and GUI candidates are explicit and persistent writes remain separately confirmed."
+      ],
+      "evidence": [
+        "tools/lavflash.py",
+        "docs/PERSISTENT_GUI_DEPLOYMENT.md"
+      ],
+      "blocker": null
+    },
+    {
+      "id": "PE13-13",
+      "batch": "PE-13",
+      "area": "test",
+      "description": "Extend LavTest as the shared acceptance and evidence runner across guest and physical diagnostics.",
+      "dependencies": [
+        "PE01-01",
+        "PE13-05"
+      ],
+      "priority": "P1",
+      "implementation_status": "IMPLEMENTED",
+      "validation_status": "EMULATOR_VALIDATED",
+      "acceptance_criteria": [
+        "Structured reports include IDs, artifact identity, sessions, measurements, and physical status."
+      ],
+      "evidence": [
+        "tools/lavtest.py",
+        "tools/test_lavtest.py",
+        "docs/evidence/optimization/lavtest-hw-a-final-guest-e2e.json"
+      ],
+      "blocker": null
+    }
+  ]
+}

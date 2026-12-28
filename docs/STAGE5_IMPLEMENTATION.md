@@ -1,5 +1,11 @@
 # LavOS Stage 5 Implementation — Native Applications & SDK
 
+> **Prototype inventory, not a completion claim.** This record originated on
+> the now-consolidated `stage4/gui` branch. The ten app interfaces and SDK
+> prototypes are present in canonical `main`, but the full functional contract
+> is still open. Current acceptance gates are in
+> [`product/APP_ACCEPTANCE_MATRIX.json`](product/APP_ACCEPTANCE_MATRIX.json).
+
 - **Branch**: `stage4/gui`
 - **SDK version**: `1.0` (`userspace/lavsdk/`)
 - **Packager**: `tools/lavpkg.py` (`lavos-app-v1` manifest validation & deterministic `.lavpkg` archives)

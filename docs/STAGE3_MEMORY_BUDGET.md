@@ -23,7 +23,7 @@ Branch: `main`
 | `lavvm_demo.bflt` (target LavVM) | `13,888 B` file (`21,948 B` est. RAM w/ 8 KiB stack) | `HOST_VALIDATED` (`audit_bflt.py`) |
 | `test_lavxfer_target.bflt` (LXF1) | `26,612 B` file (`~34.8 KiB` est. RAM w/ 8 KiB stack) | `HOST_VALIDATED` (`audit_bflt.py`) |
 | RGB565 128×160 framebuffer (1× / 2×) | `40 KiB` / `80 KiB` | `docs/HANDOFF.md` |
-| **Estimated Stage 4 GUI headroom** | **`~1.35–1.40 MiB` `MemAvailable`** | After kernel + ROMFS + `lavinit` + `lavsh` + 1× fb |
+| Historical GUI headroom estimate / GUI v5 observed | Estimate: `~1.35–1.40 MiB`; v5 reported `1,136 KiB MemAvailable` | One physical v5 checkpoint; not a general profile |
 
 > **Important:** `Image` size is not equal to runtime memory consumption. Always evaluate `MemAvailable`, `Slab`, `KernelStack`, and contiguous allocation headroom under `NOMMU`.
 
@@ -32,8 +32,8 @@ Branch: `main`
 - **SLAB vs SLOB (matched no-PTY physical baseline, preserved)**:
   - SLAB no-PTY: `MemFree 2,596 KiB`, `MemAvailable 2,340 KiB`.
   - SLOB no-PTY: `MemFree 2,628 KiB`, `MemAvailable 2,360 KiB` (`+20 KiB` available).
-  - PTY-enabled SLOB remains `BLOCKED` / unresolved at `pty_init` in the emulator profile.
-  - **Decision**: Retain **`CONFIG_SLAB=y`** as the canonical allocator; SLOB gain is modest (`+20 KiB`) and does not justify destabilizing UNIX98 PTYs.
+  - Later guest evidence: the matched four-way SLAB/SLOB × PTY/no-PTY LavEmu campaign completed, including PTY-enabled SLOB. This does not establish physical stability.
+  - **Decision**: Retain **`CONFIG_SLAB=y`** as the canonical allocator until supervised physical SLOB stability and recovery checks pass. The no-PTY physical snapshot showed a modest `+20 KiB` `MemAvailable` gain; guest PTY memory differences are not physical product evidence.
 - **Filesystem optimization (Stage 3A)**:
   - Selected **ROMFS** (`+8.0 KiB` Image) over SquashFS (`+16.0 KiB` + zlib RAM), ext2 (`+40.0 KiB`), and VFAT (`+56.3 KiB`).
 - **Diagnostic pulse loops**: Remain disabled (`# CONFIG_MT6261_DIAG_PULSES is not set`) in all routine development configs.

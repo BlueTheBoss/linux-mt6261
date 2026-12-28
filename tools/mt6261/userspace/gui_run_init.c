@@ -6,6 +6,7 @@
  * (spawning /bin/lavsh if present, otherwise idle pause with kmsg marker).
  */
 #include <fcntl.h>
+#include <errno.h>
 #include <stdio.h>
 #include <string.h>
 #include <sys/mount.h>
@@ -77,6 +78,40 @@ static int run_bin(const char *path, char *const argv[])
 	return WIFEXITED(status) ? WEXITSTATUS(status) : -1;
 }
 
+static pid_t start_usb_recovery_shell(char *const argv[])
+{
+	int sfd = open("/dev/ttyGS0", O_RDWR);
+	pid_t pid;
+	int status;
+
+	if (sfd < 0) {
+		klog("<3>GUI-RUN: USB recovery shell unavailable (no ttyGS0)\n");
+		return -1;
+	}
+	pid = vfork();
+	if (pid == 0) {
+		dup2(sfd, 0);
+		dup2(sfd, 1);
+		dup2(sfd, 2);
+		if (sfd > 2)
+			close(sfd);
+		execve("/bin/lavsh", argv, NULL);
+		_exit(127);
+	}
+	close(sfd);
+	if (pid <= 0) {
+		klog("<3>GUI-RUN: USB recovery shell spawn failed\n");
+		return -1;
+	}
+	if (waitpid(pid, &status, WNOHANG) == 0)
+		klog("<6>GUI-RUN: USB recovery shell started\n");
+	else {
+		klog("<3>GUI-RUN: USB recovery shell exec failed\n");
+		return -1;
+	}
+	return pid;
+}
+
 int main(void)
 {
 	char *const argv_gui[] = {
@@ -86,13 +121,21 @@ int main(void)
 		NULL
 	};
 	char *const argv_sh[] = { "/bin/lavsh", NULL };
-	struct stat st;
+	pid_t shell_pid;
 	int rc;
 
 	(void)mount("devtmpfs", "/dev", "devtmpfs", 0, NULL);
+	if (mkdir("/dev/pts", 0755) != 0 && errno != EEXIST)
+		klog("<3>GUI-RUN: mkdir /dev/pts failed; PTY unavailable\n");
+	else if (mount("devpts", "/dev/pts", "devpts", MS_NOSUID | MS_NOEXEC,
+		       "mode=620") != 0)
+		klog("<3>GUI-RUN: devpts mount failed; PTY unavailable\n");
+	else
+		klog("<6>GUI-RUN: devpts mounted\n");
 	(void)mount("proc", "/proc", "proc", 0, NULL);
 	(void)mount("sysfs", "/sys", "sysfs", 0, NULL);
 	(void)mount("tmpfs", "/tmp", "tmpfs", 0, "size=262144");
+	shell_pid = start_usb_recovery_shell(argv_sh);
 
 	{
 		char summary[160];
@@ -117,20 +160,9 @@ int main(void)
 			}
 		}
 
-		if (stat("/bin/lavsh", &st) == 0) {
-			int sfd = open("/dev/ttyGS0", O_RDWR);
-			if (sfd >= 0) {
-				pid_t spid = vfork();
-				if (spid == 0) {
-					dup2(sfd, 0);
-					dup2(sfd, 1);
-					dup2(sfd, 2);
-					if (sfd > 2) close(sfd);
-					execve("/bin/lavsh", argv_sh, NULL);
-					_exit(127);
-				}
-				close(sfd);
-			}
+		if (shell_pid > 0 && waitpid(shell_pid, NULL, WNOHANG) == shell_pid) {
+			klog("<3>GUI-RUN: USB recovery shell exited after GUI return\n");
+			shell_pid = start_usb_recovery_shell(argv_sh);
 		}
 
 		/* Keep final diagnostic summary on the bottom lines of the LCD */

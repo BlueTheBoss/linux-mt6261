@@ -1,5 +1,13 @@
 # LavOS Stage 4 Implementation — Graphical Environment & LVGL
 
+> **Historical integration record.** The work described here was consolidated
+> into canonical `main`; `stage4/gui` and `/home/armevox/linux-mt6261-gui` are
+> not current development interfaces. Its earlier build hashes and guest
+> results remain tied to the artifacts named below. The newer physical GUI v5,
+> v6 candidate, and unified-build status are tracked in
+> [`PERSISTENT_GUI_DEPLOYMENT.md`](PERSISTENT_GUI_DEPLOYMENT.md) and
+> [`product/PRODUCT_REQUIREMENTS.json`](product/PRODUCT_REQUIREMENTS.json).
+
 - **Branch**: `stage4/gui` (isolated worktree `/home/armevox/linux-mt6261-gui`)
 - **Base commit**: `da31cc7` (`origin/main`)
 - **Previous milestone**: `122728b`
