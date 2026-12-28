@@ -17,9 +17,13 @@ PE-02's initial native diagnostic implementation is described in
 [`TIMING_DIAGNOSTIC.md`](TIMING_DIAGNOSTIC.md); silicon timing remains pending.
 
 The current baseline is Linux 3.18.140 on MT6261 ARM7EJ-S/NOMMU. Persistent
-cold boot and an initial LavShell GUI v5 have physical evidence. A fresh
-unified GUI-profile Image was built from the current source plus all 53 tracked
-patches and displayed the retained v6 shell in LavEmu. The timing candidate
+cold boot and an initial LavShell GUI v5 have physical evidence. An earlier
+unified GUI-profile Image was built from the then-current 53-patch series and
+displayed the retained v6 shell in LavEmu. A later two-output clean build
+comparison with the current 54-patch series produced identical kernel and
+initramfs artifacts; see
+[`../evidence/product/pe13-reproducible-kernel-build.json`](../evidence/product/pe13-reproducible-kernel-build.json).
+The timing candidate
 also ran the native GPT/time diagnostic through virtual USB serial. Its uClibc
 time ABI now matches the kernel's 32-bit syscalls. Both runs used synthetic
 devices and direct-image mode, so physical timing and persistent boot remain
@@ -65,8 +69,12 @@ ahead when it does not depend on an unresolved gate.
 - The canonical branch is `main`; the PE-01, PE-02, PE-03, and PE-04
   checkpoints completed in this campaign are committed locally. GitHub push
   currently fails because this environment cannot resolve `github.com`.
-- Linux source is pinned to v3.18.140. The current series has 53 patches and
-  was applied and rebuilt into a separately identified output directory.
+- Linux source is pinned to v3.18.140. The current series has 54 patches.
+  Two sequential clean HWA output builds produced identical `.config`, cpio,
+  `vmlinux`, `System.map`, and raw `Image` hashes. Patch 0054 applies the
+  explicit build timestamp to regular-file cpio entries. Both clean outputs
+  built successfully; one passed the ARM/layout audit. Full profile/toolchain
+  reproducibility and the complete release manifest remain open.
 - GUI v5 is the first physically displayed LavShell. GUI v6 is built but its
   physical responsiveness is unverified. Neither status proves that all ten
   applications meet their acceptance contracts.

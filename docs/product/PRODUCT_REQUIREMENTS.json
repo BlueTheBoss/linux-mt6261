@@ -1990,6 +1990,28 @@
         "docs/evidence/optimization/lavtest-hw-a-final-guest-e2e.json"
       ],
       "blocker": null
+    },
+    {
+      "id": "PE13-14",
+      "batch": "PE-13",
+      "area": "reproducible-build",
+      "description": "Produce byte-identical clean kernel and initramfs artifacts from the same pinned source, patch series, configuration, timestamp, toolchain, and input files.",
+      "dependencies": [
+        "PE13-05"
+      ],
+      "priority": "P1",
+      "implementation_status": "IMPLEMENTED",
+      "validation_status": "HOST_VALIDATED",
+      "acceptance_criteria": [
+        "Two sequential clean output directories have matching configuration, compressed initramfs, vmlinux, System.map, and raw ARM Image SHA-256 values.",
+        "The raw Image passes the ARM and layout audit, and an explicit build timestamp normalizes regular-file cpio mtimes."
+      ],
+      "evidence": [
+        "docs/evidence/product/pe13-reproducible-kernel-build.json",
+        "tools/mt6261/test_gen_init_cpio_timestamp.py",
+        "patches/0054-gen-initramfs-honor-explicit-file-timestamp.patch"
+      ],
+      "blocker": "Reproducibility across the remaining release profiles and supported host toolchains is still open."
     }
   ]
 }

@@ -1,5 +1,15 @@
 # Product engineering evidence
 
+## PE-13 clean kernel reproducibility
+
+- Report: [`pe13-reproducible-kernel-build.json`](pe13-reproducible-kernel-build.json)
+- Level: `HOST_VALIDATED`; `hardware_verified` is `false`.
+- Scope: two sequential clean Linux 3.18.140 HWA builds with the same 54-patch
+  series, config, toolchain, timestamp, and diagnostic initramfs inputs. The
+  cpio archive, `vmlinux`, `System.map`, and raw ARM `Image` hashes match. The
+  raw Image passed the ARM/layout audit. This does not establish reproducibility
+  across other profiles or toolchains, or validate guest/hardware behavior.
+
 ## PE-01 integrated LavEmu candidate
 
 - Report: [`pe01-integrated-lavemu.json`](pe01-integrated-lavemu.json)

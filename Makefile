@@ -89,10 +89,14 @@ build: reference-config
 		$(KERNEL_MAKE) olddefconfig; \
 		mkdir -p "$(BUILD_DIR)/arch/arm/include/generated/asm" \
 			"$(BUILD_DIR)/arch/arm/include/generated/uapi/asm"; \
-		cp -au "$(PREPARED_SRC)/arch/arm/include/generated/asm/." \
-			"$(BUILD_DIR)/arch/arm/include/generated/asm/"; \
-		cp -au "$(PREPARED_SRC)/arch/arm/include/generated/uapi/asm/." \
-			"$(BUILD_DIR)/arch/arm/include/generated/uapi/asm/"; \
+		if [ -d "$(PREPARED_SRC)/arch/arm/include/generated/asm" ]; then \
+			cp -au "$(PREPARED_SRC)/arch/arm/include/generated/asm/." \
+				"$(BUILD_DIR)/arch/arm/include/generated/asm/"; \
+		fi; \
+		if [ -d "$(PREPARED_SRC)/arch/arm/include/generated/uapi/asm" ]; then \
+			cp -au "$(PREPARED_SRC)/arch/arm/include/generated/uapi/asm/." \
+				"$(BUILD_DIR)/arch/arm/include/generated/uapi/asm/"; \
+		fi; \
 		$(KERNEL_MAKE) prepare; \
 		$(KERNEL_MAKE) -j$(JOBS) Image; \
 	else \

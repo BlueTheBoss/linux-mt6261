@@ -51,3 +51,4 @@
 0051-video-mt6261-decouple-framebuffer-from-printk-console.patch
 0052-lcd-add-selectable-original-pio-baseline.patch
 0053-arm-mt6261-add-read-only-timing-diagnostics.patch
+0054-gen-initramfs-honor-explicit-file-timestamp.patch

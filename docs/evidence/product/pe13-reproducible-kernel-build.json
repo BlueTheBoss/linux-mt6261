@@ -1,0 +1,80 @@
+{
+  "schema": "lavos-pe13-reproducible-kernel-build-v1",
+  "generated_at": "2026-12-29",
+  "status": "HOST_VALIDATED",
+  "hardware_verified": false,
+  "source": {
+    "base_commit": "bf7ec0838aacc4f3df8fb3cf5f60f58877a8683a",
+    "working_tree_changes_in_build_inputs": true,
+    "kernel_version": "Linux 3.18.140",
+    "kernel_source_commit": "6b1ae527b1fdee86e81da0cb26ced75731c6c0fa",
+    "kernel_archive_sha256": "18740b2a04d17e0a8536bbef913571d4654aa3c8c67aec9e190d9fb7883c3980",
+    "patch_count": 54,
+    "patch_series_sha256": "2726234c8a6343c8022f85a33f8a65f29f358df16a595ccb82b2337e9d953021",
+    "configuration": "configs/mt6261_hardware_acceptance_defconfig",
+    "configuration_sha256": "34d37b5eb7e9ecc66bdfef55721268a726290089243d13bd8c3b617a4f3025a7",
+    "initramfs_list": "build/out/pe03-memory-diag-v5/initramfs/initramfs.list",
+    "initramfs_list_sha256": "fb00d1073ef44b4169f55d0f9bf21072a65f40902ee86f5de2b27a2ea97aa804",
+    "initramfs_manifest_sha256": "2349300c1252784a8aa9968fa27af62434dd56cd306a3d0113ca3856b245a97c",
+    "build_timestamp": "2026-12-23 00:00:00 UTC",
+    "host_compiler": "gcc (Arch Repository) 16.2.0",
+    "cross_compiler": "arm-none-eabi-gcc (Arch Repository) 16.2.0",
+    "binutils": "GNU Binutils 2.47.20260726"
+  },
+  "method": {
+    "clean_output_directories": [
+      "build/out/pe03-repro-a",
+      "build/out/pe03-repro-b"
+    ],
+    "builds_run_sequentially": true,
+    "reason_for_sequence": "Linux 3.18 generated ARM headers are shared through the prepared source tree; sequential output builds avoid a preparation race.",
+    "gen_init_cpio_timestamp_test": "python3 tools/mt6261/test_gen_init_cpio_timestamp.py",
+    "gen_init_cpio_timestamp_test_result": "PASS; explicit -t produces identical regular-file cpio bytes after source mtime changes, while omitting -t preserves source mtime differences."
+  },
+  "comparison": {
+    "config_sha256": {
+      "build_a": "34d37b5eb7e9ecc66bdfef55721268a726290089243d13bd8c3b617a4f3025a7",
+      "build_b": "34d37b5eb7e9ecc66bdfef55721268a726290089243d13bd8c3b617a4f3025a7",
+      "equal": true
+    },
+    "initramfs_cpio_gzip_sha256": {
+      "build_a": "2ede93d325dc3b5c4e561633d6e8f1b6264986ac89e532a8215539ab0b0dbfb4",
+      "build_b": "2ede93d325dc3b5c4e561633d6e8f1b6264986ac89e532a8215539ab0b0dbfb4",
+      "equal": true
+    },
+    "vmlinux_sha256": {
+      "build_a": "2b2683bba96e6d121f4046ea8ef77838f67471af02623d3f98a2600eaec76f33",
+      "build_b": "2b2683bba96e6d121f4046ea8ef77838f67471af02623d3f98a2600eaec76f33",
+      "equal": true
+    },
+    "system_map_sha256": {
+      "build_a": "3f53c9e2d1049a30ba7629bdda07e634fec292573b2db73c5fd4b53f74bcae0f",
+      "build_b": "3f53c9e2d1049a30ba7629bdda07e634fec292573b2db73c5fd4b53f74bcae0f",
+      "equal": true
+    },
+    "arm_image": {
+      "bytes": 1804864,
+      "build_a_sha256": "80f3360e94f9be3b522c2c38abefa37ec2b78b774ed6afd5feb92aa8c2dce2ee",
+      "build_b_sha256": "80f3360e94f9be3b522c2c38abefa37ec2b78b774ed6afd5feb92aa8c2dce2ee",
+      "equal": true
+    }
+  },
+  "arm_layout_audit": {
+    "result": "PASS",
+    "tool": "CROSS_COMPILE=arm-none-eabi- python3 tools/mt6261/audit.py build/out/pe03-repro-b",
+    "kernel_entry": "0x00008000",
+    "kernel_resident_end": "0x001d6d9c",
+    "kernel_linked_ram_span_bytes": 1895836,
+    "stage_bytes": 556,
+    "stage_sha256": "2efb47bbc62f2abb96b8b22c9c7908c0f77d4d947cd2cfafd5911c1394abe9f3",
+    "staged_package_bytes": 1804880,
+    "staged_package_sha256": "5c4b08c6a28a2a2a2a8c1bbf700a2cb82264d226e06260e8f3efd39838186908",
+    "staged_payload_crc32": "2cff3c37"
+  },
+  "interpretation": "Two sequential clean Linux 3.18.140 hardware-acceptance builds with the same tracked inputs produced identical cpio, vmlinux, System.map, and raw ARM Image bytes. Patch 0054 makes the kernel generator honor its existing explicit reproducible timestamp for regular files. The conditional generated-header copy in the top-level build now permits fresh output trees before the prepared source tree has generated wrapper headers.",
+  "limitations": [
+    "Host build and architecture/layout audit only; no LavEmu guest boot or physical device validation was run for this candidate.",
+    "The HWA initramfs is a bounded memory diagnostic profile, not the integrated GUI product image.",
+    "The full release source-to-artifact manifest and reproducibility matrix across other profiles and host toolchains remain open."
+  ]
+}

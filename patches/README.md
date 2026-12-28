@@ -16,6 +16,12 @@ directory. The lookup now uses the top-level output path directly.
 Patch 0003 makes Kbuild honor an explicitly pinned timestamp when reusing an
 output directory previously built with different metadata.
 
+Patch 0054 applies that explicit timestamp to regular-file entries in the
+initramfs cpio archive as well as directories and special entries. Without an
+explicit `KBUILD_BUILD_TIMESTAMP`, regular-file source mtimes remain intact.
+`python3 tools/mt6261/test_gen_init_cpio_timestamp.py` checks both behaviors
+against the freshly prepared host utility.
+
 Patch 0004 adds an ARM7EJ-S NOMMU processor record and the uncached,
 no-CP15 CPU setup. Patch 0005 adds the MT6261 machine, reserves low
 boot memory and records the raw entry and kernel milestones. See

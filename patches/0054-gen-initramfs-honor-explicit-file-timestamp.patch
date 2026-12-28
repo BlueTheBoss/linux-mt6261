@@ -1,0 +1,40 @@
+diff --git a/usr/gen_init_cpio.c b/usr/gen_init_cpio.c
+--- a/usr/gen_init_cpio.c
++++ b/usr/gen_init_cpio.c
+@@ -23,6 +23,7 @@
+ static unsigned int offset;
+ static unsigned int ino = 721;
+ static time_t default_mtime;
++static int mtime_is_set;
+ 
+ struct file_handler {
+ 	const char *type;
+@@ -347,7 +348,7 @@
+ 			(long) uid,		/* uid */
+ 			(long) gid,		/* gid */
+ 			nlinks,			/* nlink */
+-			(long) buf.st_mtime,	/* mtime */
++			(long) (mtime_is_set ? default_mtime : buf.st_mtime),	/* mtime */
+ 			size,			/* filesize */
+ 			3,			/* major */
+ 			1,			/* minor */
+@@ -485,8 +486,9 @@
+ 		"file /sbin/kinit /usr/src/klibc/kinit/kinit 0755 0 0\n"
+ 		"\n"
+ 		"<timestamp> is time in seconds since Epoch that will be used\n"
+-		"as mtime for symlinks, special files and directories. The default\n"
+-		"is to use the current time for these entries.\n",
++		"as mtime for all entries, including regular files. Without -t,\n"
++		"regular-file mtimes come from the source files; other entries\n"
++		"use the current time.\n",
+ 		prog);
+ }
+ 
+@@ -535,6 +537,7 @@
+ 			break;
+ 		switch (opt) {
+ 		case 't':
++			mtime_is_set = 1;
+ 			default_mtime = strtol(optarg, &invalid, 10);
+ 			if (!*optarg || *invalid) {
+ 				fprintf(stderr, "Invalid timestamp: %s\n",

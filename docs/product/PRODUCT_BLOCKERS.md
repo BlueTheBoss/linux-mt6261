@@ -8,7 +8,7 @@ evidence is recorded in the relevant requirement or acceptance ledger.
 
 | ID | Status | Blocker | Evidence / next independent action |
 |---|---|---|---|
-| B-PE01-01 | `HOST_VALIDATED` | The unified GUI profile was freshly built from pinned Linux 3.18.140 and all 53 current patches, then passed the ARM/layout audit. | Current timing candidate Image SHA-256 `a19b30c47de1ad30885f73f5870a26bd2827146e42cd651f8c6ade2adb07262f`; report in `docs/evidence/product/pe02-time-abi-lavemu.json`. |
+| B-PE01-01 | `HOST_VALIDATED` | The timing candidate was built from pinned Linux 3.18.140 and the then-current 53-patch series, then passed the ARM/layout audit. | Image SHA-256 `a19b30c47de1ad30885f73f5870a26bd2827146e42cd651f8c6ade2adb07262f`; report in `docs/evidence/product/pe02-time-abi-lavemu.json`. Current 54-patch reproducibility evidence is tracked separately under PE13-14. |
 | B-PE01-02 | `EMULATOR_VALIDATED` | The exact fresh Image reached the retained v6 LavShell home screen in LavEmu; direct-image mode skips SYSRAM/BootROM and used a synthetic RTC. | Screenshot and bounded report are in `docs/evidence/product/pe01-integrated-lavemu.*`; this is not physical or persistent-boot evidence. |
 | B-PE01-03 | `BLOCKED` | Pinned LVGL 8.3.11 source is absent from the workspace, and the host cannot resolve GitHub to fetch it. | Source is pinned in `sources/lvgl.lock`; `scripts/fetch-lvgl.sh` performs a commit-checked fetch. Resume source build when the dependency is available. The separately named retained-shell target supports integration testing without claiming a fresh LavShell build. |
 | B-PE02-01 | `HARDWARE_PENDING` | The native diagnostic ran in LavEmu, and the development uClibc ABI now matches Linux 3.18's 32-bit time syscalls. Physical clock progression and the earlier calendar symptom remain unexplained. | Run the separately identified timing candidate and compare its native records against host monotonic time over the 180-second capture. GPT4's 26,041,000 Hz value remains an assumption. See `docs/product/TIMING_DIAGNOSTIC.md` and `docs/evidence/product/pe02-time-abi-lavemu.json`. |
@@ -24,7 +24,7 @@ evidence is recorded in the relevant requirement or acceptance ledger.
 | B-PE10-01 | `IN_PROGRESS` | External package lifecycle has host and selected guest evidence but not the complete build/transfer/install/update/uninstall native flow. | Add and execute an end-to-end native guest lifecycle scenario. |
 | B-PE11-01 | `BLOCKED` | Physical audio output is not established; historical DSP initialization remained at INIT. | Preserve old audio research and continue only with source-backed bounded diagnostics. |
 | B-PE12-01 | `BLOCKED` | USB networking and integrated modem service interfaces are not established. | Continue hardware capability research; keep communication apps deferred. |
-| B-PE13-01 | `IN_PROGRESS` | Full stability, failure-path, and reproducible-release campaigns are not complete. | Extend LavTest with bounded repeated transitions, I/O, and recovery evidence after integrated build. |
+| B-PE13-01 | `IN_PROGRESS` | Full stability, failure-path, and reproducible-release campaigns are not complete. Two clean HWA builds now match byte for byte, but the full release manifest and profile/toolchain matrix remain open. | Extend LavTest with bounded repeated transitions, I/O, and recovery evidence after integrated build; extend reproducibility checks to other release profiles and supported host toolchains. See `docs/evidence/product/pe13-reproducible-kernel-build.json`. |
 
 ## Hardware-pending acceptance
 

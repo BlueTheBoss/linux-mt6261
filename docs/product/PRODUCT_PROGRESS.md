@@ -16,8 +16,8 @@ Generated from [`PRODUCT_REQUIREMENTS.json`](PRODUCT_REQUIREMENTS.json). Impleme
 | PE-10 | 4 | 1 | 4 | 0 |
 | PE-11 | 4 | 0 | 1 | 0 |
 | PE-12 | 4 | 0 | 0 | 0 |
-| PE-13 | 13 | 4 | 9 | 1 |
+| PE-13 | 14 | 5 | 10 | 1 |
 
-**Total:** 96 applicable requirements; **19** implementation-complete; **38** host/emulator/hardware validated; **1** hardware verified.
+**Total:** 97 applicable requirements; **20** implementation-complete; **39** host/emulator/hardware validated; **1** hardware verified.
 
 These are ledger counts, not a release-completion percentage. A requirement closes only when its own acceptance criteria and evidence pass.
