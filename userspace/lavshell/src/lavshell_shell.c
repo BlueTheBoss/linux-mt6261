@@ -32,6 +32,9 @@ static int g_notif_focus = 0;
 static int g_active_app = -1;
 static int g_dirty = 1;
 static uint32_t g_last_sys_poll_ms = 0;
+static uint32_t g_sys_poll_loops = 0;
+static uint8_t g_prev_minute = 255;
+static uint8_t g_prev_day = 255;
 
 static lav_notif_t g_notifs[LAVSHELL_MAX_NOTIFS];
 static int g_notif_count = 0;
@@ -168,6 +171,10 @@ void lavshell_init(void)
 {
     memset(&g_ctx, 0, sizeof(g_ctx));
     lavui_pal_sys_query(&g_ctx.sys);
+    g_last_sys_poll_ms = lavui_pal_tick_ms();
+    g_sys_poll_loops = 0;
+    g_prev_minute = g_ctx.sys.minute;
+    g_prev_day = g_ctx.sys.day;
     lavshell_register_builtin_apps();
     g_screen = LAV_SCREEN_HOME;
     g_home_focus = 0;
@@ -551,21 +558,19 @@ void lavshell_handle_key(lav_key_t key, lav_key_ev_t ev, uint32_t now_ms)
 
 void lavshell_tick(uint32_t now_ms)
 {
-    static uint8_t prev_min = 255;
-    static uint8_t prev_day = 255;
-    static uint32_t tick_loops = 0;
-
     /* Guard against fast/uncalibrated hardware clocksource hammering full-screen
      * redraws every loop iteration and starving keypad input. */
-    tick_loops++;
-    if (tick_loops >= 200U && (uint32_t)(now_ms - g_last_sys_poll_ms) >= 5000U) {
-        tick_loops = 0;
+    g_sys_poll_loops++;
+    if (g_sys_poll_loops >= 200U &&
+        (uint32_t)(now_ms - g_last_sys_poll_ms) >= 5000U) {
+        g_sys_poll_loops = 0;
         g_last_sys_poll_ms = now_ms;
         lavui_pal_sys_query(&g_ctx.sys);
         if (g_screen == LAV_SCREEN_HOME || g_screen == LAV_SCREEN_LOCK) {
-            if (g_ctx.sys.minute != prev_min || g_ctx.sys.day != prev_day) {
-                prev_min = g_ctx.sys.minute;
-                prev_day = g_ctx.sys.day;
+            if (g_ctx.sys.minute != g_prev_minute ||
+                g_ctx.sys.day != g_prev_day) {
+                g_prev_minute = g_ctx.sys.minute;
+                g_prev_day = g_ctx.sys.day;
                 g_dirty = 1;
             }
         } else if (g_screen == LAV_SCREEN_APP && g_active_app >= 0 &&

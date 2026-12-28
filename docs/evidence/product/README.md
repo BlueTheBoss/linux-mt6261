@@ -18,3 +18,13 @@
   LavEmu timers. It confirms the corrected 32-bit libc/kernel time ABI and
   diagnostic command path. It does not establish physical timer rate or
   explain the earlier hardware calendar symptom.
+
+## PE-04 startup redraw capture
+
+- Report: [`pe04-startup-redraw-lavemu.json`](pe04-startup-redraw-lavemu.json)
+- Level: `EMULATOR_VALIDATED`; `hardware_verified` is `false`.
+- Scope: two five-second guest sleeps with no injected keypad input. The
+  retained v6 shell sent one initial full frame and one additional full-screen
+  render in 10-row chunks. Source inspection found the first time poll forced
+  that redraw; the current source now initializes the poll state from the
+  initial system snapshot. Rebuild and hardware validation remain open.

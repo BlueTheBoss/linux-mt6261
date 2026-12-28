@@ -1,0 +1,239 @@
+{
+  "artifacts": {
+    "image_bytes": 1315200,
+    "image_sha256": "a19b30c47de1ad30885f73f5870a26bd2827146e42cd651f8c6ade2adb07262f",
+    "initramfs_manifest": "build/out/mt6261-lavos-timing-abi/gui-userspace/manifest.json",
+    "initramfs_manifest_sha256": "52d463e04c770f1b87d385cf43f11b82745bf117e03806e9d677d8dbcae5e14d",
+    "shell_provenance": "retained GUI v6 artifact; not rebuilt from current source",
+    "shell_sha256": "51dcab3f726dcc6563600d065d2423a469cba4558adb27cdf1c7476bb8670d92"
+  },
+  "generated_at": "2026-12-29",
+  "interpretation": [
+    "No keypad event was injected after the shell and GUI started. The serial host sent only two five-second sleep commands while LavShell remained active.",
+    "The LCD model recorded one initial full-frame transfer followed by sixteen 10-row windows covering one additional full-screen render; it recorded no third full-screen render during this bounded run.",
+    "The retained v6 LavShell predates the corrected uClibc time ABI, so this run is preliminary and does not validate current-source idle behavior.",
+    "Source inspection showed the first periodic time poll starts with sentinel minute/day values and marks the home screen dirty. The source now seeds those cached values and the poll baseline during initialization; current LavShell rebuild remains blocked by unavailable pinned LVGL source.",
+    "LavEmu uses accelerated synthetic timing and does not establish physical redraw cadence or keypad responsiveness."
+  ],
+  "lavemu": {
+    "execution_profile": "accelerated",
+    "guest_error": null,
+    "hardware_verified": false,
+    "host_runtime_seconds": 19.780396,
+    "idle_guest_commands": [
+      "exec /bin/busybox sleep 5",
+      "exec /bin/busybox sleep 5"
+    ],
+    "instruction_count": 30307443,
+    "lcd": {
+      "framebuffer_sha256": "764514e57a956379cbb832163971965894b60d16221b92ba1566f8d6a4617f1a",
+      "pixel_bytes_written": 81920,
+      "pixel_overflow": 0,
+      "ramwr_start_count": 17,
+      "windows": [
+        {
+          "expected_pixels": 20480,
+          "pixel_count": 20480,
+          "pixel_sha256": "02b1c2234680617802901a77eae606ad02e4ddb4282ccbc60061eac5b2d90bba",
+          "window": [
+            0,
+            0,
+            127,
+            159
+          ]
+        },
+        {
+          "expected_pixels": 1280,
+          "pixel_count": 1280,
+          "pixel_sha256": "9fab94475a7503675b8eb394f6c756dbcd4a823f98dec756362adee39a907ef6",
+          "window": [
+            0,
+            0,
+            127,
+            9
+          ]
+        },
+        {
+          "expected_pixels": 1280,
+          "pixel_count": 1280,
+          "pixel_sha256": "cdcfce598ee1c8b3cf7e6c505d0fcf1fa82536596e48ae2e44009f0ad6575d2b",
+          "window": [
+            0,
+            10,
+            127,
+            19
+          ]
+        },
+        {
+          "expected_pixels": 1280,
+          "pixel_count": 1280,
+          "pixel_sha256": "76b861a357aa5c50d33deb340f371968ae8dc0e2e9cc1a1e6f5bea756eeb547b",
+          "window": [
+            0,
+            20,
+            127,
+            29
+          ]
+        },
+        {
+          "expected_pixels": 1280,
+          "pixel_count": 1280,
+          "pixel_sha256": "06f2df370909964df0752e1153c0294f19e51ac47840319dd0a6a4fd1a6b57a1",
+          "window": [
+            0,
+            30,
+            127,
+            39
+          ]
+        },
+        {
+          "expected_pixels": 1280,
+          "pixel_count": 1280,
+          "pixel_sha256": "2ad3a12e83dfc326226f115189c295ca6eb660988e7b178835c73afbc4a7a948",
+          "window": [
+            0,
+            40,
+            127,
+            49
+          ]
+        },
+        {
+          "expected_pixels": 1280,
+          "pixel_count": 1280,
+          "pixel_sha256": "abad8688a812eeb17e60bef2a11644f1dd84c92009c57baca3f51bc3034f1a24",
+          "window": [
+            0,
+            50,
+            127,
+            59
+          ]
+        },
+        {
+          "expected_pixels": 1280,
+          "pixel_count": 1280,
+          "pixel_sha256": "8fa3690e4845aa4a67e1f6b8031c713a93630596f8e6d73eba1b72bb1c399a0a",
+          "window": [
+            0,
+            60,
+            127,
+            69
+          ]
+        },
+        {
+          "expected_pixels": 1280,
+          "pixel_count": 1280,
+          "pixel_sha256": "45680323703274253d55edf261fdbb3ffbd55c5b1d7d2ff121d256c7ea7106f2",
+          "window": [
+            0,
+            70,
+            127,
+            79
+          ]
+        },
+        {
+          "expected_pixels": 1280,
+          "pixel_count": 1280,
+          "pixel_sha256": "9b8526d03c60b25648c1d52ff63099ad50e427f724ea21dd833bb5ce36762481",
+          "window": [
+            0,
+            80,
+            127,
+            89
+          ]
+        },
+        {
+          "expected_pixels": 1280,
+          "pixel_count": 1280,
+          "pixel_sha256": "3dc8d412f2497c84923f7574ab42c856ae513dda845e5092b3279b964d674f44",
+          "window": [
+            0,
+            90,
+            127,
+            99
+          ]
+        },
+        {
+          "expected_pixels": 1280,
+          "pixel_count": 1280,
+          "pixel_sha256": "f8d64e7a689ddd362684db65358e9ffde81c1ee7e56ca0f7f6803939cabf08c1",
+          "window": [
+            0,
+            100,
+            127,
+            109
+          ]
+        },
+        {
+          "expected_pixels": 1280,
+          "pixel_count": 1280,
+          "pixel_sha256": "0e34c1199d3b43a3467cda9acf4a8acc346c9685dfb13719abf0878c242555e2",
+          "window": [
+            0,
+            110,
+            127,
+            119
+          ]
+        },
+        {
+          "expected_pixels": 1280,
+          "pixel_count": 1280,
+          "pixel_sha256": "edbc0b39c56ed8591a81ec1bd6091c9e4dd7d21f858dc7886b8a764ffe6a484b",
+          "window": [
+            0,
+            120,
+            127,
+            129
+          ]
+        },
+        {
+          "expected_pixels": 1280,
+          "pixel_count": 1280,
+          "pixel_sha256": "325243c9fa132af27eea342d111abca70aff0c259f03ffa5395c168c9b4deebe",
+          "window": [
+            0,
+            130,
+            127,
+            139
+          ]
+        },
+        {
+          "expected_pixels": 1280,
+          "pixel_count": 1280,
+          "pixel_sha256": "688d75875bc2e744bfeadeeb6a3a0cf6699c129e5424d093c557a0bef748cc26",
+          "window": [
+            0,
+            140,
+            127,
+            149
+          ]
+        },
+        {
+          "expected_pixels": 1280,
+          "pixel_count": 1280,
+          "pixel_sha256": "7bd5a46286f40d49d6e8ae2d28af3b68b5a80171d6bbbe0f4cc6c36f3cc852eb",
+          "window": [
+            0,
+            150,
+            127,
+            159
+          ]
+        }
+      ]
+    },
+    "mode": "direct-image; skips SYSRAM stage and BootROM protocol",
+    "rtc_profile": "synthetic-valid",
+    "usb_commands_verified": 2,
+    "usb_serial_complete": true
+  },
+  "requirement": "PE04-04",
+  "schema": "lavos-product-evidence-v1",
+  "serial_transcript_tail": "LavOS shell ready. Type help.\r\nlavos# exec /bin/busybox sleep 5\r\nexec exit=0\r\nlavos# exec /bin/busybox sleep 5\r\nexec exit=0\r\nlavos# ",
+  "source": {
+    "git_head": "ec0074fafe81e8ac3e0ae4a084c7822aa4a738df",
+    "kernel_source": "Linux 3.18.140",
+    "patch_count": 53,
+    "profile": "configs/mt6261_lavos_gui_dev_defconfig",
+    "working_tree_modified": true
+  },
+  "validation_status": "EMULATOR_VALIDATED"
+}

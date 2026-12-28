@@ -573,9 +573,12 @@
         "Idle frame writes approach zero; navigation feedback is immediate and periodic updates affect only required regions."
       ],
       "evidence": [
-        "docs/END_OF_DAY_CHECKPOINT.md"
+        "docs/END_OF_DAY_CHECKPOINT.md",
+        "userspace/lavshell/src/lavshell_shell.c",
+        "tools/mt6261/test_lavshell_home_poll.py",
+        "docs/evidence/product/pe04-startup-redraw-lavemu.json"
       ],
-      "blocker": "v6 redraw throttle is built, but physical responsiveness is unverified."
+      "blocker": "The retained v6 guest showed one redundant startup refresh; source now seeds the clock-poll baseline, but current-source LavShell build and physical idle behavior are pending."
     },
     {
       "id": "PE04-05",
