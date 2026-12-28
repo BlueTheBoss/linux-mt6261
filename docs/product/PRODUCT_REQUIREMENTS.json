@@ -2008,6 +2008,8 @@
       ],
       "evidence": [
         "docs/evidence/product/pe13-reproducible-kernel-build.json",
+        "tools/mt6261/compare_kernel_builds.py",
+        "tools/mt6261/test_compare_kernel_builds.py",
         "tools/mt6261/test_gen_init_cpio_timestamp.py",
         "patches/0054-gen-initramfs-honor-explicit-file-timestamp.patch"
       ],

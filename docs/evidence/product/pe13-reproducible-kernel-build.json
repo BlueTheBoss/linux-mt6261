@@ -29,7 +29,9 @@
     "builds_run_sequentially": true,
     "reason_for_sequence": "Linux 3.18 generated ARM headers are shared through the prepared source tree; sequential output builds avoid a preparation race.",
     "gen_init_cpio_timestamp_test": "python3 tools/mt6261/test_gen_init_cpio_timestamp.py",
-    "gen_init_cpio_timestamp_test_result": "PASS; explicit -t produces identical regular-file cpio bytes after source mtime changes, while omitting -t preserves source mtime differences."
+    "gen_init_cpio_timestamp_test_result": "PASS; explicit -t produces identical regular-file cpio bytes after source mtime changes, while omitting -t preserves source mtime differences.",
+    "artifact_comparison_command": "python3 tools/mt6261/compare_kernel_builds.py build/out/pe03-repro-a build/out/pe03-repro-b",
+    "artifact_comparison_result": "PASS; .config, usr/initramfs_data.cpio.gz, vmlinux, System.map, and arch/arm/boot/Image all match."
   },
   "comparison": {
     "config_sha256": {
