@@ -62,8 +62,9 @@ ahead when it does not depend on an unresolved gate.
 
 ## Current execution state
 
-- The canonical branch is `main` at `b079d01`; PE-01/PE-02 changes are in the
-  working tree and have not yet been committed.
+- The canonical branch is `main`; the PE-01, PE-02, PE-03, and PE-04
+  checkpoints completed in this campaign are committed locally. GitHub push
+  currently fails because this environment cannot resolve `github.com`.
 - Linux source is pinned to v3.18.140. The current series has 53 patches and
   was applied and rebuilt into a separately identified output directory.
 - GUI v5 is the first physically displayed LavShell. GUI v6 is built but its
@@ -71,13 +72,23 @@ ahead when it does not depend on an unresolved gate.
   applications meet their acceptance contracts.
 - The unified Image and integrated initramfs exist, but use the retained v6
   LavShell. Building the current LavShell and validating the full GUI failure
-  and recovery-shell paths remain open.
+  and recovery-shell paths remain open because pinned LVGL 8.3.11 source is
+  unavailable locally and GitHub DNS resolution is failing.
 - The legacy uClibc time64 setting was incompatible with Linux 3.18 ARM time
   syscalls and is disabled in both NOMMU profiles. LavEmu confirms 32-bit
   `time_t`/8-byte `timespec` and completes the diagnostic command. Physical
   clock-rate behavior and the earlier calendar symptom remain unresolved.
-- A clean out-of-tree build needs generated ARM wrapper headers copied from
-  the prepared source tree; the unified build target now does this explicitly.
+- The unified build target copies generated ARM wrapper headers before Kbuild
+  preparation and stops on a failed preparation step. A separate native
+  hardware-acceptance Image was rebuilt and run in LavEmu after this change.
+- PE-03 LavTest now records three `/proc/meminfo` and `/proc/buddyinfo`
+  snapshots around a 16 KiB probe. The v2 guest's highest observed free buddy
+  order was 6 (262,144 nominal bytes); boot/app transitions and heap/stack/
+  LVGL high-water remain open. This virtual observation does not prove the
+  physical GUI v1-v4 failure mechanism.
+- Legacy GPT1 source supports the provisional 16 kcounts/s estimate from an
+  80-count approximate 5 ms setting; GPT4's 26.041 MHz rate remains
+  uncalibrated. The physical fast-calendar symptom remains unexplained.
 - The v1–v4 allocation failure mechanism is unresolved; its existing
   contiguous-allocation explanation remains a hypothesis until measured.
 - Audio, radio, camera, Bluetooth, charging, and broad power features remain
