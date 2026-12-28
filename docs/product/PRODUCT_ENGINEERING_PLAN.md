@@ -86,6 +86,11 @@ ahead when it does not depend on an unresolved gate.
   order was 6 (262,144 nominal bytes); boot/app transitions and heap/stack/
   LVGL high-water remain open. This virtual observation does not prove the
   physical GUI v1-v4 failure mechanism.
+- A host audit applies the Linux 3.18.140 bFLT and NOMMU allocation formulas
+  to retained v6: its minimum request is order 6, and exec argv/env overhead
+  above 13,632 bytes would raise it to order 7. That runtime overhead and the
+  historical v1-v4 allocation stage remain unobserved; source analysis does
+  not prove the physical failure cause.
 - Legacy GPT1 source supports the provisional 16 kcounts/s estimate from an
   80-count approximate 5 ms setting; GPT4's 26.041 MHz rate remains
   uncalibrated. The physical fast-calendar symptom remains unexplained.

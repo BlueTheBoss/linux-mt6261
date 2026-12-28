@@ -48,3 +48,15 @@ PE-01 later rebuilt Linux from the pinned source and all 52 patches, audited
 the unified GUI-profile Image, and ran that exact Image in LavEmu with the
 retained v6 shell. See [`evidence/product/pe01-integrated-lavemu.json`](evidence/product/pe01-integrated-lavemu.json).
 The source-built current LavShell and physical acceptance remain open.
+
+## PE-03 allocation-source audit — 2026-12-29
+
+The retained v6 bFLT (199,980 bytes) has a source-derived minimum NOMMU
+full-copy request of 248,512 bytes, page-aligned to 249,856 bytes (order 6).
+Linux 3.18 adds argv/env strings, pointer arrays, and alignment reserve to the
+header stack size at exec time. This candidate crosses to order 7 only when
+that additional stack overhead exceeds 13,632 bytes. Exact v1-v4 binaries were
+not present in the current output, and no physical allocation-stage trace was
+collected; the earlier fragmentation explanation remains a hypothesis. The
+separately measured LavEmu buddy snapshot does not establish physical allocator
+state. See `evidence/product/pe03-bflt-mapping-audit.json`.

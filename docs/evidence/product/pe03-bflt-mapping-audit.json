@@ -1,0 +1,73 @@
+{
+  "generated_at": "2026-12-29",
+  "status": "HOST_VALIDATED",
+  "hardware_verified": false,
+  "scope": "Source-derived Linux 3.18.140 NOMMU private-mapping request for the retained v6 LavShell bFLT. This is a static audit, not a runtime allocation trace.",
+  "candidate": {
+    "path": "build/out/gui-retained/lavshell.bflt",
+    "bytes": 199980,
+    "sha256": "51dcab3f726dcc6563600d065d2423a469cba4558adb27cdf1c7476bb8670d92",
+    "flags": ["RAM"],
+    "text_len_including_header": 195312,
+    "data_len": 216,
+    "bss_len": 36596,
+    "header_stack_size": 16384,
+    "reloc_count": 1113,
+    "relocation_bytes": 4452
+  },
+  "kernel_profile": {
+    "version": "Linux 3.18.140",
+    "config": "configs/mt6261_hardware_acceptance_defconfig",
+    "config_sha256": "5a8b79ebd9576ae49c3f77c951a2709aa37a26649869f2bb8447809a4968375f",
+    "page_size_bytes": 4096,
+    "config_binfmt_shared_flat": false,
+    "max_shared_libs": 1
+  },
+  "source_evidence": [
+    {
+      "path": "build/prepared/linux-3.18.140/fs/binfmt_flat.c",
+      "sha256": "a6db1c5c8628b437f43b321f9b2fa862669afb6cbfee5a8484186f240ae8dd32",
+      "references": ["lines 449-452: header stack plus exec extra stack", "lines 534-535: max(BSS+stack, relocation bytes)", "lines 604-607: RAM mapping length and page alignment", "lines 893-898: argv/envp and string stack overhead"]
+    },
+    {
+      "path": "build/prepared/linux-3.18.140/mm/nommu.c",
+      "sha256": "1fe445366a6d9215311af76d9d3e56ebbc19a9d6f1bcb954e46cad3a359ac950",
+      "references": ["lines 1182-1187: get_order(len) followed by alloc_pages(GFP_KERNEL, order)"]
+    },
+    {
+      "path": "build/prepared/linux-3.18.140/fs/exec.c",
+      "sha256": "e7f27c6fea8ae57b46faa4198ad68564de22ae245850a1d263512d565904a57e",
+      "references": ["lines 1427-1431: failures after flush_old_exec can result in SIGSEGV"]
+    }
+  ],
+  "mapping_estimate_with_zero_exec_extra": {
+    "request_scope": "minimum_excludes_exec_argv_env_stack",
+    "bss_plus_header_stack_bytes": 52980,
+    "extra_bytes": 52980,
+    "requested_bytes_before_page_align": 248512,
+    "page_aligned_mmap_bytes": 249856,
+    "buddy_allocation_order": 6,
+    "buddy_block_bytes": 262144
+  },
+  "order_boundary": {
+    "additional_exec_stack_bytes_at_order_6_limit": 13632,
+    "request_at_limit_bytes": 262144,
+    "order_at_limit": 6,
+    "first_additional_byte_count_above_limit": 13633,
+    "request_above_limit_bytes": 262145,
+    "page_aligned_request_above_limit_bytes": 266240,
+    "order_above_limit": 7,
+    "order_7_block_bytes": 524288
+  },
+  "limitations": [
+    "The loader's actual exec extra stack depends on argv strings, environment strings, pointer arrays, and alignment. It is not captured in this static artifact audit; the default mapping estimate is a lower bound.",
+    "The retained v6 executable is a current comparison candidate. Exact GUI v1-v4 bFLT artifacts were not found in the current build output, so their requests are not established here.",
+    "This explains a source-supported path by which a contiguous allocation failure after flush_old_exec could surface as SIGSEGV. It does not show that a historical physical GUI failure reached that allocation or that allocation failed.",
+    "The separate LavEmu buddy snapshot is a different process/state measurement and is not evidence of physical allocator state at GUI failure time."
+  ],
+  "follow_up": [
+    "Add bounded runtime diagnostics for the computed bFLT len, get_order(len), and allocation result on a separately identified acceptance candidate.",
+    "Capture matching physical buddyinfo and exec-stage diagnostics for the exact candidate during a reviewed owner-operated test.",
+    "Recover the exact historical v1-v4 binaries or retain future comparison binaries with manifests before comparing their allocation orders."
+  ]
+}

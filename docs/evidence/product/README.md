@@ -38,3 +38,14 @@
   `/proc/meminfo` and `/proc/buddyinfo` snapshots around a 16 KiB touched
   allocation. The highest reported free buddy order was 6 (256 KiB) in this
   virtual run; that does not establish the physical GUI failure mechanism.
+
+## PE-03 bFLT private mapping source audit
+
+- Report: [`pe03-bflt-mapping-audit.json`](pe03-bflt-mapping-audit.json)
+- Level: `HOST_VALIDATED`; `hardware_verified` is `false`.
+- Scope: Linux 3.18.140 loader and NOMMU allocator source applied to the exact
+  retained v6 bFLT artifact. Its minimum full-copy request is 248,512 bytes,
+  page-aligned to 249,856 bytes, which maps to buddy order 6. The exec argv/env
+  stack overhead is not captured by this static report and can change the
+  requested order; neither this estimate nor the separate LavEmu buddy snapshot
+  proves the historical physical v1-v4 failure mechanism.

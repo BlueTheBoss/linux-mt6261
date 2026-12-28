@@ -35,5 +35,13 @@ Checks performed:
 - Segment ordering (`64 <= entry < data_start <= data_end <= bss_end`)
 - Relocation table bounds (for uncompressed binaries)
 - Minimum stack size and maximum estimated RAM footprint (`bss_end - 64 + stack_size`)
+- Profile-specific NOMMU private mapping size, page-aligned size, and buddy allocation order (the default estimate excludes exec argv/env stack overhead)
 - `RAM` / `GOTPIC` flag presence
 - SHA-256 digest recorded in manifest
+
+For a known exec argument/environment stack overhead, pass
+`--exec-extra-stack-bytes N`. Without it, the NOMMU mapping is explicitly
+reported as a minimum; the kernel adds argument strings, argv/envp pointers,
+and alignment reserve during `exec`. The predicted buddy order describes the
+contiguous request made by the loader and does not guarantee that the runtime
+allocator can satisfy it.

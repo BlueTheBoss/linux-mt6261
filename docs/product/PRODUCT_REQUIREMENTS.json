@@ -292,9 +292,10 @@
       ],
       "evidence": [
         "docs/END_OF_DAY_CHECKPOINT.md",
-        "docs/evidence/product/pe03-memory-buddy-lavemu.json"
+        "docs/evidence/product/pe03-memory-buddy-lavemu.json",
+        "docs/evidence/product/pe03-bflt-mapping-audit.json"
       ],
-      "blocker": "The virtual profile's highest free buddy order is 6; physical failure-stage and buddy data are absent, so this does not establish the GUI v1-v4 failure cause."
+      "blocker": "Source audit estimates the retained v6 minimum mapping at order 6, with actual argv/env stack overhead uncaptured; exact v1-v4 artifacts and physical failure-stage/buddy data remain absent, so the historical cause is not established."
     },
     {
       "id": "PE03-03",

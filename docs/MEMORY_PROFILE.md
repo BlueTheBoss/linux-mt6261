@@ -177,6 +177,32 @@ This diagnostic is one step toward PE03-01. Boot/app transitions, storage and
 USB-load snapshots, heap/stack/LVGL high-water, and largest-allocation failure
 instrumentation remain open. Physical acceptance remains pending.
 
+## Retained LavShell bFLT mapping estimate
+
+The host audit in `tools/mt6261/audit_bflt.py` now models the Linux 3.18.140
+`binfmt_flat` private mapping and NOMMU `get_order()` request. For the retained
+v6 `build/out/gui-retained/lavshell.bflt` (199,980 bytes,
+SHA-256 `51dcab3f726dcc6563600d065d2423a469cba4558adb27cdf1c7476bb8670d92`),
+the RAM-copy formula gives a 248,512-byte minimum request and a 249,856-byte
+page-aligned mapping. With 4 KiB pages this is order 6, a 262,144-byte buddy
+block. The request uses 195,312 bytes of text including the bFLT header, 216
+data bytes, `max(36,596 BSS + 16,384 header stack, 4,452 relocation bytes)`,
+and one 4-byte shared-library slot.
+
+This is a lower bound because `load_flat_binary()` also adds exec argument and
+environment strings, argv/envp pointers, and stack alignment reserve. For this
+candidate, up to 13,632 bytes of that additional stack still leaves the request
+at or below 262,144 bytes (order 6); 13,633 bytes raises it to order 7. The
+actual runtime overhead must be read from the exec inputs or instrumented in
+the kernel. The exact v1-v4 artifacts are not present in the current build
+output, so this calculation cannot establish their mapping requests. Linux
+source confirms that NOMMU private mappings request `alloc_pages()` at
+`get_order(len)`, and that a later failure after `flush_old_exec()` can be
+reported as SIGSEGV. These facts make contiguous allocation failure a
+source-supported hypothesis, not proof of the historical physical cause.
+Source hashes, profile identity, and the calculation are in
+`docs/evidence/product/pe03-bflt-mapping-audit.json`.
+
 ## Focused SLOB initcall trace and matched no-PTY comparison (2026-12-26)
 
 Patch 0025 adds an opt-in four-word record at reserved trace RAM `0x3100`.

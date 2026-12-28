@@ -15,9 +15,64 @@ BFLT_FLAG_GZIP = 0x04
 BFLT_FLAG_GZDATA = 0x08
 BFLT_FLAG_KTRACE = 0x10
 BFLT_HEADER_SIZE = 64
+DEFAULT_NOMMU_PAGE_SIZE = 4096
+DEFAULT_MAX_SHARED_LIBS = 1
 
 
-def parse_bflt_header(data: bytes) -> dict:
+def nommu_private_mapping(text_len: int, data_len: int, bss_len: int,
+                          stack_size: int, reloc_count: int,
+                          flags: int, page_size: int = DEFAULT_NOMMU_PAGE_SIZE,
+                          max_shared_libs: int = DEFAULT_MAX_SHARED_LIBS,
+                          exec_extra_stack_bytes: int = 0) -> dict:
+    """Model Linux 3.18 binfmt_flat's initial private mapping request.
+
+    MT6261's standard configuration has 4 KiB pages and
+    CONFIG_BINFMT_SHARED_FLAT disabled (one shared-library slot). The loader
+    page-aligns this request, then NOMMU do_mmap_private() calls
+    alloc_pages(GFP_KERNEL, get_order(len)). The bFLT header's stack_size is
+    only a lower bound for an ordinary exec: load_flat_binary() also adds the
+    argv strings, argv/envp pointer arrays, and alignment reserve. Supply that
+    extra byte count when known; the default report is explicitly a minimum.
+    """
+    if page_size <= 0 or page_size & (page_size - 1):
+        raise ValueError("page_size must be a positive power of two")
+    if max_shared_libs < 1:
+        raise ValueError("max_shared_libs must be positive")
+    if exec_extra_stack_bytes < 0:
+        raise ValueError("exec_extra_stack_bytes must not be negative")
+    bss_stack_extra = bss_len + stack_size + exec_extra_stack_bytes
+    relocation_extra = reloc_count * 4
+    extra = max(bss_stack_extra, relocation_extra)
+    in_ram = bool(flags & (BFLT_FLAG_RAM | BFLT_FLAG_GZIP))
+    text_mapping_bytes = text_len if in_ram else 0
+    requested = (text_mapping_bytes + data_len + extra +
+                 max_shared_libs * 4)
+    page_aligned = (requested + page_size - 1) & ~(page_size - 1)
+    page_count = page_aligned // page_size
+    order = (page_count - 1).bit_length()
+    block_bytes = page_size << order
+    return {
+        "mapping_type": "full_ram_copy" if in_ram else "xip_text_plus_ram_data",
+        "page_size_bytes": page_size,
+        "max_shared_libs": max_shared_libs,
+        "text_mapping_bytes": text_mapping_bytes,
+        "exec_extra_stack_bytes": exec_extra_stack_bytes,
+        "request_scope": ("including_supplied_exec_extra_stack"
+                          if exec_extra_stack_bytes else
+                          "minimum_excludes_exec_argv_env_stack"),
+        "bss_plus_stack_bytes": bss_stack_extra,
+        "relocation_extra_bytes": relocation_extra,
+        "extra_bytes": extra,
+        "requested_bytes_before_page_align": requested,
+        "page_aligned_mmap_bytes": page_aligned,
+        "buddy_allocation_order": order,
+        "buddy_block_bytes": block_bytes,
+    }
+
+
+def parse_bflt_header(data: bytes, page_size: int = DEFAULT_NOMMU_PAGE_SIZE,
+                      max_shared_libs: int = DEFAULT_MAX_SHARED_LIBS,
+                      exec_extra_stack_bytes: int = 0) -> dict:
     if len(data) < BFLT_HEADER_SIZE:
         raise ValueError(f"file too small for bFLT header: {len(data)} bytes")
     (
@@ -48,16 +103,23 @@ def parse_bflt_header(data: bytes) -> dict:
             raise ValueError(
                 f"bFLT truncated: reloc table ends at {expected_end}, file is {len(data)}"
             )
+    text_size = data_start - BFLT_HEADER_SIZE
+    data_size = data_end - data_start
+    bss_size = bss_end - data_end
+    mapping = nommu_private_mapping(data_start, data_size, bss_size,
+                                    stack_size, reloc_count, flags,
+                                    page_size, max_shared_libs,
+                                    exec_extra_stack_bytes)
     return {
         "magic": magic.decode("ascii"),
         "rev": rev,
         "file_size": len(data),
         "entry": entry,
-        "text_size": data_start - BFLT_HEADER_SIZE,
+        "text_size": text_size,
         "data_start": data_start,
-        "data_size": data_end - data_start,
+        "data_size": data_size,
         "data_end": data_end,
-        "bss_size": bss_end - data_end,
+        "bss_size": bss_size,
         "bss_end": bss_end,
         "stack_size": stack_size,
         "reloc_start": reloc_start,
@@ -76,14 +138,19 @@ def parse_bflt_header(data: bytes) -> dict:
         ],
         "build_date": build_date,
         "estimated_ram_bytes": (bss_end - BFLT_HEADER_SIZE) + stack_size,
+        "nommu_private_mapping": mapping,
         "sha256": hashlib.sha256(data).hexdigest(),
     }
 
 
 def audit_bflt(path: Path, max_ram_bytes: int = 512 * 1024,
-               min_stack_bytes: int = 2048) -> dict:
+               min_stack_bytes: int = 2048,
+               page_size: int = DEFAULT_NOMMU_PAGE_SIZE,
+               max_shared_libs: int = DEFAULT_MAX_SHARED_LIBS,
+               exec_extra_stack_bytes: int = 0) -> dict:
     data = path.read_bytes()
-    info = parse_bflt_header(data)
+    info = parse_bflt_header(data, page_size, max_shared_libs,
+                             exec_extra_stack_bytes)
     issues = []
     if info["stack_size"] < min_stack_bytes:
         issues.append(f"stack_size {info['stack_size']} < minimum {min_stack_bytes}")
@@ -104,8 +171,17 @@ def main(argv=None) -> int:
     parser.add_argument("binary", type=Path)
     parser.add_argument("--max-ram-bytes", type=int, default=512 * 1024)
     parser.add_argument("--min-stack-bytes", type=int, default=2048)
+    parser.add_argument("--page-size", type=int, default=DEFAULT_NOMMU_PAGE_SIZE,
+                        help="target NOMMU page size (default: MT6261 4096)")
+    parser.add_argument("--max-shared-libs", type=int,
+                        default=DEFAULT_MAX_SHARED_LIBS,
+                        help="CONFIG_BINFMT_SHARED_FLAT slot count (default: MT6261 1)")
+    parser.add_argument("--exec-extra-stack-bytes", type=int, default=0,
+                        help="known exec argv/env/alignment stack overhead; default reports minimum")
     args = parser.parse_args(argv)
-    report = audit_bflt(args.binary, args.max_ram_bytes, args.min_stack_bytes)
+    report = audit_bflt(args.binary, args.max_ram_bytes, args.min_stack_bytes,
+                        args.page_size, args.max_shared_libs,
+                        args.exec_extra_stack_bytes)
     sys.stdout.write(json.dumps(report, indent=2, sort_keys=True) + "\n")
     return 0 if report["passed"] else 1
 
