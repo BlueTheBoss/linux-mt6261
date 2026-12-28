@@ -59,6 +59,18 @@
   and stops on the first success. It received `ENOMEM` at order 7 (512 KiB),
   then allocated, touched, snapshotted, and unmapped order 6 (256 KiB). It
   passed twice with the same observation.
-  `MemFree`, `MmapCopy`, and buddy counts returned to pre-probe values; the
-  `MemAvailable`/`Unevictable` change is recorded as an unresolved emulator
-  accounting observation. No physical GUI failure is explained by this run.
+  `MemFree`, `MmapCopy`, and buddy counts returned to pre-probe values. The
+  later v5 accounting follow-up explains the `MemAvailable`/`Unevictable`
+  change as ramfs pages moving off the file LRU. No physical GUI failure is
+  explained by this run.
+
+## PE-03 ramfs memory-accounting follow-up
+
+- Report: [`pe03-memory-accounting-lavemu.json`](pe03-memory-accounting-lavemu.json)
+- Level: `EMULATOR_VALIDATED`; `hardware_verified` is `false`.
+- Scope: expanded native LavTest snapshots, two memory probes in one actual
+  Linux guest boot, and Linux 3.18 source inspection. Cached ramfs pages move
+  from active/inactive file LRU to `Unevictable` under reclaim, which explains
+  the `MemAvailable` decrease without evidence of an anonymous mapping leak.
+  The image uses an HWA ramfs initramfs, so it does not establish product or
+  physical memory behavior.

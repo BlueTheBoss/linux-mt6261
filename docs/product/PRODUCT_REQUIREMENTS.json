@@ -273,9 +273,10 @@
         "docs/END_OF_DAY_CHECKPOINT.md",
         "tools/mt6261/userspace/lavtest.c",
         "docs/evidence/product/pe03-memory-buddy-lavemu.json",
-        "docs/evidence/product/pe03-memory-mmap-lavemu.json"
+        "docs/evidence/product/pe03-memory-mmap-lavemu.json",
+        "docs/evidence/product/pe03-memory-accounting-lavemu.json"
       ],
-      "blocker": "LavTest captures meminfo/buddy snapshots and probes anonymous mmap orders through 7 in LavEmu; lifecycle, storage/USB load, heap/stack/LVGL high-water, physical behavior, and the reproducible MemAvailable/Unevictable shift remain open."
+      "blocker": "LavTest captures expanded meminfo/buddy snapshots and probes anonymous mmap orders through 7 in LavEmu. Lifecycle, storage/USB load, heap/stack/LVGL high-water, and physical behavior remain open. The HWA ramfs MemAvailable/Unevictable shift is source-correlated and explained in pe03-memory-accounting-lavemu.json."
     },
     {
       "id": "PE03-02",
@@ -295,7 +296,8 @@
         "docs/END_OF_DAY_CHECKPOINT.md",
         "docs/evidence/product/pe03-memory-buddy-lavemu.json",
         "docs/evidence/product/pe03-bflt-mapping-audit.json",
-        "docs/evidence/product/pe03-memory-mmap-lavemu.json"
+        "docs/evidence/product/pe03-memory-mmap-lavemu.json",
+        "docs/evidence/product/pe03-memory-accounting-lavemu.json"
       ],
       "blocker": "The v3 LavEmu guest's 512 KiB mmap failed with ENOMEM and 256 KiB succeeded, but this HWA virtual state does not match the physical GUI v1-v4 launch; actual argv/env stack overhead, historical binaries, and physical failure-stage/buddy data remain absent."
     },

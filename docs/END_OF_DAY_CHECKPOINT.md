@@ -63,9 +63,11 @@ state. See `evidence/product/pe03-bflt-mapping-audit.json`.
 
 The new LavTest v4 guest also attempted an anonymous 512 KiB mapping and got
 `ENOMEM`, then mapped/touched/unmapped 256 KiB successfully in two matching
-LavEmu runs. The buddy order-6 count and `MmapCopy` returned to their pre-probe
-values, while `MemAvailable` remained 256 KiB lower and `Unevictable` rose by
-468 KiB. That repeated accounting shift remains open. It is not physical
-evidence and does not close the GUI v1-v4 failure investigation; the exact
-candidate and raw records are in
-`evidence/product/pe03-memory-mmap-lavemu.json`.
+LavEmu runs. The v5 follow-up expanded meminfo capture and repeated the probe
+twice in one guest boot. Linux 3.18 source explains the change: ramfs marks
+rootfs inode mappings unevictable, and reclaim transfers cached ramfs pages
+from the regular file LRU. `Cached` remains stable while `MemAvailable`
+decreases and `Unevictable` increases. This is not evidence of a leaked
+anonymous mapping. The HWA rootfs is a virtual ramfs profile, so physical
+memory and the GUI v1-v4 failure stage remain unverified. Evidence:
+`evidence/product/pe03-memory-accounting-lavemu.json`.

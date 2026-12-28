@@ -92,10 +92,10 @@ ahead when it does not depend on an unresolved gate.
   historical v1-v4 allocation stage remain unobserved; source analysis does
   not prove the physical failure cause.
 - A fresh HWA candidate ran the bounded anonymous mmap order probe twice in
-  LavEmu. Both runs saw order 7 fail with ENOMEM and order 6 succeed; buddy,
-  MemFree, and MmapCopy returned after unmap, while MemAvailable and
-  Unevictable shifted. The shift remains open, and the result does not replace
-  physical GUI failure-stage evidence.
+  one LavEmu boot. Both runs saw order 7 fail with ENOMEM and order 6 succeed;
+  the source-correlated MemAvailable/Unevictable shift is explained by reclaim
+  moving ramfs-backed initramfs pages off the file LRU. This is not a mapping
+  leak finding and does not replace physical GUI failure-stage evidence.
 - Legacy GPT1 source supports the provisional 16 kcounts/s estimate from an
   80-count approximate 5 ms setting; GPT4's 26.041 MHz rate remains
   uncalibrated. The physical fast-calendar symptom remains unexplained.

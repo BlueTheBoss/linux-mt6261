@@ -25,9 +25,10 @@ extern char **environ;
 #define SESSION_MAX 32
 #define PROFILE_MAX 24
 #define HASH_MAX 65
-#define DETAIL_MAX 768
+#define DETAIL_MAX 1024
 #define BUDDY_MAX_ORDERS 16
 #define MEMORY_PROBE_MAX_ORDER 7
+#define MEMORY_FIELD_COUNT 22
 
 static char session_id[SESSION_MAX] = "native";
 static char profile_id[PROFILE_MAX] = "HW-A";
@@ -190,7 +191,7 @@ static int read_text(const char *path, char *buf, size_t size)
 }
 
 struct memory_snapshot {
-	long values[11];
+	long values[MEMORY_FIELD_COUNT];
 	unsigned long buddy_blocks[BUDDY_MAX_ORDERS];
 	unsigned int buddy_orders;
 	long page_bytes;
@@ -222,7 +223,7 @@ static int probe_largest_contiguous_mapping(struct contiguous_probe *probe,
 
 	memset(probe, 0, sizeof(*probe));
 	memset(active, 0, sizeof(*active));
-	for (i = 0; i < 11; i++)
+	for (i = 0; i < MEMORY_FIELD_COUNT; i++)
 		active->values[i] = -1;
 	probe->highest_success_order = -1;
 	probe->first_failure_errno = 0;
@@ -270,10 +271,12 @@ static int probe_largest_contiguous_mapping(struct contiguous_probe *probe,
 	return -1;
 }
 
-static const char *const memory_keys[11] = {
+static const char *const memory_keys[MEMORY_FIELD_COUNT] = {
 	"MemTotal", "MemFree", "MemAvailable", "Slab", "SReclaimable",
 	"SUnreclaim", "KernelStack", "Buffers", "Cached", "Unevictable",
-	"MmapCopy"
+	"MmapCopy", "Active(anon)", "Inactive(anon)", "Active(file)",
+	"Inactive(file)", "Mlocked", "Active:", "Inactive:", "AnonPages",
+	"Mapped", "Shmem", "PageTables"
 };
 
 /* /proc/buddyinfo reports one count per order, independently for each node
@@ -329,11 +332,11 @@ static int read_memory_snapshot(struct memory_snapshot *snapshot)
 	char text[2048];
 	int i;
 	memset(snapshot, 0, sizeof(*snapshot));
-	for (i = 0; i < 11; i++)
+	for (i = 0; i < MEMORY_FIELD_COUNT; i++)
 		snapshot->values[i] = -1;
 	if (read_text("/proc/meminfo", text, sizeof(text)) <= 0)
 		return -1;
-	for (i = 0; i < 11; i++) {
+	for (i = 0; i < MEMORY_FIELD_COUNT; i++) {
 		char *line = strstr(text, memory_keys[i]);
 		char *value;
 		if (!line || (line != text && line[-1] != '\n'))
@@ -364,7 +367,7 @@ static size_t append_memory_snapshot(char *dst, size_t size, size_t used,
 	if (n < 0 || (size_t)n >= (size > used ? size - used : 0))
 		return size;
 	used += (size_t)n;
-	for (i = 0; i < 11; i++) {
+	for (i = 0; i < MEMORY_FIELD_COUNT; i++) {
 		n = snprintf(dst + used, size > used ? size - used : 0,
 			     "%s%ld", i ? "," : "",
 			     snapshot->values[i]);
@@ -647,7 +650,9 @@ static void test_memory(void)
 		 ok ? "bounded allocation and contiguous mmap probes, touch, reclamation, and memory snapshots verified" :
 		 "memory snapshot, allocation, or contiguous mmap probe failed");
 	n = snprintf(measures, sizeof(measures),
-		     "mi_order=total,free,avail,slab,srec,sunrec,kstack,buf,cached,unevict,mmcopy;"
+		     "mi_order=total,free,avail,slab,srec,sunrec,kstack,buf,cached,unevict,mmcopy,"
+		     "actanon,inactanon,actfile,inactfile,mlocked,active,inactive,"
+		     "anonpages,mapped,shmem,pagetables;"
 		     "mi_unit=KiB;buddy_count_order0first;buddy_orders=%u;page_bytes=%ld;"
 		     "lb_unit=bytes",
 		     before.buddy_valid ? before.buddy_orders : 0,

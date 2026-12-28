@@ -212,14 +212,42 @@ private mmap failed at order 7 with `ENOMEM`, then succeeded at order 6
 (262,144 bytes), was touched, snapshotted while live, and unmapped. During the
 mapping, `MmapCopy` rose from 148 to 404 KiB and the order-6 buddy count fell
 from 2 to 1; after unmap both returned to their pre-probe values. `MemFree`
-also returned to 1,020 KiB. `MemAvailable` remained 256 KiB lower after the
-probe, while `Unevictable` rose by 468 KiB; this reproducible change is an
-unresolved memory-accounting observation and is not presented as a clean
-reclamation result. The probe caps temporary requests at 512 KiB and an order-7
-success would only prove availability up to that cap. Full raw records and
-artifact identities are in
-`docs/evidence/product/pe03-memory-mmap-lavemu.json`. This remains LavEmu-only
-evidence and does not establish the physical GUI v1-v4 failure cause.
+also returned to 1,020 KiB. The report initially flagged the subsequent
+`MemAvailable` decrease and `Unevictable` increase for investigation; it did
+not prove a clean reclamation result. The probe caps temporary requests at
+512 KiB and an order-7 success would only prove availability up to that cap.
+The raw v4 records are in
+`docs/evidence/product/pe03-memory-mmap-lavemu.json`.
+
+## PE-03 ramfs accounting follow-up (2026-12-29)
+
+The v4 `MemAvailable`/`Unevictable` change is explained by the HWA guest's
+ramfs-backed initramfs root. Linux 3.18 `ramfs_get_inode()` marks each inode
+mapping unevictable. The unevictable-LRU documentation describes reclaim moving
+ramfs pages that were initially placed on normal LRU lists to the unevictable
+list. `/proc/meminfo` continues to count those pages in `Cached`, but its
+`MemAvailable` estimate uses active and inactive file-LRU pages. The diagnostic
+now captures both file-LRU classes, total active/inactive, `AnonPages`,
+`Shmem`, `Mlocked`, `Mapped`, and `PageTables`, which separates this rootfs
+classification from the temporary anonymous mapping.
+
+The v5 candidate
+`build/out/mt6261-pe03-memory-v5/arch/arm/boot/Image` (1,804,864 bytes,
+SHA-256 `65c1ce371e03ee4279deb664a9d1a3f8ba1a4ad08a7351c67acbed0969112e3e`)
+passed LavTest twice in one actual Linux LavEmu guest. In the first run,
+`Cached` stayed at 516 KiB while file LRU fell from 504 to 36 KiB and
+`Unevictable` rose from 0 to 480 KiB. In the second, `Cached` stayed at
+520 KiB while file LRU fell from 36 to 0 KiB and `Unevictable` rose from 480
+to 520 KiB. `MmapCopy` and `MemFree` returned after each unmap. Both runs
+received `ENOMEM` for order 7 and succeeded at order 6. The two-run result and
+source references are in
+`docs/evidence/product/pe03-memory-accounting-lavemu.json`.
+
+This is a source-corroborated emulator explanation, not a physical memory
+result. It does not establish why physical GUI v1-v4 failed, or whether the
+physical system uses the same rootfs and reclaim path under the relevant
+launch conditions. The HWA ramfs profile is not a product-home-screen memory
+measurement.
 
 ## Focused SLOB initcall trace and matched no-PTY comparison (2026-12-26)
 
