@@ -161,6 +161,103 @@ static int checked_subtract(int64_t left, int64_t right, int64_t *result)
 	return 0;
 }
 
+void lavcalc_history_init(lavcalc_history_t *history)
+{
+	if (history)
+		memset(history, 0, sizeof(*history));
+}
+
+void lavcalc_history_push(lavcalc_history_t *history, int64_t value)
+{
+	if (!history)
+		return;
+	history->values[history->next] = value;
+	history->next = (history->next + 1) % LAVCALC_HISTORY_CAPACITY;
+	if (history->count < LAVCALC_HISTORY_CAPACITY)
+		history->count++;
+}
+
+unsigned int lavcalc_history_count(const lavcalc_history_t *history)
+{
+	return history ? history->count : 0;
+}
+
+lavcalc_status_t lavcalc_history_get(const lavcalc_history_t *history,
+				     unsigned int newest_index, int64_t *value)
+{
+	unsigned int index;
+
+	if (!history || !value)
+		return LAVCALC_SYNTAX;
+	if (newest_index >= history->count)
+		return LAVCALC_EMPTY;
+	index = (history->next + LAVCALC_HISTORY_CAPACITY - 1 - newest_index) %
+		LAVCALC_HISTORY_CAPACITY;
+	*value = history->values[index];
+	return LAVCALC_OK;
+}
+
+void lavcalc_memory_init(lavcalc_memory_t *memory)
+{
+	if (memory)
+		memset(memory, 0, sizeof(*memory));
+}
+
+void lavcalc_memory_clear(lavcalc_memory_t *memory)
+{
+	if (memory)
+		memset(memory, 0, sizeof(*memory));
+}
+
+lavcalc_status_t lavcalc_memory_store(lavcalc_memory_t *memory, int64_t value)
+{
+	if (!memory)
+		return LAVCALC_SYNTAX;
+	memory->value = value;
+	memory->valid = 1;
+	return LAVCALC_OK;
+}
+
+static lavcalc_status_t memory_combine(lavcalc_memory_t *memory, int64_t value,
+				       int subtract)
+{
+	int64_t combined;
+	int overflow;
+
+	if (!memory)
+		return LAVCALC_SYNTAX;
+	overflow = subtract ? checked_subtract(memory->valid ? memory->value : 0,
+						       value, &combined) :
+					checked_add(memory->valid ? memory->value : 0,
+					    value, &combined);
+	if (overflow)
+		return LAVCALC_RANGE;
+	memory->value = combined;
+	memory->valid = 1;
+	return LAVCALC_OK;
+}
+
+lavcalc_status_t lavcalc_memory_add(lavcalc_memory_t *memory, int64_t value)
+{
+	return memory_combine(memory, value, 0);
+}
+
+lavcalc_status_t lavcalc_memory_subtract(lavcalc_memory_t *memory, int64_t value)
+{
+	return memory_combine(memory, value, 1);
+}
+
+lavcalc_status_t lavcalc_memory_recall(const lavcalc_memory_t *memory,
+				       int64_t *value)
+{
+	if (!memory || !value)
+		return LAVCALC_SYNTAX;
+	if (!memory->valid)
+		return LAVCALC_EMPTY;
+	*value = memory->value;
+	return LAVCALC_OK;
+}
+
 static int add_magnitude(uint64_t *total, uint64_t value, uint64_t limit)
 {
 	if (value > limit - *total)

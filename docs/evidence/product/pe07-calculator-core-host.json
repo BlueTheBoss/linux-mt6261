@@ -4,15 +4,15 @@
   "status": "HOST_VALIDATED",
   "hardware_verified": false,
   "source": {
-    "base_commit": "683836c",
+    "base_commit": "7132c30",
     "working_tree_changes_in_build_inputs": true,
     "component": "userspace/lavshell/src/lavcalc.c",
-    "component_sha256": "de0735a0adc83e4946ef404ecfe7f267786d1dac04bf578a278b49ee4f6e5178",
+    "component_sha256": "24507f0e0dd0689638f9fa5d3a4c4d58f406fe2a6c6a9b3296a8a7dd378332ba",
     "api": "userspace/lavshell/include/lavcalc.h",
-    "api_sha256": "8adff4074235abfcb500f142e97451bb33d14848ca59e1fc15a02143d5962d21",
+    "api_sha256": "02491ef5a7a4a4ab1844d9f743db5227350e6b99bb80b30b7af66fb748561fbe",
     "application_integration_sha256": "eb30603cb5bcc5d9bebc801792abb243313af339bf4545601f4380b2313d9182",
     "host_test": "userspace/lavshell/tests/lavcalc_test.c",
-    "host_test_sha256": "a22cee2d0be35be7c3c880f711fdd3af538134d20cdb25f1fa434033f6e56ff8",
+    "host_test_sha256": "5b44ae60c4a9ba681a97856d32f43ef13fabd586a1ba33f6c967c62289ed0fd9",
     "test_runner": "tools/mt6261/test_lavcalc.py",
     "test_runner_sha256": "a83a2624f704b9a11108683aab0a2e4831fd7addbbfcdcb52e93ea878d4a89e5"
   },
@@ -31,7 +31,12 @@
       "addition and multiplication range checks"
     ],
     "host_cases": 23,
-    "host_result": "PASS"
+    "host_result": "PASS",
+    "additional_state_checks": [
+      "bounded eight-result history ring with newest-first reads and wraparound",
+      "memory store, add, subtract, recall, clear, and empty state",
+      "memory overflow reports range and preserves the previous value"
+    ]
   },
   "arm_target_build": {
     "tool": "tools/mt6261/toolchain/lavos-cc",
@@ -47,13 +52,27 @@
   "app_integration": {
     "status": "IMPLEMENTED",
     "screen": "four-column, five-row operator grid with reachable +, parentheses, and percent keys",
-    "error_display": ["ERR", "DIV/0", "RANGE"],
+    "error_display": [
+      "ERR",
+      "DIV/0",
+      "RANGE"
+    ],
     "full_lavshell_build": "BLOCKED: pinned LVGL 8.3.11 source is unavailable locally",
     "native_guest_execution": "NOT_RUN"
   },
   "remaining_acceptance": [
-    "Calculation history and memory functions are not implemented.",
+    "History and memory primitives pass host checks but are not wired to visible calculator controls.",
     "The complete LavShell application has not been rebuilt or executed in an actual Linux guest.",
     "Both-theme visual acceptance and on-device keypad behavior remain open."
-  ]
+  ],
+  "session_helpers": {
+    "history_capacity": 8,
+    "memory_representation": "one signed 64-bit fixed-point value with explicit valid state",
+    "host_result": "PASS",
+    "arm_target_test_bflt_bytes": 21840,
+    "arm_target_test_bflt_sha256": "c026a9b01db68753e480b5f425e98e28a63878c452c1676b6b36866fc6ee15b8",
+    "arm_target_bflt_audit": "PASS",
+    "estimated_test_bflt_ram_bytes": 31668,
+    "estimated_test_bflt_buddy_order": 3
+  }
 }

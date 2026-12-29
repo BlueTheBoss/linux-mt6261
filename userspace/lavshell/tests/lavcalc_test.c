@@ -59,6 +59,42 @@ int main(void)
 			return 1;
 		}
 	}
+	{
+		lavcalc_history_t history;
+		lavcalc_memory_t memory;
+		int64_t value;
+
+		lavcalc_history_init(&history);
+		if (lavcalc_history_count(&history) != 0 ||
+		    lavcalc_history_get(&history, 0, &value) != LAVCALC_EMPTY)
+			return 1;
+		for (i = 0; i < LAVCALC_HISTORY_CAPACITY + 2; i++)
+			lavcalc_history_push(&history, (int64_t)i * LAVCALC_SCALE);
+		if (lavcalc_history_count(&history) != LAVCALC_HISTORY_CAPACITY ||
+		    lavcalc_history_get(&history, 0, &value) != LAVCALC_OK ||
+		    value != 9 * LAVCALC_SCALE ||
+		    lavcalc_history_get(&history, LAVCALC_HISTORY_CAPACITY - 1,
+				       &value) != LAVCALC_OK ||
+		    value != 2 * LAVCALC_SCALE ||
+		    lavcalc_history_get(&history, LAVCALC_HISTORY_CAPACITY,
+				       &value) != LAVCALC_EMPTY)
+			return 1;
+
+		lavcalc_memory_init(&memory);
+		if (lavcalc_memory_recall(&memory, &value) != LAVCALC_EMPTY ||
+		    lavcalc_memory_add(&memory, 25 * LAVCALC_SCALE) != LAVCALC_OK ||
+		    lavcalc_memory_subtract(&memory, 7 * LAVCALC_SCALE) != LAVCALC_OK ||
+		    lavcalc_memory_recall(&memory, &value) != LAVCALC_OK ||
+		    value != 18 * LAVCALC_SCALE ||
+		    lavcalc_memory_store(&memory, INT64_MAX) != LAVCALC_OK ||
+		    lavcalc_memory_add(&memory, 1) != LAVCALC_RANGE ||
+		    lavcalc_memory_recall(&memory, &value) != LAVCALC_OK ||
+		    value != INT64_MAX)
+			return 1;
+		lavcalc_memory_clear(&memory);
+		if (lavcalc_memory_recall(&memory, &value) != LAVCALC_EMPTY)
+			return 1;
+	}
 	puts("lavcalc cases passed");
 	return 0;
 }

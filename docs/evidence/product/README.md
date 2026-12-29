@@ -14,11 +14,12 @@
 
 - Report: [`pe07-calculator-core-host.json`](pe07-calculator-core-host.json)
 - Level: `HOST_VALIDATED`; `hardware_verified` is `false`.
-- Scope: 23 host cases cover precedence, parentheses, decimals, percentages,
-  signed limits, overflow, syntax, and division by zero. A standalone test
-  program cross-built as an ARMv5TE bFLT and passed the bFLT audit. This does
-  not validate the integrated GUI or guest behavior; the full app gate remains
-  open for history, memory functions, theme review, and native execution.
+- Scope: 23 host arithmetic cases cover precedence, parentheses, decimals,
+  percentages, signed limits, overflow, syntax, and division by zero. Host
+  checks also cover an eight-result history ring and checked memory store/add/
+  subtract/recall/clear operations. The expanded standalone test cross-built
+  as ARMv5TE bFLT and passed audit. History and memory are not yet wired to
+  visible controls; integrated GUI, theme, and guest acceptance remain open.
 
 ## PE-01 integrated LavEmu candidate
 

@@ -282,7 +282,7 @@
       "id": "PE03-02",
       "batch": "PE-03",
       "area": "memory",
-      "description": "Establish the failure mechanism behind GUI v1–v4 SIGSEGV and distinguish it from application defects.",
+      "description": "Establish the failure mechanism behind GUI v1\u2013v4 SIGSEGV and distinguish it from application defects.",
       "dependencies": [
         "PE03-01"
       ],
@@ -1035,7 +1035,7 @@
         "userspace/lavshell/src/lavshell_apps_ext.c",
         "docs/STAGE5_IMPLEMENTATION.md"
       ],
-      "blocker": "The arithmetic core now handles precedence, parentheses, percentages, and numeric errors; calculation history, memory functions, and native guest GUI acceptance remain open."
+      "blocker": "Host-tested bounded history and memory primitives now exist, but visible controls do not use them; native guest GUI, theme, and keypad acceptance remain open."
     },
     {
       "id": "PE07-08",
@@ -1847,7 +1847,7 @@
       "implementation_status": "IMPLEMENTED",
       "validation_status": "HOST_VALIDATED",
       "acceptance_criteria": [
-        "Payload and erase-rounded bounds are calculated against 0x00A000–0x1FC000 and protected overlap is rejected."
+        "Payload and erase-rounded bounds are calculated against 0x00A000\u20130x1FC000 and protected overlap is rejected."
       ],
       "evidence": [
         "docs/PERSISTENT_GUI_DEPLOYMENT.md",
