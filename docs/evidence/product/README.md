@@ -18,8 +18,10 @@
   percentages, signed limits, overflow, syntax, and division by zero. Host
   checks also cover an eight-result history ring and checked memory store/add/
   subtract/recall/clear operations. The expanded standalone test cross-built
-  as ARMv5TE bFLT and passed audit. History and memory are not yet wired to
-  visible controls; integrated GUI, theme, and guest acceptance remain open.
+  as ARMv5TE bFLT and passed audit. Source now maps memory and eight history
+  recall slots to a keypad tools page, but the changed LavShell was not
+  compiled because pinned LVGL is unavailable. Guest, theme, and keypad
+  acceptance remain open.
 
 ## PE-10 native SDK manifest parser
 

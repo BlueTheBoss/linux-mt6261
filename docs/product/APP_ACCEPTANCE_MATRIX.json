@@ -138,7 +138,7 @@
         "userspace/lavshell/src/lavshell_apps_ext.c",
         "docs/STAGE5_IMPLEMENTATION.md"
       ],
-      "blocker": "Host-tested bounded history and memory primitives now exist, but visible controls do not use them; native guest GUI, theme, and keypad acceptance remain open."
+      "blocker": "Hash-key memory/history controls are present in source, but integrated LavShell compilation and native guest GUI acceptance remain open because pinned LVGL is unavailable."
     },
     {
       "id": "PE07-08",

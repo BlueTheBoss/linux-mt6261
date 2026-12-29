@@ -21,7 +21,7 @@
 | **Settings** | `lavos.settings` | Hierarchy (`Appearance`, `Display`, `Storage`, `System`, `Developer`, `About`) | `HOST_VALIDATED` |
 | **Procs** | `lavos.processes` | `/proc/<pid>/comm` list, safe `SIGTERM` confirm dialog (protects PID 1) | `HOST_VALIDATED` |
 | **Notes** | `lavos.notes` | Proportional `Montserrat 10`, cursor, single mode hint, save/load, discard confirm | `HOST_VALIDATED` |
-| **Calc** | `lavos.calc` | Bounded fixed-point parser; host-tested eight-result history and checked memory primitives | `IN_PROGRESS`; visible history/memory controls and native GUI acceptance remain open |
+| **Calc** | `lavos.calc` | Bounded fixed-point parser; keypad tools page exposes memory and eight history recall slots | `IN_PROGRESS`; changed shell source is unbuilt, native GUI acceptance remains open |
 | **Packages** | `lavos.packages` | Scans `/apps/*/manifest.kv` using `lavsdk_manifest_parse_kv()`, info view | `HOST_VALIDATED` |
 | **Music** | `lavos.music` | Brutalist player UI + decoupled stub (`AUDIO HW PENDING` honest state) | `HOST_VALIDATED` |
 | **Clock** | `lavos.clock` | Live clock + monotonic stopwatch (`START`/`PAUSE`/`RESET`) | `HOST_VALIDATED` |

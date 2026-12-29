@@ -20,6 +20,12 @@ typedef struct {
     int len;
     int btn_idx; /* 0..19, four columns by five rows */
     int err;
+    int tools_page;
+    int result_valid;
+    int initialized;
+    int64_t result_value;
+    lavcalc_history_t history;
+    lavcalc_memory_t memory;
 } calc_state_t;
 
 static calc_state_t g_calc;
@@ -30,6 +36,13 @@ static const char *const k_calc_keys[20] = {
     "0", ".", "(", "+",
     "C", ")", "%", "="
 };
+static const char *const k_calc_tools[20] = {
+    "M+", "M-", "MR", "MC",
+    "H1", "H2", "H3", "H4",
+    "H5", "H6", "H7", "H8",
+    "ANS", "C", "DEL", "=",
+    " ", " ", " ", " "
+};
 
 static void calc_eval(void)
 {
@@ -39,6 +52,7 @@ static void calc_eval(void)
     if (g_calc.len == 0) {
         snprintf(g_calc.result, sizeof(g_calc.result), "0");
         g_calc.err = 0;
+        g_calc.result_valid = 0;
         return;
     }
     status = lavcalc_eval(g_calc.expr, &res);
@@ -51,11 +65,19 @@ static void calc_eval(void)
         snprintf(g_calc.result, sizeof(g_calc.result), "ERR");
     else if (lavcalc_format(res, g_calc.result, sizeof(g_calc.result)) < 0)
         snprintf(g_calc.result, sizeof(g_calc.result), "RANGE");
+    g_calc.result_valid = status == LAVCALC_OK;
+    if (g_calc.result_valid)
+        g_calc.result_value = res;
 }
 
 static int calc_enter(lav_app_ctx_t *ctx, lv_obj_t *scr)
 {
     (void)ctx; (void)scr;
+    if (!g_calc.initialized) {
+        lavcalc_history_init(&g_calc.history);
+        lavcalc_memory_init(&g_calc.memory);
+        g_calc.initialized = 1;
+    }
     if (!g_calc.result[0]) {
         snprintf(g_calc.expr, sizeof(g_calc.expr), "0");
         g_calc.len = 1;
@@ -98,58 +120,175 @@ static void calc_render(lav_app_ctx_t *ctx, lv_obj_t *scr)
     lv_obj_set_style_text_color(rlbl, p->fg, 0);
     lv_obj_set_pos(rlbl, 3, 13);
 
-    /* 4x5 grid keeps every arithmetic operation reachable on the keypad. */
-    for (i = 0; i < 20; i++) {
+    /* The tools page uses four rows so every visible button is actionable. */
+    for (i = 0; i < (g_calc.tools_page ? 16 : 20); i++) {
         lv_coord_t x = (lv_coord_t)(6 + (i % 4) * 29 + (i % 4));
         lv_coord_t y = (lv_coord_t)(59 + (i / 4) * 17);
-        lav_create_button(scr, x, y, 28, 15, k_calc_keys[i],
-                          i == 19, i == g_calc.btn_idx);
+        lav_create_button(scr, x, y, 28, 15,
+                          g_calc.tools_page ? k_calc_tools[i] : k_calc_keys[i],
+                          i == (g_calc.tools_page ? 15 : 19),
+                          i == g_calc.btn_idx);
     }
 
-    lav_create_softkeys(scr, "DEL", NULL, "BACK");
+    lav_create_softkeys(scr, g_calc.tools_page ? "CALC" : "DEL",
+                        "# TOOLS", "BACK");
 }
 
 static void calc_append_char(char ch)
 {
     if (g_calc.len == 1 && g_calc.expr[0] == '0' && ch >= '0' && ch <= '9') {
         g_calc.expr[0] = ch;
+        g_calc.result_valid = 0;
         return;
     }
     if (g_calc.len == 1 && g_calc.expr[0] == '0' && ch == '(') {
         g_calc.expr[0] = ch;
+        g_calc.result_valid = 0;
         return;
     }
     if (g_calc.len < (int)sizeof(g_calc.expr) - 1) {
         g_calc.expr[g_calc.len++] = ch;
         g_calc.expr[g_calc.len] = '\0';
+        g_calc.result_valid = 0;
+    }
+}
+
+static void calc_load_value(int64_t value)
+{
+    if (lavcalc_format(value, g_calc.expr, sizeof(g_calc.expr)) < 0) {
+        g_calc.expr[0] = '0';
+        g_calc.expr[1] = '\0';
+        g_calc.len = 1;
+        g_calc.result_valid = 0;
+        return;
+    }
+    g_calc.len = (int)strlen(g_calc.expr);
+    g_calc.result_value = value;
+    g_calc.result_valid = 1;
+    g_calc.err = 0;
+    snprintf(g_calc.result, sizeof(g_calc.result), "%s", g_calc.expr);
+}
+
+static void calc_tool_activate(void)
+{
+    int64_t value;
+    lavcalc_status_t status;
+
+    switch (g_calc.btn_idx) {
+    case 0:
+    case 1:
+        if (!g_calc.result_valid)
+            calc_eval();
+        if (!g_calc.result_valid)
+            return;
+        status = g_calc.btn_idx == 0 ?
+            lavcalc_memory_add(&g_calc.memory, g_calc.result_value) :
+            lavcalc_memory_subtract(&g_calc.memory, g_calc.result_value);
+        if (status == LAVCALC_RANGE) {
+            snprintf(g_calc.result, sizeof(g_calc.result), "RANGE");
+            g_calc.err = (int)status;
+        }
+        break;
+    case 2:
+        status = lavcalc_memory_recall(&g_calc.memory, &value);
+        if (status == LAVCALC_OK)
+            calc_load_value(value);
+        else
+            snprintf(g_calc.result, sizeof(g_calc.result), "EMPTY");
+        break;
+    case 3:
+        lavcalc_memory_clear(&g_calc.memory);
+        break;
+    case 4: case 5: case 6: case 7:
+    case 8: case 9: case 10: case 11:
+        status = lavcalc_history_get(&g_calc.history,
+                                     (unsigned int)(g_calc.btn_idx - 4), &value);
+        if (status == LAVCALC_OK)
+            calc_load_value(value);
+        else
+            snprintf(g_calc.result, sizeof(g_calc.result), "EMPTY");
+        break;
+    case 12:
+        status = lavcalc_history_get(&g_calc.history, 0, &value);
+        if (status == LAVCALC_OK)
+            calc_load_value(value);
+        else
+            snprintf(g_calc.result, sizeof(g_calc.result), "EMPTY");
+        break;
+    case 13:
+        g_calc.expr[0] = '0';
+        g_calc.expr[1] = '\0';
+        g_calc.len = 1;
+        g_calc.result_valid = 0;
+        snprintf(g_calc.result, sizeof(g_calc.result), "0");
+        break;
+    case 14:
+        if (g_calc.len > 0)
+            g_calc.expr[--g_calc.len] = '\0';
+        if (!g_calc.len) {
+            g_calc.expr[0] = '0';
+            g_calc.expr[1] = '\0';
+            g_calc.len = 1;
+        }
+        g_calc.result_valid = 0;
+        break;
+    case 15:
+        calc_eval();
+        if (g_calc.result_valid)
+            lavcalc_history_push(&g_calc.history, g_calc.result_value);
+        break;
+    default:
+        break;
     }
 }
 
 static int calc_key(lav_app_ctx_t *ctx, lav_key_t key, lav_key_ev_t ev, uint32_t now_ms)
 {
+    int last_index = g_calc.tools_page ? 15 : 19;
     (void)ev; (void)now_ms;
-    if (key == LAV_KEY_RIGHT && (g_calc.btn_idx % 4) < 3) { g_calc.btn_idx++; lavsdk_request_redraw(ctx); return 1; }
-    if (key == LAV_KEY_LEFT && (g_calc.btn_idx % 4) > 0) { g_calc.btn_idx--; lavsdk_request_redraw(ctx); return 1; }
-    if (key == LAV_KEY_DOWN && g_calc.btn_idx < 16) { g_calc.btn_idx += 4; lavsdk_request_redraw(ctx); return 1; }
-    if (key == LAV_KEY_UP && g_calc.btn_idx >= 4) { g_calc.btn_idx -= 4; lavsdk_request_redraw(ctx); return 1; }
-    if (key == LAV_KEY_SOFT_LEFT || key == LAV_KEY_STAR) {
-        if (g_calc.len > 0) g_calc.expr[--g_calc.len] = '\0';
-        if (g_calc.len == 0) { g_calc.expr[0] = '0'; g_calc.expr[1] = '\0'; g_calc.len = 1; }
+    if (key == LAV_KEY_HASH) {
+        g_calc.tools_page = !g_calc.tools_page;
+        g_calc.btn_idx = 0;
         lavsdk_request_redraw(ctx);
         return 1;
     }
-    if (key >= LAV_KEY_0 && key <= LAV_KEY_9) {
+    if (key == LAV_KEY_RIGHT && g_calc.btn_idx < last_index &&
+        (g_calc.btn_idx % 4) < 3) { g_calc.btn_idx++; lavsdk_request_redraw(ctx); return 1; }
+    if (key == LAV_KEY_LEFT && (g_calc.btn_idx % 4) > 0) { g_calc.btn_idx--; lavsdk_request_redraw(ctx); return 1; }
+    if (key == LAV_KEY_DOWN && g_calc.btn_idx + 4 <= last_index) { g_calc.btn_idx += 4; lavsdk_request_redraw(ctx); return 1; }
+    if (key == LAV_KEY_UP && g_calc.btn_idx >= 4) { g_calc.btn_idx -= 4; lavsdk_request_redraw(ctx); return 1; }
+    if (key == LAV_KEY_SOFT_LEFT || key == LAV_KEY_STAR) {
+        if (g_calc.tools_page && key == LAV_KEY_SOFT_LEFT) {
+            g_calc.tools_page = 0;
+            lavsdk_request_redraw(ctx);
+            return 1;
+        }
+        if (g_calc.len > 0) g_calc.expr[--g_calc.len] = '\0';
+        if (g_calc.len == 0) { g_calc.expr[0] = '0'; g_calc.expr[1] = '\0'; g_calc.len = 1; }
+        g_calc.result_valid = 0;
+        lavsdk_request_redraw(ctx);
+        return 1;
+    }
+    if (!g_calc.tools_page && key >= LAV_KEY_0 && key <= LAV_KEY_9) {
         calc_append_char((char)('0' + (key - LAV_KEY_0)));
         lavsdk_request_redraw(ctx);
         return 1;
     }
     if (key == LAV_KEY_OK) {
+        if (g_calc.tools_page) {
+            calc_tool_activate();
+            lavsdk_request_redraw(ctx);
+            return 1;
+        }
         const char *k = k_calc_keys[g_calc.btn_idx];
         if (k[0] == 'C') {
             g_calc.expr[0] = '0'; g_calc.expr[1] = '\0'; g_calc.len = 1;
             snprintf(g_calc.result, sizeof(g_calc.result), "0");
+            g_calc.result_valid = 0;
         } else if (k[0] == '=') {
             calc_eval();
+            if (g_calc.result_valid)
+                lavcalc_history_push(&g_calc.history, g_calc.result_value);
         } else {
             calc_append_char(k[0]);
         }

@@ -10,7 +10,7 @@
     "component_sha256": "24507f0e0dd0689638f9fa5d3a4c4d58f406fe2a6c6a9b3296a8a7dd378332ba",
     "api": "userspace/lavshell/include/lavcalc.h",
     "api_sha256": "02491ef5a7a4a4ab1844d9f743db5227350e6b99bb80b30b7af66fb748561fbe",
-    "application_integration_sha256": "eb30603cb5bcc5d9bebc801792abb243313af339bf4545601f4380b2313d9182",
+    "application_integration_sha256": "10103c07aaaf00fd5be3e4a236d18b39f12a211cb21c5e06b6d47fca44dbdb09",
     "host_test": "userspace/lavshell/tests/lavcalc_test.c",
     "host_test_sha256": "5b44ae60c4a9ba681a97856d32f43ef13fabd586a1ba33f6c967c62289ed0fd9",
     "test_runner": "tools/mt6261/test_lavcalc.py",
@@ -51,19 +51,19 @@
   },
   "app_integration": {
     "status": "IMPLEMENTED",
-    "screen": "four-column, five-row operator grid with reachable +, parentheses, and percent keys",
+    "screen": "four-column operator grid plus a hash-key tools page with M+, M-, MR, MC and H1-H8 history recall",
     "error_display": [
       "ERR",
       "DIV/0",
       "RANGE"
     ],
     "full_lavshell_build": "BLOCKED: pinned LVGL 8.3.11 source is unavailable locally",
-    "native_guest_execution": "NOT_RUN"
+    "native_guest_execution": "NOT_RUN",
+    "source_build_status": "CHANGED_AFTER_LAST_GUEST_BUILD; NOT_COMPILED"
   },
   "remaining_acceptance": [
-    "History and memory primitives pass host checks but are not wired to visible calculator controls.",
-    "The complete LavShell application has not been rebuilt or executed in an actual Linux guest.",
-    "Both-theme visual acceptance and on-device keypad behavior remain open."
+    "The tools-page source wiring has not been compiled with the integrated LavShell because pinned LVGL is unavailable.",
+    "Native guest execution, both-theme visual review, and on-device keypad behavior remain open."
   ],
   "session_helpers": {
     "history_capacity": 8,
