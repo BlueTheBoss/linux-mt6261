@@ -19,6 +19,18 @@ Compatible with `lavos-app-v1` (`docs/applications/PACKAGE_FORMAT.md`):
 
 > **NOMMU note:** Declared `capabilities` are informational metadata only. The MT6261 has no MMU and no kernel-enforced memory isolation between processes.
 
+The native `manifest.kv` parser is exposed through the LVGL-independent
+[`include/lavsdk_manifest.h`](include/lavsdk_manifest.h), so host tests can
+validate metadata without a GUI dependency. It rejects duplicate or unknown
+keys, overlong lines and values, malformed unsigned limits, unsupported
+capabilities, and unknown application types.
+
+Run its standalone host checks with:
+
+```sh
+python3 tools/mt6261/test_lavsdk_manifest.py
+```
+
 ## Host Validation
 
 ```sh

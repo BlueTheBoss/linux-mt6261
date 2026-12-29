@@ -1509,7 +1509,10 @@
       ],
       "evidence": [
         "userspace/lavsdk/README.md",
-        "userspace/lavsdk/include/lavsdk.h"
+        "userspace/lavsdk/include/lavsdk.h",
+        "docs/evidence/product/pe10-native-manifest-host.json",
+        "userspace/lavsdk/include/lavsdk_manifest.h",
+        "tools/mt6261/test_lavsdk_manifest.py"
       ],
       "blocker": null
     },

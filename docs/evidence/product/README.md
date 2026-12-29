@@ -21,6 +21,15 @@
   as ARMv5TE bFLT and passed audit. History and memory are not yet wired to
   visible controls; integrated GUI, theme, and guest acceptance remain open.
 
+## PE-10 native SDK manifest parser
+
+- Report: [`pe10-native-manifest-host.json`](pe10-native-manifest-host.json)
+- Level: `HOST_VALIDATED`; `hardware_verified` is `false`.
+- Scope: ten host cases cover valid metadata and rejection of duplicate or
+  unknown keys, malformed limits, unsafe capability tokens, unknown types,
+  overlong data, and embedded NULs. The standalone test cross-built as an
+  ARMv5TE bFLT and passed audit; it was not run in a guest.
+
 ## PE-01 integrated LavEmu candidate
 
 - Report: [`pe01-integrated-lavemu.json`](pe01-integrated-lavemu.json)

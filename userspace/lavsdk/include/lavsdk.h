@@ -10,6 +10,7 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include "lavsdk_manifest.h"
 #include "lvgl.h"
 #include "lavui_icons.h"
 #include "lavui_pal.h"
@@ -20,37 +21,6 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-
-#define LAVSDK_VERSION_STR "1.0"
-
-/* Application types supported by the manifest format. */
-typedef enum {
-    LAV_APP_TYPE_BUILTIN = 0,
-    LAV_APP_TYPE_NATIVE_BFLT,
-    LAV_APP_TYPE_SCRIPT
-} lav_app_type_t;
-
-/* Manifest capability hints (informational ONLY; NOMMU has no memory protection). */
-#define LAV_CAP_STORAGE       (1U << 0)
-#define LAV_CAP_SETTINGS      (1U << 1)
-#define LAV_CAP_NOTIFICATIONS (1U << 2)
-#define LAV_CAP_PROCESSES     (1U << 3)
-#define LAV_CAP_EXEC          (1U << 4)
-#define LAV_CAP_SYSTEM_INFO   (1U << 5)
-
-typedef struct {
-    char format[24];          /* Must be "lavos-app-v1" */
-    char app_id[48];          /* Reverse-DNS identifier */
-    char name[32];            /* Display name */
-    char version[16];         /* Semantic version */
-    char entry[64];           /* Relative executable path */
-    char license[32];         /* SPDX identifier */
-    char sdk_version[16];     /* Optional, defaults to "1.0" */
-    lav_app_type_t app_type;
-    uint32_t memory_limit_kib;
-    uint32_t storage_limit_kib;
-    uint32_t capabilities;
-} lav_manifest_t;
 
 /* Opaque host context passed to application lifecycle callbacks. */
 typedef struct lav_app_ctx lav_app_ctx_t;
@@ -76,11 +46,6 @@ void lavsdk_go_back(lav_app_ctx_t *ctx);
 void lavsdk_notify(lav_app_ctx_t *ctx, const char *source, const char *title);
 const lav_sys_info_t *lavsdk_sys_info(lav_app_ctx_t *ctx);
 void lavsdk_set_error(lav_app_ctx_t *ctx, const char *heading, const char *detail);
-
-/* Manifest parser & validator (returns 0 on valid manifest, -errno/error code otherwise). */
-int lavsdk_manifest_parse_kv(const char *text, size_t len, lav_manifest_t *out,
-                             char *err_buf, size_t err_cap);
-int lavsdk_manifest_validate(const lav_manifest_t *m, char *err_buf, size_t err_cap);
 
 #ifdef __cplusplus
 }
