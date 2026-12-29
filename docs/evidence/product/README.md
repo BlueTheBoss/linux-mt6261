@@ -10,6 +10,16 @@
   raw Image passed the ARM/layout audit. This does not establish reproducibility
   across other profiles or toolchains, or validate guest/hardware behavior.
 
+## PE-07 calculator arithmetic core
+
+- Report: [`pe07-calculator-core-host.json`](pe07-calculator-core-host.json)
+- Level: `HOST_VALIDATED`; `hardware_verified` is `false`.
+- Scope: 23 host cases cover precedence, parentheses, decimals, percentages,
+  signed limits, overflow, syntax, and division by zero. A standalone test
+  program cross-built as an ARMv5TE bFLT and passed the bFLT audit. This does
+  not validate the integrated GUI or guest behavior; the full app gate remains
+  open for history, memory functions, theme review, and native execution.
+
 ## PE-01 integrated LavEmu candidate
 
 - Report: [`pe01-integrated-lavemu.json`](pe01-integrated-lavemu.json)

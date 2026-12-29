@@ -1,0 +1,64 @@
+/* SPDX-License-Identifier: GPL-2.0-only */
+#include "lavcalc.h"
+
+#include <stdio.h>
+#include <string.h>
+
+struct test_case {
+	const char *expression;
+	lavcalc_status_t status;
+	const char *result;
+};
+
+int main(void)
+{
+	static const struct test_case cases[] = {
+		{"2+3*4", LAVCALC_OK, "14"},
+		{"(2+3)*4", LAVCALC_OK, "20"},
+		{"-2.5*4", LAVCALC_OK, "-10"},
+		{"--1", LAVCALC_OK, "1"},
+		{"-(1+2)", LAVCALC_OK, "-3"},
+		{".125+0.0001", LAVCALC_OK, "0.1251"},
+		{"1/3", LAVCALC_OK, "0.3333"},
+		{"2/3", LAVCALC_OK, "0.6666"},
+		{"-1/3", LAVCALC_OK, "-0.3333"},
+		{"1/0.0001", LAVCALC_OK, "10000"},
+		{"1000000*1000000", LAVCALC_OK, "1000000000000"},
+		{"-922337203685477.5808*1", LAVCALC_OK,
+		 "-922337203685477.5808"},
+		{"-922337203685477.5808/-1", LAVCALC_RANGE, NULL},
+		{"50%*10", LAVCALC_OK, "5"},
+		{"-922337203685477.5808", LAVCALC_OK,
+		 "-922337203685477.5808"},
+		{"1+", LAVCALC_SYNTAX, NULL},
+		{"(1+2", LAVCALC_SYNTAX, NULL},
+		{"1/0", LAVCALC_DIV_ZERO, NULL},
+		{"922337203685477.5808", LAVCALC_RANGE, NULL},
+		{"922337203685477.5807+0.0001", LAVCALC_RANGE, NULL},
+		{"999999999999999*999999999999999", LAVCALC_RANGE, NULL},
+		{"1.00001", LAVCALC_SYNTAX, NULL},
+		{"12//4", LAVCALC_SYNTAX, NULL},
+	};
+	unsigned int i;
+
+	for (i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+		int64_t value = 0;
+		char formatted[64];
+		lavcalc_status_t status = lavcalc_eval(cases[i].expression, &value);
+
+		if (status != cases[i].status) {
+			fprintf(stderr, "%s: status %d, expected %d\n",
+				cases[i].expression, status, cases[i].status);
+			return 1;
+		}
+		if (cases[i].result &&
+		    (lavcalc_format(value, formatted, sizeof(formatted)) < 0 ||
+		     strcmp(formatted, cases[i].result))) {
+			fprintf(stderr, "%s: result %s, expected %s\n",
+				cases[i].expression, formatted, cases[i].result);
+			return 1;
+		}
+	}
+	puts("lavcalc cases passed");
+	return 0;
+}

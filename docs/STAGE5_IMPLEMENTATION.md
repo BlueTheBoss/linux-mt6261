@@ -6,7 +6,7 @@
 > is still open. Current acceptance gates are in
 > [`product/APP_ACCEPTANCE_MATRIX.json`](product/APP_ACCEPTANCE_MATRIX.json).
 
-- **Branch**: `stage4/gui`
+- **Canonical branch**: `main` (the original `stage4/gui` branch was consolidated)
 - **SDK version**: `1.0` (`userspace/lavsdk/`)
 - **Packager**: `tools/lavpkg.py` (`lavos-app-v1` manifest validation & deterministic `.lavpkg` archives)
 - **Runtime model**: Single shared `LavShell` LVGL process (`lav_app_desc_t` registry, up to 16 apps). Zero LVGL/font duplication in 4 MiB NOMMU PSRAM.
@@ -21,7 +21,7 @@
 | **Settings** | `lavos.settings` | Hierarchy (`Appearance`, `Display`, `Storage`, `System`, `Developer`, `About`) | `HOST_VALIDATED` |
 | **Procs** | `lavos.processes` | `/proc/<pid>/comm` list, safe `SIGTERM` confirm dialog (protects PID 1) | `HOST_VALIDATED` |
 | **Notes** | `lavos.notes` | Proportional `Montserrat 10`, cursor, single mode hint, save/load, discard confirm | `HOST_VALIDATED` |
-| **Calc** | `lavos.calc` | Fixed-point 4-decimal parser (`+`, `-`, `*`, `/`, unary `-`, `DIV/0` safe) | `HOST_VALIDATED` |
+| **Calc** | `lavos.calc` | Bounded fixed-point parser with precedence, parentheses, percentages, range checks, and explicit errors | `IN_PROGRESS`; arithmetic core `HOST_VALIDATED`, full app gate open |
 | **Packages** | `lavos.packages` | Scans `/apps/*/manifest.kv` using `lavsdk_manifest_parse_kv()`, info view | `HOST_VALIDATED` |
 | **Music** | `lavos.music` | Brutalist player UI + decoupled stub (`AUDIO HW PENDING` honest state) | `HOST_VALIDATED` |
 | **Clock** | `lavos.clock` | Live clock + monotonic stopwatch (`START`/`PAUSE`/`RESET`) | `HOST_VALIDATED` |

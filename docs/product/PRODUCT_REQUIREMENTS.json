@@ -1028,10 +1028,14 @@
         "Correct precedence, parentheses, numeric bounds, history/memory, and explicit invalid/divide-by-zero handling."
       ],
       "evidence": [
-        "userspace/lavshell/src/lavshell_apps.c",
+        "docs/evidence/product/pe07-calculator-core-host.json",
+        "userspace/lavshell/src/lavcalc.c",
+        "userspace/lavshell/include/lavcalc.h",
+        "tools/mt6261/test_lavcalc.py",
+        "userspace/lavshell/src/lavshell_apps_ext.c",
         "docs/STAGE5_IMPLEMENTATION.md"
       ],
-      "blocker": "Existing interface or prototype does not yet establish the full acceptance contract."
+      "blocker": "The arithmetic core now handles precedence, parentheses, percentages, and numeric errors; calculation history, memory functions, and native guest GUI acceptance remain open."
     },
     {
       "id": "PE07-08",

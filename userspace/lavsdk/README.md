@@ -32,3 +32,16 @@ gcc -O2 -Wall -Iuserspace/lavui -Iuserspace/lavui/include -Iuserspace/lavsdk/inc
 ## Example App
 
 See [`examples/hello_lavos/`](examples/hello_lavos/).
+
+## Native bFLT build helper
+
+`tools/mt6261/toolchain/lavos-cc` links source files against the installed
+ARMv5TEJ NOMMU sysroot and audits the resulting bFLT. Use `-I DIR` or
+`-IDIR` for project headers and `-s BYTES` to set the process stack size. For
+example:
+
+```sh
+tools/mt6261/toolchain/lavos-cc -I userspace/lavshell/include -s 8192 \
+  -o build/out/lavcalc-test.bflt \
+  userspace/lavshell/src/lavcalc.c userspace/lavshell/tests/lavcalc_test.c
+```

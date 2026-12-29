@@ -16,13 +16,15 @@ while [[ $# -gt 0 ]]; do
     case "$1" in
         -o) OUT="$2"; shift 2 ;;
         -s) STACK_SIZE="$2"; shift 2 ;;
+        -I) EXTRA_CFLAGS+=("-I$2"); shift 2 ;;
+        -I*) EXTRA_CFLAGS+=("$1"); shift ;;
         -D*|-U*) EXTRA_CFLAGS+=("$1"); shift ;;
         *) SRCS+=("$1"); shift ;;
     esac
 done
 
 if [[ -z "$OUT" || ${#SRCS[@]} -eq 0 ]]; then
-    echo "Usage: lavos-cc [-s STACK_SIZE] -o output.bflt input.c ..." >&2
+    echo "Usage: lavos-cc [-I DIR] [-s STACK_SIZE] -o output.bflt input.c ..." >&2
     exit 2
 fi
 

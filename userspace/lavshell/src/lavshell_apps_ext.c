@@ -5,153 +5,52 @@
  * All apps share the single LavShell LVGL runtime and avoid heavy dependencies.
  */
 #include "lavshell.h"
+#include "lavcalc.h"
 #include <dirent.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 /* =========================================================================
- * 7. CALCULATOR (fixed-point 4-decimal parser: +, -, *, /, unary -, div/0)
+ * 7. CALCULATOR (bounded fixed-point arithmetic with precedence and groups)
  * ========================================================================= */
-#define CALC_SCALE 10000LL
-
 typedef struct {
     char expr[32];
     char result[24];
     int len;
-    int btn_idx; /* 0..15 grid: 7 8 9 / 4 5 6 * 1 2 3 - 0 . C = */
+    int btn_idx; /* 0..19, four columns by five rows */
     int err;
 } calc_state_t;
 
 static calc_state_t g_calc;
-static const char *const k_calc_keys[16] = {
+static const char *const k_calc_keys[20] = {
     "7", "8", "9", "/",
     "4", "5", "6", "*",
     "1", "2", "3", "-",
-    "0", ".", "C", "="
+    "0", ".", "(", "+",
+    "C", ")", "%", "="
 };
-
-typedef struct {
-    const char *s;
-    int err;
-} calc_parser_t;
-
-static long long calc_parse_expr(calc_parser_t *p);
-
-static long long calc_parse_number(calc_parser_t *p)
-{
-    int neg = 0;
-    long long whole = 0;
-    long long frac = 0;
-    long long fdiv = 1;
-    int digits = 0;
-
-    if (*p->s == '-') {
-        neg = 1;
-        p->s++;
-    } else if (*p->s == '+') {
-        p->s++;
-    }
-    while (*p->s >= '0' && *p->s <= '9') {
-        whole = whole * 10 + (*p->s - '0');
-        p->s++;
-        digits++;
-    }
-    if (*p->s == '.') {
-        p->s++;
-        while (*p->s >= '0' && *p->s <= '9') {
-            if (fdiv < CALC_SCALE) {
-                frac = frac * 10 + (*p->s - '0');
-                fdiv *= 10;
-            }
-            p->s++;
-            digits++;
-        }
-    }
-    if (digits == 0) {
-        p->err = 1;
-        return 0;
-    }
-    long long val = whole * CALC_SCALE + (frac * (CALC_SCALE / fdiv));
-    return neg ? -val : val;
-}
-
-static long long calc_parse_term(calc_parser_t *p)
-{
-    long long left = calc_parse_number(p);
-    while (!p->err && (*p->s == '*' || *p->s == '/')) {
-        char op = *p->s++;
-        long long right = calc_parse_number(p);
-        if (p->err) return 0;
-        if (op == '*') {
-            left = (left * right) / CALC_SCALE;
-        } else {
-            if (right == 0) {
-                p->err = 2; /* div by zero */
-                return 0;
-            }
-            left = (left * CALC_SCALE) / right;
-        }
-    }
-    return left;
-}
-
-static long long calc_parse_expr(calc_parser_t *p)
-{
-    long long left = calc_parse_term(p);
-    while (!p->err && (*p->s == '+' || *p->s == '-')) {
-        char op = *p->s++;
-        long long right = calc_parse_term(p);
-        if (p->err) return 0;
-        left = (op == '+') ? (left + right) : (left - right);
-    }
-    return left;
-}
-
-static void calc_format_fixed(long long val, char *buf, size_t cap)
-{
-    int neg = 0;
-    unsigned long long u;
-    unsigned long long whole, frac;
-    if (val < 0) {
-        neg = 1;
-        u = (unsigned long long)(-val);
-    } else {
-        u = (unsigned long long)val;
-    }
-    whole = u / (unsigned long long)CALC_SCALE;
-    frac = u % (unsigned long long)CALC_SCALE;
-    if (frac == 0) {
-        snprintf(buf, cap, "%s%llu", neg ? "-" : "", whole);
-    } else {
-        char fbuf[8];
-        int i;
-        snprintf(fbuf, sizeof(fbuf), "%04llu", frac);
-        for (i = 3; i > 0 && fbuf[i] == '0'; i--)
-            fbuf[i] = '\0';
-        snprintf(buf, cap, "%s%llu.%s", neg ? "-" : "", whole, fbuf);
-    }
-}
 
 static void calc_eval(void)
 {
-    calc_parser_t p = { g_calc.expr, 0 };
-    long long res;
+    int64_t res;
+    lavcalc_status_t status;
+
     if (g_calc.len == 0) {
         snprintf(g_calc.result, sizeof(g_calc.result), "0");
         g_calc.err = 0;
         return;
     }
-    res = calc_parse_expr(&p);
-    if (!p.err && *p.s != '\0')
-        p.err = 1;
-    g_calc.err = p.err;
-    if (p.err == 2)
+    status = lavcalc_eval(g_calc.expr, &res);
+    g_calc.err = (int)status;
+    if (status == LAVCALC_DIV_ZERO)
         snprintf(g_calc.result, sizeof(g_calc.result), "DIV/0");
-    else if (p.err)
+    else if (status == LAVCALC_RANGE)
+        snprintf(g_calc.result, sizeof(g_calc.result), "RANGE");
+    else if (status != LAVCALC_OK)
         snprintf(g_calc.result, sizeof(g_calc.result), "ERR");
-    else
-        calc_format_fixed(res, g_calc.result, sizeof(g_calc.result));
+    else if (lavcalc_format(res, g_calc.result, sizeof(g_calc.result)) < 0)
+        snprintf(g_calc.result, sizeof(g_calc.result), "RANGE");
 }
 
 static int calc_enter(lav_app_ctx_t *ctx, lv_obj_t *scr)
@@ -199,12 +98,12 @@ static void calc_render(lav_app_ctx_t *ctx, lv_obj_t *scr)
     lv_obj_set_style_text_color(rlbl, p->fg, 0);
     lv_obj_set_pos(rlbl, 3, 13);
 
-    /* 4x4 brutalist keypad grid */
-    for (i = 0; i < 16; i++) {
+    /* 4x5 grid keeps every arithmetic operation reachable on the keypad. */
+    for (i = 0; i < 20; i++) {
         lv_coord_t x = (lv_coord_t)(6 + (i % 4) * 29 + (i % 4));
-        lv_coord_t y = (lv_coord_t)(60 + (i / 4) * 21);
-        lav_create_button(scr, x, y, 28, 19, k_calc_keys[i],
-                          i == 15, i == g_calc.btn_idx);
+        lv_coord_t y = (lv_coord_t)(59 + (i / 4) * 17);
+        lav_create_button(scr, x, y, 28, 15, k_calc_keys[i],
+                          i == 19, i == g_calc.btn_idx);
     }
 
     lav_create_softkeys(scr, "DEL", NULL, "BACK");
@@ -213,6 +112,10 @@ static void calc_render(lav_app_ctx_t *ctx, lv_obj_t *scr)
 static void calc_append_char(char ch)
 {
     if (g_calc.len == 1 && g_calc.expr[0] == '0' && ch >= '0' && ch <= '9') {
+        g_calc.expr[0] = ch;
+        return;
+    }
+    if (g_calc.len == 1 && g_calc.expr[0] == '0' && ch == '(') {
         g_calc.expr[0] = ch;
         return;
     }
@@ -227,7 +130,7 @@ static int calc_key(lav_app_ctx_t *ctx, lav_key_t key, lav_key_ev_t ev, uint32_t
     (void)ev; (void)now_ms;
     if (key == LAV_KEY_RIGHT && (g_calc.btn_idx % 4) < 3) { g_calc.btn_idx++; lavsdk_request_redraw(ctx); return 1; }
     if (key == LAV_KEY_LEFT && (g_calc.btn_idx % 4) > 0) { g_calc.btn_idx--; lavsdk_request_redraw(ctx); return 1; }
-    if (key == LAV_KEY_DOWN && g_calc.btn_idx < 12) { g_calc.btn_idx += 4; lavsdk_request_redraw(ctx); return 1; }
+    if (key == LAV_KEY_DOWN && g_calc.btn_idx < 16) { g_calc.btn_idx += 4; lavsdk_request_redraw(ctx); return 1; }
     if (key == LAV_KEY_UP && g_calc.btn_idx >= 4) { g_calc.btn_idx -= 4; lavsdk_request_redraw(ctx); return 1; }
     if (key == LAV_KEY_SOFT_LEFT || key == LAV_KEY_STAR) {
         if (g_calc.len > 0) g_calc.expr[--g_calc.len] = '\0';

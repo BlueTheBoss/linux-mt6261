@@ -1,0 +1,59 @@
+{
+  "schema": "lavos-pe07-calculator-core-host-v1",
+  "generated_at": "2026-12-29",
+  "status": "HOST_VALIDATED",
+  "hardware_verified": false,
+  "source": {
+    "base_commit": "683836c",
+    "working_tree_changes_in_build_inputs": true,
+    "component": "userspace/lavshell/src/lavcalc.c",
+    "component_sha256": "de0735a0adc83e4946ef404ecfe7f267786d1dac04bf578a278b49ee4f6e5178",
+    "api": "userspace/lavshell/include/lavcalc.h",
+    "api_sha256": "8adff4074235abfcb500f142e97451bb33d14848ca59e1fc15a02143d5962d21",
+    "application_integration_sha256": "eb30603cb5bcc5d9bebc801792abb243313af339bf4545601f4380b2313d9182",
+    "host_test": "userspace/lavshell/tests/lavcalc_test.c",
+    "host_test_sha256": "a22cee2d0be35be7c3c880f711fdd3af538134d20cdb25f1fa434033f6e56ff8",
+    "test_runner": "tools/mt6261/test_lavcalc.py",
+    "test_runner_sha256": "a83a2624f704b9a11108683aab0a2e4831fd7addbbfcdcb52e93ea878d4a89e5"
+  },
+  "arithmetic": {
+    "representation": "signed 64-bit fixed point, scale 10000",
+    "features_tested": [
+      "operator precedence",
+      "parentheses",
+      "unary plus and minus",
+      "four-place decimal input",
+      "percentage",
+      "truncating fixed-point division",
+      "INT64_MIN parse and formatting",
+      "syntax errors",
+      "division by zero",
+      "addition and multiplication range checks"
+    ],
+    "host_cases": 23,
+    "host_result": "PASS"
+  },
+  "arm_target_build": {
+    "tool": "tools/mt6261/toolchain/lavos-cc",
+    "tool_sha256": "249ba0c478b350cd403a5cef70c0f70b9722859829e20d78ea87e7188b819953",
+    "cpu": "ARMv5TE, ARM state, soft-float",
+    "stack_bytes": 8192,
+    "standalone_test_bflt_bytes": 20768,
+    "standalone_test_bflt_sha256": "723e5a3ef33a9e6ae9047e5045b9897fa2558398c58c9ccde895993b66eef471",
+    "bflt_audit": "PASS",
+    "estimated_test_bflt_ram_bytes": 30596,
+    "estimated_test_bflt_buddy_order": 3
+  },
+  "app_integration": {
+    "status": "IMPLEMENTED",
+    "screen": "four-column, five-row operator grid with reachable +, parentheses, and percent keys",
+    "error_display": ["ERR", "DIV/0", "RANGE"],
+    "full_lavshell_build": "BLOCKED: pinned LVGL 8.3.11 source is unavailable locally",
+    "native_guest_execution": "NOT_RUN"
+  },
+  "remaining_acceptance": [
+    "Calculation history and memory functions are not implemented.",
+    "The complete LavShell application has not been rebuilt or executed in an actual Linux guest.",
+    "Both-theme visual acceptance and on-device keypad behavior remain open."
+  ]
+}
