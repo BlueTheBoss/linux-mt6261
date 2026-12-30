@@ -48,13 +48,17 @@ for src in "${SRCS[@]}"; do
 done
 
 CRT0_OBJ="$TMP/lavos_crt0.o"
+EHABI_STUB_OBJ="$TMP/lavos_ehabi_stubs.o"
 "${CROSS}as" -march=armv5te -o "$CRT0_OBJ" "$ROOT/tools/mt6261/userspace/lavos_crt0.S"
+"${CROSS}as" -march=armv5te -o "$EHABI_STUB_OBJ" "$ROOT/tools/mt6261/userspace/lavos_ehabi_stubs.S"
 
 "${CROSS}ld" -q --gc-sections -T "$ROOT/tools/mt6261/bflt.ld" \
     -o "$TMP/out.elf" \
     "$CRT0_OBJ" \
+    "$EHABI_STUB_OBJ" \
     "${OBJS[@]}" \
     --start-group "$SYSROOT/usr/lib/libc.a" "$LIBGCC" --end-group
 
 python3 "$ROOT/tools/mt6261/elf2bflt.py" "$TMP/out.elf" "$OUT" --stack-size "$STACK_SIZE"
 python3 "$ROOT/tools/mt6261/audit_bflt.py" "$OUT" --min-stack-bytes "$STACK_SIZE" >/dev/null
+python3 "$ROOT/tools/mt6261/audit_armv5te_bflt.py" "$TMP/out.elf" --bflt "$OUT"

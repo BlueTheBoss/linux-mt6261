@@ -101,7 +101,7 @@ $(OUT_DIR)/lavshell-sim: $(APP_SRCS) $(SIM_PAL_SRCS) FORCE
 
 bflt: $(OUT_DIR)/lavshell.bflt
 
-$(OUT_DIR)/lavshell.bflt: $(APP_SRCS) $(TARGET_PAL_SRCS) $(LVGL_SRCS) $(wildcard $(LVGL_DIR)/lvgl.h $(LVGL_DIR)/lv_conf.h $(LVGL_DIR)/src/*.h $(ROOT)/userspace/lavui/include/*.h $(ROOT)/userspace/lavshell/include/*.h $(ROOT)/userspace/lavsdk/include/*.h) FORCE
+$(OUT_DIR)/lavshell.bflt: $(APP_SRCS) $(TARGET_PAL_SRCS) $(LVGL_SRCS) $(ROOT)/tools/mt6261/userspace/lavos_ehabi_stubs.S $(wildcard $(LVGL_DIR)/lvgl.h $(LVGL_DIR)/lv_conf.h $(LVGL_DIR)/src/*.h $(ROOT)/userspace/lavui/include/*.h $(ROOT)/userspace/lavshell/include/*.h $(ROOT)/userspace/lavsdk/include/*.h) FORCE
 	@mkdir -p $(OUT_DIR) $(OBJ_ARM)
 	@set -e; \
 	LIBGCC="$$($(CROSS)gcc -march=armv5te -marm -msoft-float -print-libgcc-file-name)"; \
@@ -123,19 +123,21 @@ $(OUT_DIR)/lavshell.bflt: $(APP_SRCS) $(TARGET_PAL_SRCS) $(LVGL_SRCS) $(wildcard
 	done; \
 	printf '%s' "$$FLAGS_SIG" > "$$STAMP"; \
 	$(CROSS)as -march=armv5te -o $(OBJ_ARM)/lavos_crt0.o $(ROOT)/tools/mt6261/userspace/lavos_crt0.S; \
+	$(CROSS)as -march=armv5te -o $(OBJ_ARM)/lavos_ehabi_stubs.o $(ROOT)/tools/mt6261/userspace/lavos_ehabi_stubs.S; \
 	$(CROSS)ld -q --gc-sections -T $(ROOT)/tools/mt6261/bflt.ld \
-		-o $(OBJ_ARM)/lavshell.elf $(OBJ_ARM)/lavos_crt0.o $$OBJS \
+		-o $(OBJ_ARM)/lavshell.elf $(OBJ_ARM)/lavos_crt0.o $(OBJ_ARM)/lavos_ehabi_stubs.o $$OBJS \
 		--start-group $(SYSROOT)/usr/lib/libc.a "$$LIBGCC" --end-group; \
 	$(CROSS)size $(OBJ_ARM)/lavshell.elf; \
 	python3 $(ROOT)/tools/mt6261/elf2bflt.py $(OBJ_ARM)/lavshell.elf $@ --stack-size $(STACK_SIZE); \
-	python3 $(ROOT)/tools/mt6261/audit_bflt.py $@ --max-ram-bytes 1048576 --min-stack-bytes $(STACK_SIZE)
+	python3 $(ROOT)/tools/mt6261/audit_bflt.py $@ --max-ram-bytes 1048576 --min-stack-bytes $(STACK_SIZE); \
+	python3 $(ROOT)/tools/mt6261/audit_armv5te_bflt.py $(OBJ_ARM)/lavshell.elf --bflt $@
 
 PIC_SYSROOT ?= $(ROOT)/build/toolchain-nommu/pic-profile/sysroot
 OBJ_ARM_PIC ?= $(ROOT)/build/obj-lavshell-arm-pic
 
 bflt-pic-xip: $(OUT_DIR)/lavshell-pic-xip.bflt
 
-$(OUT_DIR)/lavshell-pic-xip.bflt: $(APP_SRCS) $(TARGET_PAL_SRCS) $(LVGL_SRCS) $(wildcard $(LVGL_DIR)/lvgl.h $(LVGL_DIR)/lv_conf.h $(LVGL_DIR)/src/*.h $(ROOT)/userspace/lavui/include/*.h $(ROOT)/userspace/lavshell/include/*.h $(ROOT)/userspace/lavsdk/include/*.h) FORCE
+$(OUT_DIR)/lavshell-pic-xip.bflt: $(APP_SRCS) $(TARGET_PAL_SRCS) $(LVGL_SRCS) $(ROOT)/tools/mt6261/userspace/lavos_ehabi_stubs.S $(wildcard $(LVGL_DIR)/lvgl.h $(LVGL_DIR)/lv_conf.h $(LVGL_DIR)/src/*.h $(ROOT)/userspace/lavui/include/*.h $(ROOT)/userspace/lavshell/include/*.h $(ROOT)/userspace/lavsdk/include/*.h) FORCE
 	@mkdir -p $(OUT_DIR) $(OBJ_ARM_PIC)
 	@set -e; \
 	LIBGCC="$$($(CROSS)gcc -march=armv5te -marm -msoft-float -print-libgcc-file-name)"; \
@@ -157,12 +159,14 @@ $(OUT_DIR)/lavshell-pic-xip.bflt: $(APP_SRCS) $(TARGET_PAL_SRCS) $(LVGL_SRCS) $(
 	done; \
 	printf '%s' "$$FLAGS_SIG" > "$$STAMP"; \
 	$(CROSS)as -march=armv5te -o $(OBJ_ARM_PIC)/lavos_crt0_pic.o $(ROOT)/tools/mt6261/userspace/lavos_crt0_pic.S; \
+	$(CROSS)as -march=armv5te -o $(OBJ_ARM_PIC)/lavos_ehabi_stubs.o $(ROOT)/tools/mt6261/userspace/lavos_ehabi_stubs.S; \
 	$(CROSS)ld -q --gc-sections -T $(ROOT)/tools/mt6261/bflt_pic.ld \
-		-o $(OBJ_ARM_PIC)/lavshell_pic.elf $(OBJ_ARM_PIC)/lavos_crt0_pic.o $$OBJS \
+		-o $(OBJ_ARM_PIC)/lavshell_pic.elf $(OBJ_ARM_PIC)/lavos_crt0_pic.o $(OBJ_ARM_PIC)/lavos_ehabi_stubs.o $$OBJS \
 		--start-group $(PIC_SYSROOT)/usr/lib/libc.a "$$LIBGCC" --end-group; \
 	$(CROSS)size $(OBJ_ARM_PIC)/lavshell_pic.elf; \
 	python3 $(ROOT)/tools/mt6261/elf2bflt.py $(OBJ_ARM_PIC)/lavshell_pic.elf $@ --stack-size $(STACK_SIZE) --xip --gotpic; \
-	python3 $(ROOT)/tools/mt6261/audit_bflt.py $@ --max-ram-bytes 1048576 --min-stack-bytes $(STACK_SIZE)
+	python3 $(ROOT)/tools/mt6261/audit_bflt.py $@ --max-ram-bytes 1048576 --min-stack-bytes $(STACK_SIZE); \
+	python3 $(ROOT)/tools/mt6261/audit_armv5te_bflt.py $(OBJ_ARM_PIC)/lavshell_pic.elf --bflt $@
 
 clean:
 	rm -rf $(OBJ_HOST) $(OBJ_SIM) $(OBJ_ARM) $(OUT_DIR)/lavshell-headless $(OUT_DIR)/lavshell-sim $(OUT_DIR)/lavshell.bflt
