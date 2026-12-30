@@ -62,7 +62,7 @@ Machine-readable source: [STAGE0_3_BACKLOG.json](STAGE0_3_BACKLOG.json).
 - **Dependencies:** S0-04
 - **Acceptance criteria:** Demonstrate bounded physical and actual-guest timer progress, measured elapsed-time agreement, counter wrap behavior and correct IRQ state preservation.
 - **Implementation:** MT6261 GPT/CIRQ drivers; emulator timer and CIRQ models
-- **Test evidence:** GPT unit cases validate IRQ status acknowledgement, exact virtual cadence and 32-bit wrap in emulator/tests/test_cpu.py; all 26 CPU tests pass. Physical uptime/IRQ counts exist, but no matched host-clock measurement or physical wrap test.
+- **Test evidence:** GPT unit cases validate IRQ status acknowledgement, exact virtual cadence and 32-bit wrap in emulator/tests/test_cpu.py; all 27 CPU tests pass. Physical uptime/IRQ counts exist, but no matched host-clock measurement or physical wrap test.
 - **Artifact identity:** Physical Image SHA-256 b747955092257274c23af52d2b06e5aacdfe4f65121b2f8ab94c65706c0a0754
 - **Remaining blocker:** No retained matched elapsed-time measurement or wrap test is cited.
 
