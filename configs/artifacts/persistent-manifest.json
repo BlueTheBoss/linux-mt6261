@@ -40,8 +40,9 @@
       "sha256": "8e3367a7a1768065a893002949408f8fdf7b0eefd206bc2c35f6c787d6cfabf7",
       "slot_start": "0x00a000",
       "slot_end": "0x1fc000",
-      "validation_status": "gfh_audited_pending_physical",
+      "validation_status": "emulator_coldboot_passed_pending_physical",
       "recovery_compatible": true,
+      "evidence": "docs/evidence/optimization/campaign-fg-next-coldboot.json",
       "notes": "Experimental refresh of Profile F; pass explicitly via --persistent-gfh."
     },
     "profile-g-slob": {

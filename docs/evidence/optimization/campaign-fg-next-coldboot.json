@@ -1,0 +1,51 @@
+{
+  "schema": "lavos-campaign-fg-next-coldboot-v1",
+  "source_revision": "5557545",
+  "app_romfs_bytes": 217088,
+  "app_romfs_sha256": "3d93751df20851ef0c6522dc4c94395d44a538c7a6ba4e3c0047e1ddfa34c6c2",
+  "lavshell_xip_map": "text=10191140-101c4814 entry=10191140 flags=02 (GOTPIC XIP)",
+  "features_included": [
+    "Files CRUD (mkdir, new file, rename, info, delete)",
+    "Multi-document Notes (list, create, edit, atomic save, discard/delete confirm)",
+    "Clock persistent software alarm mode",
+    "Honest Settings -> Storage labels (RAM /, NOR /apps, SD card)",
+    "In-place Launcher focus updates",
+    "Lazy BSS allocation for g_files, g_pkg, g_notes, g_term, g_proc (-5,992 B)"
+  ],
+  "profile_f_next_slab_cache": {
+    "instruction_count": 90026488,
+    "error": null,
+    "lcd_display_on": true,
+    "lcd_ramwr_start_count": 6,
+    "lcd_pixel_bytes_written": 87414,
+    "lcd_pixel_overflow": 0,
+    "mem_total_kb": 3812,
+    "pre_gui_mem_free_kb": 2820,
+    "pre_gui_mem_avail_kb": 2680,
+    "slab_kb": 480,
+    "kernel_stack_kb": 112,
+    "mmap_copy_kb": 80,
+    "nor_sha256": "1843e6e52eef4d177b87d9b555aeeaddaf5de5dd25d9ff31028a09919a145fb8"
+  },
+  "profile_g_slob_cache": {
+    "instruction_count": 90026076,
+    "error": null,
+    "lcd_display_on": true,
+    "lcd_ramwr_start_count": 6,
+    "lcd_pixel_bytes_written": 87414,
+    "lcd_pixel_overflow": 0,
+    "mem_total_kb": 3812,
+    "pre_gui_mem_free_kb": 2952,
+    "pre_gui_mem_avail_kb": 2788,
+    "slab_kb": 0,
+    "kernel_stack_kb": 112,
+    "mmap_copy_kb": 80,
+    "nor_sha256": "8218d7bce890a9587dabd364d971ef06627addf8004e117c992dc9acfbc4e0ce"
+  },
+  "headless_gui_acceptance": {
+    "GUI-04": "PASS (15 native 128x160 RGB565 PPM screenshots)",
+    "GUI-07": "PASS (Obsidian vs Paper parity)",
+    "GUI-12": "PASS (init=40960B, focus_move=11592B, 71.7% reduction)"
+  },
+  "hardware_verified": false
+}
