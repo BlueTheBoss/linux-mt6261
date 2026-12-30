@@ -90,6 +90,23 @@ static void test_audio_pipeline(void)
     wav[0] = 'X';
     assert(lav_audio_play_mem(&p, wav, sizeof(wav)) < 0);
     assert(p.state == LAV_AUDIO_ERROR);
+
+    /* Reject wrapped/truncated RIFF lengths and inconsistent PCM layout. */
+    build_synthetic_wav(wav, 600);
+    memset(wav + 4, 0xFF, 4);
+    assert(lav_wav_parse_header(wav, sizeof(wav), &p.wav) == -3);
+    build_synthetic_wav(wav, 600);
+    memset(wav + 40, 0xFF, 4);
+    assert(lav_wav_parse_header(wav, sizeof(wav), &p.wav) == -3);
+    build_synthetic_wav(wav, 600);
+    wav[4] = 0x03; wav[5] = 0; wav[6] = 0; wav[7] = 0;
+    assert(lav_wav_parse_header(wav, sizeof(wav), &p.wav) == -3);
+    build_synthetic_wav(wav, 600);
+    wav[28] = 0x00; wav[29] = 0x00;
+    assert(lav_wav_parse_header(wav, sizeof(wav), &p.wav) == -5);
+    build_synthetic_wav(wav, 600);
+    wav[40] = 3; wav[41] = 0; wav[42] = 0; wav[43] = 0;
+    assert(lav_wav_parse_header(wav, sizeof(wav), &p.wav) == -7);
     printf("PASS: test_audio_pipeline\n");
 }
 

@@ -19,20 +19,39 @@ static uint32_t rd_le32(const uint8_t *p)
 int lav_wav_parse_header(const uint8_t *buf, size_t len, lav_wav_info_t *out)
 {
     size_t off = 12;
+    size_t riff_end;
+    uint32_t riff_bytes;
     int got_fmt = 0;
 
     if (!buf || !out || len < 44)
         return -1;
     if (memcmp(buf, "RIFF", 4) != 0 || memcmp(buf + 8, "WAVE", 4) != 0)
         return -2;
+    riff_bytes = rd_le32(buf + 4);
+    if (riff_bytes < 4 || (size_t)riff_bytes > len - 8)
+        return -3;
+    riff_end = (size_t)riff_bytes + 8;
     memset(out, 0, sizeof(*out));
 
-    while (off + 8 <= len) {
+    while (off <= riff_end && riff_end - off >= 8) {
         uint32_t csize = rd_le32(buf + off + 4);
-        if (off + 8 + csize > len)
+        size_t payload = off + 8;
+        size_t chunk_end;
+        size_t pad = csize & 1U;
+
+        /* Subtraction-based bounds avoid 32-bit wrap in offset + size. */
+        if ((size_t)csize > riff_end - payload)
+            return -3;
+        chunk_end = payload + (size_t)csize;
+        if (pad > riff_end - chunk_end)
             return -3;
         if (memcmp(buf + off, "fmt ", 4) == 0 && csize >= 16) {
             uint16_t fmt = rd_le16(buf + off + 8);
+            uint16_t block_align = rd_le16(buf + off + 20);
+            uint32_t byte_rate = rd_le32(buf + off + 16);
+            uint32_t expected_rate;
+            uint32_t frame_bytes;
+            uint64_t rate_check;
             if (fmt != 1) /* PCM only */
                 return -4;
             out->channels = rd_le16(buf + off + 10);
@@ -42,13 +61,26 @@ int lav_wav_parse_header(const uint8_t *buf, size_t len, lav_wav_info_t *out)
                 out->sample_rate == 0 ||
                 (out->bits_per_sample != 8 && out->bits_per_sample != 16))
                 return -5;
+            frame_bytes = (uint32_t)out->channels *
+                          (uint32_t)(out->bits_per_sample / 8U);
+            rate_check = (uint64_t)out->sample_rate * frame_bytes;
+            if (rate_check > UINT32_MAX)
+                return -5;
+            expected_rate = (uint32_t)rate_check;
+            if (block_align != frame_bytes || byte_rate != expected_rate)
+                return -5;
             got_fmt = 1;
         } else if (memcmp(buf + off, "data", 4) == 0 && got_fmt) {
+            uint32_t frame_bytes = (uint32_t)out->channels *
+                                   (uint32_t)(out->bits_per_sample / 8U);
+            if (payload > UINT32_MAX || frame_bytes == 0 ||
+                csize % frame_bytes != 0)
+                return -7;
             out->data_offset = (uint32_t)(off + 8);
             out->data_bytes = csize;
             return 0;
         }
-        off += 8 + csize + (csize & 1U);
+        off = chunk_end + pad;
     }
     return -6;
 }
