@@ -67,8 +67,8 @@ ahead when it does not depend on an unresolved gate.
 ## Current execution state
 
 - The canonical branch is `main`; the PE-01, PE-02, PE-03, and PE-04
-  checkpoints completed in this campaign are committed locally. GitHub push
-  currently fails because this environment cannot resolve `github.com`.
+  checkpoints completed in this campaign are committed. The branch was pushed
+  successfully to `origin/main` on 2026-12-30.
 - Linux source is pinned to v3.18.140. The current series has 54 patches.
   Two sequential clean HWA output builds produced identical `.config`, cpio,
   `vmlinux`, `System.map`, and raw `Image` hashes. Patch 0054 applies the
