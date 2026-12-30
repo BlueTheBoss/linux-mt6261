@@ -31,6 +31,7 @@ typedef struct {
     int selected;
     int scroll;
     int viewing;
+    int confirm_del;
     char view_buf[256];
 } files_state_t;
 
@@ -165,18 +166,78 @@ static void files_render(lav_app_ctx_t *ctx, lv_obj_t *scr)
         }
         lav_create_scrollbar(scr, 120, 54, 90, g_files.count, visible, g_files.scroll);
     }
-    lav_create_softkeys(scr, "OPEN", NULL, "BACK");
+    if (g_files.confirm_del && g_files.count > 0) {
+        char msg[48];
+        snprintf(msg, sizeof(msg), "Delete %.24s?", g_files.names[g_files.selected]);
+        lav_create_dialog(scr, "Delete", msg, "CANCEL", "DEL", 0);
+    }
+    lav_create_softkeys(scr, "OPEN", "INFO", "BACK");
 }
 
 static int files_key(lav_app_ctx_t *ctx, lav_key_t key, lav_key_ev_t ev, uint32_t now_ms)
 {
     (void)ev; (void)now_ms;
+    if (g_files.confirm_del) {
+        if (key == LAV_KEY_SOFT_RIGHT || key == LAV_KEY_OK) {
+            g_files.confirm_del = 0;
+            lavsdk_request_redraw(ctx);
+            return 1;
+        }
+        if (key == LAV_KEY_SOFT_LEFT && g_files.count > 0) {
+            const char *name = g_files.names[g_files.selected];
+            char full[140];
+            int flen = snprintf(full, sizeof(full), "%s/%s",
+                                strcmp(g_files.cwd, "/") == 0 ? "" : g_files.cwd, name);
+            if (strcmp(name, "..") == 0 || flen < 0 || (size_t)flen >= sizeof(full)) {
+                lavsdk_notify(ctx, "FILES", "Cannot delete");
+            } else {
+                int rc = g_files.is_dir[g_files.selected] ? rmdir(full) : unlink(full);
+                if (rc == 0) {
+                    lavsdk_notify(ctx, "FILES", "Deleted");
+                    files_reload();
+                } else {
+                    lavsdk_notify(ctx, "FILES", "Delete failed");
+                }
+            }
+            g_files.confirm_del = 0;
+            lavsdk_request_redraw(ctx);
+            return 1;
+        }
+        return 1;
+    }
     if (g_files.viewing) {
         if (key == LAV_KEY_SOFT_RIGHT || key == LAV_KEY_OK) {
             g_files.viewing = 0;
             lavsdk_request_redraw(ctx);
             return 1;
         }
+        return 1;
+    }
+    if ((key == LAV_KEY_HASH || key == LAV_KEY_RIGHT) && g_files.count > 0) {
+        const char *name = g_files.names[g_files.selected];
+        char full[140];
+        struct stat st;
+        int flen = snprintf(full, sizeof(full), "%s/%s",
+                            strcmp(g_files.cwd, "/") == 0 ? "" : g_files.cwd, name);
+        if (flen >= 0 && (size_t)flen < sizeof(full) && stat(full, &st) == 0) {
+            snprintf(g_files.view_buf, sizeof(g_files.view_buf),
+                     "Name: %s\nType: %s\nSize: %lu B\nMode: %04o\nPath: %s",
+                     name,
+                     S_ISDIR(st.st_mode) ? "dir" : "file",
+                     (unsigned long)st.st_size,
+                     (unsigned)(st.st_mode & 07777),
+                     full);
+        } else {
+            snprintf(g_files.view_buf, sizeof(g_files.view_buf), "stat err %d", errno);
+        }
+        g_files.viewing = 1;
+        lavsdk_request_redraw(ctx);
+        return 1;
+    }
+    if (key == LAV_KEY_STAR && g_files.count > 0 &&
+        strcmp(g_files.names[g_files.selected], "..") != 0) {
+        g_files.confirm_del = 1;
+        lavsdk_request_redraw(ctx);
         return 1;
     }
     if (key == LAV_KEY_DOWN && g_files.selected + 1 < g_files.count) {
@@ -651,6 +712,8 @@ static const char *const k_settings_main[] = {
 };
 #define SETTINGS_MAIN_COUNT 6
 
+static int g_settings_app_focus = 0;
+
 static void settings_render(lav_app_ctx_t *ctx, lv_obj_t *scr)
 {
     const lav_sys_info_t *s = lavsdk_sys_info(ctx);
@@ -670,10 +733,14 @@ static void settings_render(lav_app_ctx_t *ctx, lv_obj_t *scr)
         lav_create_scrollbar(scr, 120, 46, 90, SETTINGS_MAIN_COUNT, visible, g_settings_scroll);
         lav_create_softkeys(scr, "OPEN", NULL, "BACK");
     } else if (g_settings_page == SET_PAGE_APPEARANCE) {
-        lav_create_header(scr, "Theme");
+        lav_settings_t st;
+        (void)lavsettings_load(NULL, &st);
+        lav_create_header(scr, "Prefs");
         lav_create_toggle_row(scr, 6, 46, 116, "Paper theme",
-                              lavui_theme_current() == LAV_THEME_PAPER, 1);
-        lav_create_list_row(scr, 6, 66, 116, "Style", "Brutalist", 0);
+                              lavui_theme_current() == LAV_THEME_PAPER, g_settings_app_focus == 0);
+        lav_create_toggle_row(scr, 6, 66, 116, "24h clock",
+                              st.clock_24h != 0, g_settings_app_focus == 1);
+        lav_create_list_row(scr, 6, 86, 116, "Reset defaults", "!", g_settings_app_focus == 2);
         lav_create_softkeys(scr, "SET", NULL, "BACK");
     } else if (g_settings_page == SET_PAGE_DISPLAY) {
         lav_create_header(scr, "Display");
@@ -727,15 +794,39 @@ static int settings_key(lav_app_ctx_t *ctx, lav_key_t key, lav_key_ev_t ev, uint
             lavsdk_request_redraw(ctx);
             return 1;
         }
-        if (g_settings_page == SET_PAGE_APPEARANCE &&
-            (key == LAV_KEY_OK || key == LAV_KEY_SOFT_LEFT)) {
-            lav_settings_t st;
-            lavui_theme_toggle();
-            (void)lavsettings_load(NULL, &st);
-            st.paper_theme = (lavui_theme_current() == LAV_THEME_PAPER) ? 1 : 0;
-            (void)lavsettings_save(NULL, &st);
-            lavsdk_request_redraw(ctx);
-            return 1;
+        if (g_settings_page == SET_PAGE_APPEARANCE) {
+            if (key == LAV_KEY_DOWN && g_settings_app_focus < 2) {
+                g_settings_app_focus++;
+                lavsdk_request_redraw(ctx);
+                return 1;
+            }
+            if (key == LAV_KEY_UP && g_settings_app_focus > 0) {
+                g_settings_app_focus--;
+                lavsdk_request_redraw(ctx);
+                return 1;
+            }
+            if (key == LAV_KEY_OK || key == LAV_KEY_SOFT_LEFT) {
+                lav_settings_t st;
+                if (g_settings_app_focus == 0) {
+                    lavui_theme_toggle();
+                    (void)lavsettings_load(NULL, &st);
+                    st.paper_theme = (lavui_theme_current() == LAV_THEME_PAPER) ? 1 : 0;
+                    (void)lavsettings_save(NULL, &st);
+                } else if (g_settings_app_focus == 1) {
+                    (void)lavsettings_load(NULL, &st);
+                    st.clock_24h = st.clock_24h ? 0 : 1;
+                    (void)lavsettings_save(NULL, &st);
+                } else {
+                    if (lavsettings_reset(NULL, &st) == 0) {
+                        lavui_theme_set(LAV_THEME_OBSIDIAN);
+                        lavsdk_notify(ctx, "SET", "Defaults restored");
+                    } else {
+                        lavsdk_notify(ctx, "SET", "Reset failed (RO?)");
+                    }
+                }
+                lavsdk_request_redraw(ctx);
+                return 1;
+            }
         }
         return 1;
     }
@@ -846,10 +937,28 @@ static int notes_key(lav_app_ctx_t *ctx, lav_key_t key, lav_key_ev_t ev, uint32_
         return 1;
     }
     if (key == LAV_KEY_SOFT_LEFT) {
-        FILE *f = fopen(notes_path(), "w");
-        if (f) {
-            fputs(g_notes.text, f);
-            fclose(f);
+        const char *path = notes_path();
+        char tmp[160];
+        int tlen = snprintf(tmp, sizeof(tmp), "%s.tmp", path);
+        int ok = 0;
+        if (tlen > 0 && (size_t)tlen < sizeof(tmp)) {
+            int fd = open(tmp, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+            if (fd >= 0) {
+                size_t len = strlen(g_notes.text);
+                size_t off = 0;
+                ok = 1;
+                while (off < len) {
+                    ssize_t w = write(fd, g_notes.text + off, len - off);
+                    if (w <= 0) { ok = 0; break; }
+                    off += (size_t)w;
+                }
+                if (ok && fsync(fd) != 0) ok = 0;
+                if (close(fd) != 0) ok = 0;
+                if (ok && rename(tmp, path) != 0) ok = 0;
+                if (!ok) unlink(tmp);
+            }
+        }
+        if (ok) {
             g_notes.dirty = 0;
             lavsdk_notify(ctx, "NOTES", "Note saved");
         } else {

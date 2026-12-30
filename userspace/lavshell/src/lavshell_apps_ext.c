@@ -484,7 +484,11 @@ const lav_app_desc_t g_app_music = {
 /* =========================================================================
  * 10. CLOCK & STOPWATCH (live clock + monotonic stopwatch)
  * ========================================================================= */
+static const uint32_t k_clock_presets_ms[4] = { 0U, 60000U, 300000U, 600000U };
+static const char *const k_clock_mode_names[4] = { "STOPWATCH", "TIMER 1M", "TIMER 5M", "TIMER 10M" };
+
 typedef struct {
+    int mode; /* 0=stopwatch, 1..3=countdown presets */
     int running;
     uint32_t start_ms;
     uint32_t elapsed_ms;
@@ -494,11 +498,20 @@ typedef struct {
 
 static clock_state_t g_clk;
 
+static uint32_t clock_display_ms(uint32_t elapsed_ms)
+{
+    if (g_clk.mode == 0)
+        return elapsed_ms;
+    uint32_t target = k_clock_presets_ms[g_clk.mode];
+    return (elapsed_ms >= target) ? 0U : (target - elapsed_ms);
+}
+
 static void clock_format_sw(uint32_t total_ms, char *buf, size_t cap)
 {
-    uint32_t mins = total_ms / 60000U;
-    uint32_t secs = (total_ms / 1000U) % 60U;
-    uint32_t ds = (total_ms / 100U) % 10U;
+    uint32_t disp_ms = clock_display_ms(total_ms);
+    uint32_t mins = disp_ms / 60000U;
+    uint32_t secs = (disp_ms / 1000U) % 60U;
+    uint32_t ds = (disp_ms / 100U) % 10U;
     snprintf(buf, cap, "%02lu:%02lu.%lu",
              (unsigned long)mins, (unsigned long)secs, (unsigned long)ds);
 }
@@ -539,7 +552,7 @@ static void clock_render(lav_app_ctx_t *ctx, lv_obj_t *scr)
     lav_create_divider(scr, 6, 80, 116, 1, p->border_dim);
 
     lv_obj_t *swl = lv_label_create(scr);
-    lv_label_set_text(swl, "STOPWATCH");
+    lv_label_set_text(swl, k_clock_mode_names[g_clk.mode]);
     lv_obj_set_style_text_font(swl, &lv_font_montserrat_8, 0);
     lv_obj_set_style_text_color(swl, p->fg_secondary, 0);
     lv_obj_set_pos(swl, 6, 88);
@@ -561,6 +574,20 @@ static void clock_render(lav_app_ctx_t *ctx, lv_obj_t *scr)
 static int clock_key(lav_app_ctx_t *ctx, lav_key_t key, lav_key_ev_t ev, uint32_t now_ms)
 {
     (void)ev;
+    if (key == LAV_KEY_UP && !g_clk.running) {
+        g_clk.mode = (g_clk.mode + 3) % 4;
+        g_clk.elapsed_ms = 0;
+        g_clk.last_shown_ds = 0;
+        lavsdk_request_redraw(ctx);
+        return 1;
+    }
+    if (key == LAV_KEY_DOWN && !g_clk.running) {
+        g_clk.mode = (g_clk.mode + 1) % 4;
+        g_clk.elapsed_ms = 0;
+        g_clk.last_shown_ds = 0;
+        lavsdk_request_redraw(ctx);
+        return 1;
+    }
     if (key == LAV_KEY_OK || key == LAV_KEY_SOFT_LEFT) {
         if (g_clk.running) {
             g_clk.elapsed_ms += (uint32_t)(now_ms - g_clk.start_ms);
@@ -586,6 +613,13 @@ static void clock_tick(lav_app_ctx_t *ctx, uint32_t now_ms)
 {
     if (g_clk.running) {
         uint32_t total_ms = g_clk.elapsed_ms + (uint32_t)(now_ms - g_clk.start_ms);
+        if (g_clk.mode > 0 && total_ms >= k_clock_presets_ms[g_clk.mode]) {
+            g_clk.running = 0;
+            g_clk.elapsed_ms = k_clock_presets_ms[g_clk.mode];
+            lavsdk_notify(ctx, "CLOCK", "Timer done");
+            lavsdk_request_redraw(ctx);
+            return;
+        }
         uint32_t ds = total_ms / 100U;
         if (ds != g_clk.last_shown_ds) {
             g_clk.last_shown_ds = ds;
@@ -601,7 +635,7 @@ static void clock_tick(lav_app_ctx_t *ctx, uint32_t now_ms)
 }
 
 const lav_app_desc_t g_app_clock = {
-    .app_id = "lavos.clock", .name = "Clock", .version = "1.1",
+    .app_id = "lavos.clock", .name = "Clock", .version = "1.2",
     .icon = LAV_ICON_CLOCK, .capabilities = 0,
     .on_render = clock_render, .on_key = clock_key,
     .on_tick = clock_tick, .on_exit = clock_leave,
