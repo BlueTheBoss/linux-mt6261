@@ -20,7 +20,8 @@ typedef struct {
     char root[64];
 } lavstore_info_t;
 
-/* Resolve active data root (honors LAVOS_DATA_DIR override for tests/fixtures). */
+/* Resolve active data root. Volatile mounts never set persistent, including an
+ * explicit test/fixture override in LAVOS_DATA_DIR. */
 void lavstore_probe(lavstore_info_t *out);
 
 /* Human-readable short label for UI ("SD RW", "DATA RW", "RAM tmp"). */

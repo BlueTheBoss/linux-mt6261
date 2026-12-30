@@ -9,6 +9,7 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <sys/statvfs.h>
+#include <sys/vfs.h>
 #include <unistd.h>
 
 static int is_valid_segment(const char *s)
@@ -22,9 +23,15 @@ static int is_valid_segment(const char *s)
 static int probe_separate_mount(const char *path, int *out_rw)
 {
     struct statvfs root_vfs, vfs;
-    if (statvfs(path, &vfs) != 0 || vfs.f_frsize == 0)
+    struct statfs fs;
+    if (statvfs(path, &vfs) != 0 || vfs.f_frsize == 0 ||
+        statfs(path, &fs) != 0 || statvfs("/", &root_vfs) != 0)
         return 0;
-    if (statvfs("/", &root_vfs) == 0 && vfs.f_fsid == root_vfs.f_fsid)
+    /* A distinct mount can still be volatile (for example, tmpfs at /mnt/sd). */
+    if ((unsigned long)fs.f_type == 0x01021994UL || /* TMPFS_MAGIC */
+        (unsigned long)fs.f_type == 0x858458f6UL)  /* RAMFS_MAGIC */
+        return 0;
+    if (vfs.f_fsid == root_vfs.f_fsid)
         return 0;
     if (out_rw)
         *out_rw = (vfs.f_flag & ST_RDONLY) ? 0 : 1;
@@ -42,10 +49,17 @@ void lavstore_probe(lavstore_info_t *out)
     env = getenv("LAVOS_DATA_DIR");
     if (env && env[0]) {
         struct statvfs vfs;
+        if (statvfs(env, &vfs) != 0) {
+            snprintf(out->root, sizeof(out->root), "/tmp/lavos_data");
+            out->tier = LAVSTORE_TIER_RAM_VOLATILE;
+            out->persistent = 0;
+            out->writable = 1;
+            return;
+        }
         snprintf(out->root, sizeof(out->root), "%.63s", env);
         out->tier = LAVSTORE_TIER_DATA;
-        out->writable = (statvfs(env, &vfs) == 0 && (vfs.f_flag & ST_RDONLY)) ? 0 : 1;
-        out->persistent = out->writable;
+        out->writable = (vfs.f_flag & ST_RDONLY) ? 0 : 1;
+        out->persistent = out->writable && probe_separate_mount(env, &rw) && rw;
         return;
     }
 
@@ -75,6 +89,8 @@ const char *lavstore_tier_label(const lavstore_info_t *info)
 {
     if (!info) return "--";
     if (!info->writable) return "RO";
+    if (info->tier == LAVSTORE_TIER_DATA && !info->persistent)
+        return "VOLATILE";
     switch (info->tier) {
     case LAVSTORE_TIER_SD:   return "SD RW";
     case LAVSTORE_TIER_DATA: return "DATA RW";
@@ -84,9 +100,16 @@ const char *lavstore_tier_label(const lavstore_info_t *info)
 
 static int ensure_dir(const char *path)
 {
-    if (mkdir(path, 0755) == 0 || errno == EEXIST)
+    struct stat st;
+    if (mkdir(path, 0755) == 0)
         return 0;
-    return -errno;
+    if (errno != EEXIST)
+        return -errno;
+    if (stat(path, &st) != 0)
+        return -errno;
+    if (!S_ISDIR(st.st_mode))
+        return -ENOTDIR;
+    return 0;
 }
 
 int lavstore_dir(const char *subdir, char *out, size_t cap)
@@ -95,7 +118,10 @@ int lavstore_dir(const char *subdir, char *out, size_t cap)
     int n;
     if (!out || cap == 0) return -EINVAL;
     lavstore_probe(&info);
-    (void)ensure_dir(info.root);
+    {
+        int rc = ensure_dir(info.root);
+        if (rc != 0) return rc;
+    }
     if (!subdir || !subdir[0]) {
         n = snprintf(out, cap, "%s", info.root);
     } else {
