@@ -1,0 +1,38 @@
+{
+  "schema": "lavos-storage-host-evidence-v1",
+  "requirement": "S3-10 / LavStore path and persistence reporting slice",
+  "implementation_status": "IN_PROGRESS",
+  "validation_status": "HOST_VALIDATED",
+  "source_revision": "a422f8b",
+  "test_command": "python3 tools/mt6261/test_lavstore.py -v",
+  "test_result": "PASS: host harness covers missing override fallback, conditional tmpfs/ramfs nonpersistent labeling, directory/subdirectory creation, traversal rejection, atomic write, bounded streaming copy/readback, and non-directory root errors.",
+  "additional_regressions": [
+    {
+      "command": "python3 tools/mt6261/test_lavcalc.py -v",
+      "result": "PASS"
+    },
+    {
+      "command": "cc -std=c99 -D_POSIX_C_SOURCE=200809L -Wall -Wextra -Werror -Iuserspace/lavshell/include userspace/lavshell/src/lavsettings.c userspace/lavshell/src/lavstore.c userspace/lavshell/tests/lavsettings_test.c -o /tmp/lavsettings-test && /tmp/lavsettings-test",
+      "result": "PASS"
+    }
+  ],
+  "arm_bflt_build": {
+    "command": "make -C userspace/lavshell bflt DRAW_BUF_ROWS=10 LV_MEM_SIZE=24576 LAVOS_COMPACT_FONTS=1",
+    "audit": "PASS",
+    "bytes": 216100,
+    "sha256": "21b2342b3ea91a5bd7724caf9b96cdf5cc3ea3ba64735b4e3b2139fed4b0d93e",
+    "validation_boundary": "ARMv5TE bFLT compile and static ABI/footprint audit only; no guest execution in this evidence."
+  },
+  "changes": [
+    "An invalid LAVOS_DATA_DIR now falls back to the explicit volatile root instead of being marked persistent.",
+    "Persistence probing rejects tmpfs and ramfs even when mounted separately from /.",
+    "A writable DATA-tier override that cannot be established as persistent is labeled VOLATILE.",
+    "Directory creation errors propagate, and an existing non-directory path returns ENOTDIR."
+  ],
+  "hardware_verified": false,
+  "remaining_phase06_work": [
+    "Integrate current LavStore source into the virtual ext2 reboot-persistence guest and verify persisted user settings and Notes through the GUI.",
+    "Complete mount lifecycle and failure reporting for SD insertion, removal, read-only state, full storage, and invalid filesystems.",
+    "Physical writable SD acceptance remains owner-gated and is not claimed here."
+  ]
+}
