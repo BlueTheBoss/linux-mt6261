@@ -1,0 +1,72 @@
+{
+  "schema": "lavos-lavstore-virtual-ext2-persistence-evidence-v1",
+  "requirement": "S3-10 / S3-11: LavStore persistence across native Linux guest cold boots",
+  "implementation_status": "IMPLEMENTED",
+  "validation_status": "EMULATOR_VALIDATED",
+  "source_revision": "a06076603e0b01447b1a67ec88e15a50b21cc1d1",
+  "hardware_verified": false,
+  "physical_device_writes": false,
+  "command": "python3 tools/mt6261/run_lavstore_virtual_persistence.py --jobs 4",
+  "source": {
+    "probe": {
+      "path": "tools/mt6261/userspace/lavstore_ext2_probe.c",
+      "sha256": "500cd550f15fdfc400bfce1d4e9c51f2d815c15fb023d97f8df04367abcfbaab"
+    },
+    "lavstore": {
+      "path": "userspace/lavshell/src/lavstore.c",
+      "sha256": "f0462905151de3a7ede55bbf475de8f621f23a0171975477535f9d7975172b09"
+    },
+    "runner": {
+      "path": "tools/mt6261/run_lavstore_virtual_persistence.py",
+      "sha256": "4d87bd5d36f8efc230acc8d137718191c0f34a040f03636bd73313a94b7f1e6a"
+    },
+    "shared_guest_runner": {
+      "path": "tools/mt6261/run_virtual_ext2_reboot.py",
+      "sha256": "9a411da9027eb228bed7f8472383a1afabce7210a7b5cd5abf36b7bfe0cb2765"
+    }
+  },
+  "kernel_image": {
+    "bytes": 1632640,
+    "sha256": "5be278670ebd4be0c9cc30a547866d1963979d4500f74aa5c6a3b968448afa25"
+  },
+  "disposable_virtual_sd": {
+    "bytes": 2097152,
+    "sha256": "d740fdd86da3613da58177ca4817a40d7f24afee852d30c2998a19aec56a8050"
+  },
+  "acceptance": {
+    "first_cold_boot": {
+      "guest_instructions": 65008399,
+      "cmd17": 24,
+      "cmd24": 38,
+      "result": "PASS: guest identified persistent writable ext2, atomically wrote settings and a Notes document, performed bounded streaming copy, synchronized and unmounted cleanly."
+    },
+    "second_cold_boot_same_sd_image": {
+      "guest_instructions": 65008379,
+      "cmd17": 28,
+      "cmd24": 14,
+      "result": "PASS: guest verified settings and Notes contents after reboot and unmounted cleanly."
+    },
+    "host_filesystem_oracle": {
+      "e2fsck_returncode": 0,
+      "summary": "lavos-data: 17/248 files (0.0% non-contiguous), 94/2016 blocks",
+      "verified_file_sha256": {
+        "/settings.kv": "52afc59974b6fd36b853cd30085f9d1f4bd68e9bad1b4c10c71777d8888df2c5",
+        "/notes/one.txt": "6df6dd32ad1695f41ef73264edf26faa88081f5f348f730e90ca64ece57cb2cb",
+        "/notes/copy.txt": "6df6dd32ad1695f41ef73264edf26faa88081f5f348f730e90ca64ece57cb2cb"
+      }
+    }
+  },
+  "acceptance_criteria": [
+    "The actual native Linux guest uses the current LavStore implementation against a writable virtual ext2 partition.",
+    "User settings and Notes data survive two independent guest cold boots using the same SD image.",
+    "Atomic replacement, bounded streaming copy, clean synchronization and unmount are exercised.",
+    "An independent host filesystem check and content hashes validate the resulting image.",
+    "No physical device write is performed or claimed."
+  ],
+  "remaining_blockers": [
+    "The GUI currently has no writable production SD mount integration; persistent application settings and Notes are not yet exercised through their GUI workflows.",
+    "SD insertion/removal, full-media, read-only, invalid-filesystem and interrupted-operation lifecycle acceptance remain open.",
+    "Physical writable SD acceptance is owner-operated and pending explicit authorization and disposable test media."
+  ],
+  "next_action": "Integrate LavStore with GUI settings and Notes paths, then extend virtual fault-injection and mount-lifecycle acceptance."
+}
