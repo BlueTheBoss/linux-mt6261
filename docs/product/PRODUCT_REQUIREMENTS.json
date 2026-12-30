@@ -82,7 +82,8 @@
         "build/out/mt6261-lavos-gui-dev/gui-userspace/manifest.json",
         "build/out/mt6261-lavos-gui-dev/gui-userspace/initramfs.list",
         "docs/evidence/product/pe01-fresh-source-lavemu.json",
-        "docs/evidence/product/pe01-fresh-source-lavemu-home.png"
+        "docs/evidence/product/pe01-fresh-source-lavemu-home.png",
+        "docs/evidence/product/pe10-gui-acceptance.json"
       ],
       "blocker": "Fresh current-source unified GUI build and LavEmu home-screen boot verified (2026-12-30). Physical acceptance and scripted USB recovery in the unified guest run remain pending."
     },

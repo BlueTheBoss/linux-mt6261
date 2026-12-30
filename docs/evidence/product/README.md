@@ -1,5 +1,14 @@
 # Product engineering evidence
 
+## PE-10 GUI acceptance runner
+
+- Report: [`pe10-gui-acceptance.json`](pe10-gui-acceptance.json)
+- Level: `EMULATOR_VALIDATED`; `hardware_verified` is `false`.
+- Scope: rebuilt the current unified GUI Image and native LavShell, then ran
+  `tools/lavgui_acceptance.py --with-lavemu`. Seven host/emulator checks pass;
+  the physical GUI gate remains pending. The report identifies the dirty
+  source tree because the runner fix was not committed when the run completed.
+
 ## PE-13 clean kernel reproducibility
 
 - Report: [`pe13-reproducible-kernel-build.json`](pe13-reproducible-kernel-build.json)

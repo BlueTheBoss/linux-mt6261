@@ -1,6 +1,6 @@
 # LavOS and LavEmu master roadmap
 
-Updated: 2026-12-29
+Updated: 2026-12-30
 
 This roadmap integrates the existing LavOS phases with emulator-first work.
 It preserves hardware evidence as a separate validation axis: emulator or host
@@ -16,21 +16,28 @@ physical Stage 1 queue. It does not renumber or replace Phases 01–13. The
 historical note that Stage 1 was paused at LED-001 predates later physical LED,
 SDHC, persistent boot, and GUI evidence.
 
-## Current repository baseline — 2026-12-29
+## Current repository baseline — 2026-12-30
 
-- Canonical `main` is at `b079d01`; the Stage 4/5 GUI work and physical v5/v6
-  changes have been consolidated. Linux 3.18.140 remains pinned for the
-  ARMv5TEJ/NOMMU platform.
+- Canonical `main` is at `ebac781`; the worktree may contain later uncommitted
+  acceptance-tooling and documentation changes. Linux 3.18.140 remains pinned
+  for the ARMv5TEJ/NOMMU platform, with 55 ordered project patches.
+- The 2026-12-30 F-next physical record reports a cold boot and working launcher
+  focus, Files CRUD/copy/move/search/sort, multi-document Notes, alarm mode,
+  and PTY Terminal on an identified 1,822,720-byte candidate. The artifact
+  reports 217,088 bytes headroom. This is evidence for that recorded device
+  session and candidate; it does not close the separate OPT-02 cache speedup,
+  DMA-coherency, or broader stability gates. See
+  `docs/evidence/optimization/campaign-f-next-physical.json`.
 - Persistent cold boot, native framebuffer, keypad, USB recovery serial, and
   read-only SDHC have physical evidence tied to identified historical
   artifacts. LavShell v5 was physically displayed; v6 is a candidate awaiting
   physical confirmation. The currently installed GUI revision is unknown.
-- PE-01 rebuilt Linux 3.18.140 with all 53 current patches and passed the
-  ARM/layout audit. LavEmu ran the retained-v6 GUI and native timing command
-  from separate fresh unified Images using synthetic devices and direct-image
-  mode. The 32-bit libc time ABI is corrected in development profiles. The
-  current-source LavShell build and full recovery paths remain open because
-  pinned LVGL source is unavailable.
+- PE-01 rebuilt Linux 3.18.140 with the current 55-patch series and passed the
+  ARM/layout audit. The current-source LavShell and unified initramfs now build
+  from the pinned LVGL source, and the exact fresh Image reached the guest init
+  attempt and rendered through LavEmu. The corrected acceptance run and its
+  artifact hashes are recorded in `docs/evidence/product/pe10-gui-acceptance.json`.
+  Full USB recovery-path and physical current-source acceptance remain open.
 - Physical GUI timing is abnormal and keypad response was slow on v5. A libc
   time ABI mismatch was found and corrected in the development profiles, but
   the physical GPT/RTC cause remains unverified. The suspected contiguous

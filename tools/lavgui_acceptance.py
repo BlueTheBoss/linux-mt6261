@@ -74,32 +74,63 @@ def check_item(
 def main() -> int:
     parser = argparse.ArgumentParser(description="LavOS Stage 4-5 acceptance runner")
     parser.add_argument("--with-lavemu", action="store_true", help="Run native LavEmu guest check if Image exists")
-    parser.add_argument("--instructions", type=int, default=40_000_000, help="LavEmu instruction budget")
+    parser.add_argument("--instructions", type=int, default=100_000_000, help="LavEmu instruction budget")
+    parser.add_argument(
+        "--gui-build-dir",
+        type=Path,
+        default=ROOT / "build/out/mt6261-lavos-gui-dev",
+        help="Build directory used by make gui-image",
+    )
+    parser.add_argument(
+        "--gui-userspace-dir",
+        type=Path,
+        default=None,
+        help="GUI userspace output directory (defaults to <gui-build-dir>/gui-userspace)",
+    )
     args = parser.parse_args()
+
+    gui_build_dir = args.gui_build_dir.resolve()
+    gui_userspace_dir = (args.gui_userspace_dir or gui_build_dir / "gui-userspace").resolve()
 
     ACCEPT_DIR.mkdir(parents=True, exist_ok=True)
     results: list[dict] = []
     csv_rows: list[dict] = []
 
-    bflt_path = OUT_DIR / "lavshell.bflt"
+    bflt_path = gui_userspace_dir / "lavshell.bflt"
     headless_path = OUT_DIR / "lavshell-headless"
     sim_path = OUT_DIR / "lavshell-sim"
     sdk_test_path = OUT_DIR / "test_lavsdk"
-    kernel_img = OUT_DIR / "mt6261-gui-dev" / "arch" / "arm" / "boot" / "Image"
+    kernel_img = gui_build_dir / "arch" / "arm" / "boot" / "Image"
     shots_dir = OUT_DIR / "shots"
 
-    # GUI-01: Build artifacts exist & hashes recorded
+    # GUI-01: Current-source build artifacts exist & hashes recorded.
     if bflt_path.is_file() and headless_path.is_file() and sim_path.is_file():
         bflt_sha = sha256_file(bflt_path)
+        headless_sha = sha256_file(headless_path)
+        sim_sha = sha256_file(sim_path)
         results.append(check_item(
             "GUI-01", "reproducible_build_artifacts", "HOST", "PASS",
-            f"lavshell.bflt={bflt_path.stat().st_size}B sha256={bflt_sha[:16]}...",
-            {"bflt_bytes": bflt_path.stat().st_size, "headless_bytes": headless_path.stat().st_size},
+            f"lavshell.bflt={bflt_path.stat().st_size}B sha256={bflt_sha}; "
+            f"headless={headless_path.stat().st_size}B sha256={headless_sha}; "
+            f"sim={sim_path.stat().st_size}B sha256={sim_sha}",
+            {
+                "bflt_bytes": bflt_path.stat().st_size,
+                "bflt_sha256": bflt_sha,
+                "headless_bytes": headless_path.stat().st_size,
+                "headless_sha256": headless_sha,
+                "sim_bytes": sim_path.stat().st_size,
+                "sim_sha256": sim_sha,
+            },
             str(bflt_path.relative_to(ROOT)),
         ))
         csv_rows.append({"metric": "lavshell_bflt_bytes", "value": bflt_path.stat().st_size, "unit": "bytes", "env": "BUILD"})
     else:
-        results.append(check_item("GUI-01", "reproducible_build_artifacts", "HOST", "FAIL", "Missing built binaries in build/out/"))
+        missing = [str(p.relative_to(ROOT)) for p in (bflt_path, headless_path, sim_path) if not p.is_file()]
+        results.append(check_item(
+            "GUI-01", "reproducible_build_artifacts", "HOST", "FAIL",
+            "Missing current-source artifacts: " + ", ".join(missing),
+            artifact=str(gui_userspace_dir.relative_to(ROOT)),
+        ))
 
     # GUI-02: bFLT audit
     if bflt_path.is_file():
@@ -188,21 +219,42 @@ def main() -> int:
             "--lcd-panel", "st7735s",
             "--lcd-ppm", str(guest_ppm),
             "--allow-upll-word-access",
-            "--usb-host-rtc",
+            "--rtc-profile", "synthetic-progressing",
         ], timeout=180)
         (ACCEPT_DIR / "lavemu-run.log").write_text(out, encoding="utf-8")
-        status = "PASS" if rc == 0 and guest_ppm.is_file() else "FAIL"
+        try:
+            guest = json.loads(out)
+        except json.JSONDecodeError:
+            guest = {}
+        reached_init = guest.get("trace_checkpoint_name") == "init execution attempt"
+        lcd = guest.get("virtual_lcd") if isinstance(guest.get("virtual_lcd"), dict) else {}
+        rendered = bool(lcd.get("display_on")) and lcd.get("pixel_overflow") == 0
+        status = "PASS" if rc == 0 and guest_ppm.is_file() and reached_init and rendered else "FAIL"
         results.append(check_item(
             "GUI-03", "lavemu_native_linux_lvgl_boot", "EMULATOR", status,
-            f"rc={rc} ppm_exists={guest_ppm.is_file()} kernel_sha={sha256_file(kernel_img)[:16]}...",
-            {"kernel_bytes": kernel_img.stat().st_size, "guest_ppm": guest_ppm.is_file()},
+            f"rc={rc} init_attempt={reached_init} lcd_display_on={lcd.get('display_on')} "
+            f"pixel_overflow={lcd.get('pixel_overflow')} ppm_exists={guest_ppm.is_file()} "
+            f"kernel_sha256={sha256_file(kernel_img)}",
+            {
+                "kernel_bytes": kernel_img.stat().st_size,
+                "kernel_sha256": sha256_file(kernel_img),
+                "instruction_budget": args.instructions,
+                "instruction_count": guest.get("instruction_count"),
+                "trace_checkpoint_name": guest.get("trace_checkpoint_name"),
+                "lcd_display_on": lcd.get("display_on"),
+                "pixel_overflow": lcd.get("pixel_overflow"),
+                "ramwr_start_count": lcd.get("ramwr_start_count"),
+                "guest_ppm": guest_ppm.is_file(),
+                "guest_ppm_sha256": sha256_file(guest_ppm) if guest_ppm.is_file() else None,
+                "hardware_verified": False,
+            },
             str(kernel_img.relative_to(ROOT)),
         ))
     else:
         results.append(check_item(
             "GUI-03", "lavemu_native_linux_lvgl_boot", "EMULATOR",
             "SKIPPED" if not args.with_lavemu else "BLOCKED",
-            "Pass --with-lavemu after building build/out/mt6261-gui-dev/arch/arm/boot/Image",
+            f"Pass --with-lavemu after building {kernel_img.relative_to(ROOT)}",
         ))
 
     # Honest physical hardware pending gate
