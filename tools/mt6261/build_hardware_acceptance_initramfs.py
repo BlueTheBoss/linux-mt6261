@@ -71,8 +71,16 @@ def build(output: Path) -> dict:
 
     busybox = ROOT / "build/out/busybox.bflt"
     if busybox.is_file():
+        busybox_elf = ROOT / "build/toolchain-nommu/busybox-1.36.1/busybox_unstripped"
+        if not busybox_elf.is_file():
+            raise RuntimeError(
+                "BusyBox bFLT is present but its exact ELF is missing; rebuild it with "
+                "tools/mt6261/toolchain/build_busybox_nommu.sh before HWA packaging")
         subprocess.run(["python3", str(ROOT / "tools/mt6261/audit_bflt.py"),
                         str(busybox), "--min-stack-bytes", "16384"], cwd=ROOT,
+                       check=True, stdout=subprocess.DEVNULL)
+        subprocess.run(["python3", str(ROOT / "tools/mt6261/audit_armv5te_bflt.py"),
+                        str(busybox_elf), "--bflt", str(busybox)], cwd=ROOT,
                        check=True, stdout=subprocess.DEVNULL)
         binaries["busybox"] = busybox
         source_records["busybox"] = [{

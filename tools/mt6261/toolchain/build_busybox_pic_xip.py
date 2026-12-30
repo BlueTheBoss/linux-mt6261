@@ -107,8 +107,12 @@ def build(jobs: int, prefer_applets: bool = False,
         [compiler, "-march=armv5te", "-marm", "-msoft-float",
          "-print-libgcc-file-name"], text=True).strip()
     crt = OUTPUT / "lavos_crt0_pic.o"
+    ehabi_stub = OUTPUT / "lavos_ehabi_stubs.o"
     subprocess.run(["arm-none-eabi-as", "-march=armv5te", "-o", str(crt),
                     str(ROOT / "tools/mt6261/userspace/lavos_crt0_pic.S")],
+                   cwd=ROOT, check=True)
+    subprocess.run(["arm-none-eabi-as", "-march=armv5te", "-o", str(ehabi_stub),
+                    str(ROOT / "tools/mt6261/userspace/lavos_ehabi_stubs.S")],
                    cwd=ROOT, check=True)
     extra_cflags = (
         f"-march=armv5te -marm -msoft-float -Os -nostdinc "
@@ -151,13 +155,16 @@ def build(jobs: int, prefer_applets: bool = False,
             "--sort-section=alignment", "--gc-sections",
             "--defsym=__xip_base=0x10191140",
             "-T", str(ROOT / "tools/mt6261/bflt_pic.ld"),
-            "-o", str(elf), str(crt), "--start-group"]
+            "-o", str(elf), str(crt), str(ehabi_stub), "--start-group"]
     link.extend(str(WORK / name) for name in archives)
     link.extend([str(libc), libgcc, "--end-group"])
     run_logged(link, ROOT, OUTPUT / "busybox-pic-link.log")
     conversion = [sys.executable, str(ROOT / "tools/mt6261/elf2bflt.py"),
                   str(elf), str(bflt), "--stack-size", "16384", "--xip", "--gotpic"]
     run_logged(conversion, ROOT, OUTPUT / "busybox-pic-convert.log")
+    run_logged([sys.executable, str(ROOT / "tools/mt6261/audit_armv5te_bflt.py"),
+                str(elf), "--bflt", str(bflt)], ROOT,
+               OUTPUT / "busybox-pic-isa-audit.log")
     audit_command = [sys.executable, str(ROOT / "tools/mt6261/audit_bflt.py"),
                      str(bflt), "--min-stack-bytes", "16384"]
     audit = run_logged(audit_command, ROOT, OUTPUT / "busybox-pic-audit.log")

@@ -131,7 +131,9 @@ grep -E '^(CONFIG_NOMMU|CONFIG_STATIC|CONFIG_SH_IS_HUSH|CONFIG_HUSH=|CONFIG_LS=|
 # Override cross CFLAGS/LDFLAGS cleanly for non-PIC uClibc-ng + elf2bflt.
 LIBGCC="$(arm-none-eabi-gcc -march=armv5te -marm -msoft-float -print-libgcc-file-name)"
 CRT0="$WORK/lavos_crt0.o"
+EHABI_STUB="$WORK/lavos_ehabi_stubs.o"
 arm-none-eabi-as -march=armv5te -o "$CRT0" "$ROOT/tools/mt6261/userspace/lavos_crt0.S"
+arm-none-eabi-as -march=armv5te -o "$EHABI_STUB" "$ROOT/tools/mt6261/userspace/lavos_ehabi_stubs.S"
 
 # Build busybox_unstripped via BusyBox's kbuild, stopping before strip if needed.
 # Build all BusyBox .o / .a archives cleanly (trylink prepends -l to LDLIBS,
@@ -151,6 +153,7 @@ make -C "$BB_SRC" HOSTCC="gcc -std=gnu11" \
         -T "$ROOT/tools/mt6261/bflt.ld" \
         -o busybox_unstripped \
         "$CRT0" \
+        "$EHABI_STUB" \
         --start-group \
         applets/built-in.o \
         archival/lib.a archival/libarchive/lib.a console-tools/lib.a \
@@ -167,3 +170,4 @@ make -C "$BB_SRC" HOSTCC="gcc -std=gnu11" \
 
 python3 "$ROOT/tools/mt6261/elf2bflt.py" "$BB_SRC/busybox_unstripped" "$OUT_BFLT" --stack-size 16384
 python3 "$ROOT/tools/mt6261/audit_bflt.py" "$OUT_BFLT" --min-stack-bytes 16384
+python3 "$ROOT/tools/mt6261/audit_armv5te_bflt.py" "$BB_SRC/busybox_unstripped" --bflt "$OUT_BFLT"
