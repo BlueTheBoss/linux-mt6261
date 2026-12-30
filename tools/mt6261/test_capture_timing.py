@@ -33,6 +33,33 @@ class CaptureTimingTests(unittest.TestCase):
         self.assertEqual(report["host_minus_guest_monotonic_ns"], 100_000_000)
         self.assertFalse(report["hardware_verified"])
 
+    def test_sample_span_exposes_unadjusted_serial_residual(self):
+        output = (
+            "LAVTIME-DONE samples=3 gpt4_wraps_observed=0 "
+            "total_monotonic_ns=300 total_realtime_ns=300 total_uptime_ns=300\n"
+        )
+        sample_lines = [
+            (1, 100, 1_000),
+            (2, 110, 1_210),
+            (3, 90, 1_400),
+        ]
+        report = make_report(
+            "/dev/ttyACM0", "/bin/lavtime 3", output,
+            10_000, 13_000, 20_000, 23_000,
+            [{"line": f"LAVTIME-SAMPLE index={index} monotonic_elapsed_ns={elapsed}",
+              "host_monotonic_ns": received}
+             for index, elapsed, received in sample_lines],
+            10_050,
+        )
+        comparison = report["sample_transport_comparison"]
+        self.assertEqual(comparison["sample_lines_received"], 3)
+        self.assertTrue(comparison["all_guest_sample_lines_received"])
+        self.assertEqual(comparison["host_sample_span_ns"], 400)
+        self.assertEqual(comparison["guest_aligned_interval_sum_ns"], 200)
+        self.assertEqual(comparison["host_minus_guest_aligned_ns"], 200)
+        self.assertEqual(report["host_command_write_ns"], 50)
+        self.assertIn("no transport correction", comparison["interpretation"])
+
     def test_capture_reads_a_completion_over_a_terminal(self):
         master, slave = pty.openpty()
         device = os.ttyname(slave)

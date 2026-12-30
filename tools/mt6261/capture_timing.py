@@ -33,7 +33,9 @@ def parse_done_line(line: str) -> dict[str, int] | None:
 
 def make_report(device: str, command: str, output: str,
                 host_start_ns: int, host_end_ns: int,
-                host_start_wall_ns: int, host_end_wall_ns: int) -> dict:
+                host_start_wall_ns: int, host_end_wall_ns: int,
+                host_timed_lines: list[dict[str, int | str]] | None = None,
+                host_command_write_complete_ns: int | None = None) -> dict:
     done = None
     for line in output.splitlines():
         parsed = parse_done_line(line)
@@ -43,7 +45,7 @@ def make_report(device: str, command: str, output: str,
     if done is None:
         raise ValueError("guest did not emit LAVTIME-DONE")
     host_elapsed = host_end_ns - host_start_ns
-    return {
+    report = {
         "schema": "lavos-host-timing-capture-v1",
         "device": device,
         "command": command,
@@ -57,6 +59,44 @@ def make_report(device: str, command: str, output: str,
         "hardware_verified": False,
         "transcript": output,
     }
+    if host_command_write_complete_ns is not None:
+        report["host_command_write_complete_ns"] = host_command_write_complete_ns
+        report["host_command_write_ns"] = host_command_write_complete_ns - host_start_ns
+
+    # Compare matching per-sample endpoints as well as the whole command. The
+    # guest's first sample has no corresponding host interval; summing samples
+    # 2..N aligns with the host span from first sample line to last sample line.
+    samples: list[tuple[int, int]] = []
+    for timed in host_timed_lines or []:
+        line = str(timed.get("line", ""))
+        if not line.startswith("LAVTIME-SAMPLE "):
+            continue
+        fields: dict[str, int] = {}
+        for token in line.split()[1:]:
+            key, separator, value = token.partition("=")
+            if separator and re.fullmatch(r"-?[0-9]+", value):
+                fields[key] = int(value)
+        if "index" in fields and "monotonic_elapsed_ns" in fields:
+            samples.append((int(timed["host_monotonic_ns"]),
+                            fields["monotonic_elapsed_ns"]))
+    if samples:
+        guest_aligned = sum(elapsed for _, elapsed in samples[1:])
+        host_aligned = samples[-1][0] - samples[0][0]
+        report["sample_transport_comparison"] = {
+            "sample_lines_received": len(samples),
+            "guest_reported_sample_count": done["samples"],
+            "all_guest_sample_lines_received": len(samples) == done["samples"],
+            "host_first_sample_received_ns": samples[0][0],
+            "host_last_sample_received_ns": samples[-1][0],
+            "host_sample_span_ns": host_aligned,
+            "guest_aligned_interval_sum_ns": guest_aligned,
+            "host_minus_guest_aligned_ns": host_aligned - guest_aligned,
+            "interpretation": (
+                "Residual includes USB serial latency/jitter and line batching; "
+                "no transport correction is applied."
+            ),
+        }
+    return report
 
 
 def capture(device: str, command: str, timeout_seconds: float) -> dict:
@@ -73,8 +113,10 @@ def capture(device: str, command: str, timeout_seconds: float) -> dict:
         sent = 0
         while sent < len(payload):
             sent += os.write(fd, payload[sent:])
+        host_command_write_complete_ns = time.monotonic_ns()
 
         chunks: list[str] = []
+        timed_lines: list[dict[str, int | str]] = []
         line_buffer = ""
         deadline = time.monotonic() + timeout_seconds
         while time.monotonic() < deadline:
@@ -90,11 +132,18 @@ def capture(device: str, command: str, timeout_seconds: float) -> dict:
             line_buffer += decoded
             complete_lines = line_buffer.split("\n")
             line_buffer = complete_lines.pop()
+            now_ns = time.monotonic_ns()
+            for line in complete_lines:
+                clean_line = line.rstrip("\r")
+                if clean_line.startswith(("LAVTIME-SAMPLE ", "LAVTIME-DONE ")):
+                    timed_lines.append({"line": clean_line,
+                                        "host_monotonic_ns": now_ns})
             if any(line.rstrip("\r").startswith("LAVTIME-DONE ") for line in complete_lines):
                 host_end_ns = time.monotonic_ns()
                 host_end_wall_ns = time.time_ns()
                 return make_report(device, command, "".join(chunks), host_start_ns,
-                                   host_end_ns, host_start_wall_ns, host_end_wall_ns)
+                                   host_end_ns, host_start_wall_ns, host_end_wall_ns,
+                                   timed_lines, host_command_write_complete_ns)
         raise TimeoutError(f"no LAVTIME-DONE marker within {timeout_seconds:g} seconds")
     finally:
         os.close(fd)
