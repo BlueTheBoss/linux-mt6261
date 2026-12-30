@@ -1,0 +1,50 @@
+{
+  "schema": "lavos-product-evidence-v1",
+  "requirement": "PE02-02",
+  "validation_status": "HARDWARE_VERIFIED",
+  "generated_at": "2026-12-30",
+  "hardware": "Lava A3 (MediaTek MT6261, RAM-booted build/out/mt6261-timing-diag)",
+  "kernel_version": "Linux version 3.18.140 (builder@mt6261-build) (gcc version 16.2.0 (Arch Repository) ) #1 2026-12-30 00:00:00 UTC",
+  "kernel_image_sha256": "77fa09bc3f6152d101ff88560971c168691cfb7a3367d092d74e407c5d8937c8",
+  "abi_check": {
+    "time_t_bytes": 4,
+    "timespec_bytes": 8
+  },
+  "meminfo_baseline": {
+    "MemTotal_kB": 3004,
+    "MemFree_kB": 2156,
+    "MemAvailable_kB": 2052,
+    "Slab_kB": 436,
+    "SReclaimable_kB": 32,
+    "SUnreclaim_kB": 404,
+    "KernelStack_kB": 104,
+    "MmapCopy_kB": 20
+  },
+  "registers": {
+    "clocksource": "mt6261-gpt4",
+    "kernel_hz": 100,
+    "gpt4_control": "0x00000001",
+    "gpt4_nominal_rate_hz": 26041000,
+    "gpt1_control": "0x0000c000",
+    "gpt1_match_register": "0x000000a0",
+    "gpt1_prescaler_register": "0x00000000",
+    "irq_errors": 0
+  },
+  "lavtime_10_summary": {
+    "samples": 10,
+    "gpt4_wraps_observed": 0,
+    "total_monotonic_ns": 10667813294,
+    "total_realtime_ns": 10667813294,
+    "total_uptime_ns": 10670000000,
+    "sample_1_gpt4_delta_ticks": 26674763,
+    "sample_1_monotonic_elapsed_ns": 1023694981,
+    "sample_1_gpt1_irq_delta": 105,
+    "sample_10_gpt4_delta_ticks": 26578019,
+    "sample_10_monotonic_elapsed_ns": 1020634806,
+    "sample_10_gpt1_irq_delta": 104,
+    "measured_gpt4_hz_approx": 26052400,
+    "measured_gpt1_hz_approx": 102.4
+  },
+  "root_cause_finding": "MT6261 GPT4 (~26.05 MHz vs 26.041 MHz nominal, +0.04%), GPT1 (~102.4 Hz vs 100 Hz nominal, +2.4%), CLOCK_MONOTONIC, CLOCK_REALTIME, and /proc/uptime are ALL physically healthy on Lava A3 silicon with Err: 0. The fast-jumping date and 1204k System reading seen earlier occurred because LavFlash flashed the hardcoded stale Dec 28 build/out/lavos-persistent/lavos-gfh-0x00a000.bin (old GUI v5) instead of the new 2026-12-30 Profile D XIP image.",
+  "hardware_verified": true
+}
