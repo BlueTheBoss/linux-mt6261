@@ -47,6 +47,10 @@ static lv_obj_t *g_root = NULL;
 static lv_obj_t *g_home_tiles[4];
 static lv_obj_t *g_home_icons[4];
 static lv_obj_t *g_home_labels[4];
+static lv_obj_t *g_home_clock_lbl;
+static lv_obj_t *g_home_date_lbl;
+static lv_obj_t *g_lock_clock_lbl;
+static lv_obj_t *g_lock_date_lbl;
 
 static void update_home_tile_style(int idx, int focused)
 {
@@ -268,6 +272,7 @@ static void render_home(lv_obj_t *scr)
 #endif
     lv_obj_set_style_text_color(clock_lbl, p->fg, 0);
     lv_obj_set_pos(clock_lbl, 5, 16);
+    g_home_clock_lbl = clock_lbl;
 
     lav_create_divider(scr, LAV_MARGIN_X, 49, LAV_CONTENT_W, LAV_MAJOR_DIV_W, p->border);
 
@@ -276,6 +281,7 @@ static void render_home(lv_obj_t *scr)
     lv_obj_set_style_text_font(dlbl, &lv_font_montserrat_8, 0);
     lv_obj_set_style_text_color(dlbl, p->fg, 0);
     lv_obj_set_pos(dlbl, LAV_MARGIN_X, 53);
+    g_home_date_lbl = dlbl;
 
     const char *right_meta = "";
     if (g_ctx.sys.net_valid && g_ctx.sys.net_label[0])
@@ -351,6 +357,7 @@ static void render_lock(lv_obj_t *scr)
 #endif
     lv_obj_set_style_text_color(clock_lbl, p->fg, 0);
     lv_obj_set_pos(clock_lbl, 6, 48);
+    g_lock_clock_lbl = clock_lbl;
 
     lav_create_divider(scr, LAV_MARGIN_X, 90, LAV_CONTENT_W, LAV_MAJOR_DIV_W, p->border);
 
@@ -358,6 +365,7 @@ static void render_lock(lv_obj_t *scr)
     lv_label_set_text(dlbl, date);
     lv_obj_set_style_text_font(dlbl, &lv_font_montserrat_10, 0);
     lv_obj_set_style_text_color(dlbl, p->fg, 0);
+    g_lock_date_lbl = dlbl;
     lv_obj_set_pos(dlbl, LAV_MARGIN_X, 98);
 
     lav_create_softkeys(scr, NULL, NULL, "UNLOCK");
@@ -432,6 +440,10 @@ void lavshell_render_now(void)
     memset(g_home_tiles, 0, sizeof(g_home_tiles));
     memset(g_home_icons, 0, sizeof(g_home_icons));
     memset(g_home_labels, 0, sizeof(g_home_labels));
+    g_home_clock_lbl = NULL;
+    g_home_date_lbl = NULL;
+    g_lock_clock_lbl = NULL;
+    g_lock_date_lbl = NULL;
     lav_style_flat_box(g_root, p->bg, p->bg, 0);
 
     switch (g_screen) {
@@ -567,11 +579,27 @@ void lavshell_tick(uint32_t now_ms)
         g_last_sys_poll_ms = now_ms;
         lavui_pal_sys_query(&g_ctx.sys);
         if (g_screen == LAV_SCREEN_HOME || g_screen == LAV_SCREEN_LOCK) {
-            if (g_ctx.sys.minute != g_prev_minute ||
-                g_ctx.sys.day != g_prev_day) {
+            int min_changed = (g_ctx.sys.minute != g_prev_minute);
+            int day_changed = (g_ctx.sys.day != g_prev_day);
+            if (min_changed || day_changed) {
                 g_prev_minute = g_ctx.sys.minute;
                 g_prev_day = g_ctx.sys.day;
-                g_dirty = 1;
+                lv_obj_t *clk_lbl = (g_screen == LAV_SCREEN_HOME) ? g_home_clock_lbl : g_lock_clock_lbl;
+                lv_obj_t *date_lbl = (g_screen == LAV_SCREEN_HOME) ? g_home_date_lbl : g_lock_date_lbl;
+                if (clk_lbl && date_lbl) {
+                    if (min_changed) {
+                        char clk[16];
+                        format_clock(clk, sizeof(clk));
+                        lv_label_set_text(clk_lbl, clk);
+                    }
+                    if (day_changed) {
+                        char date[24];
+                        format_date(date, sizeof(date));
+                        lv_label_set_text(date_lbl, date);
+                    }
+                } else {
+                    g_dirty = 1;
+                }
             }
         } else if (g_screen == LAV_SCREEN_APP && g_active_app >= 0 &&
                    strcmp(g_apps[g_active_app]->app_id, "lavos.system") == 0) {

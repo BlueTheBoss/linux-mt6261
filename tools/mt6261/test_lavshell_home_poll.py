@@ -23,10 +23,12 @@ class LavShellHomePollTests(unittest.TestCase):
     def test_home_redraw_requires_a_changed_clock_field(self):
         source = SOURCE.read_text(encoding="utf-8")
         tick = source[source.index("void lavshell_tick(uint32_t now_ms)"):]
-        self.assertIn("if (g_ctx.sys.minute != g_prev_minute ||", tick)
-        self.assertIn("g_ctx.sys.day != g_prev_day)", tick)
+        self.assertIn("g_ctx.sys.minute != g_prev_minute", tick)
+        self.assertIn("g_ctx.sys.day != g_prev_day", tick)
         self.assertIn("g_prev_minute = g_ctx.sys.minute;", tick)
         self.assertIn("g_prev_day = g_ctx.sys.day;", tick)
+        self.assertIn("lv_label_set_text(clk_lbl, clk);", tick)
+        self.assertIn("lv_label_set_text(date_lbl, date);", tick)
 
 
 if __name__ == "__main__":
