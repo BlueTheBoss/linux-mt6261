@@ -26,14 +26,27 @@ sha256sum build/out/mt6261-lavos-gui-dev/arch/arm/boot/Image \
 python3 tools/lavflash.py
 ```
 
-### Step C — 180-second host-correlated timing capture (`C01`)
+### Step C — 60-second and 180-second host-correlated timing captures (`C01`)
 Once USB gadget serial (`0525:a4a6`) enumerates on `/dev/ttyACM0`:
 ```fish
 python3 tools/mt6261/capture_timing.py /dev/ttyACM0 \
+    --command "/bin/lavtime 60" \
+    --timeout 100 \
+    --json build/out/timing-hw-60s.json
+
+python3 tools/mt6261/capture_timing.py /dev/ttyACM0 \
     --command "/bin/lavtime 180" \
     --timeout 240 \
-    --json build/out/timing-hw.json
+    --json build/out/timing-hw-180s.json
 ```
+
+The 60-second run should report no GPT4 wrap; the 180-second run should report
+one if the nominal 26,041,000 Hz clock is close to the hardware rate. Each
+report includes the command-write duration, whole-run host elapsed time, and
+host receipt timestamps for every `LAVTIME-SAMPLE` line. The aligned sample
+comparison explicitly retains USB latency, jitter and line batching as an
+unadjusted residual; it does not subtract or conceal transport time. Keep both
+JSON files and the serial transcripts with the image hash.
 
 ### Step D — Memory & recovery check over serial (`C03` / `C04`)
 In the USB serial console (`/bin/lavsh`):
@@ -47,8 +60,9 @@ cat /proc/interrupts
 
 | Observation | Interpretation |
 |---|---|
-| `host_minus_guest_monotonic_ns` within ~1–2% of `0` over 180 s, `gpt4_wraps_observed=1` | GPT4 nominal `26,041,000 Hz` rate is accurate (expected 32-bit wrap ≈ **164.93 s**) |
-| `host_minus_guest_monotonic_ns` far from `0`, `gpt4_wraps_observed != 1` | Actual GPT4 input frequency differs from `26,041,000 Hz` |
+| 60-second report has no wrap; 180-second report has one wrap; host and guest monotonic totals agree within 1–2% | Supports the nominal GPT4 `26,041,000 Hz` rate (expected 32-bit wrap ≈ **164.93 s**); keep the measured residual and both raw logs |
+| Host and guest totals disagree materially, or wrap counts differ from expectation | Investigate GPT4 input frequency, clocksource conversion, guest scheduling, USB transport residual and counter extension before changing rates |
+| `sample_transport_comparison.all_guest_sample_lines_received` is false | Transfer is incomplete; do not use that run to accept clock accuracy |
 | `CLOCK_MONOTONIC` matches host, `RTC` date jumps | Defect is isolated to RTC calendar interpretation/register decoding |
 | `CLOCK_MONOTONIC` matches host, `GPT1` IRQ delta ≠ `~18,000` (at `HZ=100`) | Defect is in GPT1 prescaler/match rate (`GPT1_DAT`) |
 | Keypad press → visible LCD update on `Home` / `Clock` | Target **< 100 ms**; record any `1+2` simultaneous rollover (`2+4` previously reported) |

@@ -1,0 +1,24 @@
+{
+  "schema": "lavos-host-timing-capture-tool-evidence-v1",
+  "requirement": "S0-05 / Phase 04: independent host-correlated timer acceptance tooling",
+  "implementation_status": "IMPLEMENTED",
+  "validation_status": "HOST_VALIDATED",
+  "source_revision": "d7ffdd580f90371fba1b1c13b96871c44278c323",
+  "hardware_verified": false,
+  "implementation": {
+    "script": "tools/mt6261/capture_timing.py",
+    "script_sha256": "a07a4b60468af1ebe7bf6ac7b5f714ebf2e7f2b240066c575f6e8a3512258272",
+    "tests": "tools/mt6261/test_capture_timing.py",
+    "tests_sha256": "2c962c28ee4404c2bee81ed6dcd92756a8867612a8562833b2294bad5698d000"
+  },
+  "test_command": "PYTHONPATH=tools/mt6261 python3 tools/mt6261/test_capture_timing.py -v",
+  "test_result": "PASS: 5 host tests including independent timing delta and sample alignment.",
+  "transport_accounting": {
+    "host_elapsed": "timestamps command start through LAVTIME-DONE receipt",
+    "sample_elapsed": "timestamps receipt of each complete LAVTIME-SAMPLE line and compares first-to-last span with guest intervals 2..N",
+    "residual_policy": "USB latency, jitter and line batching remain explicit and unadjusted; no transport correction is invented",
+    "loss_detection": "reports whether received sample-line count matches guest-reported sample count"
+  },
+  "owner_operated_batch": "docs/acceptance/CAMPAIGN_C_BATCH.md, Step C: 60-second and 180-second captures",
+  "remaining_blocker": "No physical 60-second or 180-second capture has been recorded; clock accuracy and GPT4 wrap behavior remain HARDWARE_PENDING."
+}

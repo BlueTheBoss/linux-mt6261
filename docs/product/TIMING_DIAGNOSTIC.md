@@ -60,12 +60,18 @@ assign the physical symptom to either the GPT rate or the libc mismatch.
 
 ## Host comparison
 
-`tools/mt6261/capture_timing.py` sends the diagnostic command over the USB
-gadget serial port, timestamps the complete run with the host's monotonic
-clock, and writes a JSON comparison. Opening the serial port does not assert
-anything about the device until a real capture is completed. This host
-comparison is the independent elapsed-time oracle; LavEmu's accelerated timer
-profile is synthetic and cannot establish silicon timer rates.
+The host capture tool sends the diagnostic command over USB gadget serial,
+timestamps the complete run with the host's monotonic clock, and writes a JSON
+comparison. It also records host receipt times for each LAVTIME-SAMPLE line,
+aligns the first-to-last host sample span with guest intervals 2..N, records
+command-write duration, and reports missing sample lines. USB latency, jitter
+and line batching remain an explicit unadjusted residual; no transport
+correction is assumed. Opening the serial port does not assert anything about
+the device until a real capture is completed. This host comparison is the
+independent elapsed-time oracle; LavEmu's accelerated timer profile is
+synthetic and cannot establish silicon timer rates. The owner-operated
+Campaign C batch contains 60-second and 180-second commands. Tool tests are
+recorded in docs/evidence/product/pe04-host-timing-capture-tool.json.
 
 The timing development Image currently contains this diagnostic code. It is
 not a reviewed physical-installation candidate. The host capture script has
