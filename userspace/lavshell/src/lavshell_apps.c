@@ -1076,102 +1076,299 @@ const lav_app_desc_t g_app_settings = {
 };
 
 /* =========================================================================
- * 6. NOTES (proportional font, single mode hint, cursor, real save/load)
+ * 6. NOTES (multi-document browser + editor, atomic save, lazy BSS)
  * ========================================================================= */
+#define NOTES_MAX_DOCS 12
+typedef enum {
+    NOTES_MODE_LIST = 0,
+    NOTES_MODE_EDIT,
+    NOTES_MODE_NEW_PROMPT,
+    NOTES_MODE_CONFIRM_DEL,
+    NOTES_MODE_CONFIRM_DISCARD,
+} notes_mode_t;
+
 typedef struct {
+    char names[NOTES_MAX_DOCS][28];
+    int count;
+    int selected;
+    int scroll;
+    char active_name[28];
     char text[192];
+    char prompt_buf[24];
     lav_textin_t ti;
     int dirty;
-    int confirm_discard;
+    notes_mode_t mode;
 } notes_state_t;
 
-static notes_state_t g_notes;
+static notes_state_t *g_notes = NULL;
 
-static const char *notes_path(void)
+static const char *notes_dir_path(void)
 {
-    const char *p = getenv("LAVOS_NOTE_PATH");
-    return (p && p[0]) ? p : "/tmp/lavos_note.txt";
+    const char *p = getenv("LAVOS_NOTES_DIR");
+    return (p && p[0]) ? p : "/tmp/lavos_notes";
+}
+
+static int notes_valid_name(const char *name)
+{
+    if (!name || !name[0]) return 0;
+    if (strcmp(name, ".") == 0 || strcmp(name, "..") == 0) return 0;
+    if (strchr(name, '/') != NULL) return 0;
+    return 1;
+}
+
+static void notes_reload(void)
+{
+    DIR *d;
+    struct dirent *de;
+    const char *dir = notes_dir_path();
+    if (!g_notes) return;
+    (void)mkdir(dir, 0755);
+    g_notes->count = 0;
+    d = opendir(dir);
+    if (!d) return;
+    while ((de = readdir(d)) != NULL && g_notes->count < NOTES_MAX_DOCS) {
+        if (de->d_name[0] == '.') continue;
+        snprintf(g_notes->names[g_notes->count], sizeof(g_notes->names[0]), "%.27s", de->d_name);
+        g_notes->count++;
+    }
+    closedir(d);
+    if (g_notes->selected >= g_notes->count)
+        g_notes->selected = g_notes->count > 0 ? g_notes->count - 1 : 0;
+}
+
+static int notes_load_doc(const char *name)
+{
+    char full[140];
+    FILE *f;
+    int flen = snprintf(full, sizeof(full), "%s/%s", notes_dir_path(), name);
+    if (flen < 0 || (size_t)flen >= sizeof(full)) return -1;
+    snprintf(g_notes->active_name, sizeof(g_notes->active_name), "%.27s", name);
+    lav_textin_init(&g_notes->ti, g_notes->text, sizeof(g_notes->text), LAV_TEXT_MODE_LOWER);
+    f = fopen(full, "r");
+    if (f) {
+        char tmp[192];
+        size_t n = fread(tmp, 1, sizeof(tmp) - 1, f);
+        tmp[n] = '\0';
+        fclose(f);
+        lav_textin_set_text(&g_notes->ti, tmp);
+    } else {
+        lav_textin_set_text(&g_notes->ti, "");
+    }
+    g_notes->dirty = 0;
+    g_notes->mode = NOTES_MODE_EDIT;
+    return 0;
 }
 
 static int notes_enter(lav_app_ctx_t *ctx, lv_obj_t *scr)
 {
     (void)ctx; (void)scr;
-    g_notes.confirm_discard = 0;
-    if (!g_notes.ti.buf) {
-        FILE *f = fopen(notes_path(), "r");
-        lav_textin_init(&g_notes.ti, g_notes.text, sizeof(g_notes.text), LAV_TEXT_MODE_LOWER);
-        if (f) {
-            char tmp[192];
-            size_t n = fread(tmp, 1, sizeof(tmp) - 1, f);
-            tmp[n] = '\0';
-            fclose(f);
-            lav_textin_set_text(&g_notes.ti, tmp);
-        } else {
-            lav_textin_set_text(&g_notes.ti, "LavOS note.");
-        }
-        g_notes.dirty = 0;
+    if (!g_notes) {
+        g_notes = (notes_state_t *)calloc(1, sizeof(*g_notes));
+        if (!g_notes)
+            return -ENOMEM;
     }
+    g_notes->mode = NOTES_MODE_LIST;
+    g_notes->dirty = 0;
+    notes_reload();
     return 0;
+}
+
+static void notes_leave(lav_app_ctx_t *ctx)
+{
+    (void)ctx;
+    free(g_notes);
+    g_notes = NULL;
 }
 
 static void notes_render(lav_app_ctx_t *ctx, lv_obj_t *scr)
 {
     const lav_sys_info_t *s = lavsdk_sys_info(ctx);
-    char disp[196];
-    snprintf(disp, sizeof(disp), "%s_", g_notes.text);
+    const lav_palette_t *p = lavui_theme_palette();
+    int i, visible = 5;
+    if (!g_notes) return;
 
-    lav_create_status_bar(scr, 0, g_notes.dirty ? "NOTE*" : "NOTE", s->bat_valid, s->bat_pct);
-    lav_create_header(scr, "Notes");
-
-    /* Mode shown ONCE in the soft-key center, not duplicated inside editor */
-    lav_create_text_field(scr, 6, 46, 116, 94, disp, NULL, 1);
-
-    if (g_notes.confirm_discard) {
-        lav_create_dialog(scr, "Unsaved", "Discard note changes?", "KEEP", "DROP", 0);
+    if (g_notes->mode == NOTES_MODE_LIST || g_notes->mode == NOTES_MODE_CONFIRM_DEL) {
+        char clk[16];
+        snprintf(clk, sizeof(clk), s->time_valid ? "%02u:%02u" : "--:--", s->hour, s->minute);
+        lav_create_status_bar(scr, 0, clk, s->bat_valid, s->bat_pct);
+        lav_create_header(scr, "Notes");
+        if (g_notes->count == 0) {
+            lav_create_state_view(scr, 48, 86, "No notes", "Press # to create.");
+        } else {
+            for (i = 0; i < visible && (g_notes->scroll + i) < g_notes->count; i++) {
+                int idx = g_notes->scroll + i;
+                lav_create_list_row(scr, 6, (lv_coord_t)(46 + i * 18), 112,
+                                    g_notes->names[idx], ">", idx == g_notes->selected);
+            }
+            lav_create_scrollbar(scr, 120, 46, 90, g_notes->count, visible, g_notes->scroll);
+        }
+        if (g_notes->mode == NOTES_MODE_CONFIRM_DEL && g_notes->count > 0) {
+            char msg[48];
+            snprintf(msg, sizeof(msg), "Delete %.24s?", g_notes->names[g_notes->selected]);
+            lav_create_dialog(scr, "Delete", msg, "CANCEL", "DEL", 0);
+        }
+        lav_create_softkeys(scr, g_notes->count ? "OPEN" : "NEW", "NEW", "BACK");
+        return;
     }
-    lav_create_softkeys(scr, "SAVE", lav_textin_mode_label(g_notes.ti.mode), "BACK");
+
+    if (g_notes->mode == NOTES_MODE_NEW_PROMPT) {
+        lav_create_status_bar(scr, 0, "NEW", s->bat_valid, s->bat_pct);
+        lav_create_header(scr, "New Note");
+        lv_obj_t *lbl = lv_label_create(scr);
+        lv_label_set_text(lbl, "Note name:");
+        lv_obj_set_style_text_font(lbl, &lv_font_montserrat_8, 0);
+        lv_obj_set_style_text_color(lbl, p->fg_secondary, 0);
+        lv_obj_set_pos(lbl, 6, 48);
+        lav_create_mono_field(scr, 6, 64, 116, 22, g_notes->prompt_buf, NULL, 1);
+        lav_create_softkeys(scr, "OK", lav_textin_mode_label(g_notes->ti.mode), "BACK");
+        return;
+    }
+
+    {
+        char disp[196];
+        snprintf(disp, sizeof(disp), "%s_", g_notes->text);
+        lav_create_status_bar(scr, 0, g_notes->dirty ? "NOTE*" : "NOTE", s->bat_valid, s->bat_pct);
+        lav_create_header(scr, g_notes->active_name[0] ? g_notes->active_name : "Notes");
+        lav_create_text_field(scr, 6, 46, 116, 94, disp, NULL, 1);
+        if (g_notes->mode == NOTES_MODE_CONFIRM_DISCARD) {
+            lav_create_dialog(scr, "Unsaved", "Discard note changes?", "KEEP", "DROP", 0);
+        }
+        lav_create_softkeys(scr, "SAVE", lav_textin_mode_label(g_notes->ti.mode), "BACK");
+    }
+}
+
+static int notes_save_active(void)
+{
+    char path[140], tmp[148];
+    int plen, tlen, fd, ok = 0;
+    plen = snprintf(path, sizeof(path), "%s/%s", notes_dir_path(), g_notes->active_name);
+    if (plen < 0 || (size_t)plen >= sizeof(path)) return 0;
+    tlen = snprintf(tmp, sizeof(tmp), "%s.tmp", path);
+    if (tlen < 0 || (size_t)tlen >= sizeof(tmp)) return 0;
+    fd = open(tmp, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+    if (fd >= 0) {
+        size_t len = strlen(g_notes->text), off = 0;
+        ok = 1;
+        while (off < len) {
+            ssize_t w = write(fd, g_notes->text + off, len - off);
+            if (w <= 0) { ok = 0; break; }
+            off += (size_t)w;
+        }
+        if (ok && fsync(fd) != 0) ok = 0;
+        if (close(fd) != 0) ok = 0;
+        if (ok && rename(tmp, path) != 0) ok = 0;
+        if (!ok) unlink(tmp);
+    }
+    return ok;
 }
 
 static int notes_key(lav_app_ctx_t *ctx, lav_key_t key, lav_key_ev_t ev, uint32_t now_ms)
 {
-    if (g_notes.confirm_discard) {
+    if (!g_notes) return 0;
+    if (g_notes->mode == NOTES_MODE_CONFIRM_DEL) {
         if (key == LAV_KEY_SOFT_RIGHT || key == LAV_KEY_OK) {
-            g_notes.confirm_discard = 0;
+            g_notes->mode = NOTES_MODE_LIST;
             lavsdk_request_redraw(ctx);
             return 1;
         }
-        if (key == LAV_KEY_SOFT_LEFT) {
-            g_notes.confirm_discard = 0;
-            g_notes.dirty = 0;
-            lavsdk_go_back(ctx);
+        if (key == LAV_KEY_SOFT_LEFT && g_notes->count > 0) {
+            char full[140];
+            int flen = snprintf(full, sizeof(full), "%s/%s",
+                                notes_dir_path(), g_notes->names[g_notes->selected]);
+            if (flen >= 0 && (size_t)flen < sizeof(full) && unlink(full) == 0) {
+                lavsdk_notify(ctx, "NOTES", "Deleted");
+                notes_reload();
+            } else {
+                lavsdk_notify(ctx, "NOTES", "Delete failed");
+            }
+            g_notes->mode = NOTES_MODE_LIST;
+            lavsdk_request_redraw(ctx);
             return 1;
         }
         return 1;
     }
-    if (key == LAV_KEY_SOFT_LEFT) {
-        const char *path = notes_path();
-        char tmp[160];
-        int tlen = snprintf(tmp, sizeof(tmp), "%s.tmp", path);
-        int ok = 0;
-        if (tlen > 0 && (size_t)tlen < sizeof(tmp)) {
-            int fd = open(tmp, O_WRONLY | O_CREAT | O_TRUNC, 0644);
-            if (fd >= 0) {
-                size_t len = strlen(g_notes.text);
-                size_t off = 0;
-                ok = 1;
-                while (off < len) {
-                    ssize_t w = write(fd, g_notes.text + off, len - off);
-                    if (w <= 0) { ok = 0; break; }
-                    off += (size_t)w;
-                }
-                if (ok && fsync(fd) != 0) ok = 0;
-                if (close(fd) != 0) ok = 0;
-                if (ok && rename(tmp, path) != 0) ok = 0;
-                if (!ok) unlink(tmp);
-            }
+    if (g_notes->mode == NOTES_MODE_CONFIRM_DISCARD) {
+        if (key == LAV_KEY_SOFT_RIGHT || key == LAV_KEY_OK) {
+            g_notes->mode = NOTES_MODE_EDIT;
+            lavsdk_request_redraw(ctx);
+            return 1;
         }
-        if (ok) {
-            g_notes.dirty = 0;
+        if (key == LAV_KEY_SOFT_LEFT) {
+            g_notes->dirty = 0;
+            g_notes->mode = NOTES_MODE_LIST;
+            notes_reload();
+            lavsdk_request_redraw(ctx);
+            return 1;
+        }
+        return 1;
+    }
+    if (g_notes->mode == NOTES_MODE_NEW_PROMPT) {
+        if (key == LAV_KEY_SOFT_RIGHT) {
+            g_notes->mode = NOTES_MODE_LIST;
+            lavsdk_request_redraw(ctx);
+            return 1;
+        }
+        if (key == LAV_KEY_OK || key == LAV_KEY_SOFT_LEFT) {
+            char fname[28];
+            if (!notes_valid_name(g_notes->prompt_buf)) {
+                lavsdk_notify(ctx, "NOTES", "Invalid name");
+                return 1;
+            }
+            if (strstr(g_notes->prompt_buf, ".txt") == NULL)
+                snprintf(fname, sizeof(fname), "%.23s.txt", g_notes->prompt_buf);
+            else
+                snprintf(fname, sizeof(fname), "%.27s", g_notes->prompt_buf);
+            if (notes_load_doc(fname) == 0) {
+                g_notes->dirty = 1;
+            } else {
+                lavsdk_notify(ctx, "NOTES", "Open failed");
+                g_notes->mode = NOTES_MODE_LIST;
+            }
+            lavsdk_request_redraw(ctx);
+            return 1;
+        }
+        if (lav_textin_handle_key(&g_notes->ti, key, ev, now_ms)) {
+            lavsdk_request_redraw(ctx);
+            return 1;
+        }
+        return 1;
+    }
+    if (g_notes->mode == NOTES_MODE_LIST) {
+        if (key == LAV_KEY_DOWN && g_notes->selected + 1 < g_notes->count) {
+            g_notes->selected++;
+            if (g_notes->selected >= g_notes->scroll + 5) g_notes->scroll++;
+            lavsdk_request_redraw(ctx);
+            return 1;
+        }
+        if (key == LAV_KEY_UP && g_notes->selected > 0) {
+            g_notes->selected--;
+            if (g_notes->selected < g_notes->scroll) g_notes->scroll--;
+            lavsdk_request_redraw(ctx);
+            return 1;
+        }
+        if (key == LAV_KEY_HASH || (g_notes->count == 0 && (key == LAV_KEY_OK || key == LAV_KEY_SOFT_LEFT))) {
+            g_notes->prompt_buf[0] = '\0';
+            lav_textin_init(&g_notes->ti, g_notes->prompt_buf, sizeof(g_notes->prompt_buf), LAV_TEXT_MODE_LOWER);
+            g_notes->mode = NOTES_MODE_NEW_PROMPT;
+            lavsdk_request_redraw(ctx);
+            return 1;
+        }
+        if (key == LAV_KEY_STAR && g_notes->count > 0) {
+            g_notes->mode = NOTES_MODE_CONFIRM_DEL;
+            lavsdk_request_redraw(ctx);
+            return 1;
+        }
+        if ((key == LAV_KEY_OK || key == LAV_KEY_SOFT_LEFT) && g_notes->count > 0) {
+            notes_load_doc(g_notes->names[g_notes->selected]);
+            lavsdk_request_redraw(ctx);
+            return 1;
+        }
+        return 0;
+    }
+    /* NOTES_MODE_EDIT */
+    if (key == LAV_KEY_SOFT_LEFT) {
+        if (notes_save_active()) {
+            g_notes->dirty = 0;
             lavsdk_notify(ctx, "NOTES", "Note saved");
         } else {
             lavsdk_notify(ctx, "NOTES", "Save failed (RO?)");
@@ -1179,13 +1376,18 @@ static int notes_key(lav_app_ctx_t *ctx, lav_key_t key, lav_key_ev_t ev, uint32_
         lavsdk_request_redraw(ctx);
         return 1;
     }
-    if (key == LAV_KEY_SOFT_RIGHT && g_notes.dirty) {
-        g_notes.confirm_discard = 1;
+    if (key == LAV_KEY_SOFT_RIGHT) {
+        if (g_notes->dirty) {
+            g_notes->mode = NOTES_MODE_CONFIRM_DISCARD;
+        } else {
+            g_notes->mode = NOTES_MODE_LIST;
+            notes_reload();
+        }
         lavsdk_request_redraw(ctx);
         return 1;
     }
-    if (lav_textin_handle_key(&g_notes.ti, key, ev, now_ms)) {
-        g_notes.dirty = 1;
+    if (lav_textin_handle_key(&g_notes->ti, key, ev, now_ms)) {
+        g_notes->dirty = 1;
         lavsdk_request_redraw(ctx);
         return 1;
     }
@@ -1194,13 +1396,16 @@ static int notes_key(lav_app_ctx_t *ctx, lav_key_t key, lav_key_ev_t ev, uint32_
 
 static void notes_tick(lav_app_ctx_t *ctx, uint32_t now_ms)
 {
-    if (lav_textin_tick(&g_notes.ti, now_ms))
-        lavsdk_request_redraw(ctx);
+    if (!g_notes) return;
+    if (g_notes->mode == NOTES_MODE_EDIT || g_notes->mode == NOTES_MODE_NEW_PROMPT) {
+        if (lav_textin_tick(&g_notes->ti, now_ms))
+            lavsdk_request_redraw(ctx);
+    }
 }
 
 const lav_app_desc_t g_app_notes = {
-    .app_id = "lavos.notes", .name = "Notes", .version = "1.0",
+    .app_id = "lavos.notes", .name = "Notes", .version = "1.1",
     .icon = LAV_ICON_NOTES, .capabilities = LAV_CAP_STORAGE,
-    .on_enter = notes_enter, .on_render = notes_render,
-    .on_key = notes_key, .on_tick = notes_tick,
+    .on_enter = notes_enter, .on_exit = notes_leave,
+    .on_render = notes_render, .on_key = notes_key, .on_tick = notes_tick,
 };
