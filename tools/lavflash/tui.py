@@ -736,12 +736,17 @@ class LavFlash:
         print(f"SHA-256:    {meta['sha256']}")
         print(f"Entry:      0x{meta['entry_addr']:08x}")
         print("Protected:  0x000000..0x00A000 (BL1/EXT_BL) and 0x1FC000..0x400000 (pool/NVRAM) UNTOUCHED.")
+        if sys.stdin.isatty():
+            try:
+                termios.tcflush(sys.stdin.fileno(), termios.TCIFLUSH)
+            except termios.error:
+                pass
         try:
             answer = input("Type FLASH to erase, write, and readback-verify (anything else cancels): ").strip()
         except EOFError:
             answer = ""
-        if answer != "FLASH":
-            self.operation = "Persistent NOR flash cancelled"
+        if answer.upper() != "FLASH":
+            self.operation = f"Persistent NOR flash cancelled (got {answer!r})"
             self.screen.redrawwin()
             self.screen.refresh()
             return
