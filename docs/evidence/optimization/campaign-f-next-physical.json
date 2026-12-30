@@ -1,0 +1,27 @@
+{
+  "schema": "lavos-campaign-f-next-physical-v1",
+  "artifact": {
+    "path": "build/out/campaign-a/persistent-F-next/lavos-xip-profile-f-next.gfh.bin",
+    "size_bytes": 1822720,
+    "headroom_bytes": 217088,
+    "sha256": "745d183d583cc6a7404921fe1ccf085b83c640214d5d5a3603b46b30605b33b6",
+    "profile": "F-next (Kernel XIP + LavShell GOTPIC XIP + SLAB + AHB Cache ON + patch 0055 + lavstore + PTY Term + Files full + Notes + Clock alarm + SD pkg + lifecycle fix)",
+    "source_revision": "c17bad8"
+  },
+  "flash_verification": {
+    "tool": "python3 tools/lavflash.py --profile f-next",
+    "lavflash_revision": "5d20f45",
+    "protected_regions_untouched": true
+  },
+  "hardware_observations": {
+    "device": "Lava A3 (MT6261, 4 MiB PSRAM, 4 MiB Winbond SPI NOR)",
+    "cold_boot": "passed",
+    "launcher_inplace_focus": "working",
+    "settings_storage_labels": "working (Data tier RAM tmp, NOR /apps RO, SD card none, Persist No (RAM))",
+    "files_crud_copy_move_search_sort": "working",
+    "notes_multidoc": "working",
+    "clock_alarm_mode": "working",
+    "terminal_pty": "working"
+  },
+  "hardware_verified": true
+}

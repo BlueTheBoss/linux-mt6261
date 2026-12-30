@@ -147,11 +147,11 @@ class LavFlashCoreTests(unittest.TestCase):
                 if prev is not None:
                     os.environ["LAVOS_PERSISTENT_GFH"] = prev
 
-    def test_canonical_repo_manifest_resolves_profile_f(self):
+    def test_canonical_repo_manifest_resolves_profile_f_next(self):
         path, meta = resolve_manifest_artifact()
-        self.assertEqual(meta["manifest_key"], "profile-f-perf")
+        self.assertEqual(meta["manifest_key"], "profile-f-next")
         self.assertEqual(meta["classification"], "known_good_physical")
-        self.assertEqual(meta["size"], 1811456)
+        self.assertEqual(meta["size"], 1822720)
         self.assertTrue(path.is_file())
 
 
