@@ -1,17 +1,17 @@
 {
   "schema": "lavos-hardware-acceptance-bundle-v1",
-  "updated": "2026-12-28",
+  "updated": "2026-12-31",
   "profiles": [
     {
       "id": "HW-A",
       "purpose": "Unified RAM-boot acceptance image (LavTest + fb_rect_test + lavfb_bench + burst PIO LCD)",
       "artifact": "build/out/mt6261-hardware-acceptance/arch/arm/boot/Image",
-      "sha256": "6b662f0181f23a2abf030c3d9385cb73ff05a264acdde191d4827e1a4c8f3e30",
+      "sha256": "bb05ca742ad7b7899bbadd6c3a6da13d1e5192ee6a6e3f73e2263cb10f2b5779",
       "destructive": false,
       "approval_required": false,
       "readiness": "READY_FOR_RAM_BOOT",
-      "bytes": 1796672,
-      "source_revision": "da31cc7+working-tree-pre-stage4-closure",
+      "bytes": 1804864,
+      "source_revision": "b2ec147",
       "configuration": "configs/mt6261_hardware_acceptance_defconfig",
       "required_hardware_state": "Lava A3, powered, USB 0e8d:0003 available; RAM profiles only unless profile says supervised deployment.",
       "applicable_tests": [
@@ -64,7 +64,7 @@
         "experimental_cache_mpu": true
       },
       "acceptance_bundle_version": "lavtest-closure-v1",
-      "configuration_sha256": "775b0f051d1582873f71f36973fe569b004096d8bbf3bcbc92d221842d214cc8",
+      "configuration_sha256": "3490ba933ac1465a25c0cc71442dad59f211add79c12914b8916d6b37fcb41fa",
       "diagnostic_manifest": "build/out/mt6261-hardware-acceptance/diagnostic-manifest.json",
       "diagnostic_readiness": "GUEST_EXECUTED_WITH_NON_PASS_STATES",
       "diagnostic_notes": [
@@ -89,7 +89,9 @@
         },
         "limitations": "Snapshots are discrete diagnostic checkpoints, not a continuous peak. The final HWA physical candidate has not been run on hardware."
       },
-      "diagnostic_manifest_sha256": "1e8224c3fcee2370c33eaed93414c042154cfea39f38202fed8f3408e48ccdca"
+      "diagnostic_manifest_sha256": "1e8224c3fcee2370c33eaed93414c042154cfea39f38202fed8f3408e48ccdca",
+      "initramfs_list_sha256": "3e19757819ab4bb5080c39449f4b3493dd98f5f8faf135a41192ae4a36177ab4",
+      "lavtest_bflt_sha256": "096fd60df10a01aa0f212f797859bdffebc7c91b87641422fb8437a1035eb828"
     },
     {
       "id": "HW-LCD-A",
@@ -147,12 +149,12 @@
       "id": "HW-LCD-B",
       "purpose": "Burst PIO optimized LCD RAM boot for matched comparison",
       "artifact": "build/out/mt6261-hardware-acceptance/arch/arm/boot/Image",
-      "sha256": "6b662f0181f23a2abf030c3d9385cb73ff05a264acdde191d4827e1a4c8f3e30",
+      "sha256": "bb05ca742ad7b7899bbadd6c3a6da13d1e5192ee6a6e3f73e2263cb10f2b5779",
       "destructive": false,
       "approval_required": false,
       "readiness": "READY_FOR_RAM_BOOT",
-      "bytes": 1796672,
-      "source_revision": "da31cc7+working-tree-pre-stage4-closure",
+      "bytes": 1804864,
+      "source_revision": "b2ec147",
       "configuration": "configs/mt6261_hardware_acceptance_defconfig",
       "required_hardware_state": "Lava A3, powered, USB 0e8d:0003 available; RAM profiles only unless profile says supervised deployment.",
       "applicable_tests": [
@@ -179,7 +181,7 @@
         "experimental_cache_mpu": true
       },
       "acceptance_bundle_version": "lavtest-closure-v1",
-      "configuration_sha256": "775b0f051d1582873f71f36973fe569b004096d8bbf3bcbc92d221842d214cc8",
+      "configuration_sha256": "3490ba933ac1465a25c0cc71442dad59f211add79c12914b8916d6b37fcb41fa",
       "diagnostic_manifest": "build/out/mt6261-hardware-acceptance/diagnostic-manifest.json",
       "diagnostic_readiness": "GUEST_EXECUTED_WITH_NON_PASS_STATES",
       "diagnostic_notes": [
@@ -195,7 +197,9 @@
         "memavailable_kib": null,
         "limitations": "No physical memory or timing claim is made by this profile."
       },
-      "diagnostic_manifest_sha256": "1e8224c3fcee2370c33eaed93414c042154cfea39f38202fed8f3408e48ccdca"
+      "diagnostic_manifest_sha256": "1e8224c3fcee2370c33eaed93414c042154cfea39f38202fed8f3408e48ccdca",
+      "initramfs_list_sha256": "3e19757819ab4bb5080c39449f4b3493dd98f5f8faf135a41192ae4a36177ab4",
+      "lavtest_bflt_sha256": "096fd60df10a01aa0f212f797859bdffebc7c91b87641422fb8437a1035eb828"
     },
     {
       "id": "HW-B",

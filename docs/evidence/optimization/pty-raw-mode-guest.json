@@ -1,0 +1,53 @@
+{
+  "schema": "lavos-pty-raw-mode-guest-evidence-v1",
+  "requirement": "S3-15 / HW-13: native PTY terminal identity and raw-mode round trip",
+  "implementation_status": "IMPLEMENTED",
+  "validation_status": "EMULATOR_VALIDATED",
+  "source_revision": "b2ec147",
+  "hardware_verified": false,
+  "command": "python3 tools/mt6261/run_lavtest_guest_e2e.py --image build/out/mt6261-hardware-acceptance/arch/arm/boot/Image --profile HW-A --output build/out/lavtest-pty-raw-guest-v2.json --tests pty --instructions 100000000 --msdc-profile no-card",
+  "artifact": {
+    "image_bytes": 1804864,
+    "image_sha256": "bb05ca742ad7b7899bbadd6c3a6da13d1e5192ee6a6e3f73e2263cb10f2b5779",
+    "config_sha256": "3490ba933ac1465a25c0cc71442dad59f211add79c12914b8916d6b37fcb41fa",
+    "initramfs_list_sha256": "3e19757819ab4bb5080c39449f4b3493dd98f5f8faf135a41192ae4a36177ab4",
+    "lavtest_bflt_sha256": "096fd60df10a01aa0f212f797859bdffebc7c91b87641422fb8437a1035eb828"
+  },
+  "guest": {
+    "session_id": "emu-a8a0f32163",
+    "guest_kernel_booted": true,
+    "usb_ep0_enumeration_passed": true,
+    "usb_ep1_commands_completed": true,
+    "test_id": "HW-13",
+    "state": "PASS",
+    "result": "master/slave TTY identity and raw-mode round-trip, byte checks, LavSH shell over PTY, and repeated allocation passed",
+    "measurements": {
+      "master_to_slave_bytes": 18,
+      "slave_to_master_bytes": 21,
+      "allocation_cycles": 9,
+      "shell_exit": 0,
+      "scheduler_elapsed_ms": 1518,
+      "memtotal_kib_before_after": 2392,
+      "memavailable_kib_before": 1104,
+      "memavailable_kib_after": 1048,
+      "largest_contiguous_kib_before_after": 256
+    },
+    "cleanup": "slave_and_master_closed; child_reaped",
+    "overall_guest_profile_passed": true
+  },
+  "acceptance_criteria": [
+    "PTY master and slave pass isatty().",
+    "tcgetattr() returns the requested raw input/output mode, canonical/echo/signal processing disabled, VMIN=1 and VTIME=0.",
+    "Native master-to-slave and slave-to-master byte exchange passes.",
+    "LavSH interaction, repeated allocation, descriptor cleanup and child reaping pass."
+  ],
+  "remaining_blockers": [
+    "This run uses LavEmu accelerated execution and does not establish physical latency or silicon behavior.",
+    "Matched allocator workload, long-duration memory stability and physical PTY acceptance remain open."
+  ],
+  "evidence_paths": [
+    "build/out/lavtest-pty-raw-guest-v2.json/e2e.json",
+    "build/out/hardware-acceptance/reports/emu-a8a0f32163/report.json",
+    "build/out/hardware-acceptance/reports/emu-a8a0f32163/serial.log"
+  ]
+}
