@@ -1328,6 +1328,20 @@ static void test_pty(void)
 		       strerror(e), "PTY descriptors closed");
 		return;
 	}
+	if (!isatty(master) || !isatty(slave) || tcgetattr(slave, &settings) != 0 ||
+	    settings.c_iflag != 0 || settings.c_oflag != 0 ||
+	    (settings.c_lflag & (ICANON | ECHO | ISIG)) != 0 ||
+	    settings.c_cc[VMIN] != 1 || settings.c_cc[VTIME] != 0) {
+		int e = errno;
+		close(slave);
+		close(master);
+		finish("HW-13", "S3-15", t, "FAIL", "PTY terminal settings did not round-trip",
+		       "isatty(master,slave)=required;raw_iflag=0;raw_oflag=0;"
+	       "canonical_echo_signals=off;VMIN=1;VTIME=0",
+	       e ? strerror(e) : "driver returned different terminal attributes",
+	       "PTY descriptors closed");
+		return;
+	}
 	if (write(master, from_master, sizeof(from_master) - 1) !=
 	    (ssize_t)(sizeof(from_master) - 1)) {
 		int e = errno;
@@ -1490,7 +1504,7 @@ static void test_pty(void)
 				 "pre_post" : "partial");
 	}
 	finish("HW-13", "S3-15", t, "PASS",
-	       "master/slave byte checks, LavSH shell over PTY, and repeated allocation passed",
+	       "master/slave TTY identity and raw-mode round-trip, byte checks, LavSH shell over PTY, and repeated allocation passed",
 	       measures,
 	       "", "slave_and_master_closed; child_reaped");
 }
