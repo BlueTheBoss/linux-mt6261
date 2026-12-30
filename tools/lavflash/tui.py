@@ -46,9 +46,11 @@ def acceptance_result_total(targets: list[str]) -> int:
 
 
 class LavFlash:
-    def __init__(self, screen: curses.window, out_root: Path):
+    def __init__(self, screen: curses.window, out_root: Path,
+                 persistent_gfh: Path | None = None):
         self.screen = screen
         self.out_root = out_root
+        self.persistent_gfh = persistent_gfh if persistent_gfh is not None else PERSISTENT_GFH_DEFAULT
         self.images = discover_images(out_root)
         self.valid_images = [item for item in self.images if item.valid]
         self.selected: int | None = None
@@ -716,7 +718,7 @@ class LavFlash:
             self.operation = "mtk_dump or payload.bin missing under references/re-mt6261"
             return
         try:
-            meta = inspect_persistent_gfh(PERSISTENT_GFH_DEFAULT)
+            meta = inspect_persistent_gfh(self.persistent_gfh)
         except (OSError, ValueError) as exc:
             self.operation = f"Persistent GFH rejected: {exc}"
             return
@@ -745,7 +747,7 @@ class LavFlash:
             "simple_da", str(MTK_PAYLOAD), "0x70008000",
             "flash_id",
             "erase_flash", hex(NOR_SLOT_START), hex(meta["erase_len"]),
-            "write_flash", hex(NOR_SLOT_START), "0", "0", str(PERSISTENT_GFH_DEFAULT),
+            "write_flash", hex(NOR_SLOT_START), "0", "0", str(self.persistent_gfh),
             "read_flash", hex(NOR_SLOT_START), str(meta["size"]), str(readback),
         ]
         try:
@@ -827,6 +829,6 @@ class LavFlash:
                     self._run_external_step("ABORT SAVED HARDWARE ACCEPTANCE", command)
 
 
-def run_tui(out_root: Path) -> None:
-    curses.wrapper(lambda screen: LavFlash(screen, out_root).run())
+def run_tui(out_root: Path, persistent_gfh: Path | None = None) -> None:
+    curses.wrapper(lambda screen: LavFlash(screen, out_root, persistent_gfh=persistent_gfh).run())
 

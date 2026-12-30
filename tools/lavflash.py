@@ -19,6 +19,8 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="LavFlash MT6261 RAM development TUI")
     parser.add_argument("--out-root", type=Path, default=ROOT / "build/out",
                         help="directory containing audited build outputs")
+    parser.add_argument("--persistent-gfh", type=Path, default=None,
+                        help="explicit persistent GFH image path for NOR flashing")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--list-images", action="store_true",
                       help="list discovered image metadata without opening curses")
@@ -58,7 +60,8 @@ def main() -> int:
         print("The PPM represents framebuffer pixels submitted by Linux, not optical panel measurement.")
         return 0
     try:
-        run_tui(args.out_root.resolve())
+        gfh_path = args.persistent_gfh.resolve() if args.persistent_gfh is not None else None
+        run_tui(args.out_root.resolve(), persistent_gfh=gfh_path)
     except (curses.error, OSError) as exc:
         print(f"LavFlash could not start its terminal UI: {exc}", file=sys.stderr)
         return 1
