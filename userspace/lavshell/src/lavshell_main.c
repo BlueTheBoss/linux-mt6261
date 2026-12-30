@@ -109,6 +109,10 @@ int main(int argc, char **argv)
             fprintf(stderr, "lifecycle-test: registration failed\n");
             return 1;
         }
+        if (lavshell_register_app(&g_lifecycle_test_app) == 0) {
+            fprintf(stderr, "lifecycle-test: duplicate app ID accepted\n");
+            return 1;
+        }
         lavshell_launch_app_by_id(g_lifecycle_test_app.app_id);
         lavshell_set_screen(LAV_SCREEN_LOCK);
         lavshell_launch_app_by_id(g_lifecycle_test_app.app_id);

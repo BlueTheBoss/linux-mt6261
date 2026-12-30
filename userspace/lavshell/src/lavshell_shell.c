@@ -192,8 +192,14 @@ void lavsdk_set_error(lav_app_ctx_t *ctx, const char *heading, const char *detai
 
 int lavshell_register_app(const lav_app_desc_t *desc)
 {
-    if (!desc || !desc->app_id || g_app_count >= LAVSHELL_MAX_APPS)
+    int i;
+    if (!desc || !desc->app_id || !desc->app_id[0] ||
+        !desc->name || !desc->name[0] || g_app_count >= LAVSHELL_MAX_APPS)
         return -1;
+    for (i = 0; i < g_app_count; i++) {
+        if (strcmp(g_apps[i]->app_id, desc->app_id) == 0)
+            return -1;
+    }
     g_apps[g_app_count++] = desc;
     return 0;
 }
