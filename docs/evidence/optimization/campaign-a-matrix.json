@@ -1,0 +1,190 @@
+{
+  "schema": "lavos-campaign-a-matrix-v1",
+  "base_config": "configs/mt6261_lavos_gui_dev_defconfig",
+  "xip_phys_addr": "0x1000a7b0",
+  "xip_window_max_bytes": 1599568,
+  "app_romfs_window": "0x10191000..0x101fc000 (438,272 B)",
+  "profiles": [
+    {
+      "profile": "A",
+      "spec": {
+        "kernel": "RAM",
+        "lavshell": "RAM",
+        "alloc": "SLAB",
+        "cache": false
+      },
+      "target": "Image",
+      "image_path": "build/out/campaign-a/profile-A/arch/arm/boot/Image",
+      "image_bytes": 1323392,
+      "image_sha256": "f87754b958971fea6552f0d19237e0b9ccf1647c47f25029548250a4db9c8ab8",
+      "vmlinux_sizes": {
+        "text": 965552,
+        "data": 347404,
+        "bss": 89436,
+        "dec": 1402392
+      },
+      "kernel_ram_residency_bytes": 1412828,
+      "xip_window_max_bytes": null,
+      "xip_window_headroom_bytes": null,
+      "fits_xip_window": null,
+      "lavshell_mmap_bytes": 258048,
+      "lavshell_buddy_order": 6
+    },
+    {
+      "profile": "B",
+      "spec": {
+        "kernel": "RAM",
+        "lavshell": "XIP",
+        "alloc": "SLAB",
+        "cache": false
+      },
+      "target": "Image",
+      "image_path": "build/out/campaign-a/profile-B/arch/arm/boot/Image",
+      "image_bytes": 1218400,
+      "image_sha256": "531f132fbff0cc4a8e874d638179ea192c103f99df5c6e1359d07ae2ec0f2b38",
+      "vmlinux_sizes": {
+        "text": 991564,
+        "data": 215764,
+        "bss": 89472,
+        "dec": 1296800
+      },
+      "kernel_ram_residency_bytes": 1307872,
+      "xip_window_max_bytes": null,
+      "xip_window_headroom_bytes": null,
+      "fits_xip_window": null,
+      "lavshell_mmap_bytes": 61440,
+      "lavshell_buddy_order": 4
+    },
+    {
+      "profile": "C",
+      "spec": {
+        "kernel": "XIP",
+        "lavshell": "RAM",
+        "alloc": "SLAB",
+        "cache": false
+      },
+      "target": "xipImage",
+      "image_path": "build/out/campaign-a/profile-C/arch/arm/boot/xipImage",
+      "image_bytes": 1314956,
+      "image_sha256": "31ce7aa79d18c011d785637d276f17177a97b1c2d27584a90a15c3d9a3d60ba0",
+      "vmlinux_sizes": {
+        "text": 965552,
+        "data": 348916,
+        "bss": 89436,
+        "dec": 1403904
+      },
+      "kernel_ram_residency_bytes": 163548,
+      "xip_window_max_bytes": 1599568,
+      "xip_window_headroom_bytes": 284612,
+      "fits_xip_window": true,
+      "lavshell_mmap_bytes": 258048,
+      "lavshell_buddy_order": 6
+    },
+    {
+      "profile": "D",
+      "spec": {
+        "kernel": "XIP",
+        "lavshell": "XIP",
+        "alloc": "SLAB",
+        "cache": false
+      },
+      "target": "xipImage",
+      "image_path": "build/out/campaign-a/profile-D/arch/arm/boot/xipImage",
+      "image_bytes": 1209572,
+      "image_sha256": "2f92d0fbdf66007439a5bd1ed39a368bef60f0a072487a17557a8dd095e3a612",
+      "vmlinux_sizes": {
+        "text": 991564,
+        "data": 217296,
+        "bss": 89472,
+        "dec": 1298332
+      },
+      "kernel_ram_residency_bytes": 165088,
+      "xip_window_max_bytes": 1599568,
+      "xip_window_headroom_bytes": 389996,
+      "fits_xip_window": true,
+      "lavshell_mmap_bytes": 61440,
+      "lavshell_buddy_order": 4
+    },
+    {
+      "profile": "E",
+      "spec": {
+        "kernel": "XIP",
+        "lavshell": "XIP",
+        "alloc": "SLOB",
+        "cache": false
+      },
+      "target": "xipImage",
+      "image_path": "build/out/campaign-a/profile-E/arch/arm/boot/xipImage",
+      "image_bytes": 1203676,
+      "image_sha256": "018f9595a5ed78cd947c92b6cce9775e4a80999f3aeebd127739f0c1273c5527",
+      "vmlinux_sizes": {
+        "text": 983960,
+        "data": 217148,
+        "bss": 89376,
+        "dec": 1290484
+      },
+      "kernel_ram_residency_bytes": 164896,
+      "xip_window_max_bytes": 1599568,
+      "xip_window_headroom_bytes": 395892,
+      "fits_xip_window": true,
+      "lavshell_mmap_bytes": 61440,
+      "lavshell_buddy_order": 4
+    },
+    {
+      "profile": "F",
+      "spec": {
+        "kernel": "XIP",
+        "lavshell": "XIP",
+        "alloc": "SLAB",
+        "cache": true
+      },
+      "target": "xipImage",
+      "image_path": "build/out/campaign-a/profile-F/arch/arm/boot/xipImage",
+      "image_bytes": 1209668,
+      "image_sha256": "b34e2d334c7de65e9707e87b02c36cf9fbf665f2ac97716a86974dd2ccff57c8",
+      "vmlinux_sizes": {
+        "text": 991672,
+        "data": 217284,
+        "bss": 89472,
+        "dec": 1298428
+      },
+      "kernel_ram_residency_bytes": 165088,
+      "xip_window_max_bytes": 1599568,
+      "xip_window_headroom_bytes": 389900,
+      "fits_xip_window": true,
+      "lavshell_mmap_bytes": 61440,
+      "lavshell_buddy_order": 4
+    },
+    {
+      "profile": "G",
+      "spec": {
+        "kernel": "XIP",
+        "lavshell": "XIP",
+        "alloc": "SLOB",
+        "cache": true
+      },
+      "target": "xipImage",
+      "image_path": "build/out/campaign-a/profile-G/arch/arm/boot/xipImage",
+      "image_bytes": 1203796,
+      "image_sha256": "6f1abe596453e17e6a6c7be9191858c7e251f1d03b691bbeae76cafc1e8e7509",
+      "vmlinux_sizes": {
+        "text": 984068,
+        "data": 217160,
+        "bss": 89376,
+        "dec": 1290604
+      },
+      "kernel_ram_residency_bytes": 164896,
+      "xip_window_max_bytes": 1599568,
+      "xip_window_headroom_bytes": 395772,
+      "fits_xip_window": true,
+      "lavshell_mmap_bytes": 61440,
+      "lavshell_buddy_order": 4
+    }
+  ],
+  "selected_product_candidate": {
+    "profile": "D",
+    "rationale": "Combines Kernel XIP (-88.3% kernel RAM residency) and LavShell GOTPIC XIP (-76.2% mmap, buddy order 6 -> 4) while keeping SLAB and AHB cache off pending physical DMA/coherency acceptance. Verified end-to-end in ARM LavEmu with 2,680 KiB (2.62 MiB) MemAvailable PRE-GUI.",
+    "evidence": "docs/evidence/optimization/campaign-a-profile-d-coldboot.json"
+  },
+  "hardware_verified": false
+}
