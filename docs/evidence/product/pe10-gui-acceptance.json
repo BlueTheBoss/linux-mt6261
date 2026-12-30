@@ -4,7 +4,7 @@
   "validation_status": "EMULATOR_VALIDATED",
   "generated_at": "2026-12-30T19:36:39Z",
   "source": {
-    "git_revision": "93b034d",
+    "git_revision": "3dc40b4",
     "source_tree_dirty": false,
     "kernel_patch_series_count": 56,
     "acceptance_tool_sha256": "58c545ea588c514f70185e2d227a67b043fb0eeb4142778626d706fc475e66c1"
@@ -23,8 +23,8 @@
     },
     "lavshell_headless": {
       "path": "build/out/lavshell-headless",
-      "bytes": 430000,
-      "sha256": "443d7345ef2d238fd9d56edc9d3278d58164e62ed0b3d4c3ebdee29b1d18f542"
+      "bytes": 553736,
+      "sha256": "ac65695470f692dd2f8317b0e23bdc4f5b324f4f6f2dc95bddb5271755eb2563"
     },
     "lavshell_simulator": {
       "path": "build/out/lavshell-sim",
@@ -97,7 +97,7 @@
     "change": "Selecting the already active LavShell app resumes its existing instance instead of invoking on_enter again.",
     "source": "userspace/lavshell/src/lavshell_shell.c",
     "regression_test_command": "make -C userspace/lavshell headless && build/out/lavshell-headless --lifecycle-test",
-    "regression_test_result": "PASS: active instance resumed after Lock with enter=1 and exit=0; returning Home then yielded enter=1 and exit=1. Duplicate app ID registration was rejected.",
+    "regression_test_result": "PASS: same active instance resumed with enter=1/exit=0, returned Home with enter=1/exit=1, rejected duplicate ID, and completed 100 launch-lock-resume-exit cycles (101 enters, 101 exits).",
     "validation_status": "HOST_VALIDATED",
     "physical_validation": false
   },
