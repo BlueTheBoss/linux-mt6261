@@ -6,6 +6,7 @@
  */
 #include "lavshell.h"
 #include "lavcalc.h"
+#include "lavstore.h"
 #include <dirent.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -526,8 +527,13 @@ static clock_state_t g_clk;
 
 static const char *clock_alarm_path(void)
 {
+    static char s_path[128];
     const char *p = getenv("LAVOS_ALARM_PATH");
-    return (p && p[0]) ? p : "/tmp/lavos_alarm.kv";
+    if (p && p[0])
+        return p;
+    if (lavstore_path(NULL, "alarm.kv", s_path, sizeof(s_path)) == 0)
+        return s_path;
+    return "/tmp/lavos_alarm.kv";
 }
 
 static void clock_alarm_load(void)
@@ -557,26 +563,12 @@ static void clock_alarm_load(void)
 
 static int clock_alarm_save(void)
 {
-    char tmp[128];
-    const char *path = clock_alarm_path();
-    int tlen = snprintf(tmp, sizeof(tmp), "%s.tmp", path);
-    FILE *f;
-    if (tlen < 0 || (size_t)tlen >= sizeof(tmp))
+    char buf[32];
+    int n = snprintf(buf, sizeof(buf), "%u %u %u\n", (unsigned)g_clk.alarm_enabled,
+                     (unsigned)g_clk.alarm_hour, (unsigned)g_clk.alarm_min);
+    if (n < 0 || (size_t)n >= sizeof(buf))
         return 0;
-    f = fopen(tmp, "w");
-    if (!f)
-        return 0;
-    fprintf(f, "%u %u %u\n", (unsigned)g_clk.alarm_enabled,
-            (unsigned)g_clk.alarm_hour, (unsigned)g_clk.alarm_min);
-    if (fclose(f) != 0) {
-        unlink(tmp);
-        return 0;
-    }
-    if (rename(tmp, path) != 0) {
-        unlink(tmp);
-        return 0;
-    }
-    return 1;
+    return lavstore_write_atomic(clock_alarm_path(), buf, (size_t)n) == 0;
 }
 
 static uint32_t clock_display_ms(uint32_t elapsed_ms)

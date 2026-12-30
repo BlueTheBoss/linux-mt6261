@@ -2,12 +2,11 @@
  * lavsettings.c - Atomic key=value settings store with safe fallback.
  */
 #include "lavsettings.h"
+#include "lavstore.h"
 #include <errno.h>
-#include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <unistd.h>
 
 static uint16_t clamp_repeat(long v)
 {
@@ -27,10 +26,13 @@ void lavsettings_defaults(lav_settings_t *out)
 
 const char *lavsettings_default_path(void)
 {
+    static char s_path[128];
     const char *env = getenv("LAVOS_SETTINGS_PATH");
     if (env && env[0])
         return env;
-    return "/data/settings.kv";
+    if (lavstore_path(NULL, "settings.kv", s_path, sizeof(s_path)) == 0)
+        return s_path;
+    return "/tmp/lavos_data/settings.kv";
 }
 
 static void trim_crlf(char *s)
@@ -85,18 +87,12 @@ int lavsettings_load(const char *path, lav_settings_t *out)
 
 int lavsettings_save(const char *path, const lav_settings_t *in)
 {
-    char tmp[192];
     char buf[160];
-    int fd, blen, tlen;
-    ssize_t off = 0;
+    int blen;
 
     if (!in) return -1;
     if (!path || !path[0])
         path = lavsettings_default_path();
-
-    tlen = snprintf(tmp, sizeof(tmp), "%s.tmp", path);
-    if (tlen < 0 || (size_t)tlen >= sizeof(tmp))
-        return -ENAMETOOLONG;
 
     blen = snprintf(buf, sizeof(buf),
                     "theme=%s\nclock_24h=%u\nkey_repeat_ms=%u\n",
@@ -106,38 +102,7 @@ int lavsettings_save(const char *path, const lav_settings_t *in)
     if (blen < 0 || (size_t)blen >= sizeof(buf))
         return -EINVAL;
 
-    fd = open(tmp, O_WRONLY | O_CREAT | O_TRUNC, 0644);
-    if (fd < 0)
-        return -errno;
-
-    while (off < blen) {
-        ssize_t w = write(fd, buf + off, (size_t)(blen - off));
-        if (w <= 0) {
-            int err = errno ? errno : EIO;
-            close(fd);
-            unlink(tmp);
-            return -err;
-        }
-        off += w;
-    }
-
-    if (fsync(fd) != 0) {
-        int err = errno ? errno : EIO;
-        close(fd);
-        unlink(tmp);
-        return -err;
-    }
-    if (close(fd) != 0) {
-        int err = errno ? errno : EIO;
-        unlink(tmp);
-        return -err;
-    }
-    if (rename(tmp, path) != 0) {
-        int err = errno ? errno : EIO;
-        unlink(tmp);
-        return -err;
-    }
-    return 0;
+    return lavstore_write_atomic(path, buf, (size_t)blen);
 }
 
 int lavsettings_reset(const char *path, lav_settings_t *out)

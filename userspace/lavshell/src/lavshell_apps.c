@@ -7,6 +7,7 @@
  */
 #include "lavshell.h"
 #include "lavsettings.h"
+#include "lavstore.h"
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -988,7 +989,9 @@ static void settings_render(lav_app_ctx_t *ctx, lv_obj_t *scr)
         lav_create_list_row(scr, 6, 82, 116, "Backlight", "HW N/A", 0);
         lav_create_softkeys(scr, NULL, NULL, "BACK");
     } else if (g_settings_page == SET_PAGE_STORAGE) {
+        lavstore_info_t store;
         char stotal[20], sfree[20];
+        lavstore_probe(&store);
         lav_create_header(scr, "Storage");
         if (s->storage_valid && s->storage_total_kb > 0) {
             snprintf(stotal, sizeof(stotal), "%lu KiB", (unsigned long)s->storage_total_kb);
@@ -997,14 +1000,13 @@ static void settings_render(lav_app_ctx_t *ctx, lv_obj_t *scr)
             snprintf(stotal, sizeof(stotal), "RAM");
             snprintf(sfree, sizeof(sfree), "--");
         }
-        lav_create_list_row(scr, 6, 46, 116, "RAM /",
-                            s->storage_valid ? (s->storage_rw ? "RW" : "RO") : "--", 0);
+        lav_create_list_row(scr, 6, 46, 116, "Data tier", lavstore_tier_label(&store), 0);
         lav_create_list_row(scr, 6, 64, 116, "NOR /apps",
                             s->nor_apps_present ? (s->nor_apps_ro ? "RO" : "RW") : "none", 0);
         lav_create_list_row(scr, 6, 82, 116, "SD card",
                             s->sd_present ? (s->sd_rw ? "RW" : "RO") : "none", 0);
         lav_create_list_row(scr, 6, 100, 116, "Root cap", stotal, 0);
-        lav_create_list_row(scr, 6, 118, 116, "Root free", sfree, 0);
+        lav_create_list_row(scr, 6, 118, 116, "Persist", store.persistent ? "Yes" : "No (RAM)", 0);
         lav_create_softkeys(scr, NULL, NULL, "BACK");
     } else if (g_settings_page == SET_PAGE_DEV) {
         char heapinfo[20];
@@ -1135,8 +1137,13 @@ static notes_state_t *g_notes = NULL;
 
 static const char *notes_dir_path(void)
 {
+    static char s_dir[128];
     const char *p = getenv("LAVOS_NOTES_DIR");
-    return (p && p[0]) ? p : "/tmp/lavos_notes";
+    if (p && p[0])
+        return p;
+    if (lavstore_dir("notes", s_dir, sizeof(s_dir)) == 0)
+        return s_dir;
+    return "/tmp/lavos_notes";
 }
 
 static int notes_valid_name(const char *name)
@@ -1270,27 +1277,11 @@ static void notes_render(lav_app_ctx_t *ctx, lv_obj_t *scr)
 
 static int notes_save_active(void)
 {
-    char path[140], tmp[148];
-    int plen, tlen, fd, ok = 0;
-    plen = snprintf(path, sizeof(path), "%s/%s", notes_dir_path(), g_notes->active_name);
-    if (plen < 0 || (size_t)plen >= sizeof(path)) return 0;
-    tlen = snprintf(tmp, sizeof(tmp), "%s.tmp", path);
-    if (tlen < 0 || (size_t)tlen >= sizeof(tmp)) return 0;
-    fd = open(tmp, O_WRONLY | O_CREAT | O_TRUNC, 0644);
-    if (fd >= 0) {
-        size_t len = strlen(g_notes->text), off = 0;
-        ok = 1;
-        while (off < len) {
-            ssize_t w = write(fd, g_notes->text + off, len - off);
-            if (w <= 0) { ok = 0; break; }
-            off += (size_t)w;
-        }
-        if (ok && fsync(fd) != 0) ok = 0;
-        if (close(fd) != 0) ok = 0;
-        if (ok && rename(tmp, path) != 0) ok = 0;
-        if (!ok) unlink(tmp);
-    }
-    return ok;
+    char path[140];
+    int plen = snprintf(path, sizeof(path), "%s/%s", notes_dir_path(), g_notes->active_name);
+    if (plen < 0 || (size_t)plen >= sizeof(path))
+        return 0;
+    return lavstore_write_atomic(path, g_notes->text, strlen(g_notes->text)) == 0;
 }
 
 static int notes_key(lav_app_ctx_t *ctx, lav_key_t key, lav_key_ev_t ev, uint32_t now_ms)
