@@ -10,9 +10,17 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 
-from lavflash.core import discover_images, state_for_devices, usb_devices  # noqa: E402
+from lavflash.core import discover_images, resolve_manifest_artifact, state_for_devices, usb_devices  # noqa: E402
 from lavflash.tui import run_tui  # noqa: E402
 from lavflash.display import convert_capture  # noqa: E402
+
+
+PROFILE_ALIASES = {
+    "f": "profile-f-perf",
+    "f-next": "profile-f-next",
+    "g": "profile-g-slob",
+    "d": "profile-d-xip",
+}
 
 
 def main() -> int:
@@ -21,6 +29,8 @@ def main() -> int:
                         help="directory containing audited build outputs")
     parser.add_argument("--persistent-gfh", type=Path, default=None,
                         help="explicit persistent GFH image path for NOR flashing")
+    parser.add_argument("--profile", type=str, default=None,
+                        help="manifest profile key or shorthand (f, f-next, g, d)")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--list-images", action="store_true",
                       help="list discovered image metadata without opening curses")
@@ -60,8 +70,17 @@ def main() -> int:
         print("The PPM represents framebuffer pixels submitted by Linux, not optical panel measurement.")
         return 0
     try:
-        gfh_path = args.persistent_gfh.resolve() if args.persistent_gfh is not None else None
+        if args.persistent_gfh is not None:
+            gfh_path = args.persistent_gfh.resolve()
+        elif args.profile is not None:
+            key = PROFILE_ALIASES.get(args.profile.lower(), args.profile)
+            gfh_path, _ = resolve_manifest_artifact(name=key)
+        else:
+            gfh_path = None
         run_tui(args.out_root.resolve(), persistent_gfh=gfh_path)
+    except ValueError as exc:
+        print(f"LavFlash manifest error: {exc}", file=sys.stderr)
+        return 1
     except (curses.error, OSError) as exc:
         print(f"LavFlash could not start its terminal UI: {exc}", file=sys.stderr)
         return 1
