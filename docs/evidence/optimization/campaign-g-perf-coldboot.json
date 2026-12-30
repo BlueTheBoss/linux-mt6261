@@ -1,0 +1,39 @@
+{
+  "schema": "lavos-campaign-g-coldboot-v1",
+  "profile": "G (Kernel XIP + LavShell GOTPIC XIP + SLOB + AHB NOR Cache ON)",
+  "emulator": "LavEmu ARMv5TEJ with AhbCacheMpuModel",
+  "instruction_budget": 90000000,
+  "instruction_count": 90026258,
+  "error": null,
+  "container": {
+    "xip_bytes": 1203796,
+    "xip_headroom_bytes": 395344,
+    "app_romfs_bytes": 210944,
+    "app_headroom_bytes": 227328,
+    "protected_overlap": false,
+    "nor_sha256": "4022aee834d888ab362cc64773ea015b2e6456b920caa2d6fb519655834cb7e6"
+  },
+  "memory_kb": {
+    "mem_total": 3812,
+    "pre_mount_mem_free": 3020,
+    "pre_mount_mem_avail": 2856,
+    "pre_gui_mem_free": 2952,
+    "pre_gui_mem_avail": 2788,
+    "slab": 0,
+    "kernel_stack": 112,
+    "mmap_copy": 80
+  },
+  "lcd": {
+    "display_on": true,
+    "ramwr_start_count": 6,
+    "pixel_bytes_written": 87414,
+    "pixel_overflow": 0
+  },
+  "comparison_vs_profile_f": {
+    "xip_bytes_delta": -5872,
+    "pre_gui_mem_free_delta_kb": 132,
+    "pre_gui_mem_avail_delta_kb": 108,
+    "selection_note": "Profile G (SLOB + Cache ON) saves +108 KiB MemAvailable (+132 KiB MemFree) PRE-GUI in LavEmu; Profile F (SLAB + Cache ON) remains the known-good physical baseline until Profile G is tested on Lava A3."
+  },
+  "hardware_verified": false
+}

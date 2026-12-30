@@ -35,7 +35,8 @@ typedef struct {
     char view_buf[256];
 } files_state_t;
 
-static files_state_t g_files;
+static files_state_t *g_files = NULL;
+static char g_files_last_cwd[96] = "/";
 
 static void format_file_size(uint32_t bytes, char *buf, size_t cap)
 {
@@ -50,27 +51,28 @@ static void format_file_size(uint32_t bytes, char *buf, size_t cap)
 static void files_sort(void)
 {
     int i, j;
-    for (i = 0; i < g_files.count - 1; i++) {
-        for (j = i + 1; j < g_files.count; j++) {
+    if (!g_files) return;
+    for (i = 0; i < g_files->count - 1; i++) {
+        for (j = i + 1; j < g_files->count; j++) {
             int swap = 0;
-            int a_up = (strcmp(g_files.names[i], "..") == 0);
-            int b_up = (strcmp(g_files.names[j], "..") == 0);
+            int a_up = (strcmp(g_files->names[i], "..") == 0);
+            int b_up = (strcmp(g_files->names[j], "..") == 0);
             if (b_up && !a_up) swap = 1;
             else if (!a_up && !b_up) {
-                if (g_files.is_dir[j] != g_files.is_dir[i])
-                    swap = (g_files.is_dir[j] > g_files.is_dir[i]);
-                else if (strcmp(g_files.names[j], g_files.names[i]) < 0)
+                if (g_files->is_dir[j] != g_files->is_dir[i])
+                    swap = (g_files->is_dir[j] > g_files->is_dir[i]);
+                else if (strcmp(g_files->names[j], g_files->names[i]) < 0)
                     swap = 1;
             }
             if (swap) {
                 char tn[32];
                 uint8_t td;
                 uint32_t ts;
-                memcpy(tn, g_files.names[i], sizeof(tn));
-                memcpy(g_files.names[i], g_files.names[j], sizeof(tn));
-                memcpy(g_files.names[j], tn, sizeof(tn));
-                td = g_files.is_dir[i]; g_files.is_dir[i] = g_files.is_dir[j]; g_files.is_dir[j] = td;
-                ts = g_files.sizes[i]; g_files.sizes[i] = g_files.sizes[j]; g_files.sizes[j] = ts;
+                memcpy(tn, g_files->names[i], sizeof(tn));
+                memcpy(g_files->names[i], g_files->names[j], sizeof(tn));
+                memcpy(g_files->names[j], tn, sizeof(tn));
+                td = g_files->is_dir[i]; g_files->is_dir[i] = g_files->is_dir[j]; g_files->is_dir[j] = td;
+                ts = g_files->sizes[i]; g_files->sizes[i] = g_files->sizes[j]; g_files->sizes[j] = ts;
             }
         }
     }
@@ -80,31 +82,32 @@ static void files_reload(void)
 {
     DIR *d;
     struct dirent *de;
-    g_files.count = 0;
-    g_files.selected = 0;
-    g_files.scroll = 0;
-    d = opendir(g_files.cwd);
+    if (!g_files) return;
+    g_files->count = 0;
+    g_files->selected = 0;
+    g_files->scroll = 0;
+    d = opendir(g_files->cwd);
     if (!d)
         return;
-    while ((de = readdir(d)) != NULL && g_files.count < FILES_MAX_ENTRIES) {
+    while ((de = readdir(d)) != NULL && g_files->count < FILES_MAX_ENTRIES) {
         char full[140];
         struct stat st;
         int flen;
         if (strcmp(de->d_name, ".") == 0)
             continue;
-        if (strcmp(de->d_name, "..") == 0 && strcmp(g_files.cwd, "/") == 0)
+        if (strcmp(de->d_name, "..") == 0 && strcmp(g_files->cwd, "/") == 0)
             continue;
-        snprintf(g_files.names[g_files.count], sizeof(g_files.names[0]), "%.31s", de->d_name);
+        snprintf(g_files->names[g_files->count], sizeof(g_files->names[0]), "%.31s", de->d_name);
         flen = snprintf(full, sizeof(full), "%s/%s",
-                        strcmp(g_files.cwd, "/") == 0 ? "" : g_files.cwd, de->d_name);
+                        strcmp(g_files->cwd, "/") == 0 ? "" : g_files->cwd, de->d_name);
         if (flen >= 0 && (size_t)flen < sizeof(full) && stat(full, &st) == 0) {
-            g_files.is_dir[g_files.count] = S_ISDIR(st.st_mode) ? 1 : 0;
-            g_files.sizes[g_files.count] = S_ISDIR(st.st_mode) ? 0U : (uint32_t)st.st_size;
+            g_files->is_dir[g_files->count] = S_ISDIR(st.st_mode) ? 1 : 0;
+            g_files->sizes[g_files->count] = S_ISDIR(st.st_mode) ? 0U : (uint32_t)st.st_size;
         } else {
-            g_files.is_dir[g_files.count] = 0;
-            g_files.sizes[g_files.count] = 0;
+            g_files->is_dir[g_files->count] = 0;
+            g_files->sizes[g_files->count] = 0;
         }
-        g_files.count++;
+        g_files->count++;
     }
     closedir(d);
     files_sort();
@@ -113,11 +116,26 @@ static void files_reload(void)
 static int files_enter(lav_app_ctx_t *ctx, lv_obj_t *scr)
 {
     (void)ctx; (void)scr;
-    if (!g_files.cwd[0])
-        snprintf(g_files.cwd, sizeof(g_files.cwd), "/");
-    g_files.viewing = 0;
+    if (!g_files) {
+        g_files = (files_state_t *)calloc(1, sizeof(*g_files));
+        if (!g_files)
+            return -ENOMEM;
+    }
+    snprintf(g_files->cwd, sizeof(g_files->cwd), "%s", g_files_last_cwd[0] ? g_files_last_cwd : "/");
+    g_files->viewing = 0;
+    g_files->confirm_del = 0;
     files_reload();
     return 0;
+}
+
+static void files_leave(lav_app_ctx_t *ctx)
+{
+    (void)ctx;
+    if (g_files) {
+        snprintf(g_files_last_cwd, sizeof(g_files_last_cwd), "%s", g_files->cwd[0] ? g_files->cwd : "/");
+        free(g_files);
+        g_files = NULL;
+    }
 }
 
 static void files_render(lav_app_ctx_t *ctx, lv_obj_t *scr)
@@ -126,49 +144,50 @@ static void files_render(lav_app_ctx_t *ctx, lv_obj_t *scr)
     const lav_palette_t *p = lavui_theme_palette();
     char clk[16];
     int i, visible = 5;
+    if (!g_files) return;
     snprintf(clk, sizeof(clk), s->time_valid ? "%02u:%02u" : "--:--", s->hour, s->minute);
 
     lav_create_status_bar(scr, 0, clk, s->bat_valid, s->bat_pct);
     lav_create_header(scr, "Files");
 
-    if (g_files.viewing) {
-        lav_create_mono_field(scr, 6, 46, 116, 94, g_files.view_buf, NULL, 1);
+    if (g_files->viewing) {
+        lav_create_mono_field(scr, 6, 46, 116, 94, g_files->view_buf, NULL, 1);
         lav_create_softkeys(scr, NULL, NULL, "BACK");
         return;
     }
 
     lv_obj_t *path = lv_label_create(scr);
-    lv_label_set_text(path, g_files.cwd);
+    lv_label_set_text(path, g_files->cwd);
     lv_label_set_long_mode(path, LV_LABEL_LONG_CLIP);
     lv_obj_set_width(path, 116);
     lv_obj_set_style_text_font(path, &lv_font_montserrat_8, 0);
     lv_obj_set_style_text_color(path, p->fg_secondary, 0);
     lv_obj_set_pos(path, 6, 42);
 
-    if (g_files.count == 0) {
+    if (g_files->count == 0) {
         lav_create_state_view(scr, 54, 86, "Empty", "No readable entries.");
     } else {
-        for (i = 0; i < visible && (g_files.scroll + i) < g_files.count; i++) {
-            int idx = g_files.scroll + i;
-            const char *disp_name = g_files.names[idx];
+        for (i = 0; i < visible && (g_files->scroll + i) < g_files->count; i++) {
+            int idx = g_files->scroll + i;
+            const char *disp_name = g_files->names[idx];
             if (strcmp(disp_name, "..") == 0)
                 disp_name = ".. (Up)";
-            if (g_files.is_dir[idx]) {
+            if (g_files->is_dir[idx]) {
                 lav_create_list_row_icon(scr, 6, (lv_coord_t)(54 + i * 18), 112,
                                          LAV_ICON_FOLDER_SM, disp_name, NULL,
-                                         idx == g_files.selected);
+                                         idx == g_files->selected);
             } else {
                 char sz[12];
-                format_file_size(g_files.sizes[idx], sz, sizeof(sz));
+                format_file_size(g_files->sizes[idx], sz, sizeof(sz));
                 lav_create_list_row(scr, 6, (lv_coord_t)(54 + i * 18), 112,
-                                    disp_name, sz, idx == g_files.selected);
+                                    disp_name, sz, idx == g_files->selected);
             }
         }
-        lav_create_scrollbar(scr, 120, 54, 90, g_files.count, visible, g_files.scroll);
+        lav_create_scrollbar(scr, 120, 54, 90, g_files->count, visible, g_files->scroll);
     }
-    if (g_files.confirm_del && g_files.count > 0) {
+    if (g_files->confirm_del && g_files->count > 0) {
         char msg[48];
-        snprintf(msg, sizeof(msg), "Delete %.24s?", g_files.names[g_files.selected]);
+        snprintf(msg, sizeof(msg), "Delete %.24s?", g_files->names[g_files->selected]);
         lav_create_dialog(scr, "Delete", msg, "CANCEL", "DEL", 0);
     }
     lav_create_softkeys(scr, "OPEN", "INFO", "BACK");
@@ -177,21 +196,22 @@ static void files_render(lav_app_ctx_t *ctx, lv_obj_t *scr)
 static int files_key(lav_app_ctx_t *ctx, lav_key_t key, lav_key_ev_t ev, uint32_t now_ms)
 {
     (void)ev; (void)now_ms;
-    if (g_files.confirm_del) {
+    if (!g_files) return 0;
+    if (g_files->confirm_del) {
         if (key == LAV_KEY_SOFT_RIGHT || key == LAV_KEY_OK) {
-            g_files.confirm_del = 0;
+            g_files->confirm_del = 0;
             lavsdk_request_redraw(ctx);
             return 1;
         }
-        if (key == LAV_KEY_SOFT_LEFT && g_files.count > 0) {
-            const char *name = g_files.names[g_files.selected];
+        if (key == LAV_KEY_SOFT_LEFT && g_files->count > 0) {
+            const char *name = g_files->names[g_files->selected];
             char full[140];
             int flen = snprintf(full, sizeof(full), "%s/%s",
-                                strcmp(g_files.cwd, "/") == 0 ? "" : g_files.cwd, name);
+                                strcmp(g_files->cwd, "/") == 0 ? "" : g_files->cwd, name);
             if (strcmp(name, "..") == 0 || flen < 0 || (size_t)flen >= sizeof(full)) {
                 lavsdk_notify(ctx, "FILES", "Cannot delete");
             } else {
-                int rc = g_files.is_dir[g_files.selected] ? rmdir(full) : unlink(full);
+                int rc = g_files->is_dir[g_files->selected] ? rmdir(full) : unlink(full);
                 if (rc == 0) {
                     lavsdk_notify(ctx, "FILES", "Deleted");
                     files_reload();
@@ -199,28 +219,28 @@ static int files_key(lav_app_ctx_t *ctx, lav_key_t key, lav_key_ev_t ev, uint32_
                     lavsdk_notify(ctx, "FILES", "Delete failed");
                 }
             }
-            g_files.confirm_del = 0;
+            g_files->confirm_del = 0;
             lavsdk_request_redraw(ctx);
             return 1;
         }
         return 1;
     }
-    if (g_files.viewing) {
+    if (g_files->viewing) {
         if (key == LAV_KEY_SOFT_RIGHT || key == LAV_KEY_OK) {
-            g_files.viewing = 0;
+            g_files->viewing = 0;
             lavsdk_request_redraw(ctx);
             return 1;
         }
         return 1;
     }
-    if ((key == LAV_KEY_HASH || key == LAV_KEY_RIGHT) && g_files.count > 0) {
-        const char *name = g_files.names[g_files.selected];
+    if ((key == LAV_KEY_HASH || key == LAV_KEY_RIGHT) && g_files->count > 0) {
+        const char *name = g_files->names[g_files->selected];
         char full[140];
         struct stat st;
         int flen = snprintf(full, sizeof(full), "%s/%s",
-                            strcmp(g_files.cwd, "/") == 0 ? "" : g_files.cwd, name);
+                            strcmp(g_files->cwd, "/") == 0 ? "" : g_files->cwd, name);
         if (flen >= 0 && (size_t)flen < sizeof(full) && stat(full, &st) == 0) {
-            snprintf(g_files.view_buf, sizeof(g_files.view_buf),
+            snprintf(g_files->view_buf, sizeof(g_files->view_buf),
                      "Name: %s\nType: %s\nSize: %lu B\nMode: %04o\nPath: %s",
                      name,
                      S_ISDIR(st.st_mode) ? "dir" : "file",
@@ -228,66 +248,66 @@ static int files_key(lav_app_ctx_t *ctx, lav_key_t key, lav_key_ev_t ev, uint32_
                      (unsigned)(st.st_mode & 07777),
                      full);
         } else {
-            snprintf(g_files.view_buf, sizeof(g_files.view_buf), "stat err %d", errno);
+            snprintf(g_files->view_buf, sizeof(g_files->view_buf), "stat err %d", errno);
         }
-        g_files.viewing = 1;
+        g_files->viewing = 1;
         lavsdk_request_redraw(ctx);
         return 1;
     }
-    if (key == LAV_KEY_STAR && g_files.count > 0 &&
-        strcmp(g_files.names[g_files.selected], "..") != 0) {
-        g_files.confirm_del = 1;
+    if (key == LAV_KEY_STAR && g_files->count > 0 &&
+        strcmp(g_files->names[g_files->selected], "..") != 0) {
+        g_files->confirm_del = 1;
         lavsdk_request_redraw(ctx);
         return 1;
     }
-    if (key == LAV_KEY_DOWN && g_files.selected + 1 < g_files.count) {
-        g_files.selected++;
-        if (g_files.selected >= g_files.scroll + 5) g_files.scroll++;
+    if (key == LAV_KEY_DOWN && g_files->selected + 1 < g_files->count) {
+        g_files->selected++;
+        if (g_files->selected >= g_files->scroll + 5) g_files->scroll++;
         lavsdk_request_redraw(ctx);
         return 1;
     }
-    if (key == LAV_KEY_UP && g_files.selected > 0) {
-        g_files.selected--;
-        if (g_files.selected < g_files.scroll) g_files.scroll--;
+    if (key == LAV_KEY_UP && g_files->selected > 0) {
+        g_files->selected--;
+        if (g_files->selected < g_files->scroll) g_files->scroll--;
         lavsdk_request_redraw(ctx);
         return 1;
     }
-    if ((key == LAV_KEY_OK || key == LAV_KEY_SOFT_LEFT) && g_files.count > 0) {
-        const char *name = g_files.names[g_files.selected];
+    if ((key == LAV_KEY_OK || key == LAV_KEY_SOFT_LEFT) && g_files->count > 0) {
+        const char *name = g_files->names[g_files->selected];
         char next[140];
         if (strcmp(name, "..") == 0) {
-            char *slash = strrchr(g_files.cwd, '/');
-            if (slash && slash != g_files.cwd) *slash = '\0';
-            else snprintf(g_files.cwd, sizeof(g_files.cwd), "/");
+            char *slash = strrchr(g_files->cwd, '/');
+            if (slash && slash != g_files->cwd) *slash = '\0';
+            else snprintf(g_files->cwd, sizeof(g_files->cwd), "/");
             files_reload();
-        } else if (g_files.is_dir[g_files.selected]) {
+        } else if (g_files->is_dir[g_files->selected]) {
             int nlen = snprintf(next, sizeof(next), "%s/%s",
-                                strcmp(g_files.cwd, "/") == 0 ? "" : g_files.cwd, name);
-            if (nlen >= 0 && (size_t)nlen < sizeof(g_files.cwd)) {
-                memcpy(g_files.cwd, next, (size_t)nlen + 1);
+                                strcmp(g_files->cwd, "/") == 0 ? "" : g_files->cwd, name);
+            if (nlen >= 0 && (size_t)nlen < sizeof(g_files->cwd)) {
+                memcpy(g_files->cwd, next, (size_t)nlen + 1);
                 files_reload();
             } else {
-                snprintf(g_files.view_buf, sizeof(g_files.view_buf), "path too long");
-                g_files.viewing = 1;
+                snprintf(g_files->view_buf, sizeof(g_files->view_buf), "path too long");
+                g_files->viewing = 1;
             }
         } else {
             FILE *f;
             size_t n;
             int nlen = snprintf(next, sizeof(next), "%s/%s",
-                                strcmp(g_files.cwd, "/") == 0 ? "" : g_files.cwd, name);
+                                strcmp(g_files->cwd, "/") == 0 ? "" : g_files->cwd, name);
             if (nlen < 0 || (size_t)nlen >= sizeof(next)) {
-                snprintf(g_files.view_buf, sizeof(g_files.view_buf), "path too long");
+                snprintf(g_files->view_buf, sizeof(g_files->view_buf), "path too long");
             } else {
                 f = fopen(next, "r");
                 if (!f) {
-                    snprintf(g_files.view_buf, sizeof(g_files.view_buf), "open err %d", errno);
+                    snprintf(g_files->view_buf, sizeof(g_files->view_buf), "open err %d", errno);
                 } else {
-                    n = fread(g_files.view_buf, 1, sizeof(g_files.view_buf) - 1, f);
-                    g_files.view_buf[n] = '\0';
+                    n = fread(g_files->view_buf, 1, sizeof(g_files->view_buf) - 1, f);
+                    g_files->view_buf[n] = '\0';
                     fclose(f);
                 }
             }
-            g_files.viewing = 1;
+            g_files->viewing = 1;
         }
         lavsdk_request_redraw(ctx);
         return 1;
@@ -298,7 +318,8 @@ static int files_key(lav_app_ctx_t *ctx, lav_key_t key, lav_key_ev_t ev, uint32_
 const lav_app_desc_t g_app_files = {
     .app_id = "lavos.files", .name = "Files", .version = "1.0",
     .icon = LAV_ICON_FILES, .capabilities = LAV_CAP_STORAGE,
-    .on_enter = files_enter, .on_render = files_render, .on_key = files_key,
+    .on_enter = files_enter, .on_exit = files_leave,
+    .on_render = files_render, .on_key = files_key,
 };
 
 /* =========================================================================

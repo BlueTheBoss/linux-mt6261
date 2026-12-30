@@ -315,7 +315,7 @@ typedef struct {
     int inspecting;
 } pkg_state_t;
 
-static pkg_state_t g_pkg;
+static pkg_state_t *g_pkg = NULL;
 
 static const char *pkg_dir_path(void)
 {
@@ -328,10 +328,11 @@ static void pkg_reload(void)
     DIR *d;
     struct dirent *de;
     const char *base = pkg_dir_path();
-    g_pkg.count = 0;
+    if (!g_pkg) return;
+    g_pkg->count = 0;
     d = opendir(base);
     if (!d) return;
-    while ((de = readdir(d)) != NULL && g_pkg.count < PKG_MAX) {
+    while ((de = readdir(d)) != NULL && g_pkg->count < PKG_MAX) {
         char mpath[160];
         FILE *f;
         char mbuf[512];
@@ -345,21 +346,33 @@ static void pkg_reload(void)
         n = fread(mbuf, 1, sizeof(mbuf) - 1, f);
         mbuf[n] = '\0';
         fclose(f);
-        if (lavsdk_manifest_parse_kv(mbuf, n, &g_pkg.pkgs[g_pkg.count], NULL, 0) == 0) {
-            g_pkg.count++;
+        if (lavsdk_manifest_parse_kv(mbuf, n, &g_pkg->pkgs[g_pkg->count], NULL, 0) == 0) {
+            g_pkg->count++;
         }
     }
     closedir(d);
-    if (g_pkg.selected >= g_pkg.count)
-        g_pkg.selected = g_pkg.count > 0 ? g_pkg.count - 1 : 0;
+    if (g_pkg->selected >= g_pkg->count)
+        g_pkg->selected = g_pkg->count > 0 ? g_pkg->count - 1 : 0;
 }
 
 static int pkg_enter(lav_app_ctx_t *ctx, lv_obj_t *scr)
 {
     (void)ctx; (void)scr;
-    g_pkg.inspecting = 0;
+    if (!g_pkg) {
+        g_pkg = (pkg_state_t *)calloc(1, sizeof(*g_pkg));
+        if (!g_pkg)
+            return -12; /* -ENOMEM */
+    }
+    g_pkg->inspecting = 0;
     pkg_reload();
     return 0;
+}
+
+static void pkg_leave(lav_app_ctx_t *ctx)
+{
+    (void)ctx;
+    free(g_pkg);
+    g_pkg = NULL;
 }
 
 static void pkg_render(lav_app_ctx_t *ctx, lv_obj_t *scr)
@@ -367,13 +380,14 @@ static void pkg_render(lav_app_ctx_t *ctx, lv_obj_t *scr)
     const lav_sys_info_t *s = lavsdk_sys_info(ctx);
     char clk[16];
     int i;
+    if (!g_pkg) return;
     snprintf(clk, sizeof(clk), s->time_valid ? "%02u:%02u" : "--:--", s->hour, s->minute);
 
     lav_create_status_bar(scr, 0, clk, s->bat_valid, s->bat_pct);
     lav_create_header(scr, "Packages");
 
-    if (g_pkg.inspecting && g_pkg.count > 0) {
-        const lav_manifest_t *m = &g_pkg.pkgs[g_pkg.selected];
+    if (g_pkg->inspecting && g_pkg->count > 0) {
+        const lav_manifest_t *m = &g_pkg->pkgs[g_pkg->selected];
         char rambuf[20];
         snprintf(rambuf, sizeof(rambuf), "%u KiB", (unsigned)m->memory_limit_kib);
         lav_create_list_row(scr, 6, 46, 116, "Name", m->name, 0);
@@ -385,32 +399,33 @@ static void pkg_render(lav_app_ctx_t *ctx, lv_obj_t *scr)
         return;
     }
 
-    if (g_pkg.count == 0) {
+    if (g_pkg->count == 0) {
         lav_create_state_view(scr, 46, 94, "No packages", "No manifests found in /apps.");
     } else {
-        for (i = 0; i < g_pkg.count && i < 5; i++) {
+        for (i = 0; i < g_pkg->count && i < 5; i++) {
             lav_create_list_row(scr, 6, (lv_coord_t)(46 + i * 18), 116,
-                                g_pkg.pkgs[i].name, g_pkg.pkgs[i].version,
-                                i == g_pkg.selected);
+                                g_pkg->pkgs[i].name, g_pkg->pkgs[i].version,
+                                i == g_pkg->selected);
         }
     }
-    lav_create_softkeys(scr, g_pkg.count ? "INFO" : NULL, NULL, "BACK");
+    lav_create_softkeys(scr, g_pkg->count ? "INFO" : NULL, NULL, "BACK");
 }
 
 static int pkg_key(lav_app_ctx_t *ctx, lav_key_t key, lav_key_ev_t ev, uint32_t now_ms)
 {
     (void)ev; (void)now_ms;
-    if (g_pkg.inspecting) {
+    if (!g_pkg) return 0;
+    if (g_pkg->inspecting) {
         if (key == LAV_KEY_SOFT_RIGHT || key == LAV_KEY_OK) {
-            g_pkg.inspecting = 0;
+            g_pkg->inspecting = 0;
             lavsdk_request_redraw(ctx);
         }
         return 1;
     }
-    if (key == LAV_KEY_DOWN && g_pkg.selected + 1 < g_pkg.count) { g_pkg.selected++; lavsdk_request_redraw(ctx); return 1; }
-    if (key == LAV_KEY_UP && g_pkg.selected > 0) { g_pkg.selected--; lavsdk_request_redraw(ctx); return 1; }
-    if ((key == LAV_KEY_OK || key == LAV_KEY_SOFT_LEFT) && g_pkg.count > 0) {
-        g_pkg.inspecting = 1;
+    if (key == LAV_KEY_DOWN && g_pkg->selected + 1 < g_pkg->count) { g_pkg->selected++; lavsdk_request_redraw(ctx); return 1; }
+    if (key == LAV_KEY_UP && g_pkg->selected > 0) { g_pkg->selected--; lavsdk_request_redraw(ctx); return 1; }
+    if ((key == LAV_KEY_OK || key == LAV_KEY_SOFT_LEFT) && g_pkg->count > 0) {
+        g_pkg->inspecting = 1;
         lavsdk_request_redraw(ctx);
         return 1;
     }
@@ -420,7 +435,8 @@ static int pkg_key(lav_app_ctx_t *ctx, lav_key_t key, lav_key_ev_t ev, uint32_t 
 const lav_app_desc_t g_app_packages = {
     .app_id = "lavos.packages", .name = "Packages", .version = "1.0",
     .icon = LAV_ICON_PKG, .capabilities = LAV_CAP_STORAGE,
-    .on_enter = pkg_enter, .on_render = pkg_render, .on_key = pkg_key,
+    .on_enter = pkg_enter, .on_exit = pkg_leave,
+    .on_render = pkg_render, .on_key = pkg_key,
 };
 
 /* =========================================================================
