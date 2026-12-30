@@ -1,6 +1,6 @@
 {
   "schema": "lavos-product-requirements-v1",
-  "updated": "2026-12-29",
+  "updated": "2026-12-30",
   "source_of_truth": "Supplemental PE ledger; existing Stage 0-7 and Phase 01-13 ledgers remain authoritative for their original requirements.",
   "status_vocabulary": [
     "IMPLEMENTED",
@@ -204,17 +204,18 @@
         "PE02-01"
       ],
       "priority": "P0",
-      "implementation_status": "IN_PROGRESS",
-      "validation_status": "HARDWARE_PENDING",
+      "implementation_status": "IMPLEMENTED",
+      "validation_status": "HARDWARE_VERIFIED",
       "acceptance_criteria": [
         "Measured counter progression and independently elapsed host time explain the physical fast-time observation."
       ],
       "evidence": [
         "docs/END_OF_DAY_CHECKPOINT.md",
         "docs/HARDWARE_BRINGUP_LOG.md",
-        "docs/evidence/product/pe02-time-abi-lavemu.json"
+        "docs/evidence/product/pe02-time-abi-lavemu.json",
+        "docs/evidence/timing/timing-diag-physical.json"
       ],
-      "blocker": "The userspace time64 mismatch is corrected in the development toolchain, but the original physical calendar symptom and raw GPT rates have not been measured on device."
+      "blocker": null
     },
     {
       "id": "PE02-03",
@@ -314,15 +315,16 @@
       ],
       "priority": "P1",
       "implementation_status": "IMPLEMENTED",
-      "validation_status": "EMULATOR_VALIDATED",
+      "validation_status": "HARDWARE_VERIFIED",
       "acceptance_criteria": [
         "Guest RAM residency improvement is reproducible; physical candidate is separately identified and retains recovery compatibility."
       ],
       "evidence": [
         "docs/evidence/optimization/config-b-xip-guest.json",
-        "docs/evidence/optimization/opt04-xip-recovery-matrix.json"
+        "docs/evidence/optimization/opt04-xip-recovery-matrix.json",
+        "docs/evidence/optimization/campaign-a-profile-d-physical.json"
       ],
-      "blocker": "Physical XIP remains pending."
+      "blocker": null
     },
     {
       "id": "PE03-04",
@@ -335,15 +337,16 @@
       ],
       "priority": "P1",
       "implementation_status": "IMPLEMENTED",
-      "validation_status": "EMULATOR_VALIDATED",
+      "validation_status": "HARDWARE_VERIFIED",
       "acceptance_criteria": [
         "Text stays in NOR, writable data/BSS stay in RAM, relocations are valid, and repeated real guest launches pass."
       ],
       "evidence": [
         "docs/evidence/optimization/application-xip-nor-guest.json",
-        "docs/evidence/optimization/opt05-xip-bflt-prototype.json"
+        "docs/evidence/optimization/opt05-xip-bflt-prototype.json",
+        "docs/evidence/optimization/campaign-a-profile-d-physical.json"
       ],
-      "blocker": "Physical execution and broad BusyBox/app coverage remain pending."
+      "blocker": null
     },
     {
       "id": "PE03-05",
@@ -355,16 +358,17 @@
         "PE01-03"
       ],
       "priority": "P1",
-      "implementation_status": "IN_PROGRESS",
-      "validation_status": "EMULATOR_VALIDATED",
+      "implementation_status": "IMPLEMENTED",
+      "validation_status": "HARDWARE_VERIFIED",
       "acceptance_criteria": [
         "No required text relocations remain; GUI, apps, themes, callbacks, input, and lifecycle run from NOR in LavEmu."
       ],
       "evidence": [
         "docs/STAGE4_5_CLOSURE.json",
-        "docs/evidence/optimization/lavshell-pic-xip-nor-guest.json"
+        "docs/evidence/optimization/lavshell-pic-xip-nor-guest.json",
+        "docs/evidence/optimization/campaign-f-perf-physical.json"
       ],
-      "blocker": "Zero R_ARM_PREL31 libgcc unwind relocations remain; full LavShell GOTPIC XIP executed from virtual NOR (0x10191140) across two launches saving 196,608 B (-77.4% RAM). Framebuffer-enabled XIP kernel GUI lifecycle and physical acceptance remain pending."
+      "blocker": null
     },
     {
       "id": "PE03-06",
@@ -500,14 +504,15 @@
       ],
       "priority": "P2",
       "implementation_status": "IMPLEMENTED",
-      "validation_status": "EMULATOR_VALIDATED",
+      "validation_status": "HARDWARE_VERIFIED",
       "acceptance_criteria": [
         "NOR cache, uncached MMIO, DMA assumptions, and static region config are documented and tested."
       ],
       "evidence": [
-        "docs/evidence/optimization/config-c-d-cache-mpu-arm-probe.json"
+        "docs/evidence/optimization/config-c-d-cache-mpu-arm-probe.json",
+        "docs/evidence/optimization/campaign-f-perf-physical.json"
       ],
-      "blocker": "Physical behavior and benefit remain unverified."
+      "blocker": null
     },
     {
       "id": "PE04-01",
