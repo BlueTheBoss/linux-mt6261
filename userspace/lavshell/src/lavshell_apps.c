@@ -12,6 +12,7 @@
 #include <fcntl.h>
 #include <signal.h>
 #include <stdio.h>
+#include <fcntl.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
@@ -19,9 +20,28 @@
 #include <unistd.h>
 
 /* =========================================================================
- * 1. FILES (real POSIX directory browser + text viewer)
+ * 1. FILES (real POSIX directory browser + text viewer + create/rename/del)
  * ========================================================================= */
 #define FILES_MAX_ENTRIES 32
+typedef enum {
+    FILES_MODE_LIST = 0,
+    FILES_MODE_VIEW,
+    FILES_MODE_MENU,
+    FILES_MODE_PROMPT_MKDIR,
+    FILES_MODE_PROMPT_NEWFILE,
+    FILES_MODE_PROMPT_RENAME,
+    FILES_MODE_CONFIRM_DEL,
+} files_mode_t;
+
+static const char *const k_files_menu[] = {
+    "New folder",
+    "New file",
+    "Rename",
+    "Info",
+    "Delete",
+};
+#define FILES_MENU_COUNT 5
+
 typedef struct {
     char cwd[96];
     char names[FILES_MAX_ENTRIES][32];
@@ -30,10 +50,20 @@ typedef struct {
     int count;
     int selected;
     int scroll;
-    int viewing;
-    int confirm_del;
+    files_mode_t mode;
+    int menu_sel;
+    char prompt_buf[32];
+    lav_textin_t ti;
     char view_buf[256];
 } files_state_t;
+
+static int files_valid_name(const char *name)
+{
+    if (!name || !name[0]) return 0;
+    if (strcmp(name, ".") == 0 || strcmp(name, "..") == 0) return 0;
+    if (strchr(name, '/') != NULL) return 0;
+    return 1;
+}
 
 static files_state_t *g_files = NULL;
 static char g_files_last_cwd[96] = "/";
@@ -122,8 +152,8 @@ static int files_enter(lav_app_ctx_t *ctx, lv_obj_t *scr)
             return -ENOMEM;
     }
     snprintf(g_files->cwd, sizeof(g_files->cwd), "%s", g_files_last_cwd[0] ? g_files_last_cwd : "/");
-    g_files->viewing = 0;
-    g_files->confirm_del = 0;
+    g_files->mode = FILES_MODE_LIST;
+    g_files->menu_sel = 0;
     files_reload();
     return 0;
 }
@@ -138,6 +168,35 @@ static void files_leave(lav_app_ctx_t *ctx)
     }
 }
 
+static void files_show_info(void)
+{
+    const char *name = g_files->names[g_files->selected];
+    char full[140];
+    struct stat st;
+    int flen = snprintf(full, sizeof(full), "%s/%s",
+                        strcmp(g_files->cwd, "/") == 0 ? "" : g_files->cwd, name);
+    if (flen >= 0 && (size_t)flen < sizeof(full) && stat(full, &st) == 0) {
+        snprintf(g_files->view_buf, sizeof(g_files->view_buf),
+                 "Name: %s\nType: %s\nSize: %lu B\nMode: %04o\nPath: %s",
+                 name,
+                 S_ISDIR(st.st_mode) ? "dir" : "file",
+                 (unsigned long)st.st_size,
+                 (unsigned)(st.st_mode & 07777),
+                 full);
+    } else {
+        snprintf(g_files->view_buf, sizeof(g_files->view_buf), "stat err %d", errno);
+    }
+    g_files->mode = FILES_MODE_VIEW;
+}
+
+static void files_start_prompt(files_mode_t mode, const char *initial)
+{
+    g_files->mode = mode;
+    snprintf(g_files->prompt_buf, sizeof(g_files->prompt_buf), "%s", initial ? initial : "");
+    lav_textin_init(&g_files->ti, g_files->prompt_buf, sizeof(g_files->prompt_buf), LAV_TEXT_MODE_LOWER);
+    g_files->ti.len = (int)strlen(g_files->prompt_buf);
+}
+
 static void files_render(lav_app_ctx_t *ctx, lv_obj_t *scr)
 {
     const lav_sys_info_t *s = lavsdk_sys_info(ctx);
@@ -150,9 +209,33 @@ static void files_render(lav_app_ctx_t *ctx, lv_obj_t *scr)
     lav_create_status_bar(scr, 0, clk, s->bat_valid, s->bat_pct);
     lav_create_header(scr, "Files");
 
-    if (g_files->viewing) {
+    if (g_files->mode == FILES_MODE_VIEW) {
         lav_create_mono_field(scr, 6, 46, 116, 94, g_files->view_buf, NULL, 1);
         lav_create_softkeys(scr, NULL, NULL, "BACK");
+        return;
+    }
+
+    if (g_files->mode == FILES_MODE_MENU) {
+        for (i = 0; i < FILES_MENU_COUNT; i++) {
+            lav_create_list_row(scr, 6, (lv_coord_t)(46 + i * 18), 116,
+                                k_files_menu[i], NULL, i == g_files->menu_sel);
+        }
+        lav_create_softkeys(scr, "OK", NULL, "BACK");
+        return;
+    }
+
+    if (g_files->mode == FILES_MODE_PROMPT_MKDIR ||
+        g_files->mode == FILES_MODE_PROMPT_NEWFILE ||
+        g_files->mode == FILES_MODE_PROMPT_RENAME) {
+        const char *title = g_files->mode == FILES_MODE_PROMPT_MKDIR ? "New folder:" :
+                            (g_files->mode == FILES_MODE_PROMPT_NEWFILE ? "New file:" : "Rename to:");
+        lv_obj_t *lbl = lv_label_create(scr);
+        lv_label_set_text(lbl, title);
+        lv_obj_set_style_text_font(lbl, &lv_font_montserrat_8, 0);
+        lv_obj_set_style_text_color(lbl, p->fg_secondary, 0);
+        lv_obj_set_pos(lbl, 6, 48);
+        lav_create_mono_field(scr, 6, 64, 116, 22, g_files->prompt_buf, NULL, 1);
+        lav_create_softkeys(scr, "OK", lav_textin_mode_label(g_files->ti.mode), "BACK");
         return;
     }
 
@@ -185,21 +268,20 @@ static void files_render(lav_app_ctx_t *ctx, lv_obj_t *scr)
         }
         lav_create_scrollbar(scr, 120, 54, 90, g_files->count, visible, g_files->scroll);
     }
-    if (g_files->confirm_del && g_files->count > 0) {
+    if (g_files->mode == FILES_MODE_CONFIRM_DEL && g_files->count > 0) {
         char msg[48];
         snprintf(msg, sizeof(msg), "Delete %.24s?", g_files->names[g_files->selected]);
         lav_create_dialog(scr, "Delete", msg, "CANCEL", "DEL", 0);
     }
-    lav_create_softkeys(scr, "OPEN", "INFO", "BACK");
+    lav_create_softkeys(scr, "OPEN", "MENU", "BACK");
 }
 
 static int files_key(lav_app_ctx_t *ctx, lav_key_t key, lav_key_ev_t ev, uint32_t now_ms)
 {
-    (void)ev; (void)now_ms;
     if (!g_files) return 0;
-    if (g_files->confirm_del) {
+    if (g_files->mode == FILES_MODE_CONFIRM_DEL) {
         if (key == LAV_KEY_SOFT_RIGHT || key == LAV_KEY_OK) {
-            g_files->confirm_del = 0;
+            g_files->mode = FILES_MODE_LIST;
             lavsdk_request_redraw(ctx);
             return 1;
         }
@@ -219,44 +301,138 @@ static int files_key(lav_app_ctx_t *ctx, lav_key_t key, lav_key_ev_t ev, uint32_
                     lavsdk_notify(ctx, "FILES", "Delete failed");
                 }
             }
-            g_files->confirm_del = 0;
+            g_files->mode = FILES_MODE_LIST;
             lavsdk_request_redraw(ctx);
             return 1;
         }
         return 1;
     }
-    if (g_files->viewing) {
+    if (g_files->mode == FILES_MODE_VIEW) {
         if (key == LAV_KEY_SOFT_RIGHT || key == LAV_KEY_OK) {
-            g_files->viewing = 0;
+            g_files->mode = FILES_MODE_LIST;
             lavsdk_request_redraw(ctx);
             return 1;
         }
         return 1;
     }
-    if ((key == LAV_KEY_HASH || key == LAV_KEY_RIGHT) && g_files->count > 0) {
-        const char *name = g_files->names[g_files->selected];
-        char full[140];
-        struct stat st;
-        int flen = snprintf(full, sizeof(full), "%s/%s",
-                            strcmp(g_files->cwd, "/") == 0 ? "" : g_files->cwd, name);
-        if (flen >= 0 && (size_t)flen < sizeof(full) && stat(full, &st) == 0) {
-            snprintf(g_files->view_buf, sizeof(g_files->view_buf),
-                     "Name: %s\nType: %s\nSize: %lu B\nMode: %04o\nPath: %s",
-                     name,
-                     S_ISDIR(st.st_mode) ? "dir" : "file",
-                     (unsigned long)st.st_size,
-                     (unsigned)(st.st_mode & 07777),
-                     full);
-        } else {
-            snprintf(g_files->view_buf, sizeof(g_files->view_buf), "stat err %d", errno);
+    if (g_files->mode == FILES_MODE_MENU) {
+        if (key == LAV_KEY_SOFT_RIGHT || key == LAV_KEY_LEFT) {
+            g_files->mode = FILES_MODE_LIST;
+            lavsdk_request_redraw(ctx);
+            return 1;
         }
-        g_files->viewing = 1;
+        if (key == LAV_KEY_DOWN && g_files->menu_sel + 1 < FILES_MENU_COUNT) {
+            g_files->menu_sel++;
+            lavsdk_request_redraw(ctx);
+            return 1;
+        }
+        if (key == LAV_KEY_UP && g_files->menu_sel > 0) {
+            g_files->menu_sel--;
+            lavsdk_request_redraw(ctx);
+            return 1;
+        }
+        if (key == LAV_KEY_OK || key == LAV_KEY_SOFT_LEFT) {
+            if (g_files->menu_sel == 0) {
+                files_start_prompt(FILES_MODE_PROMPT_MKDIR, "");
+            } else if (g_files->menu_sel == 1) {
+                files_start_prompt(FILES_MODE_PROMPT_NEWFILE, "");
+            } else if (g_files->menu_sel == 2) {
+                if (g_files->count > 0 && strcmp(g_files->names[g_files->selected], "..") != 0)
+                    files_start_prompt(FILES_MODE_PROMPT_RENAME, g_files->names[g_files->selected]);
+                else {
+                    lavsdk_notify(ctx, "FILES", "Select an entry");
+                    g_files->mode = FILES_MODE_LIST;
+                }
+            } else if (g_files->menu_sel == 3) {
+                if (g_files->count > 0) files_show_info();
+                else g_files->mode = FILES_MODE_LIST;
+            } else if (g_files->menu_sel == 4) {
+                if (g_files->count > 0 && strcmp(g_files->names[g_files->selected], "..") != 0)
+                    g_files->mode = FILES_MODE_CONFIRM_DEL;
+                else {
+                    lavsdk_notify(ctx, "FILES", "Cannot delete");
+                    g_files->mode = FILES_MODE_LIST;
+                }
+            }
+            lavsdk_request_redraw(ctx);
+            return 1;
+        }
+        return 1;
+    }
+    if (g_files->mode == FILES_MODE_PROMPT_MKDIR ||
+        g_files->mode == FILES_MODE_PROMPT_NEWFILE ||
+        g_files->mode == FILES_MODE_PROMPT_RENAME) {
+        if (key == LAV_KEY_SOFT_RIGHT) {
+            g_files->mode = FILES_MODE_LIST;
+            lavsdk_request_redraw(ctx);
+            return 1;
+        }
+        if (key == LAV_KEY_OK || key == LAV_KEY_SOFT_LEFT) {
+            char target[140];
+            int tlen;
+            if (!files_valid_name(g_files->prompt_buf)) {
+                lavsdk_notify(ctx, "FILES", "Invalid name");
+                return 1;
+            }
+            tlen = snprintf(target, sizeof(target), "%s/%s",
+                            strcmp(g_files->cwd, "/") == 0 ? "" : g_files->cwd,
+                            g_files->prompt_buf);
+            if (tlen < 0 || (size_t)tlen >= sizeof(target)) {
+                lavsdk_notify(ctx, "FILES", "Path too long");
+                return 1;
+            }
+            if (g_files->mode == FILES_MODE_PROMPT_MKDIR) {
+                if (mkdir(target, 0755) == 0) {
+                    lavsdk_notify(ctx, "FILES", "Folder created");
+                    files_reload();
+                } else {
+                    lavsdk_notify(ctx, "FILES", "mkdir failed");
+                }
+            } else if (g_files->mode == FILES_MODE_PROMPT_NEWFILE) {
+                int fd = open(target, O_WRONLY | O_CREAT | O_EXCL, 0644);
+                if (fd >= 0) {
+                    close(fd);
+                    lavsdk_notify(ctx, "FILES", "File created");
+                    files_reload();
+                } else {
+                    lavsdk_notify(ctx, "FILES", "Create failed");
+                }
+            } else {
+                char oldp[140];
+                int olen = snprintf(oldp, sizeof(oldp), "%s/%s",
+                                    strcmp(g_files->cwd, "/") == 0 ? "" : g_files->cwd,
+                                    g_files->names[g_files->selected]);
+                if (olen >= 0 && (size_t)olen < sizeof(oldp) && rename(oldp, target) == 0) {
+                    lavsdk_notify(ctx, "FILES", "Renamed");
+                    files_reload();
+                } else {
+                    lavsdk_notify(ctx, "FILES", "Rename failed");
+                }
+            }
+            g_files->mode = FILES_MODE_LIST;
+            lavsdk_request_redraw(ctx);
+            return 1;
+        }
+        if (lav_textin_handle_key(&g_files->ti, key, ev, now_ms)) {
+            lavsdk_request_redraw(ctx);
+            return 1;
+        }
+        return 1;
+    }
+    if (key == LAV_KEY_HASH) {
+        g_files->menu_sel = 0;
+        g_files->mode = FILES_MODE_MENU;
+        lavsdk_request_redraw(ctx);
+        return 1;
+    }
+    if (key == LAV_KEY_RIGHT && g_files->count > 0) {
+        files_show_info();
         lavsdk_request_redraw(ctx);
         return 1;
     }
     if (key == LAV_KEY_STAR && g_files->count > 0 &&
         strcmp(g_files->names[g_files->selected], "..") != 0) {
-        g_files->confirm_del = 1;
+        g_files->mode = FILES_MODE_CONFIRM_DEL;
         lavsdk_request_redraw(ctx);
         return 1;
     }
@@ -288,7 +464,7 @@ static int files_key(lav_app_ctx_t *ctx, lav_key_t key, lav_key_ev_t ev, uint32_
                 files_reload();
             } else {
                 snprintf(g_files->view_buf, sizeof(g_files->view_buf), "path too long");
-                g_files->viewing = 1;
+                g_files->mode = FILES_MODE_VIEW;
             }
         } else {
             FILE *f;
@@ -307,7 +483,7 @@ static int files_key(lav_app_ctx_t *ctx, lav_key_t key, lav_key_ev_t ev, uint32_
                     fclose(f);
                 }
             }
-            g_files->viewing = 1;
+            g_files->mode = FILES_MODE_VIEW;
         }
         lavsdk_request_redraw(ctx);
         return 1;
@@ -315,11 +491,22 @@ static int files_key(lav_app_ctx_t *ctx, lav_key_t key, lav_key_ev_t ev, uint32_
     return 0;
 }
 
+static void files_tick(lav_app_ctx_t *ctx, uint32_t now_ms)
+{
+    if (!g_files) return;
+    if (g_files->mode == FILES_MODE_PROMPT_MKDIR ||
+        g_files->mode == FILES_MODE_PROMPT_NEWFILE ||
+        g_files->mode == FILES_MODE_PROMPT_RENAME) {
+        if (lav_textin_tick(&g_files->ti, now_ms))
+            lavsdk_request_redraw(ctx);
+    }
+}
+
 const lav_app_desc_t g_app_files = {
     .app_id = "lavos.files", .name = "Files", .version = "1.0",
     .icon = LAV_ICON_FILES, .capabilities = LAV_CAP_STORAGE,
     .on_enter = files_enter, .on_exit = files_leave,
-    .on_render = files_render, .on_key = files_key,
+    .on_render = files_render, .on_key = files_key, .on_tick = files_tick,
 };
 
 /* =========================================================================

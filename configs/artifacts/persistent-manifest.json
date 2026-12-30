@@ -31,6 +31,33 @@
       "recovery_compatible": true,
       "evidence": "docs/evidence/optimization/campaign-a-profile-d-physical.json"
     },
+    "profile-f-next": {
+      "path": "build/out/campaign-a/persistent-F-next/lavos-xip-profile-f-next.gfh.bin",
+      "source_revision": "HEAD",
+      "profile": "F-next (Kernel XIP + LavShell GOTPIC XIP + SLAB + AHB NOR Cache ON + patch 0055 + Files CRUD + in-place Launcher focus + lazy BSS)",
+      "classification": "experimental",
+      "size_bytes": 1814528,
+      "sha256": "d75ef791251355cd601d3371da6ef02eb41e414a16595d029f229afb4ac9c9b7",
+      "slot_start": "0x00a000",
+      "slot_end": "0x1fc000",
+      "validation_status": "gfh_audited_pending_physical",
+      "recovery_compatible": true,
+      "notes": "Experimental refresh of Profile F; pass explicitly via --persistent-gfh."
+    },
+    "profile-g-slob": {
+      "path": "build/out/campaign-a/persistent-G/lavos-xip-profile-g-slob.gfh.bin",
+      "source_revision": "HEAD",
+      "profile": "G (Kernel XIP + LavShell GOTPIC XIP + SLOB + AHB NOR Cache ON + Files CRUD + in-place Launcher focus + lazy BSS)",
+      "classification": "experimental",
+      "size_bytes": 1814528,
+      "sha256": "b4ac84b1e08e584b5fb12d98b13acb568b19222560d08303346c690283b20c15",
+      "slot_start": "0x00a000",
+      "slot_end": "0x1fc000",
+      "validation_status": "emulator_coldboot_passed_pending_physical",
+      "recovery_compatible": true,
+      "evidence": "docs/evidence/optimization/campaign-g-perf-coldboot.json",
+      "notes": "Experimental SLOB + Cache ON candidate (+108 KiB MemAvailable in LavEmu); pass explicitly via --persistent-gfh."
+    },
     "legacy-v5": {
       "path": "build/out/lavos-persistent/lavos-gfh-0x00a000.bin",
       "source_revision": "pre-campaign-a",
