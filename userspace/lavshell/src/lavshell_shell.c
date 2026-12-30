@@ -2,7 +2,7 @@
  * lavshell_shell.c - LavShell canonical Home, Launcher, Lock, Quick Settings,
  *                    Notifications, and Power Menu.
  *
- * Follows docs/design/DESIGN_LANGUAGE.md and docs/design/references/*.svg strictly:
+ * Follows docs/design/DESIGN_LANGUAGE.md and docs/design/references/ SVGs strictly:
  *   - Home clock baseline y~43 (~30px bold), main divider y=49 (2px)
  *   - Date left (x=6), connectivity right (x=122) at y~59
  *   - 2x2 grid: Files (6,65), Terminal (65,65), System (6,104), Settings (65,104), 57x36
@@ -262,6 +262,9 @@ static void launch_app_index(int idx)
     int rc;
     if (idx < 0 || idx >= g_app_count)
         return;
+    /* Ensure any previously active app releases its lazy resources first. */
+    if (g_active_app >= 0 && g_active_app != idx && g_apps[g_active_app]->on_exit)
+        g_apps[g_active_app]->on_exit(&g_ctx);
     g_active_app = idx;
     g_prev_screen = g_screen;
     if (g_apps[idx]->on_enter) {

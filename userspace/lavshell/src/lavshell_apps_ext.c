@@ -312,6 +312,7 @@ const lav_app_desc_t g_app_calc = {
 #define PKG_MAX 12
 typedef struct {
     lav_manifest_t pkgs[PKG_MAX];
+    const char *sources[PKG_MAX];
     int count;
     int selected;
     int inspecting;
@@ -319,19 +320,11 @@ typedef struct {
 
 static pkg_state_t *g_pkg = NULL;
 
-static const char *pkg_dir_path(void)
-{
-    const char *p = getenv("LAVOS_PKG_DIR");
-    return (p && p[0]) ? p : "/apps";
-}
-
-static void pkg_reload(void)
+static void pkg_scan_dir(const char *base, const char *src_tag)
 {
     DIR *d;
     struct dirent *de;
-    const char *base = pkg_dir_path();
-    if (!g_pkg) return;
-    g_pkg->count = 0;
+    if (!g_pkg || !base) return;
     d = opendir(base);
     if (!d) return;
     while ((de = readdir(d)) != NULL && g_pkg->count < PKG_MAX) {
@@ -349,10 +342,24 @@ static void pkg_reload(void)
         mbuf[n] = '\0';
         fclose(f);
         if (lavsdk_manifest_parse_kv(mbuf, n, &g_pkg->pkgs[g_pkg->count], NULL, 0) == 0) {
+            g_pkg->sources[g_pkg->count] = src_tag;
             g_pkg->count++;
         }
     }
     closedir(d);
+}
+
+static void pkg_reload(void)
+{
+    const char *override = getenv("LAVOS_PKG_DIR");
+    if (!g_pkg) return;
+    g_pkg->count = 0;
+    if (override && override[0]) {
+        pkg_scan_dir(override, "DIR");
+    } else {
+        pkg_scan_dir("/apps", "NOR");
+        pkg_scan_dir("/mnt/sd/apps", "SD");
+    }
     if (g_pkg->selected >= g_pkg->count)
         g_pkg->selected = g_pkg->count > 0 ? g_pkg->count - 1 : 0;
 }
@@ -396,13 +403,13 @@ static void pkg_render(lav_app_ctx_t *ctx, lv_obj_t *scr)
         lav_create_list_row(scr, 6, 64, 116, "Version", m->version, 0);
         lav_create_list_row(scr, 6, 82, 116, "SDK", m->sdk_version, 0);
         lav_create_list_row(scr, 6, 100, 116, "RAM cap", rambuf, 0);
-        lav_create_list_row(scr, 6, 118, 116, "Isolation", "NOMMU", 0);
+        lav_create_list_row(scr, 6, 118, 116, "Source", g_pkg->sources[g_pkg->selected] ? g_pkg->sources[g_pkg->selected] : "--", 0);
         lav_create_softkeys(scr, NULL, NULL, "BACK");
         return;
     }
 
     if (g_pkg->count == 0) {
-        lav_create_state_view(scr, 46, 94, "No packages", "No manifests found in /apps.");
+        lav_create_state_view(scr, 46, 94, "No packages", "No manifests in /apps or SD.");
     } else {
         for (i = 0; i < g_pkg->count && i < 5; i++) {
             lav_create_list_row(scr, 6, (lv_coord_t)(46 + i * 18), 116,

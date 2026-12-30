@@ -16,6 +16,7 @@
 #include <fcntl.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/ioctl.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -687,21 +688,118 @@ const lav_app_desc_t g_app_system = {
 };
 
 /* =========================================================================
- * 3. TERMINAL (reusable textin + command history + bounded looped pipe read)
+ * 3. TERMINAL (interactive /dev/ptmx PTY + ANSI filter + bounded scrollback
+ *    with automatic pipe() fallback when /dev/ptmx is unavailable)
  * ========================================================================= */
 #define TERM_HISTORY_MAX 8
+#define TERM_OUT_CAP 384
 typedef struct {
     char cmd[64];
-    char out[220];
+    char out[TERM_OUT_CAP];
+    size_t out_len;
+    uint8_t esc_state; /* 0=normal, 1=ESC, 2=CSI */
     char hist[TERM_HISTORY_MAX][64];
     int hist_count;
     int hist_idx;
     lav_textin_t ti;
+    int pty_fd;
+    pid_t child_pid;
     int last_rc;
     int has_rc;
+    uint8_t pty_active;
 } term_state_t;
 
 static term_state_t *g_term = NULL;
+
+static void term_append_sanitized(const char *src, size_t n)
+{
+    size_t i;
+    if (!g_term) return;
+    for (i = 0; i < n; i++) {
+        unsigned char c = (unsigned char)src[i];
+        if (g_term->esc_state == 1) {
+            if (c == '[') g_term->esc_state = 2;
+            else g_term->esc_state = 0;
+            continue;
+        }
+        if (g_term->esc_state == 2) {
+            if (c >= 0x40 && c <= 0x7E)
+                g_term->esc_state = 0;
+            continue;
+        }
+        if (c == 0x1B) { g_term->esc_state = 1; continue; }
+        if (c == '\r') continue;
+        if (c == '\b' || c == 0x7F) {
+            if (g_term->out_len > 0) g_term->out[--g_term->out_len] = '\0';
+            continue;
+        }
+        if (c != '\n' && c != '\t' && (c < 0x20 || c > 0x7E))
+            continue;
+        if (g_term->out_len >= TERM_OUT_CAP - 1) {
+            size_t drop = TERM_OUT_CAP / 3;
+            memmove(g_term->out, g_term->out + drop, g_term->out_len - drop);
+            g_term->out_len -= drop;
+        }
+        g_term->out[g_term->out_len++] = (char)c;
+    }
+    g_term->out[g_term->out_len] = '\0';
+}
+
+static void term_pty_close(void)
+{
+    if (!g_term) return;
+    if (g_term->child_pid > 0) {
+        (void)kill(g_term->child_pid, SIGTERM);
+        (void)waitpid(g_term->child_pid, NULL, WNOHANG);
+        g_term->child_pid = 0;
+    }
+    if (g_term->pty_fd >= 0) {
+        close(g_term->pty_fd);
+        g_term->pty_fd = -1;
+    }
+    g_term->pty_active = 0;
+}
+
+static int term_pty_open(void)
+{
+    int mfd, unlock = 0, pty_num = 0;
+    char slave_path[32];
+    pid_t pid;
+
+    mfd = open("/dev/ptmx", O_RDWR | O_NOCTTY | O_NONBLOCK);
+    if (mfd < 0)
+        return -1;
+    if (ioctl(mfd, TIOCSPTLCK, &unlock) != 0 || ioctl(mfd, TIOCGPTN, &pty_num) != 0) {
+        close(mfd);
+        return -1;
+    }
+    snprintf(slave_path, sizeof(slave_path), "/dev/pts/%d", pty_num);
+
+    pid = vfork();
+    if (pid == 0) {
+        int sfd;
+        (void)setsid();
+        sfd = open(slave_path, O_RDWR);
+        if (sfd < 0) _exit(126);
+        (void)ioctl(sfd, TIOCSCTTY, 0);
+        dup2(sfd, STDIN_FILENO);
+        dup2(sfd, STDOUT_FILENO);
+        dup2(sfd, STDERR_FILENO);
+        if (sfd > STDERR_FILENO) close(sfd);
+        close(mfd);
+        char *argv[] = { "/bin/sh", NULL };
+        execve("/bin/sh", argv, NULL);
+        _exit(127);
+    }
+    if (pid < 0) {
+        close(mfd);
+        return -1;
+    }
+    g_term->pty_fd = mfd;
+    g_term->child_pid = pid;
+    g_term->pty_active = 1;
+    return 0;
+}
 
 static void term_hist_push(const char *cmd)
 {
@@ -733,9 +831,13 @@ static int term_enter(lav_app_ctx_t *ctx, lv_obj_t *scr)
         g_term = (term_state_t *)calloc(1, sizeof(*g_term));
         if (!g_term)
             return -ENOMEM;
+        g_term->pty_fd = -1;
         lav_textin_init(&g_term->ti, g_term->cmd, sizeof(g_term->cmd), LAV_TEXT_MODE_LOWER);
         g_term->hist_idx = 0;
-        snprintf(g_term->out, sizeof(g_term->out), "Ready. OK=run #=mode *=del");
+        if (term_pty_open() == 0)
+            term_append_sanitized("PTY sh ready. RIGHT=^C\n", 23);
+        else
+            term_append_sanitized("Ready. OK=run #=mode *=del\n", 27);
     }
     return 0;
 }
@@ -743,6 +845,7 @@ static int term_enter(lav_app_ctx_t *ctx, lv_obj_t *scr)
 static void term_leave(lav_app_ctx_t *ctx)
 {
     (void)ctx;
+    term_pty_close();
     free(g_term);
     g_term = NULL;
 }
@@ -753,8 +856,19 @@ static void term_exec_cmd(const char *cmd)
     pid_t pid;
     if (!g_term || !cmd || !cmd[0]) return;
     term_hist_push(cmd);
+
+    if (g_term->pty_active && g_term->pty_fd >= 0) {
+        size_t len = strlen(cmd);
+        (void)write(g_term->pty_fd, cmd, len);
+        (void)write(g_term->pty_fd, "\n", 1);
+        g_term->cmd[0] = '\0';
+        g_term->ti.len = 0;
+        return;
+    }
+
     if (pipe(pfd) != 0) {
         snprintf(g_term->out, sizeof(g_term->out), "pipe err %d", errno);
+        g_term->out_len = strlen(g_term->out);
         return;
     }
     pid = vfork();
@@ -767,29 +881,33 @@ static void term_exec_cmd(const char *cmd)
         execve("/bin/sh", argv, NULL);
         _exit(127);
     } else if (pid > 0) {
-        size_t total = 0;
+        char buf[128];
         int status = 0;
         close(pfd[1]);
-        while (total < sizeof(g_term->out) - 1) {
-            ssize_t n = read(pfd[0], g_term->out + total, sizeof(g_term->out) - 1 - total);
+        g_term->out_len = 0;
+        g_term->out[0] = '\0';
+        for (;;) {
+            ssize_t n = read(pfd[0], buf, sizeof(buf));
             if (n > 0)
-                total += (size_t)n;
+                term_append_sanitized(buf, (size_t)n);
             else if (n < 0 && errno == EINTR)
                 continue;
             else
                 break;
         }
-        g_term->out[total] = '\0';
         close(pfd[0]);
         (void)waitpid(pid, &status, 0);
         g_term->last_rc = WIFEXITED(status) ? WEXITSTATUS(status) : -1;
         g_term->has_rc = 1;
-        if (total == 0)
+        if (g_term->out_len == 0) {
             snprintf(g_term->out, sizeof(g_term->out), "[rc=%d]", g_term->last_rc);
+            g_term->out_len = strlen(g_term->out);
+        }
     } else {
         close(pfd[0]);
         close(pfd[1]);
         snprintf(g_term->out, sizeof(g_term->out), "vfork err %d", errno);
+        g_term->out_len = strlen(g_term->out);
     }
 }
 
@@ -799,7 +917,9 @@ static void term_render(lav_app_ctx_t *ctx, lv_obj_t *scr)
     const lav_palette_t *p = lavui_theme_palette();
     char hdr[16];
     if (!g_term) return;
-    if (g_term->has_rc)
+    if (g_term->pty_active)
+        snprintf(hdr, sizeof(hdr), "PTY");
+    else if (g_term->has_rc)
         snprintf(hdr, sizeof(hdr), "TERM:%d", g_term->last_rc);
     else
         snprintf(hdr, sizeof(hdr), "TERM");
@@ -823,6 +943,12 @@ static void term_render(lav_app_ctx_t *ctx, lv_obj_t *scr)
 static int term_key(lav_app_ctx_t *ctx, lav_key_t key, lav_key_ev_t ev, uint32_t now_ms)
 {
     if (!g_term) return 0;
+    if (key == LAV_KEY_RIGHT && g_term->pty_active && g_term->pty_fd >= 0) {
+        char ctrl_c = 0x03;
+        (void)write(g_term->pty_fd, &ctrl_c, 1);
+        lavsdk_request_redraw(ctx);
+        return 1;
+    }
     if (key == LAV_KEY_OK || key == LAV_KEY_SOFT_LEFT) {
         term_exec_cmd(g_term->cmd);
         lavsdk_request_redraw(ctx);
@@ -857,7 +983,33 @@ static int term_key(lav_app_ctx_t *ctx, lav_key_t key, lav_key_ev_t ev, uint32_t
 
 static void term_tick(lav_app_ctx_t *ctx, uint32_t now_ms)
 {
-    if (g_term && lav_textin_tick(&g_term->ti, now_ms))
+    int dirty = 0;
+    if (!g_term) return;
+    if (g_term->pty_active && g_term->pty_fd >= 0) {
+        char buf[128];
+        ssize_t n;
+        while ((n = read(g_term->pty_fd, buf, sizeof(buf))) > 0) {
+            term_append_sanitized(buf, (size_t)n);
+            dirty = 1;
+        }
+        if (g_term->child_pid > 0) {
+            int status = 0;
+            pid_t r = waitpid(g_term->child_pid, &status, WNOHANG);
+            if (r == g_term->child_pid) {
+                g_term->last_rc = WIFEXITED(status) ? WEXITSTATUS(status) : -1;
+                g_term->has_rc = 1;
+                g_term->child_pid = 0;
+                close(g_term->pty_fd);
+                g_term->pty_fd = -1;
+                g_term->pty_active = 0;
+                term_append_sanitized("[exited]\n", 9);
+                dirty = 1;
+            }
+        }
+    }
+    if (lav_textin_tick(&g_term->ti, now_ms))
+        dirty = 1;
+    if (dirty)
         lavsdk_request_redraw(ctx);
 }
 

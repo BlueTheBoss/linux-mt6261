@@ -1,19 +1,21 @@
 {
-  "schema": "lavos-campaign-fg-next-coldboot-v1",
-  "source_revision": "5557545",
-  "app_romfs_bytes": 217088,
-  "app_romfs_sha256": "3d93751df20851ef0c6522dc4c94395d44a538c7a6ba4e3c0047e1ddfa34c6c2",
-  "lavshell_xip_map": "text=10191140-101c4814 entry=10191140 flags=02 (GOTPIC XIP)",
+  "schema": "lavos-campaign-fg-next-coldboot-v2",
+  "source_revision": "fa03a59+02-08",
+  "app_romfs_bytes": 221184,
+  "app_romfs_sha256": "d430f47a920931d5067dcebf749b175221b1052c0f8fe22fb0e61f31c65ea8a8",
+  "lavshell_bflt_bytes": 220912,
+  "lavshell_xip_map": "text=10191140-101c59b0 entry=10191140 flags=02 (GOTPIC XIP)",
   "features_included": [
-    "Files CRUD (mkdir, new file, rename, info, delete)",
-    "Multi-document Notes (list, create, edit, atomic save, discard/delete confirm)",
-    "Clock persistent software alarm mode",
-    "Honest Settings -> Storage labels (RAM /, NOR /apps, SD card)",
-    "In-place Launcher focus updates",
-    "Lazy BSS allocation for g_files, g_pkg, g_notes, g_term, g_proc (-5,992 B)"
+    "01: Shared lavstore service (Settings, Notes, Clock alarm; SD/DATA/RAM tier detection)",
+    "02: Interactive /dev/ptmx PTY Terminal (TIOCGPTN/TIOCSPTLCK, ANSI CSI/OSC filter, 384 B tail scrollback, pipe fallback)",
+    "03: Complete Files (mkdir, new file, rename, streaming copy, move/cut+paste w/ EXDEV fallback, search, sort toggle, info, delete)",
+    "04: NOR optimization (7 unused LVGL widgets disabled in lv_conf.h; kerning tables verified distinct across 8/10/12/18)",
+    "05: Centralized lifecycle fix (launch_app_index calls on_exit on prior active app before switching; lazy BSS -5.6 KiB)",
+    "07: In-place Launcher focus + clean comment/warning hygiene",
+    "08: Dual package discovery (/apps NOR + /mnt/sd/apps SD) with source tag"
   ],
   "profile_f_next_slab_cache": {
-    "instruction_count": 90026488,
+    "instruction_count": 90026621,
     "error": null,
     "lcd_display_on": true,
     "lcd_ramwr_start_count": 6,
@@ -25,10 +27,10 @@
     "slab_kb": 480,
     "kernel_stack_kb": 112,
     "mmap_copy_kb": 80,
-    "nor_sha256": "1843e6e52eef4d177b87d9b555aeeaddaf5de5dd25d9ff31028a09919a145fb8"
+    "nor_sha256": "cb21c436e07b735b25f07879a188677a7e2b2b68f0b2df4af5ee00c713c99208"
   },
   "profile_g_slob_cache": {
-    "instruction_count": 90026076,
+    "instruction_count": 90026261,
     "error": null,
     "lcd_display_on": true,
     "lcd_ramwr_start_count": 6,
@@ -40,9 +42,11 @@
     "slab_kb": 0,
     "kernel_stack_kb": 112,
     "mmap_copy_kb": 80,
-    "nor_sha256": "8218d7bce890a9587dabd364d971ef06627addf8004e117c992dc9acfbc4e0ce"
+    "nor_sha256": "0ae8da531bfb28f42355e035e927c2e817bdbb479a7e0e8253d1f99750b6c979"
   },
-  "headless_gui_acceptance": {
+  "host_acceptance": {
+    "lavflash_tests": "12/12 OK",
+    "mt6261_lav_tests": "34/34 OK (includes test_lavstore.py)",
     "GUI-04": "PASS (15 native 128x160 RGB565 PPM screenshots)",
     "GUI-07": "PASS (Obsidian vs Paper parity)",
     "GUI-12": "PASS (init=40960B, focus_move=11592B, 71.7% reduction)"
