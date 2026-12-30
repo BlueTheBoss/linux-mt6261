@@ -63,12 +63,15 @@ def audit_elf(elf, disassembly):
 def main():
     out = Path(sys.argv[1])
     handoff = out / "handoff"
+    handoff.mkdir(parents=True, exist_ok=True)
     elf = out / "vmlinux"
     stage = handoff / "stage.elf"
     stage_bin = handoff / "stage.bin"
     image = out / "arch/arm/boot/Image"
     package = handoff / "staged-image.bin"
     package.unlink(missing_ok=True)
+    for required in (out / ".config", out / "vmlinux", image, stage):
+        require(required.is_file(), f"missing audit input: {required}")
     config = set((out / ".config").read_text().splitlines())
     require({"CONFIG_ARCH_MT6261=y", "CONFIG_CPU_ARM7EJS=y", "CONFIG_AEABI=y",
              "# CONFIG_MMU is not set", "CONFIG_DRAM_SIZE=0x003fb000"} <= config,
