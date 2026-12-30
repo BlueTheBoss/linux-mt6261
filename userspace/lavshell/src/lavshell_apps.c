@@ -31,6 +31,7 @@ typedef enum {
     FILES_MODE_PROMPT_MKDIR,
     FILES_MODE_PROMPT_NEWFILE,
     FILES_MODE_PROMPT_RENAME,
+    FILES_MODE_PROMPT_SEARCH,
     FILES_MODE_CONFIRM_DEL,
 } files_mode_t;
 
@@ -38,10 +39,15 @@ static const char *const k_files_menu[] = {
     "New folder",
     "New file",
     "Rename",
+    "Copy",
+    "Cut / Move",
+    "Paste",
+    "Search",
+    "Sort toggle",
     "Info",
     "Delete",
 };
-#define FILES_MENU_COUNT 5
+#define FILES_MENU_COUNT 10
 
 typedef struct {
     char cwd[96];
@@ -53,6 +59,12 @@ typedef struct {
     int scroll;
     files_mode_t mode;
     int menu_sel;
+    int menu_scroll;
+    int sort_by_size;
+    char filter[24];
+    char clip_path[140];
+    char clip_name[32];
+    int clip_is_move;
     char prompt_buf[32];
     lav_textin_t ti;
     char view_buf[256];
@@ -92,6 +104,8 @@ static void files_sort(void)
             else if (!a_up && !b_up) {
                 if (g_files->is_dir[j] != g_files->is_dir[i])
                     swap = (g_files->is_dir[j] > g_files->is_dir[i]);
+                else if (g_files->sort_by_size && g_files->sizes[j] != g_files->sizes[i])
+                    swap = (g_files->sizes[j] > g_files->sizes[i]);
                 else if (strcmp(g_files->names[j], g_files->names[i]) < 0)
                     swap = 1;
             }
@@ -127,6 +141,9 @@ static void files_reload(void)
         if (strcmp(de->d_name, ".") == 0)
             continue;
         if (strcmp(de->d_name, "..") == 0 && strcmp(g_files->cwd, "/") == 0)
+            continue;
+        if (g_files->filter[0] && strcmp(de->d_name, "..") != 0 &&
+            strstr(de->d_name, g_files->filter) == NULL)
             continue;
         snprintf(g_files->names[g_files->count], sizeof(g_files->names[0]), "%.31s", de->d_name);
         flen = snprintf(full, sizeof(full), "%s/%s",
@@ -217,19 +234,24 @@ static void files_render(lav_app_ctx_t *ctx, lv_obj_t *scr)
     }
 
     if (g_files->mode == FILES_MODE_MENU) {
-        for (i = 0; i < FILES_MENU_COUNT; i++) {
-            lav_create_list_row(scr, 6, (lv_coord_t)(46 + i * 18), 116,
-                                k_files_menu[i], NULL, i == g_files->menu_sel);
+        int mvis = 5;
+        for (i = 0; i < mvis && (g_files->menu_scroll + i) < FILES_MENU_COUNT; i++) {
+            int midx = g_files->menu_scroll + i;
+            lav_create_list_row(scr, 6, (lv_coord_t)(46 + i * 18), 112,
+                                k_files_menu[midx], NULL, midx == g_files->menu_sel);
         }
+        lav_create_scrollbar(scr, 120, 46, 90, FILES_MENU_COUNT, mvis, g_files->menu_scroll);
         lav_create_softkeys(scr, "OK", NULL, "BACK");
         return;
     }
 
     if (g_files->mode == FILES_MODE_PROMPT_MKDIR ||
         g_files->mode == FILES_MODE_PROMPT_NEWFILE ||
-        g_files->mode == FILES_MODE_PROMPT_RENAME) {
+        g_files->mode == FILES_MODE_PROMPT_RENAME ||
+        g_files->mode == FILES_MODE_PROMPT_SEARCH) {
         const char *title = g_files->mode == FILES_MODE_PROMPT_MKDIR ? "New folder:" :
-                            (g_files->mode == FILES_MODE_PROMPT_NEWFILE ? "New file:" : "Rename to:");
+                            (g_files->mode == FILES_MODE_PROMPT_NEWFILE ? "New file:" :
+                            (g_files->mode == FILES_MODE_PROMPT_SEARCH ? "Filter (empty=all):" : "Rename to:"));
         lv_obj_t *lbl = lv_label_create(scr);
         lv_label_set_text(lbl, title);
         lv_obj_set_style_text_font(lbl, &lv_font_montserrat_8, 0);
@@ -324,11 +346,13 @@ static int files_key(lav_app_ctx_t *ctx, lav_key_t key, lav_key_ev_t ev, uint32_
         }
         if (key == LAV_KEY_DOWN && g_files->menu_sel + 1 < FILES_MENU_COUNT) {
             g_files->menu_sel++;
+            if (g_files->menu_sel >= g_files->menu_scroll + 5) g_files->menu_scroll++;
             lavsdk_request_redraw(ctx);
             return 1;
         }
         if (key == LAV_KEY_UP && g_files->menu_sel > 0) {
             g_files->menu_sel--;
+            if (g_files->menu_sel < g_files->menu_scroll) g_files->menu_scroll--;
             lavsdk_request_redraw(ctx);
             return 1;
         }
@@ -344,10 +368,77 @@ static int files_key(lav_app_ctx_t *ctx, lav_key_t key, lav_key_ev_t ev, uint32_
                     lavsdk_notify(ctx, "FILES", "Select an entry");
                     g_files->mode = FILES_MODE_LIST;
                 }
-            } else if (g_files->menu_sel == 3) {
+            } else if (g_files->menu_sel == 3 || g_files->menu_sel == 4) {
+                /* Copy (3) or Cut/Move (4) */
+                if (g_files->count > 0 && !g_files->is_dir[g_files->selected] &&
+                    strcmp(g_files->names[g_files->selected], "..") != 0) {
+                    int clen = snprintf(g_files->clip_path, sizeof(g_files->clip_path), "%s/%s",
+                                        strcmp(g_files->cwd, "/") == 0 ? "" : g_files->cwd,
+                                        g_files->names[g_files->selected]);
+                    if (clen >= 0 && (size_t)clen < sizeof(g_files->clip_path)) {
+                        snprintf(g_files->clip_name, sizeof(g_files->clip_name), "%.31s",
+                                 g_files->names[g_files->selected]);
+                        g_files->clip_is_move = (g_files->menu_sel == 4) ? 1 : 0;
+                        lavsdk_notify(ctx, "FILES", g_files->clip_is_move ? "Cut ready" : "Copied");
+                    } else {
+                        lavsdk_notify(ctx, "FILES", "Path too long");
+                    }
+                } else {
+                    lavsdk_notify(ctx, "FILES", "Select a file");
+                }
+                g_files->mode = FILES_MODE_LIST;
+            } else if (g_files->menu_sel == 5) {
+                /* Paste via streaming copy or rename/fallback */
+                if (!g_files->clip_path[0] || !g_files->clip_name[0]) {
+                    lavsdk_notify(ctx, "FILES", "Clipboard empty");
+                } else {
+                    char dst[140];
+                    int dlen = snprintf(dst, sizeof(dst), "%s/%s",
+                                        strcmp(g_files->cwd, "/") == 0 ? "" : g_files->cwd,
+                                        g_files->clip_name);
+                    if (dlen < 0 || (size_t)dlen >= sizeof(dst)) {
+                        lavsdk_notify(ctx, "FILES", "Path too long");
+                    } else if (strcmp(g_files->clip_path, dst) == 0) {
+                        lavsdk_notify(ctx, "FILES", "Same path");
+                    } else if (g_files->clip_is_move) {
+                        int ok = (rename(g_files->clip_path, dst) == 0);
+                        if (!ok && errno == EXDEV) {
+                            uint32_t nb = 0;
+                            if (lavstore_copy_stream(g_files->clip_path, dst, &nb) == 0) {
+                                (void)unlink(g_files->clip_path);
+                                ok = 1;
+                            }
+                        }
+                        if (ok) {
+                            g_files->clip_path[0] = '\0';
+                            g_files->clip_name[0] = '\0';
+                            lavsdk_notify(ctx, "FILES", "Moved");
+                            files_reload();
+                        } else {
+                            lavsdk_notify(ctx, "FILES", "Move failed");
+                        }
+                    } else {
+                        uint32_t nb = 0;
+                        if (lavstore_copy_stream(g_files->clip_path, dst, &nb) == 0) {
+                            lavsdk_notify(ctx, "FILES", "Pasted");
+                            files_reload();
+                        } else {
+                            lavsdk_notify(ctx, "FILES", "Copy failed");
+                        }
+                    }
+                }
+                g_files->mode = FILES_MODE_LIST;
+            } else if (g_files->menu_sel == 6) {
+                files_start_prompt(FILES_MODE_PROMPT_SEARCH, g_files->filter);
+            } else if (g_files->menu_sel == 7) {
+                g_files->sort_by_size = g_files->sort_by_size ? 0 : 1;
+                lavsdk_notify(ctx, "FILES", g_files->sort_by_size ? "Sort: size" : "Sort: name");
+                files_reload();
+                g_files->mode = FILES_MODE_LIST;
+            } else if (g_files->menu_sel == 8) {
                 if (g_files->count > 0) files_show_info();
                 else g_files->mode = FILES_MODE_LIST;
-            } else if (g_files->menu_sel == 4) {
+            } else if (g_files->menu_sel == 9) {
                 if (g_files->count > 0 && strcmp(g_files->names[g_files->selected], "..") != 0)
                     g_files->mode = FILES_MODE_CONFIRM_DEL;
                 else {
@@ -362,13 +453,21 @@ static int files_key(lav_app_ctx_t *ctx, lav_key_t key, lav_key_ev_t ev, uint32_
     }
     if (g_files->mode == FILES_MODE_PROMPT_MKDIR ||
         g_files->mode == FILES_MODE_PROMPT_NEWFILE ||
-        g_files->mode == FILES_MODE_PROMPT_RENAME) {
+        g_files->mode == FILES_MODE_PROMPT_RENAME ||
+        g_files->mode == FILES_MODE_PROMPT_SEARCH) {
         if (key == LAV_KEY_SOFT_RIGHT) {
             g_files->mode = FILES_MODE_LIST;
             lavsdk_request_redraw(ctx);
             return 1;
         }
         if (key == LAV_KEY_OK || key == LAV_KEY_SOFT_LEFT) {
+            if (g_files->mode == FILES_MODE_PROMPT_SEARCH) {
+                snprintf(g_files->filter, sizeof(g_files->filter), "%.23s", g_files->prompt_buf);
+                files_reload();
+                g_files->mode = FILES_MODE_LIST;
+                lavsdk_request_redraw(ctx);
+                return 1;
+            }
             char target[140];
             int tlen;
             if (!files_valid_name(g_files->prompt_buf)) {
@@ -422,6 +521,7 @@ static int files_key(lav_app_ctx_t *ctx, lav_key_t key, lav_key_ev_t ev, uint32_
     }
     if (key == LAV_KEY_HASH) {
         g_files->menu_sel = 0;
+        g_files->menu_scroll = 0;
         g_files->mode = FILES_MODE_MENU;
         lavsdk_request_redraw(ctx);
         return 1;
@@ -497,7 +597,8 @@ static void files_tick(lav_app_ctx_t *ctx, uint32_t now_ms)
     if (!g_files) return;
     if (g_files->mode == FILES_MODE_PROMPT_MKDIR ||
         g_files->mode == FILES_MODE_PROMPT_NEWFILE ||
-        g_files->mode == FILES_MODE_PROMPT_RENAME) {
+        g_files->mode == FILES_MODE_PROMPT_RENAME ||
+        g_files->mode == FILES_MODE_PROMPT_SEARCH) {
         if (lav_textin_tick(&g_files->ti, now_ms))
             lavsdk_request_redraw(ctx);
     }
