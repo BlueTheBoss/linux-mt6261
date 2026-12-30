@@ -166,10 +166,10 @@ NOR_SLOT_END = 0x1FC000
 NOR_SLOT_MAX = NOR_SLOT_END - NOR_SLOT_START  # 0x1F2000 (2,039,808 B)
 NOR_ERASE_ALIGN = 0x1000
 import os
-PERSISTENT_GFH_DEFAULT = Path(os.environ.get(
-    "LAVOS_PERSISTENT_GFH",
-    str(ROOT / "build/out/lavos-persistent/lavos-gfh-0x00a000.bin"),
-))
+_PERSISTENT_GFH_ENV = os.environ.get("LAVOS_PERSISTENT_GFH", "").strip()
+PERSISTENT_GFH_DEFAULT = Path(_PERSISTENT_GFH_ENV) if _PERSISTENT_GFH_ENV else (
+    ROOT / "build/out/lavos-persistent/lavos-gfh-0x00a000.bin"
+)
 
 
 def backup_root() -> Path:
