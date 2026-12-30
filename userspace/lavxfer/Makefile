@@ -5,43 +5,49 @@ CFLAGS ?= -O2 -g
 CFLAGS += -std=c99 -Wall -Wextra -Werror -pedantic
 ARM_CFLAGS ?= -march=armv4t -marm -msoft-float -std=c99 -ffreestanding \
 	-fno-builtin -Wall -Wextra -Werror -pedantic
+OUT_DIR ?= ../../build/out/lavxfer-tests
 ARM_CHECK_DIR ?= ../../build/out/lavxfer-armcheck
 
 .PHONY: all check clean sanitize arm-check
 
-all: test_lavxfer test_file_txn test_posix_writer test_transfer
+all: $(OUT_DIR)/test_lavxfer $(OUT_DIR)/test_file_txn $(OUT_DIR)/test_posix_writer $(OUT_DIR)/test_transfer
 
-test_lavxfer: lavxfer.c test_lavxfer.c lavxfer.h
+$(OUT_DIR)/test_lavxfer: lavxfer.c test_lavxfer.c lavxfer.h
+	@mkdir -p "$(OUT_DIR)"
 	$(CC) $(CFLAGS) -o $@ lavxfer.c test_lavxfer.c
 
-test_file_txn: file_txn.c test_file_txn.c file_txn.h
+$(OUT_DIR)/test_file_txn: file_txn.c test_file_txn.c file_txn.h
+	@mkdir -p "$(OUT_DIR)"
 	$(CC) $(CFLAGS) -o $@ file_txn.c test_file_txn.c
 
-test_posix_writer: file_txn.c posix_writer.c test_posix_writer.c file_txn.h posix_writer.h
+$(OUT_DIR)/test_posix_writer: file_txn.c posix_writer.c test_posix_writer.c file_txn.h posix_writer.h
+	@mkdir -p "$(OUT_DIR)"
 	$(CC) $(CFLAGS) -o $@ file_txn.c posix_writer.c test_posix_writer.c
 
-test_transfer: lavxfer.c file_txn.c transfer.c test_transfer.c lavxfer.h file_txn.h transfer.h
+$(OUT_DIR)/test_transfer: lavxfer.c file_txn.c transfer.c test_transfer.c lavxfer.h file_txn.h transfer.h
+	@mkdir -p "$(OUT_DIR)"
 	$(CC) $(CFLAGS) -o $@ lavxfer.c file_txn.c transfer.c test_transfer.c
 
-check: test_lavxfer test_file_txn test_posix_writer test_transfer
-	./test_lavxfer
-	./test_file_txn
-	./test_posix_writer
-	./test_transfer
+check: all
+	$(OUT_DIR)/test_lavxfer
+	$(OUT_DIR)/test_file_txn
+	$(OUT_DIR)/test_posix_writer
+	$(OUT_DIR)/test_transfer
 
 sanitize:
+	@mkdir -p "$(OUT_DIR)"
 	$(CC) $(CFLAGS) -O1 -fsanitize=address,undefined -fno-omit-frame-pointer \
-		-o test_lavxfer-sanitize lavxfer.c test_lavxfer.c
-	ASAN_OPTIONS=detect_leaks=0 ./test_lavxfer-sanitize
+		-o $(OUT_DIR)/test_lavxfer-sanitize lavxfer.c test_lavxfer.c
+	ASAN_OPTIONS=detect_leaks=0 $(OUT_DIR)/test_lavxfer-sanitize
 	$(CC) $(CFLAGS) -O1 -fsanitize=address,undefined -fno-omit-frame-pointer \
-		-o test_file_txn-sanitize file_txn.c test_file_txn.c
-	ASAN_OPTIONS=detect_leaks=0 ./test_file_txn-sanitize
+		-o $(OUT_DIR)/test_file_txn-sanitize file_txn.c test_file_txn.c
+	ASAN_OPTIONS=detect_leaks=0 $(OUT_DIR)/test_file_txn-sanitize
 	$(CC) $(CFLAGS) -O1 -fsanitize=address,undefined -fno-omit-frame-pointer \
-		-o test_posix_writer-sanitize file_txn.c posix_writer.c test_posix_writer.c
-	ASAN_OPTIONS=detect_leaks=0 ./test_posix_writer-sanitize
+		-o $(OUT_DIR)/test_posix_writer-sanitize file_txn.c posix_writer.c test_posix_writer.c
+	ASAN_OPTIONS=detect_leaks=0 $(OUT_DIR)/test_posix_writer-sanitize
 	$(CC) $(CFLAGS) -O1 -fsanitize=address,undefined -fno-omit-frame-pointer \
-		-o test_transfer-sanitize lavxfer.c file_txn.c transfer.c test_transfer.c
-	ASAN_OPTIONS=detect_leaks=0 ./test_transfer-sanitize
+		-o $(OUT_DIR)/test_transfer-sanitize lavxfer.c file_txn.c transfer.c test_transfer.c
+	ASAN_OPTIONS=detect_leaks=0 $(OUT_DIR)/test_transfer-sanitize
 
 arm-check:
 	@mkdir -p "$(ARM_CHECK_DIR)"
@@ -54,5 +60,4 @@ arm-check:
 	@echo "lavxfer: ARMv4T freestanding object checks passed"
 
 clean:
-	rm -f test_lavxfer test_lavxfer-sanitize test_file_txn test_file_txn-sanitize \
-		test_posix_writer test_posix_writer-sanitize test_transfer test_transfer-sanitize
+	rm -rf "$(OUT_DIR)"

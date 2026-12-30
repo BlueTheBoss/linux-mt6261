@@ -13,7 +13,7 @@ STACK_SIZE    ?= 16384
 LV_MEM_SIZE   ?= 32768
 LAVOS_COMPACT_FONTS ?= 0
 
-SYSROOT  ?= /home/armevox/linux-mt6261/build/toolchain-nommu/sysroot
+SYSROOT  ?= $(ROOT)/build/toolchain-nommu/sysroot
 CROSS    ?= arm-none-eabi-
 
 INCLUDES := \

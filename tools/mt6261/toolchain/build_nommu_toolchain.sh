@@ -21,6 +21,7 @@ if [[ ! -d "$WORK/uClibc-ng-${UCLIBC_VER}" ]]; then
     tar -xf "$DL/$UCLIBC_TAR" -C "$WORK"
 fi
 cp "$ROOT/configs/uclibc_mt6261_nommu_defconfig" "$WORK/uClibc-ng-${UCLIBC_VER}/.config"
+sed -i "s|^KERNEL_HEADERS=.*|KERNEL_HEADERS=\"$SYSROOT/usr/include\"|" "$WORK/uClibc-ng-${UCLIBC_VER}/.config"
 make -C "$WORK/uClibc-ng-${UCLIBC_VER}" olddefconfig
 if grep -q '^UCLIBC_USE_TIME64=y$' "$WORK/uClibc-ng-${UCLIBC_VER}/.config"; then
     echo "uClibc time64 is incompatible with the Linux 3.18 ARM syscall ABI" >&2

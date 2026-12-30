@@ -8,7 +8,7 @@ CONFIG_LONG_OPTS=y
 CONFIG_LFS=n
 CONFIG_UNICODE_SUPPORT=n
 CONFIG_CROSS_COMPILER_PREFIX="arm-none-eabi-"
-CONFIG_SYSROOT="/home/armevox/linux-mt6261/build/toolchain-nommu/sysroot"
+CONFIG_SYSROOT="build/toolchain-nommu/sysroot"
 CONFIG_EXTRA_CFLAGS="-march=armv5te -marm -msoft-float -Os -fno-stack-protector -fno-pic -fno-pie -mno-thumb-interwork"
 CONFIG_EXTRA_LDFLAGS="-nostdlib"
 

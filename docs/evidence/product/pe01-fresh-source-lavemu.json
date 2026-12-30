@@ -1,0 +1,63 @@
+{
+  "schema": "lavos-product-evidence-v1",
+  "requirement": "PE01-03",
+  "validation_status": "EMULATOR_VALIDATED",
+  "generated_at": "2026-12-30",
+  "source": {
+    "git_base": "c61c34ea27a8c50d2ad7bcb558e1fca28438b784",
+    "kernel_source": "Linux 3.18.140",
+    "patch_count": 54,
+    "lvgl_tag": "v8.3.11",
+    "lvgl_commit": "8194d83226c27c84f12dd51e16f5add9939215a5"
+  },
+  "fresh_lavshell_bflt": {
+    "path": "build/out/mt6261-lavos-gui-dev/gui-userspace/lavshell.bflt",
+    "bytes": 204220,
+    "sha256": "5528d148a7d85e70f5fb16ea8fab2619fab415871d5764ca6fd4dd71ab429fbc",
+    "estimated_ram_bytes": 252580,
+    "buddy_order": 6
+  },
+  "experimental_lavshell_pic_xip_bflt": {
+    "path": "build/out/lavshell-pic-xip/lavshell_pic_xip.bflt",
+    "bytes": 208492,
+    "sha256": "27573e9828886bb29df9d44b7d0381382f936c3afb72b1e547c27b4c08815e09",
+    "flags": [
+      "GOTPIC"
+    ],
+    "text_mapping_bytes": 0,
+    "page_aligned_mmap_bytes": 57344,
+    "buddy_order": 4,
+    "reloc_count": 246,
+    "r_arm_prel31_relocs": 0,
+    "guest_executed": false
+  },
+  "kernel_image": {
+    "path": "build/out/mt6261-lavos-gui-dev/arch/arm/boot/Image",
+    "bytes": 1323392,
+    "sha256": "3752c77e312a7e57038affa6fefd6d4b07cc8d91836c2c78884550f6bc798659"
+  },
+  "lavemu": {
+    "mode": "direct-image; skips SYSRAM stage and BootROM protocol",
+    "execution_profile": "accelerated",
+    "instruction_count": 90035236,
+    "start_kernel_checkpoint_reached": true,
+    "trace_checkpoint_name": "init execution attempt",
+    "error": null,
+    "rtc_profile": "synthetic-progressing",
+    "lcd_display_on": true,
+    "ramwr_start_count": 33,
+    "pixel_bytes_written": 122880,
+    "pixel_overflow": 0,
+    "render_1_to_2_changed_strips": [
+      2,
+      3
+    ],
+    "hardware_verified": false
+  },
+  "screenshot": {
+    "path": "docs/evidence/product/pe01-fresh-source-lavemu-home.png",
+    "dimensions": "128x160",
+    "sha256": "c3feb8eba0296cb4ac75e57d873ea32bdf5cb2165019d1de033801aff683e71f"
+  },
+  "result": "Fresh unified current-source GUI build (pinned LVGL v8.3.11 + 54-patch Linux 3.18.140) reached the LavShell home screen in LavEmu with zero errors. Strips 2-3 (y=20..39, big clock) are the only strips that changed between render 1 and render 2 (00:00 -> 00:01 on synthetic RTC), confirming no spurious extra identical startup render."
+}

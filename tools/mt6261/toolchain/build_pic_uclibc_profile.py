@@ -55,7 +55,15 @@ def build(jobs: int) -> dict:
     WORK.mkdir(parents=True, exist_ok=True)
     source = WORK / SOURCE_NAME
     extract_source(source)
-    shutil.copyfile(CONFIG, source / ".config")
+    headers_dir = ROOT / "build/toolchain-nommu/sysroot/usr/include"
+    config_text = CONFIG.read_text(encoding="utf-8")
+    config_text = re.sub(
+        r'^KERNEL_HEADERS=.*$',
+        f'KERNEL_HEADERS="{headers_dir}"',
+        config_text,
+        flags=re.MULTILINE,
+    )
+    (source / ".config").write_text(config_text, encoding="utf-8")
     sysroot = WORK / "sysroot"
     sysroot.mkdir(parents=True, exist_ok=True)
     env = dict(os.environ)
