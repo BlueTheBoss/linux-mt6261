@@ -90,6 +90,26 @@
   diagnostic command path. It does not establish physical timer rate or
   explain the earlier hardware calendar symptom.
 
+## PE-02 native ARM instruction audit
+
+- Report: [`pe02-native-bflt-isa-resolution.json`](pe02-native-bflt-isa-resolution.json)
+- Level: `EMULATOR_VALIDATED`; `hardware_verified` is `false`.
+- Scope: resolved the VFP/WMMX unwind helpers pulled in for uClibc signal-restorer
+  metadata using the uClibc-documented unused EHABI stubs. RAM and PIC/GOTPIC
+  LavShell pairs and all 11 HW-A native C payloads pass the fail-closed ARMv5TE
+  audit. Native guest PTY and child cleanup pass in LavEmu. Fresh-source GUI
+  shell execution and physical ARM7EJ-S validation remain open.
+
+## PE-10 current-source GUI acceptance
+
+- Report: [`pe10-gui-current-source-acceptance.json`](pe10-gui-current-source-acceptance.json)
+- Level: `EMULATOR_VALIDATED`; `hardware_verified` is `false`.
+- Scope: source revision `5b00d81` produced 8 passing host/simulator/emulator
+  checks and one physical GUI case remains pending. The report preserves the
+  current 128×160 PPM captures, including Obsidian and Paper Home screens.
+  Other screens have one-theme captures only, so the full two-theme visual
+  audit remains open.
+
 ## PE-04 startup redraw capture
 
 - Report: [`pe04-startup-redraw-lavemu.json`](pe04-startup-redraw-lavemu.json)

@@ -1,6 +1,6 @@
 {
   "schema": "lavos-product-requirements-v1",
-  "updated": "2026-12-30",
+  "updated": "2026-12-31",
   "source_of_truth": "Supplemental PE ledger; existing Stage 0-7 and Phase 01-13 ledgers remain authoritative for their original requirements.",
   "status_vocabulary": [
     "IMPLEMENTED",
@@ -260,6 +260,29 @@
         "docs/evidence/optimization/lavtest-hw-a-final-guest-e2e.json"
       ],
       "blocker": "v5 reports slow keypad input; v6 physical responsiveness is pending."
+    },
+    {
+      "id": "PE02-05",
+      "batch": "PE-02",
+      "area": "architecture",
+      "description": "Audit emitted native C bFLT code for ARMv5TE compatibility and prevent unsupported unwind helpers from entering LavOS images.",
+      "dependencies": [
+        "PE01-02"
+      ],
+      "priority": "P0",
+      "implementation_status": "IMPLEMENTED",
+      "validation_status": "EMULATOR_VALIDATED",
+      "acceptance_criteria": [
+        "RAM and PIC/GOTPIC LavShell exact ELF/bFLT pairs pass a fail-closed ARMv5TE disassembly audit.",
+        "Every native C bFLT build is audited; HWA payloads pass and signal/PTY process cleanup runs in the native Linux guest."
+      ],
+      "evidence": [
+        "tools/mt6261/audit_armv5te_bflt.py",
+        "tools/mt6261/userspace/lavos_ehabi_stubs.S",
+        "tools/mt6261/toolchain/lavos-cc",
+        "docs/evidence/product/pe02-native-bflt-isa-resolution.json"
+      ],
+      "blocker": "Physical ARM7EJ-S execution remains pending. PIC/GOTPIC BusyBox guest execution and broader non-C++ exception behavior are not part of this C-only acceptance. A separate HWA libc run still reports BusyBox pipeline_exit=139 and needs diagnosis."
     },
     {
       "id": "PE03-01",

@@ -1,0 +1,88 @@
+{
+  "schema": "lavos-native-armv5te-isa-resolution-v1",
+  "requirement": "PE02-05 / Phase 02: native C bFLT ARMv5TE emitted-code compatibility",
+  "source_revision": "5b00d81e9da6178bf3aed60d37b27f40609b4094",
+  "implementation_status": "IMPLEMENTED",
+  "validation_status": "EMULATOR_VALIDATED",
+  "requirement_status": "IN_PROGRESS",
+  "hardware_verified": false,
+  "change": {
+    "source": "tools/mt6261/userspace/lavos_ehabi_stubs.S",
+    "source_sha256": "f6c995387244118622c9274898b895147d0744fce3ab53bd02ac78ee58b553e2",
+    "rationale": "uClibc-ng 1.0.50 ARM sigrestorer.S emits EHABI metadata. Its aeabi_unwind_cpp_pr1.c documents pr0/pr1/pr2 as dummy personalities which are never called. Defining these hidden stubs before libc prevents the generic libgcc unwinder from being pulled solely to satisfy that metadata.",
+    "build_enforcement": [
+      "tools/mt6261/toolchain/lavos-cc",
+      "userspace/lavshell/Makefile",
+      "tools/mt6261/audit_armv5te_bflt.py"
+    ]
+  },
+  "lavshell_artifacts": [
+    {
+      "profile": "RAM bFLT",
+      "elf_sha256": "259116bb5bcc82208b8d7d54828576d4e3196e6fd72592b6d358283eaf080f64",
+      "bflt_bytes": 335872,
+      "bflt_sha256": "438a8406dcddaf0a5843acd791c279240df0d550c22c44e26b4821e32b730c26",
+      "decoded_instructions": 35915,
+      "unsupported_findings": 0
+    },
+    {
+      "profile": "PIC/GOTPIC bFLT",
+      "elf_sha256": "b7a3d9c6f0dc94a0063d91f63e55bd5791bdd808a7832b48a6114c0b5f09bd07",
+      "bflt_bytes": 340992,
+      "bflt_sha256": "003c5fcc5ca2208d60fea1e82d630311bc126b3ead6f4489f4b8fa02dc56464d",
+      "decoded_instructions": 37607,
+      "unsupported_findings": 0
+    }
+  ],
+  "runtime_link_check": "Neither LavShell ELF contains __gnu_Unwind symbols; the three EHABI personality stubs are present. Both exact ELF/bFLT pairs passed the fail-closed ARMv5TE audit.",
+  "native_c_build_audit": "lavos-cc, LavShell, standard BusyBox, PIC/GOTPIC BusyBox, and HWA packaging now enforce exact ELF/bFLT ARMv5TE scans. All 11 HWA payloads passed with zero unsupported findings; both standard and PIC BusyBox builds also passed.",
+  "validation": [
+    {
+      "level": "HOST_VALIDATED",
+      "result": "ARMv5TE audit fixtures: 5/5 pass; headless LavShell lifecycle test passes 100 transitions."
+    },
+    {
+      "level": "EMULATOR_VALIDATED",
+      "artifact_sha256": "4f145d38a08e090eb4af82e1f99ace844caad960ac4e62e0c38393a4d512fcd0",
+      "guest_e2e": "build/out/lavtest-ehabi-pty-guest-v2.json",
+      "session_id": "emu-67ebc0783b",
+      "result": "Actual Linux guest under LavEmu: HW-13 PTY PASS, including master/slave identity, raw-mode round-trip, data exchange, child termination/reaping, and repeated PTY allocation. USB EP0 and EP1 acceptance also passed."
+    },
+    {
+      "level": "EMULATOR_VALIDATED",
+      "candidate_run": "build/out/lavtest-ehabi-stub-guest.json",
+      "result": "In a separate combined run, PTY passed; HW-03 failed because BusyBox pipeline_exit=139; HW-15 returned USER_CONFIRMATION_REQUIRED because integrated peripheral phase was not run. These findings remain open and are not attributed to the EHABI change without comparative evidence."
+    }
+  ],
+  "limitations": [
+    "Physical ARM7EJ-S execution remains pending.",
+    "PIC/GOTPIC BusyBox guest execution remains unvalidated.",
+    "The C-only contract does not include C++ exception unwinding.",
+    "A separate HWA libc acceptance invocation reported BusyBox pipeline_exit=139; cause is not yet isolated."
+  ],
+  "next_action": "Investigate the HWA BusyBox pipeline exit 139 and run guest execution for the PIC BusyBox/LavShell artifacts; retain physical ARM7EJ-S acceptance as HARDWARE_PENDING.",
+  "additional_artifacts": [
+    {
+      "profile": "Standard BusyBox bFLT",
+      "elf_sha256": "6287b6b8348852a4bc21b3bdb2db65d6c5338a58ba5dbe120748d7fb866e1ce9",
+      "bflt_bytes": 206908,
+      "bflt_sha256": "827170b151b791316e3d121fd6396d3bf0a5505f912515b5f39becd56138d9e9",
+      "decoded_instructions": 44766,
+      "unsupported_findings": 0
+    },
+    {
+      "profile": "PIC/GOTPIC BusyBox bFLT",
+      "elf_sha256": "72426ebac4506a651fa614102222977d19576123497f05b0820e227c7655d734",
+      "bflt_bytes": 212524,
+      "bflt_sha256": "8f53d53dd06678e568cccfec11058876b104f9ba9bc61a45dff47b89cd36db33",
+      "decoded_instructions": 46714,
+      "unsupported_findings": 0,
+      "actual_guest_execution": false
+    }
+  ],
+  "gui_acceptance": {
+    "report": "docs/evidence/product/pe10-gui-current-source-acceptance.json",
+    "source_revision": "5b00d81e9da6178bf3aed60d37b27f40609b4094",
+    "result": "8 PASS, 1 HARDWARE_PENDING; fresh-source LavShell and GOTPIC artifacts build and pass the GUI suite; native Linux LVGL guest runs in LavEmu."
+  }
+}

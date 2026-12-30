@@ -5,7 +5,7 @@ Generated from [`PRODUCT_REQUIREMENTS.json`](PRODUCT_REQUIREMENTS.json). Impleme
 | Batch | Requirements | Implemented | Validated | Hardware verified |
 |---|---:|---:|---:|---:|
 | PE-01 | 7 | 4 | 5 | 0 |
-| PE-02 | 4 | 2 | 2 | 1 |
+| PE-02 | 5 | 3 | 3 | 1 |
 | PE-03 | 12 | 5 | 8 | 4 |
 | PE-04 | 6 | 2 | 5 | 0 |
 | PE-05 | 5 | 2 | 1 | 0 |
@@ -18,6 +18,6 @@ Generated from [`PRODUCT_REQUIREMENTS.json`](PRODUCT_REQUIREMENTS.json). Impleme
 | PE-12 | 4 | 0 | 0 | 0 |
 | PE-13 | 14 | 5 | 10 | 1 |
 
-**Total:** 97 applicable requirements; **22** implementation-complete; **43** host/emulator/hardware validated; **6** hardware verified.
+**Total:** 98 applicable requirements; **23** implementation-complete; **44** host/emulator/hardware validated; **6** hardware verified.
 
 These are ledger counts, not a release-completion percentage. A requirement closes only when its own acceptance criteria and evidence pass.

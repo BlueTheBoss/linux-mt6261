@@ -1,6 +1,6 @@
 {
   "schema": "lavos-app-acceptance-matrix-v1",
-  "updated": "2026-12-30",
+  "updated": "2026-12-31",
   "shared_contract": {
     "requirement_id": "PE07-00",
     "implementation_status": "IN_PROGRESS",

@@ -6,12 +6,12 @@
       "id": "HW-A",
       "purpose": "Unified RAM-boot acceptance image (LavTest + fb_rect_test + lavfb_bench + burst PIO LCD)",
       "artifact": "build/out/mt6261-hardware-acceptance/arch/arm/boot/Image",
-      "sha256": "bb05ca742ad7b7899bbadd6c3a6da13d1e5192ee6a6e3f73e2263cb10f2b5779",
+      "sha256": "4f145d38a08e090eb4af82e1f99ace844caad960ac4e62e0c38393a4d512fcd0",
       "destructive": false,
       "approval_required": false,
       "readiness": "READY_FOR_RAM_BOOT",
-      "bytes": 1804864,
-      "source_revision": "b2ec147",
+      "bytes": 1788480,
+      "source_revision": "5b00d81e9da6178bf3aed60d37b27f40609b4094",
       "configuration": "configs/mt6261_hardware_acceptance_defconfig",
       "required_hardware_state": "Lava A3, powered, USB 0e8d:0003 available; RAM profiles only unless profile says supervised deployment.",
       "applicable_tests": [
@@ -74,7 +74,8 @@
         "LavEmu uses a 100-window virtual reset-to-first-setup interval for guest UDC reset handling; this emulator-only interval is not a physical timing claim.",
         "This optimized burst-PIO image is paired with HW-LCD-A; both use the same bundled diagnostics and the same LavEmu LCD guest workload.",
         "Updated HW-11 performs bounded repeated multi-sector comparisons and reports sysfs capacity, partition count, mount visibility, and timer validity; actual Linux guest revalidation is in progress.",
-        "Latest HW-11 also verifies exact capacity-end EOF and reports read/seek errno on data faults; actual timeout and CRC fault results are retained as FAIL evidence."
+        "Latest HW-11 also verifies exact capacity-end EOF and reports read/seek errno on data faults; actual timeout and CRC fault results are retained as FAIL evidence.",
+        "All 11 HW-A bFLT payloads are paired with their exact ELFs and pass the fail-closed ARMv5TE audit; the generic VFP/WMMX unwinder is excluded through uClibc-documented unused EHABI stubs. Native guest PTY and child cleanup pass in LavEmu; physical ARM7EJ-S validation remains pending."
       ],
       "runtime_memory_observations": {
         "validation_level": "actual Linux guest under LavEmu; virtual only",
@@ -89,9 +90,9 @@
         },
         "limitations": "Snapshots are discrete diagnostic checkpoints, not a continuous peak. The final HWA physical candidate has not been run on hardware."
       },
-      "diagnostic_manifest_sha256": "1e8224c3fcee2370c33eaed93414c042154cfea39f38202fed8f3408e48ccdca",
+      "diagnostic_manifest_sha256": "a83b87eb939720c3c5c7723a289e978ea56bc80349dc1c601371196456215917",
       "initramfs_list_sha256": "3e19757819ab4bb5080c39449f4b3493dd98f5f8faf135a41192ae4a36177ab4",
-      "lavtest_bflt_sha256": "096fd60df10a01aa0f212f797859bdffebc7c91b87641422fb8437a1035eb828"
+      "lavtest_bflt_sha256": "7c59696e35d37b9bff644ea26d1729e22f758f1f223354ed7a410f906c258430"
     },
     {
       "id": "HW-LCD-A",

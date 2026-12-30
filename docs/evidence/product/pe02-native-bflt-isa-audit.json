@@ -52,6 +52,16 @@
     "result": "No binary change: 341076-byte bFLT retained SHA-256 fe295ef84ac40b1254222a73892c6df05d115ed26685f81b69f5f98b9bfd161f and the same 46 findings.",
     "likely_source": "Prebuilt libc/libgcc unwind objects; no tracked flags were changed by this experiment."
   },
-  "regression": "make -C userspace/lavshell headless && build/out/lavshell-headless --lifecycle-test passed; this checks shell lifecycle, not VFP unwind execution.",
-  "next_action": "Trace why the unwind objects are retained and either remove unsupported helpers through a source-backed link/runtime change or prove their target-specific non-reachability. Keep the ARM7EJ-S compatibility gate open until resolved."
+  "linkage_trace": {
+    "link_map": "/tmp/lavshell-link.map (ephemeral host diagnostic; not release evidence)",
+    "archive_chain": [
+      "uClibc libc.a(sigrestorer.o) references __aeabi_unwind_cpp_pr1",
+      "libgcc.a(unwind-arm.o) provides the personality and references restore_core_regs",
+      "libgcc.a(libunwind.o) provides restore_core_regs and the VFP/WMMX helpers"
+    ],
+    "decision": "Do not strip the signal-restorer EHABI metadata or replace the linked unwinder without a signal/unwind compatibility analysis. This trace explains linkage but does not prove the coprocessor helper paths unreachable."
+  },
+  "resolution": "Resolved for the C-only native bFLT runtime by PE02-05. See docs/evidence/product/pe02-native-bflt-isa-resolution.json for the uClibc-documented hidden EHABI stubs, exact audits of standard/PIC BusyBox and LavShell, and native guest PTY validation. Physical ARM7EJ-S and PIC BusyBox guest validation remain open.",
+  "regression": "Historical finding report; current resolution and validation are in docs/evidence/product/pe02-native-bflt-isa-resolution.json.",
+  "next_action": "Audit uClibc signal and EHABI requirements and determine whether ARMv5-only libgcc/unwind sources or a documented no-unwind runtime build can preserve Linux signal behavior while excluding VFP/WMMX restore handlers. Until runtime reachability or a compatible replacement is demonstrated, keep the ARM7EJ-S compatibility gate open."
 }
