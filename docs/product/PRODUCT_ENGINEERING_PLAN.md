@@ -1,6 +1,6 @@
 # LavOS Product Engineering Plan
 
-Updated: 2026-12-29
+Updated: 2026-12-30
 Canonical workspace: `/home/armevox/linux-mt6261` on `main`
 
 ## Scope
@@ -27,9 +27,12 @@ The timing candidate
 also ran the native GPT/time diagnostic through virtual USB serial. Its uClibc
 time ABI now matches the kernel's 32-bit syscalls. Both runs used synthetic
 devices and direct-image mode, so physical timing and persistent boot remain
-unverified. The current-source LavShell rebuild is blocked by unavailable
-pinned LVGL source. The v5/v6 artifacts and recovery image remain separately
-retained as documented in
+unverified. Pinned LVGL 8.3.11 is now available. The current 56-patch GUI build
+and acceptance suite are recorded in
+`../evidence/product/pe10-gui-acceptance.json`.
+The suite remains an emulator result; persistent boot, physical responsiveness,
+and the recovery matrix remain open. The v5/v6 artifacts and recovery image
+remain separately retained as documented in
 [`../PERSISTENT_GUI_DEPLOYMENT.md`](../PERSISTENT_GUI_DEPLOYMENT.md).
 
 ## Execution batches

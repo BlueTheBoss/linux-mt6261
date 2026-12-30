@@ -22,6 +22,11 @@ explicit `KBUILD_BUILD_TIMESTAMP`, regular-file source mtimes remain intact.
 `python3 tools/mt6261/test_gen_init_cpio_timestamp.py` checks both behaviors
 against the freshly prepared host utility.
 
+Patch 0056 refreshes the MT6261 Kconfig and machine descriptions. The earlier
+RAM bring-up label no longer described the implemented platform and active
+profiles; the new wording identifies the target without implying that every
+cache, memory, or peripheral gate is complete.
+
 Patch 0004 adds an ARM7EJ-S NOMMU processor record and the uncached,
 no-CP15 CPU setup. Patch 0005 adds the MT6261 machine, reserves low
 boot memory and records the raw entry and kernel milestones. See

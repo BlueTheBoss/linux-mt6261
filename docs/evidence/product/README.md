@@ -7,8 +7,10 @@
 - Scope: `make gui-acceptance-build JOBS=4` rebuilt the unified GUI Image,
   RAM-copy and GOTPIC LavShells, simulator, and headless runner. The acceptance
   runner passed eight host/emulator checks; the physical GUI gate remains
-  pending. The GOTPIC shell passed its bFLT audit but was not executed in the
-  guest by this report; physical application-XIP acceptance remains pending.
+  pending. The latest run used the current 56-patch series and current kernel
+  Image hash recorded in the JSON report. The GOTPIC shell passed its bFLT
+  audit but was not executed in the guest by this report; physical
+  application-XIP acceptance remains pending.
 
 ## PE-13 clean kernel reproducibility
 

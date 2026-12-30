@@ -1,0 +1,28 @@
+--- a/arch/arm/Kconfig
++++ b/arch/arm/Kconfig
+@@ -563,7 +563,7 @@
+ 	  Orion-2 (5281), Orion-1-90 (6183).
+ 
+ config ARCH_MT6261
+-	bool "MediaTek MT6261 (experimental RAM bring-up)"
++	bool "MediaTek MT6261 (Lava A3)"
+ 	depends on !MMU
+ 	select CPU_ARM7EJS
+ 	select MULTI_IRQ_HANDLER
+@@ -573,2 +573,3 @@
+-	  Build an uncached raw Image for the MT6261 bring-up stage.
+-	  The platform supports GPT-based timing for core RAM bring-up.
++	  Build the Linux 3.18 NOMMU kernel for the MediaTek MT6261 Lava A3.
++	  Boot, memory, cache and peripheral support carry separate evidence
++	  levels; see the LavOS hardware and bring-up documentation.
+--- a/arch/arm/mach-mt6261/board.c
++++ b/arch/arm/mach-mt6261/board.c
+@@ -130,7 +130,7 @@
+ 
+ #endif
+ 
+-MACHINE_START(MT6261, "MediaTek MT6261 (Lava A3, RAM bring-up)")
++MACHINE_START(MT6261, "MediaTek MT6261 (Lava A3)")
+ 	.atag_offset	= MT6261_ATAGS,
+ 	.reserve	= mt6261_reserve,
+ #ifdef CONFIG_MT6261_IRQ_GATE

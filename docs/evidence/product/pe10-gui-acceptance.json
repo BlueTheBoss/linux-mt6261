@@ -2,18 +2,20 @@
   "schema": "lavos-product-evidence-v1",
   "requirement": "PE10-GUI-ACCEPTANCE",
   "validation_status": "EMULATOR_VALIDATED",
-  "generated_at": "2026-12-30T18:02:25Z",
+  "generated_at": "2026-12-30T18:20:54Z",
   "source": {
-    "git_revision": "110d115",
+    "git_revision": "60960cc",
     "source_tree_dirty": true,
     "uncommitted_files": [
-      "Makefile",
+      "configs/README.md",
       "docs/CPU_COMPATIBILITY.md",
-      "docs/evidence/product/README.md",
+      "docs/MASTER_ROADMAP.md",
       "docs/evidence/product/pe10-gui-acceptance.json",
-      "tools/lavgui_acceptance.py",
-      "userspace/lavshell/Makefile"
+      "patches/0056-arm-mt6261-refresh-kconfig-description.patch",
+      "patches/README.md",
+      "patches/series"
     ],
+    "kernel_patch_series_count": 56,
     "acceptance_tool_sha256": "58c545ea588c514f70185e2d227a67b043fb0eeb4142778626d706fc475e66c1"
   },
   "artifacts": {
@@ -26,7 +28,7 @@
     "kernel_image": {
       "path": "build/out/mt6261-lavos-gui-dev/arch/arm/boot/Image",
       "bytes": 1331584,
-      "sha256": "1f3c8e1f791b5f317c80362dca2638a625cb2c3cb26f8a083f8af8f7e7939448"
+      "sha256": "ddccf7d98e790286ee17054819136e0d1033eb961a8953202bc919c8b570f1c1"
     },
     "lavshell_headless": {
       "path": "build/out/lavshell-headless",
@@ -42,7 +44,9 @@
       "path": "build/out/lavshell-pic-xip.bflt",
       "bytes": 220912,
       "sha256": "0d7ae64f77b4d7619b7c751b7311aa372aa0ac00f4a7fc6f3f14e6bcb14bc94e",
-      "flags": ["GOTPIC"],
+      "flags": [
+        "GOTPIC"
+      ],
       "private_mapping_bytes": 53248,
       "relocation_count": 269,
       "audit_passed": true,
@@ -57,26 +61,31 @@
   },
   "acceptance": {
     "command": "python3 tools/lavgui_acceptance.py --with-lavemu",
-    "summary": {"PASS": 8, "HARDWARE_PENDING": 1},
+    "summary": {
+      "PASS": 8,
+      "HARDWARE_PENDING": 1
+    },
     "checks": {
       "GUI-01": "PASS",
       "GUI-02": "PASS",
-      "GUI-02-PIC": "PASS",
-      "GUI-03": "PASS",
       "GUI-04": "PASS",
+      "GUI-12": "PASS",
       "GUI-07": "PASS",
       "GUI-09": "PASS",
-      "GUI-12": "PASS",
-      "INT-03": "HARDWARE_PENDING"
+      "GUI-03": "PASS",
+      "INT-03": "HARDWARE_PENDING",
+      "GUI-02-PIC": "PASS"
     },
     "gui_guest": {
       "instruction_budget": 100000000,
-      "instruction_count": 100035848,
+      "instruction_count": 100035104,
       "trace_checkpoint_name": "init execution attempt",
       "lcd_display_on": true,
       "pixel_overflow": 0,
       "ramwr_start_count": 20,
-      "hardware_verified": false
+      "hardware_verified": false,
+      "kernel_sha256": "ddccf7d98e790286ee17054819136e0d1033eb961a8953202bc919c8b570f1c1",
+      "guest_ppm_sha256": "b9c0e051e2d15c46a5c433019f16d5358e07a87d1ccf2a7ffa54c6157699134c"
     },
     "measurements": {
       "lavshell_estimated_ram_bytes": 258504,

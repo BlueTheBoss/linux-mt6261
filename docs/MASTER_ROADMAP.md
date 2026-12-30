@@ -32,7 +32,7 @@ SDHC, persistent boot, and GUI evidence.
   read-only SDHC have physical evidence tied to identified historical
   artifacts. LavShell v5 was physically displayed; v6 is a candidate awaiting
   physical confirmation. The currently installed GUI revision is unknown.
-- PE-01 rebuilt Linux 3.18.140 with the current 55-patch series and passed the
+- PE-01 rebuilt Linux 3.18.140 with the current 56-patch series and passed the
   ARM/layout audit. The current-source LavShell and unified initramfs now build
   from the pinned LVGL source, and the exact fresh Image reached the guest init
   attempt and rendered through LavEmu. The corrected acceptance run and its
