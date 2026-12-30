@@ -1,0 +1,25 @@
+{
+  "schema": "lavos-campaign-f-perf-physical-v1",
+  "artifact": {
+    "path": "build/out/campaign-a/persistent-F/lavos-xip-profile-f-perf.gfh.bin",
+    "size_bytes": 1811456,
+    "headroom_bytes": 228352,
+    "sha256": "0a9d0bbfbb5e06b94c67fdfb76f41103b522fbe65c47bec80d3ad917c68bb970",
+    "profile": "F (Kernel XIP + LavShell GOTPIC XIP + SLAB + AHB NOR Cache ON + patch 0055 + DRAW_BUF_ROWS=40 + LV_DISP_DEF_REFR_PERIOD=20ms)",
+    "source_revision": "db27640"
+  },
+  "flash_verification": {
+    "tool": "tools/lavflash.py (auto-selected)",
+    "lavflash_revision": "4823999",
+    "readback_file": "~/.local/state/lavflash/backups/verify-readback-20261230T162145Z.bin",
+    "readback_size_bytes": 1811456,
+    "protected_regions_untouched": true
+  },
+  "hardware_observations": {
+    "device": "Lava A3 (MT6261, 4 MiB PSRAM, 4 MiB Winbond SPI NOR)",
+    "cold_boot": "passed",
+    "ui_responsiveness": "significantly improved over Profile D (reported: lot more responsive and usable)",
+    "storage_display_note": "System app reports Storage as RW because statvfs(\"/\") queries volatile in-RAM rootfs (ramfs), not persistent NOR (/apps ROMFS is RO) or SD."
+  },
+  "hardware_verified": true
+}
