@@ -16,7 +16,7 @@ they do not provide a conventional MMU. See
 |---|---|---|
 | CPU model and ID dispatch | Patch 0004 adds an ARM7EJ-S NOMMU processor record using the ARM7TDMI v4T exception/cache hooks, with core CP15 features disabled. The MT6261 path uses a project-local software processor ID and avoids the generic extended-ID CP15 probe. CPU and machine identities are separate. | The software ID is a dispatch token, not a measured silicon ID. Static source and ELF checks do not prove every CPU exception or ID-dependent path on ARM7EJ-S silicon. |
 | Machine and memory layout | Patch 0005 adds the MT6261 machine descriptor, raw Image layout, boot parameters, low-memory reservation and CIRQ/GPT integration. `configs/mt6261_minimal_defconfig` selects the ARMv5TE, ARM-state, soft-float NOMMU path. The 56-patch series is prepared from the pinned source by `make prepare-kernel`. | The provisional 4 MiB usable-RAM map and legacy SYSRAM range still need complete independent physical characterization. Loader-provided remap/cache state is an explicit contract and must match each boot method. |
-| Instruction set | The MT6261 build targets ARMv5TE in ARM state with soft-float. The raw Image is linked and audited for entry/layout and suspicious later-ISA or coprocessor instructions. The built guest has executed through Linux initialization in LavEmu. | ELF attributes and opcode scans are supporting checks, not proof of all possible executed paths. Maintain the disassembly audit for each released profile and toolchain. ARM7EJ-S exception and banked-register behavior is not established by the ARM926-based LavEmu backend. |
+| Instruction set | The kernel raw Image is built for ARMv5TE in ARM state with soft-float and audited for entry/layout and suspicious later-ISA or coprocessor instructions. A new mapped-code checker audits exact ELF/bFLT pairs and skips literal/data mapping ranges. It reports 46 linked VFP/coprocessor unwind-helper instructions in both RAM and PIC/GOTPIC LavShell; these are not claimed to execute in normal C/soft-float workloads. | Native userspace emitted-code acceptance is open until the linked unwinder helpers are removed through a source-backed change or their non-reachability is demonstrated for supported workloads. Do not suppress the findings as harmless. ELF attributes and opcode scans do not prove all executed paths; ARM7EJ-S exception and banked-register behavior is not established by the ARM926-based LavEmu backend. |
 | Decompressor | The MT6261 boot path builds and enters a raw `Image`; it does not rely on the upstream compressed ARM wrapper. The AT91X40 `zImage` remains a host reference artifact only. | Do not infer MT6261 zImage compatibility from the reference build. A compressed target path would need a separate no-CP15 wrapper and load/relocation audit. |
 | Cache and barriers | Core CP15 cache/MMU operations stay disabled. The first uncached Linux path uses compiler barriers. Patch 0047 adds optional SoC AHB cache/MPU support, and a later F-next physical candidate records cold boot with AHB cache enabled. | OPT-02 remains open for matched cache performance, DMA coherency, invalidation/write-posting behavior and full peripheral interaction. The static MPU is not per-process isolation. |
 | Exceptions and interrupts | Linux uses the upstream ARM7TDMI-style late data-abort and legacy prefetch-abort paths, copied vector/stub pages, and MT6261 CIRQ/GPT integration. Physical kernel operation has been recorded for identified configurations. | ARM7EJ-S abort writeback/LR details, Thumb fault cases, undefined/SWI return, unusual IRQ nesting and exhaustive error paths remain unproven. Ordinary boot does not close these exception cases. |
@@ -29,6 +29,14 @@ byte-identical to the current GUI development artifact. The linked ELF reports
 ARMv5TE, ARM state and Thumb-1; the project audit and reviewed later-ISA scan
 passed. This strengthens the reproducible-build and emitted-code evidence but
 does not close the exception-fidelity or physical acceptance items above.
+
+The native userspace scan is tracked separately in
+[`pe02-native-bflt-isa-audit.json`](evidence/product/pe02-native-bflt-isa-audit.json).
+The checker passed five strict fixtures and exact ELF-to-bFLT conversion checks,
+but the two LavShell variants fail closed on 46 linked VFP/coprocessor unwind
+instructions. A temporary no-unwind-flags experiment produced an identical
+binary. The findings remain open; routine GUI/lifecycle runs do not prove those
+unwind branches unreachable.
 
 ## Audit boundaries
 

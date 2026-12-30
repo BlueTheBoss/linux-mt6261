@@ -1,0 +1,57 @@
+{
+  "schema": "lavos-native-bflt-isa-audit-v1",
+  "requirement": "S0-04 / Phase 02: ARMv5TE emitted-code audit for native LavShell variants",
+  "implementation_status": "IMPLEMENTED",
+  "validation_status": "HOST_VALIDATED",
+  "requirement_status": "IN_PROGRESS",
+  "source_revision": "7c463b17ee51bee46ce0f576747be57675fab110",
+  "hardware_verified": false,
+  "tool": {
+    "path": "tools/mt6261/audit_armv5te_bflt.py",
+    "sha256": "92a48d0d22a73e0f7ed5fb5130ee5d5fd2ec99684b742389aaf5bb81b797177a",
+    "test_path": "tools/mt6261/test_audit_armv5te_bflt.py",
+    "test_sha256": "7b3dfdd7ba295ee4098681bef5a916fa26a08d4f4ad3236f53c93132f7520e4f",
+    "host_dependency": "Capstone 5.0.7",
+    "test_result": "PASS: 5 synthetic fixtures for literal-data skipping, unsupported opcodes, missing mapping symbols, banked-register operands, and exact bFLT/ELF pairing."
+  },
+  "audit_method": "ELF32 ARM EABI5 soft-float only; decodes mapped $a/$t ranges, skips $d ranges, rejects unsupported and unknown instructions, and requires exact elf2bflt output match when a bFLT is supplied.",
+  "artifacts": [
+    {
+      "profile": "LavShell RAM copy",
+      "elf_sha256": "86f27fed462ab983f00350f1e1793018743cd225253260d62fdd49d8faf72301",
+      "bflt_bytes": 216128,
+      "bflt_sha256": "6675f07dc92f2e75e011454a40b9d973677e3952a0c716df4f4238485495843f",
+      "decoded_instructions": 37188,
+      "result": "FAIL-CLOSED: 46 linked unsupported instructions"
+    },
+    {
+      "profile": "LavShell PIC/GOTPIC",
+      "elf_sha256": "971a12b92a1e258afe8da4ea800459bff442a616b0672855db35613983841edb",
+      "bflt_bytes": 221212,
+      "bflt_sha256": "62678f2b314ab505e31cc83d4bea81157d873cde349be92fb4cb2066c12c0c27",
+      "decoded_instructions": 38879,
+      "result": "FAIL-CLOSED: 46 linked unsupported instructions"
+    }
+  ],
+  "linked_findings": {
+    "location": "0x252a4-0x2537c in libgcc ARM unwind VFP/WMMX helpers",
+    "counts": {
+      "fldmiax": 1,
+      "fstmiax": 1,
+      "vldmia": 2,
+      "vstmia": 2,
+      "ldcl": 16,
+      "stcl": 16,
+      "ldc2": 4,
+      "stc2": 4
+    },
+    "execution_boundary": "The helpers are linked and the generic unwinder contains direct calls selected by unwind register class. Existing C/soft-float workloads do not establish that these paths execute; no exception/unwind runtime proof is claimed. The audit findings are not suppressed."
+  },
+  "optimization_experiment": {
+    "change": "Added -fno-unwind-tables -fno-asynchronous-unwind-tables to non-PIC LavShell CFLAGS in a temporary Makefile copy.",
+    "result": "No binary change: 341076-byte bFLT retained SHA-256 fe295ef84ac40b1254222a73892c6df05d115ed26685f81b69f5f98b9bfd161f and the same 46 findings.",
+    "likely_source": "Prebuilt libc/libgcc unwind objects; no tracked flags were changed by this experiment."
+  },
+  "regression": "make -C userspace/lavshell headless && build/out/lavshell-headless --lifecycle-test passed; this checks shell lifecycle, not VFP unwind execution.",
+  "next_action": "Trace why the unwind objects are retained and either remove unsupported helpers through a source-backed link/runtime change or prove their target-specific non-reachability. Keep the ARM7EJ-S compatibility gate open until resolved."
+}
