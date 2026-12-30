@@ -149,22 +149,31 @@ static int files_key(lav_app_ctx_t *ctx, lav_key_t key, lav_key_ev_t ev, uint32_
             else snprintf(g_files.cwd, sizeof(g_files.cwd), "/");
             files_reload();
         } else if (g_files.is_dir[g_files.selected]) {
-            snprintf(next, sizeof(next), "%s/%s",
-                     strcmp(g_files.cwd, "/") == 0 ? "" : g_files.cwd, name);
-            snprintf(g_files.cwd, sizeof(g_files.cwd), "%s", next);
-            files_reload();
+            int nlen = snprintf(next, sizeof(next), "%s/%s",
+                                strcmp(g_files.cwd, "/") == 0 ? "" : g_files.cwd, name);
+            if (nlen >= 0 && (size_t)nlen < sizeof(g_files.cwd)) {
+                memcpy(g_files.cwd, next, (size_t)nlen + 1);
+                files_reload();
+            } else {
+                snprintf(g_files.view_buf, sizeof(g_files.view_buf), "path too long");
+                g_files.viewing = 1;
+            }
         } else {
             FILE *f;
             size_t n;
-            snprintf(next, sizeof(next), "%s/%s",
-                     strcmp(g_files.cwd, "/") == 0 ? "" : g_files.cwd, name);
-            f = fopen(next, "r");
-            if (!f) {
-                snprintf(g_files.view_buf, sizeof(g_files.view_buf), "open err %d", errno);
+            int nlen = snprintf(next, sizeof(next), "%s/%s",
+                                strcmp(g_files.cwd, "/") == 0 ? "" : g_files.cwd, name);
+            if (nlen < 0 || (size_t)nlen >= sizeof(next)) {
+                snprintf(g_files.view_buf, sizeof(g_files.view_buf), "path too long");
             } else {
-                n = fread(g_files.view_buf, 1, sizeof(g_files.view_buf) - 1, f);
-                g_files.view_buf[n] = '\0';
-                fclose(f);
+                f = fopen(next, "r");
+                if (!f) {
+                    snprintf(g_files.view_buf, sizeof(g_files.view_buf), "open err %d", errno);
+                } else {
+                    n = fread(g_files.view_buf, 1, sizeof(g_files.view_buf) - 1, f);
+                    g_files.view_buf[n] = '\0';
+                    fclose(f);
+                }
             }
             g_files.viewing = 1;
         }

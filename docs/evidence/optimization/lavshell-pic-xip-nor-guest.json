@@ -1,0 +1,36 @@
+{
+  "schema": "lavos-optimization-evidence-v1",
+  "requirement": "PE03-05",
+  "validation_status": "EMULATOR_VALIDATED",
+  "generated_at": "2026-12-30",
+  "source_git_head": "a16adf5fb422ea449840769278cbb6a93c46363d",
+  "binary": {
+    "path": "build/out/lavshell-pic-xip.bflt",
+    "bytes": 208744,
+    "sha256": "780a1d27a1ef872e1e3f19a91fbd693479c625313a76eb28c61a0f20e3a580eb",
+    "flags": [
+      "GOTPIC"
+    ],
+    "text_mapping_bytes": 0,
+    "page_aligned_mmap_bytes": 57344,
+    "buddy_order": 4
+  },
+  "guest_kernel": "build/out/app-xip-guest (Linux 3.18.140 NOMMU, no /dev/fb0)",
+  "lavemu_run": {
+    "guest_instructions": null,
+    "error": null,
+    "relevant_log": [],
+    "iteration_1": "MAP text=10191140-101c2cf4 entry=10191140 data=00280020-00280fbc bss=00280fbc-00289e98 flags=02; clean exit=1 (no /dev/fb0)",
+    "iteration_2": "MAP text=10191140-101c2cf4 entry=10191140 data=00290020-00290fbc bss=00290fbc-00299e98 flags=02; clean exit=1 (no /dev/fb0)",
+    "hardware_verified": false
+  },
+  "ram_savings_vs_ram_copy": {
+    "ram_copy_mmap_bytes": 253952,
+    "ram_copy_buddy_order": 6,
+    "xip_mmap_bytes": 57344,
+    "xip_buddy_order": 4,
+    "saved_bytes": 196608,
+    "saved_pct": 77.4
+  },
+  "result": "Full LavShell (LVGL 8.3.11 + LavUI + LavSDK + 10 apps + uClibc-ng) executed in place from virtual SPI NOR (0x10191140) across two consecutive launches at distinct RAM data bases (0x00280020, 0x00290020) with zero illegal NOR writes and zero faults. Both runs exited 1 cleanly solely because the minimal app-xip-guest probe kernel has no /dev/fb0."
+}
