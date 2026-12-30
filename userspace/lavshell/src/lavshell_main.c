@@ -105,6 +105,7 @@ int main(int argc, char **argv)
     lavshell_init();
 #ifdef LAVOS_HEADLESS_MODE
     if (lifecycle_test) {
+        unsigned cycle;
         if (lavshell_register_app(&g_lifecycle_test_app) != 0) {
             fprintf(stderr, "lifecycle-test: registration failed\n");
             return 1;
@@ -130,7 +131,20 @@ int main(int argc, char **argv)
                     (unsigned)lavshell_get_screen());
             return 1;
         }
-        printf("lifecycle-test: resume preserved instance; enter=1 exit=1 PASS\n");
+        for (cycle = 0; cycle < 100; cycle++) {
+            lavshell_launch_app_by_id(g_lifecycle_test_app.app_id);
+            lavshell_set_screen(LAV_SCREEN_LOCK);
+            lavshell_launch_app_by_id(g_lifecycle_test_app.app_id);
+            lavsdk_go_back(NULL);
+        }
+        if (g_lifecycle_enters != 101 || g_lifecycle_exits != 101 ||
+            lavshell_get_screen() != LAV_SCREEN_HOME) {
+            fprintf(stderr, "lifecycle-test: repeated transitions mismatch enter=%u exit=%u screen=%u\n",
+                    g_lifecycle_enters, g_lifecycle_exits,
+                    (unsigned)lavshell_get_screen());
+            return 1;
+        }
+        printf("lifecycle-test: resume, duplicate-ID rejection, and 100 transitions PASS\n");
     }
 #endif
     lavshell_render_now();
