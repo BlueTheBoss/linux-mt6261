@@ -2,9 +2,9 @@
   "schema": "lavos-product-evidence-v1",
   "requirement": "PE10-GUI-ACCEPTANCE",
   "validation_status": "EMULATOR_VALIDATED",
-  "generated_at": "2026-12-30T19:31:53Z",
+  "generated_at": "2026-12-30T19:36:39Z",
   "source": {
-    "git_revision": "721db37",
+    "git_revision": "93b034d",
     "source_tree_dirty": false,
     "kernel_patch_series_count": 56,
     "acceptance_tool_sha256": "58c545ea588c514f70185e2d227a67b043fb0eeb4142778626d706fc475e66c1"
@@ -12,29 +12,29 @@
   "artifacts": {
     "lavshell_ram_bflt": {
       "path": "build/out/mt6261-lavos-gui-dev/gui-userspace/lavshell.bflt",
-      "bytes": 215828,
-      "sha256": "b56bd72e9902aee85915fd534c17078f3383fe9628354eb042e4dfd6a10cb94b",
+      "bytes": 215924,
+      "sha256": "0dbac45802dfe026ac3f64bcaeb742a58ea480656576ea43a4df53188ae6f6a9",
       "estimated_ram_bytes": 258504
     },
     "kernel_image": {
       "path": "build/out/mt6261-lavos-gui-dev/arch/arm/boot/Image",
       "bytes": 1331584,
-      "sha256": "d8ac679af643f0619ad8fbc54fb9c949fc8561d279c6e7e663932bfa96cd6aff"
+      "sha256": "778b91b24190c3143633ccbd14f65715ad35f71b9ba111707407e9511c4375c6"
     },
     "lavshell_headless": {
       "path": "build/out/lavshell-headless",
       "bytes": 430000,
-      "sha256": "8baf6a4de441ae976d19a5a28e79f12e482a1d6d1e2a7f56eec5d16615f14dc6"
+      "sha256": "443d7345ef2d238fd9d56edc9d3278d58164e62ed0b3d4c3ebdee29b1d18f542"
     },
     "lavshell_simulator": {
       "path": "build/out/lavshell-sim",
       "bytes": 426144,
-      "sha256": "a783763ea2286b8482f3f14a118b136a4a9235f3dd253bfc06068eafa94be524"
+      "sha256": "fee02eb7ab100fa7b363a82e44831547339e14999d3ad80d49b84393ea6fa509"
     },
     "lavshell_pic_xip": {
       "path": "build/out/lavshell-pic-xip.bflt",
-      "bytes": 220912,
-      "sha256": "768e48e79e8b73e302492d6e09c0acb67441fa1f6f1a30da5fafca6cd7f7c2ff",
+      "bytes": 221008,
+      "sha256": "3df3a9a824d82d62210fa687c7dff18166f3385ec9ef5338ae90c7a8b4d05825",
       "flags": [
         "GOTPIC"
       ],
@@ -75,7 +75,7 @@
       "pixel_overflow": 0,
       "ramwr_start_count": 20,
       "hardware_verified": false,
-      "kernel_sha256": "d8ac679af643f0619ad8fbc54fb9c949fc8561d279c6e7e663932bfa96cd6aff",
+      "kernel_sha256": "778b91b24190c3143633ccbd14f65715ad35f71b9ba111707407e9511c4375c6",
       "guest_ppm_sha256": "b9c0e051e2d15c46a5c433019f16d5358e07a87d1ccf2a7ffa54c6157699134c"
     },
     "measurements": {
@@ -84,7 +84,7 @@
       "headless_focus_move_bytes": 11592,
       "headless_focus_move_reduction_percent": 71.7,
       "headless_screenshots": 15,
-      "gui_guest_kernel_sha256": "d8ac679af643f0619ad8fbc54fb9c949fc8561d279c6e7e663932bfa96cd6aff",
+      "gui_guest_kernel_sha256": "778b91b24190c3143633ccbd14f65715ad35f71b9ba111707407e9511c4375c6",
       "gui_guest_ppm_sha256": "b9c0e051e2d15c46a5c433019f16d5358e07a87d1ccf2a7ffa54c6157699134c"
     }
   },
@@ -97,8 +97,13 @@
     "change": "Selecting the already active LavShell app resumes its existing instance instead of invoking on_enter again.",
     "source": "userspace/lavshell/src/lavshell_shell.c",
     "regression_test_command": "make -C userspace/lavshell headless && build/out/lavshell-headless --lifecycle-test",
-    "regression_test_result": "PASS: resumed after Lock; enter callback count remained 1; exit callback count became 1 after Home.",
+    "regression_test_result": "PASS: active instance resumed after Lock with enter=1 and exit=0; returning Home then yielded enter=1 and exit=1. Duplicate app ID registration was rejected.",
     "validation_status": "HOST_VALIDATED",
     "physical_validation": false
+  },
+  "registration_validation": {
+    "rule": "Registration rejects null/empty app IDs, null/empty display names, and duplicate app IDs.",
+    "regression_test": "The headless lifecycle test attempts to register the same descriptor twice and fails if the duplicate is accepted.",
+    "status": "HOST_VALIDATED"
   }
 }
