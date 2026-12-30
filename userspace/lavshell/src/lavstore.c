@@ -50,7 +50,9 @@ void lavstore_probe(lavstore_info_t *out)
     env = getenv("LAVOS_DATA_DIR");
     if (env && env[0]) {
         struct statvfs vfs;
-        if (statvfs(env, &vfs) != 0) {
+        /* Do not silently truncate a configured mount path into a different
+         * directory. A path outside the fixed root buffer is invalid here. */
+        if (strlen(env) >= sizeof(out->root) || statvfs(env, &vfs) != 0) {
             snprintf(out->root, sizeof(out->root), "/tmp/lavos_data");
             out->tier = LAVSTORE_TIER_RAM_VOLATILE;
             out->persistent = 0;

@@ -33,6 +33,16 @@ int main(void)
     assert(info.persistent == 0 && info.writable == 1);
     assert(strcmp(info.root, "/tmp/lavos_data") == 0);
 
+    /* A valid filesystem path that does not fit the root field is invalid;
+     * never truncate it and accidentally target a different directory. */
+    memset(bad, '/', sizeof(bad) - 1);
+    bad[sizeof(bad) - 1] = '\0';
+    assert(setenv("LAVOS_DATA_DIR", bad, 1) == 0);
+    lavstore_probe(&info);
+    assert(info.tier == LAVSTORE_TIER_RAM_VOLATILE);
+    assert(info.persistent == 0 && info.writable == 1);
+    assert(strcmp(info.root, "/tmp/lavos_data") == 0);
+
     /* A usable host fixture creates its configured root and requested subdir. */
     assert(setenv("LAVOS_DATA_DIR", temp, 1) == 0);
     lavstore_probe(&info);
