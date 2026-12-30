@@ -48,6 +48,9 @@ static lv_obj_t *g_root = NULL;
 static lv_obj_t *g_home_tiles[4];
 static lv_obj_t *g_home_icons[4];
 static lv_obj_t *g_home_labels[4];
+static lv_obj_t *g_launcher_tiles[6];
+static lv_obj_t *g_launcher_icons[6];
+static lv_obj_t *g_launcher_labels[6];
 static lv_obj_t *g_home_clock_lbl;
 static lv_obj_t *g_home_date_lbl;
 static lv_obj_t *g_lock_clock_lbl;
@@ -85,6 +88,56 @@ static void move_home_focus(int new_idx)
         g_home_focus = new_idx;
         g_dirty = 1;
     }
+}
+
+static void update_launcher_tile_style(int slot, int focused)
+{
+    const lav_palette_t *p = lavui_theme_palette();
+    lv_color_t bg = focused ? p->sel_bg : p->bg;
+    lv_color_t fg = focused ? p->sel_fg : p->fg;
+    if (slot < 0 || slot >= 6 || !g_launcher_tiles[slot])
+        return;
+    lv_obj_set_style_bg_color(g_launcher_tiles[slot], bg, 0);
+    lv_obj_set_style_border_width(g_launcher_tiles[slot], focused ? 0 : 1, 0);
+    lv_obj_set_style_border_opa(g_launcher_tiles[slot], focused ? LV_OPA_TRANSP : LV_OPA_COVER, 0);
+    if (g_launcher_icons[slot]) {
+        lv_obj_set_style_img_recolor(g_launcher_icons[slot], fg, 0);
+        lv_obj_set_pos(g_launcher_icons[slot], focused ? 2 : 1, focused ? 5 : 4);
+    }
+    if (g_launcher_labels[slot]) {
+        lv_obj_set_style_text_color(g_launcher_labels[slot], fg, 0);
+        lv_obj_set_pos(g_launcher_labels[slot], focused ? 17 : 16, focused ? 8 : 7);
+    }
+}
+
+static void move_launcher_focus(int new_idx, int total_rows)
+{
+    int old_idx = g_launcher_focus;
+    int old_scroll = g_launcher_scroll;
+    int new_scroll = old_scroll;
+    int cur_row;
+    if (new_idx == old_idx || new_idx < 0 || new_idx >= g_app_count)
+        return;
+    cur_row = new_idx / 2;
+    if (cur_row < new_scroll)
+        new_scroll = cur_row;
+    if (cur_row >= new_scroll + 3)
+        new_scroll = cur_row - 2;
+    if (new_scroll > total_rows - 3)
+        new_scroll = total_rows > 3 ? total_rows - 3 : 0;
+    g_launcher_focus = new_idx;
+    g_launcher_scroll = new_scroll;
+    if (new_scroll == old_scroll) {
+        int old_slot = old_idx - old_scroll * 2;
+        int new_slot = new_idx - old_scroll * 2;
+        if (old_slot >= 0 && old_slot < 6 && g_launcher_tiles[old_slot] &&
+            new_slot >= 0 && new_slot < 6 && g_launcher_tiles[new_slot]) {
+            update_launcher_tile_style(old_slot, 0);
+            update_launcher_tile_style(new_slot, 1);
+            return;
+        }
+    }
+    g_dirty = 1;
 }
 
 static const char *const k_weekdays[7] = {
@@ -334,8 +387,10 @@ static void render_launcher(lv_obj_t *scr)
         int rel = i - start_idx;
         lv_coord_t x = (rel % 2 == 0) ? 6 : 64;
         lv_coord_t y = (lv_coord_t)(46 + (rel / 2) * 28);
-        lav_create_launcher_tile(scr, x, y, g_apps[i]->icon, g_apps[i]->name,
-                                 i == g_launcher_focus);
+        g_launcher_tiles[rel] = lav_create_launcher_tile(
+            scr, x, y, g_apps[i]->icon, g_apps[i]->name, i == g_launcher_focus);
+        g_launcher_icons[rel] = lv_obj_get_child(g_launcher_tiles[rel], 0);
+        g_launcher_labels[rel] = lv_obj_get_child(g_launcher_tiles[rel], 1);
     }
     if (total_rows > visible_rows) {
         lav_create_scrollbar(scr, 123, 46, 82, total_rows, visible_rows, g_launcher_scroll);
@@ -444,6 +499,9 @@ void lavshell_render_now(void)
     memset(g_home_tiles, 0, sizeof(g_home_tiles));
     memset(g_home_icons, 0, sizeof(g_home_icons));
     memset(g_home_labels, 0, sizeof(g_home_labels));
+    memset(g_launcher_tiles, 0, sizeof(g_launcher_tiles));
+    memset(g_launcher_icons, 0, sizeof(g_launcher_icons));
+    memset(g_launcher_labels, 0, sizeof(g_launcher_labels));
     g_home_clock_lbl = NULL;
     g_home_date_lbl = NULL;
     g_lock_clock_lbl = NULL;
@@ -502,18 +560,12 @@ void lavshell_handle_key(lav_key_t key, lav_key_ev_t ev, uint32_t now_ms)
 
     case LAV_SCREEN_LAUNCHER: {
         int total_rows = (g_app_count + 1) / 2;
-        if (key == LAV_KEY_RIGHT && g_launcher_focus + 1 < g_app_count) { g_launcher_focus++; g_dirty = 1; }
-        else if (key == LAV_KEY_LEFT && g_launcher_focus > 0) { g_launcher_focus--; g_dirty = 1; }
-        else if (key == LAV_KEY_DOWN && g_launcher_focus + 2 < g_app_count) { g_launcher_focus += 2; g_dirty = 1; }
-        else if (key == LAV_KEY_UP && g_launcher_focus >= 2) { g_launcher_focus -= 2; g_dirty = 1; }
+        if (key == LAV_KEY_RIGHT && g_launcher_focus + 1 < g_app_count) { move_launcher_focus(g_launcher_focus + 1, total_rows); }
+        else if (key == LAV_KEY_LEFT && g_launcher_focus > 0) { move_launcher_focus(g_launcher_focus - 1, total_rows); }
+        else if (key == LAV_KEY_DOWN && g_launcher_focus + 2 < g_app_count) { move_launcher_focus(g_launcher_focus + 2, total_rows); }
+        else if (key == LAV_KEY_UP && g_launcher_focus >= 2) { move_launcher_focus(g_launcher_focus - 2, total_rows); }
         else if (key == LAV_KEY_OK || key == LAV_KEY_SOFT_LEFT) { launch_app_index(g_launcher_focus); return; }
         else if (key == LAV_KEY_SOFT_RIGHT) { lavshell_set_screen(LAV_SCREEN_HOME); return; }
-        {
-            int cur_row = g_launcher_focus / 2;
-            if (cur_row < g_launcher_scroll) g_launcher_scroll = cur_row;
-            if (cur_row >= g_launcher_scroll + 3) g_launcher_scroll = cur_row - 2;
-            if (g_launcher_scroll > total_rows - 3) g_launcher_scroll = total_rows > 3 ? total_rows - 3 : 0;
-        }
         break;
     }
 

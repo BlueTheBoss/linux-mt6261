@@ -131,4 +131,16 @@ void lavui_pal_sys_query(lav_sys_info_t *out)
         out->storage_total_kb = (uint32_t)(((unsigned long long)vfs.f_blocks * bsize) / 1024ULL);
         out->storage_free_kb = (uint32_t)(((unsigned long long)vfs.f_bavail * bsize) / 1024ULL);
     }
+    if (statvfs("/apps", &vfs) == 0 && vfs.f_frsize > 0) {
+        out->nor_apps_present = 1;
+        out->nor_apps_ro = (vfs.f_flag & ST_RDONLY) ? 1 : 0;
+    }
+    if (statvfs("/mnt/sd", &vfs) == 0 && vfs.f_frsize > 0 && vfs.f_blocks > 0) {
+        /* Only count /mnt/sd as a mounted SD card if its fsid differs from root. */
+        struct statvfs root_vfs;
+        if (statvfs("/", &root_vfs) != 0 || vfs.f_fsid != root_vfs.f_fsid) {
+            out->sd_present = 1;
+            out->sd_rw = (vfs.f_flag & ST_RDONLY) ? 0 : 1;
+        }
+    }
 }

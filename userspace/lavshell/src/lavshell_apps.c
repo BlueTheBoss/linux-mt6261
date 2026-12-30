@@ -751,17 +751,21 @@ static void settings_render(lav_app_ctx_t *ctx, lv_obj_t *scr)
     } else if (g_settings_page == SET_PAGE_STORAGE) {
         char stotal[20], sfree[20];
         lav_create_header(scr, "Storage");
-        if (s->storage_valid) {
+        if (s->storage_valid && s->storage_total_kb > 0) {
             snprintf(stotal, sizeof(stotal), "%lu KiB", (unsigned long)s->storage_total_kb);
             snprintf(sfree, sizeof(sfree), "%lu KiB", (unsigned long)s->storage_free_kb);
         } else {
-            snprintf(stotal, sizeof(stotal), "--");
+            snprintf(stotal, sizeof(stotal), "RAM");
             snprintf(sfree, sizeof(sfree), "--");
         }
-        lav_create_list_row(scr, 6, 46, 116, "Mount",
+        lav_create_list_row(scr, 6, 46, 116, "RAM /",
                             s->storage_valid ? (s->storage_rw ? "RW" : "RO") : "--", 0);
-        lav_create_list_row(scr, 6, 64, 116, "Total", stotal, 0);
-        lav_create_list_row(scr, 6, 82, 116, "Free", sfree, 0);
+        lav_create_list_row(scr, 6, 64, 116, "NOR /apps",
+                            s->nor_apps_present ? (s->nor_apps_ro ? "RO" : "RW") : "none", 0);
+        lav_create_list_row(scr, 6, 82, 116, "SD card",
+                            s->sd_present ? (s->sd_rw ? "RW" : "RO") : "none", 0);
+        lav_create_list_row(scr, 6, 100, 116, "Root cap", stotal, 0);
+        lav_create_list_row(scr, 6, 118, 116, "Root free", sfree, 0);
         lav_create_softkeys(scr, NULL, NULL, "BACK");
     } else if (g_settings_page == SET_PAGE_DEV) {
         char heapinfo[20];

@@ -102,14 +102,21 @@ $(OUT_DIR)/lavshell.bflt: $(APP_SRCS) $(TARGET_PAL_SRCS) $(LVGL_SRCS) $(wildcard
 	LIBGCC="$$($(CROSS)gcc -march=armv5te -marm -msoft-float -print-libgcc-file-name)"; \
 	INC_GCC="$$($(CROSS)gcc -print-file-name=include)"; \
 	CFLAGS="-march=armv5te -marm -msoft-float -Os -ffreestanding -nostdinc -isystem $(SYSROOT)/usr/include -isystem $$INC_GCC -fno-stack-protector -fno-pic -fno-pie -mno-thumb-interwork -ffunction-sections -fdata-sections $(COMMON_DEFS) $(INCLUDES)"; \
+	STAMP="$(OBJ_ARM)/.cflags.stamp"; \
+	FLAGS_SIG="$$(printf '%s' "$$CFLAGS" | md5sum | cut -d' ' -f1)"; \
+	REBUILD_ALL=0; \
+	if [ ! -f "$$STAMP" ] || [ "$$(cat "$$STAMP")" != "$$FLAGS_SIG" ]; then \
+		REBUILD_ALL=1; \
+	fi; \
 	OBJS=""; \
 	for src in $(APP_SRCS) $(TARGET_PAL_SRCS) $(LVGL_SRCS); do \
 		obj="$(OBJ_ARM)/$$(echo $$src | md5sum | cut -d' ' -f1).o"; \
-		if [ ! -f "$$obj" ] || [ "$$src" -nt "$$obj" ]; then \
+		if [ "$$REBUILD_ALL" = "1" ] || [ ! -f "$$obj" ] || [ "$$src" -nt "$$obj" ]; then \
 			$(CROSS)gcc $$CFLAGS -c "$$src" -o "$$obj"; \
 		fi; \
 		OBJS="$$OBJS $$obj"; \
 	done; \
+	printf '%s' "$$FLAGS_SIG" > "$$STAMP"; \
 	$(CROSS)as -march=armv5te -o $(OBJ_ARM)/lavos_crt0.o $(ROOT)/tools/mt6261/userspace/lavos_crt0.S; \
 	$(CROSS)ld -q --gc-sections -T $(ROOT)/tools/mt6261/bflt.ld \
 		-o $(OBJ_ARM)/lavshell.elf $(OBJ_ARM)/lavos_crt0.o $$OBJS \
@@ -129,14 +136,21 @@ $(OUT_DIR)/lavshell-pic-xip.bflt: $(APP_SRCS) $(TARGET_PAL_SRCS) $(LVGL_SRCS) $(
 	LIBGCC="$$($(CROSS)gcc -march=armv5te -marm -msoft-float -print-libgcc-file-name)"; \
 	INC_GCC="$$($(CROSS)gcc -print-file-name=include)"; \
 	CFLAGS="-march=armv5te -marm -msoft-float -Os -ffreestanding -nostdinc -isystem $(PIC_SYSROOT)/usr/include -isystem $(SYSROOT)/usr/include -isystem $$INC_GCC -fno-stack-protector -fPIC -fno-unwind-tables -fno-asynchronous-unwind-tables -mno-pic-data-is-text-relative -msingle-pic-base -mpic-register=r10 -mno-thumb-interwork -ffunction-sections -fdata-sections $(COMMON_DEFS) $(INCLUDES)"; \
+	STAMP="$(OBJ_ARM_PIC)/.cflags.stamp"; \
+	FLAGS_SIG="$$(printf '%s' "$$CFLAGS" | md5sum | cut -d' ' -f1)"; \
+	REBUILD_ALL=0; \
+	if [ ! -f "$$STAMP" ] || [ "$$(cat "$$STAMP")" != "$$FLAGS_SIG" ]; then \
+		REBUILD_ALL=1; \
+	fi; \
 	OBJS=""; \
 	for src in $(APP_SRCS) $(TARGET_PAL_SRCS) $(LVGL_SRCS); do \
 		obj="$(OBJ_ARM_PIC)/$$(echo $$src | md5sum | cut -d' ' -f1).o"; \
-		if [ ! -f "$$obj" ] || [ "$$src" -nt "$$obj" ]; then \
+		if [ "$$REBUILD_ALL" = "1" ] || [ ! -f "$$obj" ] || [ "$$src" -nt "$$obj" ]; then \
 			$(CROSS)gcc $$CFLAGS -c "$$src" -o "$$obj"; \
 		fi; \
 		OBJS="$$OBJS $$obj"; \
 	done; \
+	printf '%s' "$$FLAGS_SIG" > "$$STAMP"; \
 	$(CROSS)as -march=armv5te -o $(OBJ_ARM_PIC)/lavos_crt0_pic.o $(ROOT)/tools/mt6261/userspace/lavos_crt0_pic.S; \
 	$(CROSS)ld -q --gc-sections -T $(ROOT)/tools/mt6261/bflt_pic.ld \
 		-o $(OBJ_ARM_PIC)/lavshell_pic.elf $(OBJ_ARM_PIC)/lavos_crt0_pic.o $$OBJS \

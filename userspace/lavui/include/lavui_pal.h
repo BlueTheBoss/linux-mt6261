@@ -104,6 +104,10 @@ typedef struct {
 
     uint8_t storage_valid;
     uint8_t storage_rw;
+    uint8_t nor_apps_present;
+    uint8_t nor_apps_ro;
+    uint8_t sd_present;
+    uint8_t sd_rw;
     uint32_t storage_total_kb;
     uint32_t storage_free_kb;
 
