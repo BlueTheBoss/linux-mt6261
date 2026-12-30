@@ -55,7 +55,7 @@ def decode_printk_log(raw: bytes) -> list[str]:
 
 
 def run_guest(build_dir: Path, disk: Path, instruction_budget: int,
-              readonly: bool) -> dict:
+              readonly: bool, log_prefix: str = "EXT2-RW-3D:") -> dict:
     image_path = build_dir / "arch/arm/boot/Image"
     vmlinux = build_dir / "vmlinux"
     log_addr = find_symbol(vmlinux, "__log_buf")
@@ -106,7 +106,7 @@ def run_guest(build_dir: Path, disk: Path, instruction_budget: int,
             13: "init execution attempt",
             15: "normal idle entry",
         }.get(struct.unpack("<I", cpu.read(0x3008, 4))[0], "other"),
-        "guest_lines": [line for line in logs if "EXT2-RW-3D:" in line],
+        "guest_lines": [line for line in logs if log_prefix in line],
         "cmd17_count": commands.count(17),
         "cmd24_count": commands.count(24),
         "hardware_verified": False,
