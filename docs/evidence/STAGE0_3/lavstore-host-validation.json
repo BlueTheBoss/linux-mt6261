@@ -3,9 +3,9 @@
   "requirement": "S3-10 / LavStore path and persistence reporting slice",
   "implementation_status": "IN_PROGRESS",
   "validation_status": "HOST_VALIDATED",
-  "source_revision": "a422f8b",
+  "source_revision": "cebb440",
   "test_command": "python3 tools/mt6261/test_lavstore.py -v",
-  "test_result": "PASS: host harness covers missing override fallback, conditional tmpfs/ramfs nonpersistent labeling, directory/subdirectory creation, traversal rejection, atomic write, bounded streaming copy/readback, and non-directory root errors.",
+  "test_result": "PASS: host harness covers missing override fallback, nonpersistent labeling on the host tmpfs, directory/subdirectory creation, traversal rejection, atomic write, bounded streaming copy/readback, and non-directory root errors.",
   "additional_regressions": [
     {
       "command": "python3 tools/mt6261/test_lavcalc.py -v",
@@ -19,13 +19,13 @@
   "arm_bflt_build": {
     "command": "make -C userspace/lavshell bflt DRAW_BUF_ROWS=10 LV_MEM_SIZE=24576 LAVOS_COMPACT_FONTS=1",
     "audit": "PASS",
-    "bytes": 216100,
-    "sha256": "21b2342b3ea91a5bd7724caf9b96cdf5cc3ea3ba64735b4e3b2139fed4b0d93e",
+    "bytes": 216128,
+    "sha256": "1fd2b7b53ff853e0e83badb5b9d8563475ebbf3ea5e61b0c5a9b123b66215bdc",
     "validation_boundary": "ARMv5TE bFLT compile and static ABI/footprint audit only; no guest execution in this evidence."
   },
   "changes": [
     "An invalid LAVOS_DATA_DIR now falls back to the explicit volatile root instead of being marked persistent.",
-    "Persistence probing rejects tmpfs and ramfs even when mounted separately from /.",
+    "Persistence probing requires a distinct writable ext2/3/4 or FAT mount; tmpfs and unknown filesystem types remain nonpersistent.",
     "A writable DATA-tier override that cannot be established as persistent is labeled VOLATILE.",
     "Directory creation errors propagate, and an existing non-directory path returns ENOTDIR."
   ],

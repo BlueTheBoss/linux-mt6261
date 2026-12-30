@@ -407,7 +407,7 @@ Machine-readable source: [STAGE0_3_BACKLOG.json](STAGE0_3_BACKLOG.json).
 - **Implementation:** ROMFS selected for read-only system; ext2 and VFAT footprint comparisons documented
 - **Test evidence:** ROMFS retained for immutable system partition (+8,224 B Image). ext2 selected for virtual writable user-data partition (+40,992 B Image vs ROMFS-only baseline, full POSIX permissions/rename/mkdir/unlink, verified clean by e2fsck -fn after real Linux guest RW workload with cmd24=38). `tools/mt6261/test_lavstore.py -v` passes invalid-override fallback, volatile-label, directory creation, traversal rejection and non-directory-root error checks; the ARM bFLT LavShell build and audit pass.
 - **Artifact identity:** Kernel config comparisons in docs/STAGE3_FILESYSTEMS.md
-- **Additional host evidence:** `docs/evidence/STAGE0_3/lavstore-host-validation.json` (source `a422f8b`, hardware false).
+- **Additional host evidence:** `docs/evidence/STAGE0_3/lavstore-host-validation.json` (source `cebb440`, hardware false).
 - **Remaining blocker:** Physical writable media remains unauthorized.
 
 #### S3-11 — Demonstrate actual guest filesystem create/edit/rename/delete/sync/unmount/remount and independent host verification on disposable virtual media.
