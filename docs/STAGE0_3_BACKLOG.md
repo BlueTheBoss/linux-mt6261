@@ -510,9 +510,9 @@ Machine-readable source: [STAGE0_3_BACKLOG.json](STAGE0_3_BACKLOG.json).
 - **Originating requirement:** C09 §43; docs/HANDOFF.md; legacy audio research
 - **Dependencies:** S0-06
 - **Acceptance criteria:** Trace audio init, PCM/DMA/IRQ and microphone paths from licensed source; emulate only supported behavior; make no physical audio claim without device evidence.
-- **Implementation:** `userspace/lavui/src/lavui_audio.c` provides a bounded software PCM/WAV pipeline with a synthetic sink. RIFF/chunk bounds and PCM layout checks now reject 32-bit length overflow, inconsistent byte-rate/block-align metadata, and partial sample frames.
-- **Test evidence:** Host `test_closure` passes audio, manifest and text-input cases; strict ARMv5TE compilation of the audio object passes. See `docs/evidence/STAGE0_3/audio-pipeline-host-validation.json`. Handoff reports DSP stuck at INIT; no physical Linux PCM playback/capture evidence.
-- **Artifact identity:** ARMv5TE audio object SHA-256 `1c10b13e8472c007c280d9864cc614dc6ce6521ba12d336d2f028d40d8474f5e`; hardware verification false.
+- **Implementation:** `userspace/lavui/src/lavui_audio.c` provides bounded WAV parsing, software PCM conversion and a 256-sample ring interface with counted underrun zero-fill and overrun rejection. RIFF/chunk bounds and PCM layout checks reject 32-bit length overflow, inconsistent byte-rate/block-align metadata, and partial sample frames. Ring concurrency remains caller-synchronized; no hardware queue is claimed.
+- **Test evidence:** Host `test_closure` passes WAV/PCM, wraparound, underrun/overrun, manifest and text-input cases; strict ARMv5TE compilation of the audio object passes. See `docs/evidence/STAGE0_3/audio-pipeline-host-validation.json`. Handoff reports DSP stuck at INIT; no physical Linux PCM playback/capture evidence.
+- **Artifact identity:** ARMv5TE audio object SHA-256 `c695e87cfe753677a2ea50048d666e5d8d63eb67bf3b84d96b13cd156c58f3bf`; hardware verification false.
 - **Remaining blocker:** Proprietary DSP initialization dependencies and incomplete public hardware semantics.
 
 #### S1-14 — Classify FM, Bluetooth and camera research against Stage 0–3 scope and defer later-stage functionality explicitly.
