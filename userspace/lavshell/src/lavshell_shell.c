@@ -262,6 +262,13 @@ static void launch_app_index(int idx)
     int rc;
     if (idx < 0 || idx >= g_app_count)
         return;
+    /* Power/Quick Settings can hide an app without ending its lifetime. Resume
+     * that instance instead of running on_enter again and resetting its state. */
+    if (g_active_app == idx) {
+        g_screen = LAV_SCREEN_APP;
+        g_dirty = 1;
+        return;
+    }
     /* Ensure any previously active app releases its lazy resources first. */
     if (g_active_app >= 0 && g_active_app != idx && g_apps[g_active_app]->on_exit)
         g_apps[g_active_app]->on_exit(&g_ctx);
