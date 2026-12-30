@@ -1,0 +1,57 @@
+{
+  "schema": "lavos-product-evidence-v1",
+  "requirement": "PE04-04",
+  "validation_status": "EMULATOR_VALIDATED",
+  "generated_at": "2026-12-30",
+  "source_git_head": "c2d19a2837503b8e47fbc0ad51cb08500c7b8c12",
+  "kernel_image": {
+    "bytes": 1323392,
+    "sha256": "98ddaa4d180da066281422006c9f0956774d833ac8b8855a1ccb35b83315d1ee"
+  },
+  "lavshell_bflt": {
+    "bytes": 204444,
+    "sha256": "56d911262ccfc19a866d0940a793155142707541774454db0562657181144895"
+  },
+  "baseline_before_commit_bb31a7e": {
+    "ramwr_start_count": 33,
+    "total_pixel_bytes_written": 122880,
+    "minute_tick_windows": 16,
+    "minute_tick_pixel_bytes": 40960
+  },
+  "after_partial_clock_update": {
+    "instruction_count": 90032594,
+    "error": null,
+    "ramwr_start_count": 20,
+    "total_pixel_bytes_written": 87414,
+    "pixel_overflow": 0,
+    "minute_tick_windows": 3,
+    "minute_tick_pixels": 2747,
+    "minute_tick_pixel_bytes": 5494,
+    "windows": [
+      [
+        0,
+        6,
+        66,
+        24
+      ],
+      [
+        0,
+        25,
+        66,
+        43
+      ],
+      [
+        0,
+        44,
+        66,
+        46
+      ]
+    ]
+  },
+  "reduction": {
+    "minute_tick_windows_pct": 81.2,
+    "minute_tick_bytes_pct": 86.6
+  },
+  "hardware_verified": false,
+  "result": "In-place Home/Lock clock label updates cut minute-tick LCD traffic in LavEmu from 16 full-width strips (40,960 B) to 3 tight rectangles (5,494 B, -86.6%)."
+}
