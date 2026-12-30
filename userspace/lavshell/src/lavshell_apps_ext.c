@@ -10,6 +10,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 /* =========================================================================
  * 7. CALCULATOR (bounded fixed-point arithmetic with precedence and groups)
@@ -498,21 +499,85 @@ const lav_app_desc_t g_app_music = {
 };
 
 /* =========================================================================
- * 10. CLOCK & STOPWATCH (live clock + monotonic stopwatch)
+ * 10. CLOCK, STOPWATCH, TIMERS & PERSISTENT ALARM
  * ========================================================================= */
+#define CLOCK_MODE_COUNT 5
+#define CLOCK_MODE_ALARM 4
 static const uint32_t k_clock_presets_ms[4] = { 0U, 60000U, 300000U, 600000U };
-static const char *const k_clock_mode_names[4] = { "STOPWATCH", "TIMER 1M", "TIMER 5M", "TIMER 10M" };
+static const char *const k_clock_mode_names[CLOCK_MODE_COUNT] = {
+    "STOPWATCH", "TIMER 1M", "TIMER 5M", "TIMER 10M", "ALARM"
+};
 
 typedef struct {
-    int mode; /* 0=stopwatch, 1..3=countdown presets */
+    int mode; /* 0=stopwatch, 1..3=countdown presets, 4=alarm */
     int running;
     uint32_t start_ms;
     uint32_t elapsed_ms;
     uint32_t last_shown_ds;
+    uint8_t alarm_loaded;
+    uint8_t alarm_enabled;
+    uint8_t alarm_hour;
+    uint8_t alarm_min;
+    int last_alarm_key;
     lv_obj_t *sw_lbl;
 } clock_state_t;
 
 static clock_state_t g_clk;
+
+static const char *clock_alarm_path(void)
+{
+    const char *p = getenv("LAVOS_ALARM_PATH");
+    return (p && p[0]) ? p : "/tmp/lavos_alarm.kv";
+}
+
+static void clock_alarm_load(void)
+{
+    FILE *f;
+    char buf[64];
+    int en = 0, hh = 7, mm = 0;
+    if (g_clk.alarm_loaded)
+        return;
+    g_clk.alarm_loaded = 1;
+    g_clk.alarm_enabled = 0;
+    g_clk.alarm_hour = 7;
+    g_clk.alarm_min = 0;
+    g_clk.last_alarm_key = -1;
+    f = fopen(clock_alarm_path(), "r");
+    if (!f)
+        return;
+    if (fgets(buf, sizeof(buf), f) && sscanf(buf, "%d %d %d", &en, &hh, &mm) == 3) {
+        if (hh >= 0 && hh <= 23 && mm >= 0 && mm <= 59) {
+            g_clk.alarm_enabled = en ? 1 : 0;
+            g_clk.alarm_hour = (uint8_t)hh;
+            g_clk.alarm_min = (uint8_t)mm;
+        }
+    }
+    fclose(f);
+}
+
+static int clock_alarm_save(void)
+{
+    char tmp[128];
+    const char *path = clock_alarm_path();
+    int tlen = snprintf(tmp, sizeof(tmp), "%s.tmp", path);
+    FILE *f;
+    if (tlen < 0 || (size_t)tlen >= sizeof(tmp))
+        return 0;
+    f = fopen(tmp, "w");
+    if (!f)
+        return 0;
+    fprintf(f, "%u %u %u\n", (unsigned)g_clk.alarm_enabled,
+            (unsigned)g_clk.alarm_hour, (unsigned)g_clk.alarm_min);
+    if (fclose(f) != 0) {
+        unlink(tmp);
+        return 0;
+    }
+    if (rename(tmp, path) != 0) {
+        unlink(tmp);
+        return 0;
+    }
+    return 1;
+}
 
 static uint32_t clock_display_ms(uint32_t elapsed_ms)
 {
@@ -532,6 +597,13 @@ static void clock_format_sw(uint32_t total_ms, char *buf, size_t cap)
              (unsigned long)mins, (unsigned long)secs, (unsigned long)ds);
 }
 
+static int clock_enter(lav_app_ctx_t *ctx, lv_obj_t *scr)
+{
+    (void)ctx; (void)scr;
+    clock_alarm_load();
+    return 0;
+}
+
 static void clock_leave(lav_app_ctx_t *ctx)
 {
     (void)ctx;
@@ -545,14 +617,14 @@ static void clock_render(lav_app_ctx_t *ctx, lv_obj_t *scr)
     char clk[16], swbuf[24];
     uint32_t total_ms = g_clk.elapsed_ms;
 
+    clock_alarm_load();
     if (g_clk.running) {
         total_ms += (uint32_t)(lavui_pal_tick_ms() - g_clk.start_ms);
     }
 
     snprintf(clk, sizeof(clk), s->time_valid ? "%02u:%02u" : "--:--", s->hour, s->minute);
-    clock_format_sw(total_ms, swbuf, sizeof(swbuf));
 
-    lav_create_status_bar(scr, 0, "CLK", s->bat_valid, s->bat_pct);
+    lav_create_status_bar(scr, 0, g_clk.alarm_enabled ? "ALM" : "CLK", s->bat_valid, s->bat_pct);
     lav_create_header(scr, "Clock");
 
     lv_obj_t *now = lv_label_create(scr);
@@ -573,6 +645,25 @@ static void clock_render(lav_app_ctx_t *ctx, lv_obj_t *scr)
     lv_obj_set_style_text_color(swl, p->fg_secondary, 0);
     lv_obj_set_pos(swl, 6, 88);
 
+    if (g_clk.mode == CLOCK_MODE_ALARM) {
+        snprintf(swbuf, sizeof(swbuf), "%02u:%02u %s",
+                 (unsigned)g_clk.alarm_hour, (unsigned)g_clk.alarm_min,
+                 g_clk.alarm_enabled ? "ON" : "OFF");
+        lv_obj_t *sw = lv_label_create(scr);
+        lv_label_set_text(sw, swbuf);
+#ifdef LAVOS_COMPACT_FONTS
+        lv_obj_set_style_text_font(sw, &lv_font_montserrat_18, 0);
+#else
+        lv_obj_set_style_text_font(sw, &lv_font_montserrat_22, 0);
+#endif
+        lv_obj_set_style_text_color(sw, p->fg, 0);
+        lv_obj_set_pos(sw, 6, 102);
+        g_clk.sw_lbl = NULL;
+        lav_create_softkeys(scr, g_clk.alarm_enabled ? "OFF" : "ON", "+5M", "BACK");
+        return;
+    }
+
+    clock_format_sw(total_ms, swbuf, sizeof(swbuf));
     lv_obj_t *sw = lv_label_create(scr);
     lv_label_set_text(sw, swbuf);
 #ifdef LAVOS_COMPACT_FONTS
@@ -590,19 +681,51 @@ static void clock_render(lav_app_ctx_t *ctx, lv_obj_t *scr)
 static int clock_key(lav_app_ctx_t *ctx, lav_key_t key, lav_key_ev_t ev, uint32_t now_ms)
 {
     (void)ev;
+    clock_alarm_load();
     if (key == LAV_KEY_UP && !g_clk.running) {
-        g_clk.mode = (g_clk.mode + 3) % 4;
+        g_clk.mode = (g_clk.mode + CLOCK_MODE_COUNT - 1) % CLOCK_MODE_COUNT;
         g_clk.elapsed_ms = 0;
         g_clk.last_shown_ds = 0;
         lavsdk_request_redraw(ctx);
         return 1;
     }
     if (key == LAV_KEY_DOWN && !g_clk.running) {
-        g_clk.mode = (g_clk.mode + 1) % 4;
+        g_clk.mode = (g_clk.mode + 1) % CLOCK_MODE_COUNT;
         g_clk.elapsed_ms = 0;
         g_clk.last_shown_ds = 0;
         lavsdk_request_redraw(ctx);
         return 1;
+    }
+    if (g_clk.mode == CLOCK_MODE_ALARM) {
+        if (key == LAV_KEY_LEFT) {
+            g_clk.alarm_hour = (uint8_t)((g_clk.alarm_hour + 23U) % 24U);
+            (void)clock_alarm_save();
+            lavsdk_request_redraw(ctx);
+            return 1;
+        }
+        if (key == LAV_KEY_RIGHT) {
+            g_clk.alarm_hour = (uint8_t)((g_clk.alarm_hour + 1U) % 24U);
+            (void)clock_alarm_save();
+            lavsdk_request_redraw(ctx);
+            return 1;
+        }
+        if (key == LAV_KEY_HASH) {
+            g_clk.alarm_min = (uint8_t)((g_clk.alarm_min + 5U) % 60U);
+            (void)clock_alarm_save();
+            lavsdk_request_redraw(ctx);
+            return 1;
+        }
+        if (key == LAV_KEY_OK || key == LAV_KEY_SOFT_LEFT || key == LAV_KEY_STAR) {
+            g_clk.alarm_enabled = g_clk.alarm_enabled ? 0 : 1;
+            g_clk.last_alarm_key = -1;
+            if (clock_alarm_save())
+                lavsdk_notify(ctx, "ALARM", g_clk.alarm_enabled ? "Alarm enabled" : "Alarm off");
+            else
+                lavsdk_notify(ctx, "ALARM", "Save failed");
+            lavsdk_request_redraw(ctx);
+            return 1;
+        }
+        return 0;
     }
     if (key == LAV_KEY_OK || key == LAV_KEY_SOFT_LEFT) {
         if (g_clk.running) {
@@ -627,9 +750,24 @@ static int clock_key(lav_app_ctx_t *ctx, lav_key_t key, lav_key_ev_t ev, uint32_
 
 static void clock_tick(lav_app_ctx_t *ctx, uint32_t now_ms)
 {
+    const lav_sys_info_t *s = lavsdk_sys_info(ctx);
+    clock_alarm_load();
+    if (g_clk.alarm_enabled && s && s->time_valid) {
+        int key = (int)s->day * 1440 + (int)s->hour * 60 + (int)s->minute;
+        if (s->hour == g_clk.alarm_hour && s->minute == g_clk.alarm_min &&
+            key != g_clk.last_alarm_key) {
+            char msg[24];
+            g_clk.last_alarm_key = key;
+            snprintf(msg, sizeof(msg), "Alarm %02u:%02u",
+                     (unsigned)g_clk.alarm_hour, (unsigned)g_clk.alarm_min);
+            lavsdk_notify(ctx, "ALARM", msg);
+            lavsdk_request_redraw(ctx);
+        }
+    }
     if (g_clk.running) {
         uint32_t total_ms = g_clk.elapsed_ms + (uint32_t)(now_ms - g_clk.start_ms);
-        if (g_clk.mode > 0 && total_ms >= k_clock_presets_ms[g_clk.mode]) {
+        if (g_clk.mode > 0 && g_clk.mode < CLOCK_MODE_ALARM &&
+            total_ms >= k_clock_presets_ms[g_clk.mode]) {
             g_clk.running = 0;
             g_clk.elapsed_ms = k_clock_presets_ms[g_clk.mode];
             lavsdk_notify(ctx, "CLOCK", "Timer done");
@@ -651,8 +789,8 @@ static void clock_tick(lav_app_ctx_t *ctx, uint32_t now_ms)
 }
 
 const lav_app_desc_t g_app_clock = {
-    .app_id = "lavos.clock", .name = "Clock", .version = "1.2",
+    .app_id = "lavos.clock", .name = "Clock", .version = "1.3",
     .icon = LAV_ICON_CLOCK, .capabilities = 0,
-    .on_render = clock_render, .on_key = clock_key,
-    .on_tick = clock_tick, .on_exit = clock_leave,
+    .on_enter = clock_enter, .on_render = clock_render,
+    .on_key = clock_key, .on_tick = clock_tick, .on_exit = clock_leave,
 };
