@@ -22,6 +22,14 @@ they do not provide a conventional MMU. See
 | Exceptions and interrupts | Linux uses the upstream ARM7TDMI-style late data-abort and legacy prefetch-abort paths, copied vector/stub pages, and MT6261 CIRQ/GPT integration. Physical kernel operation has been recorded for identified configurations. | ARM7EJ-S abort writeback/LR details, Thumb fault cases, undefined/SWI return, unusual IRQ nesting and exhaustive error paths remain unproven. Ordinary boot does not close these exception cases. |
 | NOMMU userspace | Linux `mm/nommu.c` and `fs/binfmt_flat.c` support the native bFLT path. The project builds uClibc-ng and BusyBox profiles; current GUI acceptance audits the rebuilt shell and executes the unified Image in LavEmu. PIC/GOTPIC and application-XIP paths have separate artifacts and acceptance evidence. | Keep RAM-copy, PIC/XIP and kernel-XIP evidence distinct. Allocator headroom, exec stack overhead, contiguous allocation behavior and long-duration application stability still need matched physical acceptance. |
 
+The fresh-series host checkpoint in
+[`kernel-patch-isa-audit-e1e7570.json`](evidence/product/kernel-patch-isa-audit-e1e7570.json)
+reapplied all 56 patches to a fresh export and produced a deterministic Image
+byte-identical to the current GUI development artifact. The linked ELF reports
+ARMv5TE, ARM state and Thumb-1; the project audit and reviewed later-ISA scan
+passed. This strengthens the reproducible-build and emitted-code evidence but
+does not close the exception-fidelity or physical acceptance items above.
+
 ## Audit boundaries
 
 The upstream ARM7TDMI implementation is a starting point, not evidence that

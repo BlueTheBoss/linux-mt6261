@@ -1,0 +1,36 @@
+{
+  "id": "kernel-patch-isa-audit-e1e7570",
+  "validation_status": "HOST_VALIDATED",
+  "implementation_status": "IN_PROGRESS",
+  "scope": "Fresh application of the pinned kernel patch series, deterministic clean output build, and linked ISA audit for the GUI development profile.",
+  "source_revision": "e1e7570faf193b85bd84fee522fb4d5cf75e352f",
+  "upstream_kernel": {
+    "version": "3.18.140",
+    "commit": "6b1ae527b1fdee86e81da0cb26ced75731c6c0fa",
+    "patch_count": 56,
+    "application": "All 56 ordered patches applied to a fresh export under /tmp with no reported fuzz or rejects."
+  },
+  "build": {
+    "profile": "mt6261-lavos-gui-dev",
+    "toolchain": "arm-none-eabi-gcc (Arch Repository) 16.2.0",
+    "config_sha256": "44724596673821bc12ca0a0c727d91f5fec405032b2156e11f8d5015b673f01c",
+    "image_size_bytes": 1331584,
+    "image_sha256": "ddccf7d98e790286ee17054819136e0d1033eb961a8953202bc919c8b570f1c1",
+    "reproducibility": "A deterministic clean build from the freshly patched source produced a byte-identical Image to build/out/mt6261-lavos-gui-dev/arch/arm/boot/Image."
+  },
+  "isa_findings": {
+    "elf_cpu_arch": "ARMv5TE",
+    "arm_state": true,
+    "thumb_isa": "Thumb-1",
+    "float_abi": "soft-float",
+    "manual_later_isa_scan": "No matches for the reviewed ARMv6/ARMv7-only instruction mnemonic set in the linked vmlinux disassembly.",
+    "project_audit": "tools/mt6261/audit.py passed for the production-profile candidate; entry/layout and configured instruction/CP15 checks passed."
+  },
+  "evidence_limits": [
+    "Host build and static disassembly do not prove that every conditional or exceptional path is compatible with ARM7EJ-S silicon.",
+    "LavEmu uses a different ARM core backend and is not proof of ARM7EJ-S exception fidelity.",
+    "This evidence does not validate every defconfig, physical timing, full-RAM behavior, or peripherals."
+  ],
+  "physical_validation": false,
+  "next_action": "Extend linked-code and exception-path coverage across production and recovery profiles; retain physical acceptance as pending."
+}

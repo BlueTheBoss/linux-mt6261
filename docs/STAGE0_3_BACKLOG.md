@@ -51,8 +51,8 @@ Machine-readable source: [STAGE0_3_BACKLOG.json](STAGE0_3_BACKLOG.json).
 - **Dependencies:** S0-02, S0-03
 - **Acceptance criteria:** Audit emitted instructions and entry ABI, run bounded ARM execution tests for transitions/exceptions/SVC/stack preservation, and distinguish validated behavior from Unicorn approximation.
 - **Implementation:** Linux 3.18.140 ARM NOMMU port; tools/mt6261/audit.py; emulator/lavemu/cpu.py
-- **Test evidence:** PYTHONPATH=emulator python3 -m unittest emulator.tests.test_cpu -v passes 26/26, covering ARM and Thumb snippets, SVC/IRQ, banked registers, strict/accelerated loop equivalence and unsupported CP15/modes. Actual Stage 3 Linux guest also reaches the init execution attempt in LavEmu; this does not prove full ARM7 exception fidelity.
-- **Artifact identity:** Actual guest Image SHA-256 b747955092257274c23af52d2b06e5aacdfe4f65121b2f8ab94c65706c0a0754; host CPU test suite at current source changes.
+- **Test evidence:** `PYTHONPATH=emulator python3 -m unittest emulator.tests.test_cpu -v` passes 27/27, covering ARM and Thumb snippets, SVC/IRQ, banked registers, strict/accelerated loop equivalence and unsupported CP15/modes. Fresh application of all 56 patches and a deterministic clean build passed the project linked-image audit and matched the current GUI Image byte-for-byte; see `docs/evidence/product/kernel-patch-isa-audit-e1e7570.json`. Actual Stage 3 Linux guest reaches the init execution attempt in LavEmu; this does not prove full ARM7 exception fidelity.
+- **Artifact identity:** GUI development Image SHA-256 `ddccf7d98e790286ee17054819136e0d1033eb961a8953202bc919c8b570f1c1`; config SHA-256 `44724596673821bc12ca0a0c727d91f5fec405032b2156e11f8d5015b673f01c`.
 - **Remaining blocker:** Complete instruction/exception fidelity and physical edge-case tests have not been demonstrated.
 
 #### S0-05 — Validate timer progression, IRQ entry/return, status acknowledgement and wrap behavior against elapsed host time.
