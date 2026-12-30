@@ -2,9 +2,9 @@
   "schema": "lavos-product-evidence-v1",
   "requirement": "PE10-GUI-ACCEPTANCE",
   "validation_status": "EMULATOR_VALIDATED",
-  "generated_at": "2026-12-30T19:26:15Z",
+  "generated_at": "2026-12-30T19:31:53Z",
   "source": {
-    "git_revision": "f9b3762",
+    "git_revision": "721db37",
     "source_tree_dirty": false,
     "kernel_patch_series_count": 56,
     "acceptance_tool_sha256": "58c545ea588c514f70185e2d227a67b043fb0eeb4142778626d706fc475e66c1"
@@ -23,8 +23,8 @@
     },
     "lavshell_headless": {
       "path": "build/out/lavshell-headless",
-      "bytes": 425544,
-      "sha256": "5c9ff94bf3b1c466b81dc11be817453e511ce47e948115b8240309efad828bb7"
+      "bytes": 430000,
+      "sha256": "8baf6a4de441ae976d19a5a28e79f12e482a1d6d1e2a7f56eec5d16615f14dc6"
     },
     "lavshell_simulator": {
       "path": "build/out/lavshell-sim",
@@ -94,10 +94,11 @@
     "GOTPIC LavShell passed its bFLT audit but was not executed in this native guest run."
   ],
   "lifecycle_fix": {
-    "change": "Selecting the already active LavShell app resumes the existing instance instead of invoking on_enter again.",
+    "change": "Selecting the already active LavShell app resumes its existing instance instead of invoking on_enter again.",
     "source": "userspace/lavshell/src/lavshell_shell.c",
-    "status": "IMPLEMENTED",
-    "validation": "HOST_VALIDATED (current-source headless, SDL, RAM bFLT and PIC/XIP builds; general GUI suite 8 PASS, 1 HARDWARE_PENDING)",
-    "specific_interaction_test": "Not yet added. The regression scenario is: enter Notes and make an unsaved edit, open Lock or Quick Settings, return Home, reopen Notes, and verify the edit remains pending."
+    "regression_test_command": "make -C userspace/lavshell headless && build/out/lavshell-headless --lifecycle-test",
+    "regression_test_result": "PASS: resumed after Lock; enter callback count remained 1; exit callback count became 1 after Home.",
+    "validation_status": "HOST_VALIDATED",
+    "physical_validation": false
   }
 }
