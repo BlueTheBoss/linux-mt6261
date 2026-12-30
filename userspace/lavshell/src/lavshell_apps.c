@@ -599,50 +599,60 @@ typedef struct {
     int has_rc;
 } term_state_t;
 
-static term_state_t g_term;
+static term_state_t *g_term = NULL;
 
 static void term_hist_push(const char *cmd)
 {
-    if (!cmd || !cmd[0]) return;
-    if (g_term.hist_count > 0 && strcmp(g_term.hist[g_term.hist_count - 1], cmd) == 0)
+    if (!g_term || !cmd || !cmd[0]) return;
+    if (g_term->hist_count > 0 && strcmp(g_term->hist[g_term->hist_count - 1], cmd) == 0)
         return;
-    if (g_term.hist_count < TERM_HISTORY_MAX) {
+    if (g_term->hist_count < TERM_HISTORY_MAX) {
         size_t len = strlen(cmd);
-        if (len >= sizeof(g_term.hist[0])) len = sizeof(g_term.hist[0]) - 1;
-        memcpy(g_term.hist[g_term.hist_count], cmd, len);
-        g_term.hist[g_term.hist_count][len] = '\0';
-        g_term.hist_count++;
+        if (len >= sizeof(g_term->hist[0])) len = sizeof(g_term->hist[0]) - 1;
+        memcpy(g_term->hist[g_term->hist_count], cmd, len);
+        g_term->hist[g_term->hist_count][len] = '\0';
+        g_term->hist_count++;
     } else {
         int i;
         size_t len = strlen(cmd);
-        if (len >= sizeof(g_term.hist[0])) len = sizeof(g_term.hist[0]) - 1;
+        if (len >= sizeof(g_term->hist[0])) len = sizeof(g_term->hist[0]) - 1;
         for (i = 1; i < TERM_HISTORY_MAX; i++)
-            memcpy(g_term.hist[i - 1], g_term.hist[i], sizeof(g_term.hist[0]));
-        memcpy(g_term.hist[TERM_HISTORY_MAX - 1], cmd, len);
-        g_term.hist[TERM_HISTORY_MAX - 1][len] = '\0';
+            memcpy(g_term->hist[i - 1], g_term->hist[i], sizeof(g_term->hist[0]));
+        memcpy(g_term->hist[TERM_HISTORY_MAX - 1], cmd, len);
+        g_term->hist[TERM_HISTORY_MAX - 1][len] = '\0';
     }
-    g_term.hist_idx = g_term.hist_count;
+    g_term->hist_idx = g_term->hist_count;
 }
 
 static int term_enter(lav_app_ctx_t *ctx, lv_obj_t *scr)
 {
     (void)ctx; (void)scr;
-    if (!g_term.ti.buf) {
-        lav_textin_init(&g_term.ti, g_term.cmd, sizeof(g_term.cmd), LAV_TEXT_MODE_LOWER);
-        g_term.hist_idx = 0;
-        snprintf(g_term.out, sizeof(g_term.out), "Ready. OK=run #=mode *=del");
+    if (!g_term) {
+        g_term = (term_state_t *)calloc(1, sizeof(*g_term));
+        if (!g_term)
+            return -ENOMEM;
+        lav_textin_init(&g_term->ti, g_term->cmd, sizeof(g_term->cmd), LAV_TEXT_MODE_LOWER);
+        g_term->hist_idx = 0;
+        snprintf(g_term->out, sizeof(g_term->out), "Ready. OK=run #=mode *=del");
     }
     return 0;
+}
+
+static void term_leave(lav_app_ctx_t *ctx)
+{
+    (void)ctx;
+    free(g_term);
+    g_term = NULL;
 }
 
 static void term_exec_cmd(const char *cmd)
 {
     int pfd[2];
     pid_t pid;
-    if (!cmd || !cmd[0]) return;
+    if (!g_term || !cmd || !cmd[0]) return;
     term_hist_push(cmd);
     if (pipe(pfd) != 0) {
-        snprintf(g_term.out, sizeof(g_term.out), "pipe err %d", errno);
+        snprintf(g_term->out, sizeof(g_term->out), "pipe err %d", errno);
         return;
     }
     pid = vfork();
@@ -658,8 +668,8 @@ static void term_exec_cmd(const char *cmd)
         size_t total = 0;
         int status = 0;
         close(pfd[1]);
-        while (total < sizeof(g_term.out) - 1) {
-            ssize_t n = read(pfd[0], g_term.out + total, sizeof(g_term.out) - 1 - total);
+        while (total < sizeof(g_term->out) - 1) {
+            ssize_t n = read(pfd[0], g_term->out + total, sizeof(g_term->out) - 1 - total);
             if (n > 0)
                 total += (size_t)n;
             else if (n < 0 && errno == EINTR)
@@ -667,17 +677,17 @@ static void term_exec_cmd(const char *cmd)
             else
                 break;
         }
-        g_term.out[total] = '\0';
+        g_term->out[total] = '\0';
         close(pfd[0]);
         (void)waitpid(pid, &status, 0);
-        g_term.last_rc = WIFEXITED(status) ? WEXITSTATUS(status) : -1;
-        g_term.has_rc = 1;
+        g_term->last_rc = WIFEXITED(status) ? WEXITSTATUS(status) : -1;
+        g_term->has_rc = 1;
         if (total == 0)
-            snprintf(g_term.out, sizeof(g_term.out), "[rc=%d]", g_term.last_rc);
+            snprintf(g_term->out, sizeof(g_term->out), "[rc=%d]", g_term->last_rc);
     } else {
         close(pfd[0]);
         close(pfd[1]);
-        snprintf(g_term.out, sizeof(g_term.out), "vfork err %d", errno);
+        snprintf(g_term->out, sizeof(g_term->out), "vfork err %d", errno);
     }
 }
 
@@ -686,8 +696,9 @@ static void term_render(lav_app_ctx_t *ctx, lv_obj_t *scr)
     const lav_sys_info_t *s = lavsdk_sys_info(ctx);
     const lav_palette_t *p = lavui_theme_palette();
     char hdr[16];
-    if (g_term.has_rc)
-        snprintf(hdr, sizeof(hdr), "TERM:%d", g_term.last_rc);
+    if (!g_term) return;
+    if (g_term->has_rc)
+        snprintf(hdr, sizeof(hdr), "TERM:%d", g_term->last_rc);
     else
         snprintf(hdr, sizeof(hdr), "TERM");
 
@@ -695,7 +706,7 @@ static void term_render(lav_app_ctx_t *ctx, lv_obj_t *scr)
     lav_create_divider(scr, 6, 17, 116, 1, p->border);
 
     lv_obj_t *out = lv_label_create(scr);
-    lv_label_set_text(out, g_term.out);
+    lv_label_set_text(out, g_term->out);
     lv_label_set_long_mode(out, LV_LABEL_LONG_WRAP);
     lv_obj_set_width(out, 116);
     lv_obj_set_height(out, 98);
@@ -703,38 +714,39 @@ static void term_render(lav_app_ctx_t *ctx, lv_obj_t *scr)
     lv_obj_set_style_text_color(out, p->fg, 0);
     lv_obj_set_pos(out, 6, 21);
 
-    lav_create_mono_field(scr, 6, 122, 116, 20, g_term.cmd, NULL, 1);
-    lav_create_softkeys(scr, "RUN", lav_textin_mode_label(g_term.ti.mode), "BACK");
+    lav_create_mono_field(scr, 6, 122, 116, 20, g_term->cmd, NULL, 1);
+    lav_create_softkeys(scr, "RUN", lav_textin_mode_label(g_term->ti.mode), "BACK");
 }
 
 static int term_key(lav_app_ctx_t *ctx, lav_key_t key, lav_key_ev_t ev, uint32_t now_ms)
 {
+    if (!g_term) return 0;
     if (key == LAV_KEY_OK || key == LAV_KEY_SOFT_LEFT) {
-        term_exec_cmd(g_term.cmd);
+        term_exec_cmd(g_term->cmd);
         lavsdk_request_redraw(ctx);
         return 1;
     }
-    if (key == LAV_KEY_UP && g_term.hist_count > 0 && g_term.hist_idx > 0) {
-        g_term.hist_idx--;
-        memcpy(g_term.cmd, g_term.hist[g_term.hist_idx], sizeof(g_term.cmd));
-        g_term.cmd[sizeof(g_term.cmd) - 1] = '\0';
-        g_term.ti.len = (int)strlen(g_term.cmd);
+    if (key == LAV_KEY_UP && g_term->hist_count > 0 && g_term->hist_idx > 0) {
+        g_term->hist_idx--;
+        memcpy(g_term->cmd, g_term->hist[g_term->hist_idx], sizeof(g_term->cmd));
+        g_term->cmd[sizeof(g_term->cmd) - 1] = '\0';
+        g_term->ti.len = (int)strlen(g_term->cmd);
         lavsdk_request_redraw(ctx);
         return 1;
     }
-    if (key == LAV_KEY_DOWN && g_term.hist_idx < g_term.hist_count) {
-        g_term.hist_idx++;
-        if (g_term.hist_idx < g_term.hist_count) {
-            memcpy(g_term.cmd, g_term.hist[g_term.hist_idx], sizeof(g_term.cmd));
-            g_term.cmd[sizeof(g_term.cmd) - 1] = '\0';
+    if (key == LAV_KEY_DOWN && g_term->hist_idx < g_term->hist_count) {
+        g_term->hist_idx++;
+        if (g_term->hist_idx < g_term->hist_count) {
+            memcpy(g_term->cmd, g_term->hist[g_term->hist_idx], sizeof(g_term->cmd));
+            g_term->cmd[sizeof(g_term->cmd) - 1] = '\0';
         } else {
-            g_term.cmd[0] = '\0';
+            g_term->cmd[0] = '\0';
         }
-        g_term.ti.len = (int)strlen(g_term.cmd);
+        g_term->ti.len = (int)strlen(g_term->cmd);
         lavsdk_request_redraw(ctx);
         return 1;
     }
-    if (lav_textin_handle_key(&g_term.ti, key, ev, now_ms)) {
+    if (lav_textin_handle_key(&g_term->ti, key, ev, now_ms)) {
         lavsdk_request_redraw(ctx);
         return 1;
     }
@@ -743,15 +755,15 @@ static int term_key(lav_app_ctx_t *ctx, lav_key_t key, lav_key_ev_t ev, uint32_t
 
 static void term_tick(lav_app_ctx_t *ctx, uint32_t now_ms)
 {
-    if (lav_textin_tick(&g_term.ti, now_ms))
+    if (g_term && lav_textin_tick(&g_term->ti, now_ms))
         lavsdk_request_redraw(ctx);
 }
 
 const lav_app_desc_t g_app_terminal = {
     .app_id = "lavos.terminal", .name = "Terminal", .version = "1.0",
     .icon = LAV_ICON_TERMINAL, .capabilities = LAV_CAP_EXEC,
-    .on_enter = term_enter, .on_render = term_render,
-    .on_key = term_key, .on_tick = term_tick,
+    .on_enter = term_enter, .on_exit = term_leave,
+    .on_render = term_render, .on_key = term_key, .on_tick = term_tick,
 };
 
 /* =========================================================================
@@ -768,15 +780,19 @@ typedef struct {
     int focus_confirm;
 } proc_state_t;
 
-static proc_state_t g_proc;
+static proc_state_t *g_proc = NULL;
 
 static void proc_reload(void)
 {
     DIR *d = opendir("/proc");
     struct dirent *de;
-    g_proc.count = 0;
+    if (!g_proc) {
+        if (d) closedir(d);
+        return;
+    }
+    g_proc->count = 0;
     if (!d) return;
-    while ((de = readdir(d)) != NULL && g_proc.count < PROC_MAX) {
+    while ((de = readdir(d)) != NULL && g_proc->count < PROC_MAX) {
         int pid = atoi(de->d_name);
         if (pid <= 0) continue;
         char path[48];
@@ -784,30 +800,42 @@ static void proc_reload(void)
         snprintf(path, sizeof(path), "/proc/%d/comm", pid);
         f = fopen(path, "r");
         if (!f) continue;
-        g_proc.pids[g_proc.count] = pid;
-        if (!fgets(g_proc.names[g_proc.count], sizeof(g_proc.names[0]), f))
-            snprintf(g_proc.names[g_proc.count], sizeof(g_proc.names[0]), "?");
+        g_proc->pids[g_proc->count] = pid;
+        if (!fgets(g_proc->names[g_proc->count], sizeof(g_proc->names[0]), f))
+            snprintf(g_proc->names[g_proc->count], sizeof(g_proc->names[0]), "?");
         else {
-            size_t n = strlen(g_proc.names[g_proc.count]);
-            if (n > 0 && g_proc.names[g_proc.count][n - 1] == '\n')
-                g_proc.names[g_proc.count][n - 1] = '\0';
+            size_t n = strlen(g_proc->names[g_proc->count]);
+            if (n > 0 && g_proc->names[g_proc->count][n - 1] == '\n')
+                g_proc->names[g_proc->count][n - 1] = '\0';
         }
         fclose(f);
-        g_proc.count++;
+        g_proc->count++;
     }
     closedir(d);
-    if (g_proc.selected >= g_proc.count)
-        g_proc.selected = g_proc.count > 0 ? g_proc.count - 1 : 0;
-    if (g_proc.scroll > g_proc.selected)
-        g_proc.scroll = g_proc.selected;
+    if (g_proc->selected >= g_proc->count)
+        g_proc->selected = g_proc->count > 0 ? g_proc->count - 1 : 0;
+    if (g_proc->scroll > g_proc->selected)
+        g_proc->scroll = g_proc->selected;
 }
 
 static int proc_enter(lav_app_ctx_t *ctx, lv_obj_t *scr)
 {
     (void)ctx; (void)scr;
-    g_proc.confirming = 0;
+    if (!g_proc) {
+        g_proc = (proc_state_t *)calloc(1, sizeof(*g_proc));
+        if (!g_proc)
+            return -ENOMEM;
+    }
+    g_proc->confirming = 0;
     proc_reload();
     return 0;
+}
+
+static void proc_leave(lav_app_ctx_t *ctx)
+{
+    (void)ctx;
+    free(g_proc);
+    g_proc = NULL;
 }
 
 static void proc_render(lav_app_ctx_t *ctx, lv_obj_t *scr)
@@ -815,27 +843,28 @@ static void proc_render(lav_app_ctx_t *ctx, lv_obj_t *scr)
     const lav_sys_info_t *s = lavsdk_sys_info(ctx);
     char clk[16], pidbuf[12];
     int i;
+    if (!g_proc) return;
     snprintf(clk, sizeof(clk), s->time_valid ? "%02u:%02u" : "--:--", s->hour, s->minute);
 
     lav_create_status_bar(scr, 0, clk, s->bat_valid, s->bat_pct);
     lav_create_header(scr, "Procs");
 
-    if (g_proc.count == 0) {
+    if (g_proc->count == 0) {
         lav_create_state_view(scr, 46, 94, "None", "/proc unavailable");
     } else {
         int visible = 5;
-        for (i = 0; i < visible && (g_proc.scroll + i) < g_proc.count; i++) {
-            int idx = g_proc.scroll + i;
-            snprintf(pidbuf, sizeof(pidbuf), "%d", g_proc.pids[idx]);
+        for (i = 0; i < visible && (g_proc->scroll + i) < g_proc->count; i++) {
+            int idx = g_proc->scroll + i;
+            snprintf(pidbuf, sizeof(pidbuf), "%d", g_proc->pids[idx]);
             lav_create_list_row(scr, 6, (lv_coord_t)(46 + i * 18), 112,
-                                g_proc.names[idx], pidbuf, idx == g_proc.selected);
+                                g_proc->names[idx], pidbuf, idx == g_proc->selected);
         }
-        lav_create_scrollbar(scr, 120, 46, 90, g_proc.count, visible, g_proc.scroll);
+        lav_create_scrollbar(scr, 120, 46, 90, g_proc->count, visible, g_proc->scroll);
     }
-    if (g_proc.confirming && g_proc.count > 0) {
+    if (g_proc->confirming && g_proc->count > 0) {
         char msg[48];
-        snprintf(msg, sizeof(msg), "SIGTERM PID %d?", g_proc.pids[g_proc.selected]);
-        lav_create_dialog(scr, "Stop task", msg, "CANCEL", "STOP", g_proc.focus_confirm);
+        snprintf(msg, sizeof(msg), "SIGTERM PID %d?", g_proc->pids[g_proc->selected]);
+        lav_create_dialog(scr, "Stop task", msg, "CANCEL", "STOP", g_proc->focus_confirm);
     }
     lav_create_softkeys(scr, "KILL", NULL, "BACK");
 }
@@ -843,13 +872,14 @@ static void proc_render(lav_app_ctx_t *ctx, lv_obj_t *scr)
 static int proc_key(lav_app_ctx_t *ctx, lav_key_t key, lav_key_ev_t ev, uint32_t now_ms)
 {
     (void)ev; (void)now_ms;
-    if (g_proc.confirming) {
-        if (key == LAV_KEY_LEFT) { g_proc.focus_confirm = 0; lavsdk_request_redraw(ctx); return 1; }
-        if (key == LAV_KEY_RIGHT) { g_proc.focus_confirm = 1; lavsdk_request_redraw(ctx); return 1; }
-        if (key == LAV_KEY_SOFT_RIGHT) { g_proc.confirming = 0; lavsdk_request_redraw(ctx); return 1; }
+    if (!g_proc) return 0;
+    if (g_proc->confirming) {
+        if (key == LAV_KEY_LEFT) { g_proc->focus_confirm = 0; lavsdk_request_redraw(ctx); return 1; }
+        if (key == LAV_KEY_RIGHT) { g_proc->focus_confirm = 1; lavsdk_request_redraw(ctx); return 1; }
+        if (key == LAV_KEY_SOFT_RIGHT) { g_proc->confirming = 0; lavsdk_request_redraw(ctx); return 1; }
         if (key == LAV_KEY_OK || key == LAV_KEY_SOFT_LEFT) {
-            if (g_proc.focus_confirm && g_proc.count > 0) {
-                int pid = g_proc.pids[g_proc.selected];
+            if (g_proc->focus_confirm && g_proc->count > 0) {
+                int pid = g_proc->pids[g_proc->selected];
                 if (pid <= 1) {
                     lavsdk_notify(ctx, "PROC", "Refused PID 1");
                 } else if (pid == (int)getpid()) {
@@ -861,27 +891,27 @@ static int proc_key(lav_app_ctx_t *ctx, lav_key_t key, lav_key_ev_t ev, uint32_t
                 }
                 proc_reload();
             }
-            g_proc.confirming = 0;
-            g_proc.focus_confirm = 0;
+            g_proc->confirming = 0;
+            g_proc->focus_confirm = 0;
             lavsdk_request_redraw(ctx);
             return 1;
         }
         return 1;
     }
-    if (key == LAV_KEY_DOWN && g_proc.selected + 1 < g_proc.count) {
-        g_proc.selected++;
-        if (g_proc.selected >= g_proc.scroll + 5) g_proc.scroll++;
+    if (key == LAV_KEY_DOWN && g_proc->selected + 1 < g_proc->count) {
+        g_proc->selected++;
+        if (g_proc->selected >= g_proc->scroll + 5) g_proc->scroll++;
         lavsdk_request_redraw(ctx);
         return 1;
     }
-    if (key == LAV_KEY_UP && g_proc.selected > 0) {
-        g_proc.selected--;
-        if (g_proc.selected < g_proc.scroll) g_proc.scroll--;
+    if (key == LAV_KEY_UP && g_proc->selected > 0) {
+        g_proc->selected--;
+        if (g_proc->selected < g_proc->scroll) g_proc->scroll--;
         lavsdk_request_redraw(ctx);
         return 1;
     }
-    if (key == LAV_KEY_SOFT_LEFT && g_proc.count > 0) {
-        g_proc.confirming = 1;
+    if (key == LAV_KEY_SOFT_LEFT && g_proc->count > 0) {
+        g_proc->confirming = 1;
         lavsdk_request_redraw(ctx);
         return 1;
     }
@@ -891,7 +921,8 @@ static int proc_key(lav_app_ctx_t *ctx, lav_key_t key, lav_key_ev_t ev, uint32_t
 const lav_app_desc_t g_app_processes = {
     .app_id = "lavos.processes", .name = "Procs", .version = "1.0",
     .icon = LAV_ICON_PROCESSES, .capabilities = LAV_CAP_PROCESSES,
-    .on_enter = proc_enter, .on_render = proc_render, .on_key = proc_key,
+    .on_enter = proc_enter, .on_exit = proc_leave,
+    .on_render = proc_render, .on_key = proc_key,
 };
 
 /* =========================================================================
