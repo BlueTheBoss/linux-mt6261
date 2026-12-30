@@ -25,6 +25,31 @@ static void lvgl_flush_cb(lv_disp_drv_t *drv, const lv_area_t *area, lv_color_t 
 extern void lavui_headless_set_tick(uint32_t ms);
 extern void lavui_headless_push_key(lav_key_t key, lav_key_ev_t ev, uint32_t ts_ms);
 
+static unsigned g_lifecycle_enters;
+static unsigned g_lifecycle_exits;
+
+static int lifecycle_test_enter(lav_app_ctx_t *ctx, lv_obj_t *screen)
+{
+    (void)ctx;
+    (void)screen;
+    g_lifecycle_enters++;
+    return 0;
+}
+
+static void lifecycle_test_exit(lav_app_ctx_t *ctx)
+{
+    (void)ctx;
+    g_lifecycle_exits++;
+}
+
+static const lav_app_desc_t g_lifecycle_test_app = {
+    .app_id = "lavos.test.resume",
+    .name = "Resume test",
+    .version = "1",
+    .on_enter = lifecycle_test_enter,
+    .on_exit = lifecycle_test_exit,
+};
+
 static void render_and_shot(const char *path, uint32_t t_ms)
 {
     lavui_headless_set_tick(t_ms);
@@ -41,6 +66,9 @@ int main(int argc, char **argv)
     const char *evdev_path = "/dev/input/event0";
     const char *out_dir = NULL;
     int max_frames = 0;
+#ifdef LAVOS_HEADLESS_MODE
+    int lifecycle_test = 0;
+#endif
     int i;
 
     for (i = 1; i < argc; i++) {
@@ -49,6 +77,9 @@ int main(int argc, char **argv)
         else if (strcmp(argv[i], "--shots") == 0 && i + 1 < argc) out_dir = argv[++i];
         else if (strcmp(argv[i], "--frames") == 0 && i + 1 < argc) max_frames = atoi(argv[++i]);
         else if (strcmp(argv[i], "--paper") == 0) lavui_theme_set(LAV_THEME_PAPER);
+#ifdef LAVOS_HEADLESS_MODE
+        else if (strcmp(argv[i], "--lifecycle-test") == 0) lifecycle_test = 1;
+#endif
     }
 
     (void)max_frames;
@@ -72,6 +103,32 @@ int main(int argc, char **argv)
     lv_disp_drv_register(&g_disp_drv);
 
     lavshell_init();
+#ifdef LAVOS_HEADLESS_MODE
+    if (lifecycle_test) {
+        if (lavshell_register_app(&g_lifecycle_test_app) != 0) {
+            fprintf(stderr, "lifecycle-test: registration failed\n");
+            return 1;
+        }
+        lavshell_launch_app_by_id(g_lifecycle_test_app.app_id);
+        lavshell_set_screen(LAV_SCREEN_LOCK);
+        lavshell_launch_app_by_id(g_lifecycle_test_app.app_id);
+        if (g_lifecycle_enters != 1 || g_lifecycle_exits != 0 ||
+            lavshell_get_screen() != LAV_SCREEN_APP) {
+            fprintf(stderr, "lifecycle-test: resume mismatch enter=%u exit=%u screen=%u\n",
+                    g_lifecycle_enters, g_lifecycle_exits,
+                    (unsigned)lavshell_get_screen());
+            return 1;
+        }
+        lavsdk_go_back(NULL);
+        if (g_lifecycle_exits != 1 || lavshell_get_screen() != LAV_SCREEN_HOME) {
+            fprintf(stderr, "lifecycle-test: exit mismatch enter=%u exit=%u screen=%u\n",
+                    g_lifecycle_enters, g_lifecycle_exits,
+                    (unsigned)lavshell_get_screen());
+            return 1;
+        }
+        printf("lifecycle-test: resume preserved instance; enter=1 exit=1 PASS\n");
+    }
+#endif
     lavshell_render_now();
     (void)lv_timer_handler();
 
