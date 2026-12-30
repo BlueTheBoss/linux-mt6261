@@ -26,6 +26,7 @@ typedef struct {
     char cwd[96];
     char names[FILES_MAX_ENTRIES][32];
     uint8_t is_dir[FILES_MAX_ENTRIES];
+    uint32_t sizes[FILES_MAX_ENTRIES];
     int count;
     int selected;
     int scroll;
@@ -34,6 +35,45 @@ typedef struct {
 } files_state_t;
 
 static files_state_t g_files;
+
+static void format_file_size(uint32_t bytes, char *buf, size_t cap)
+{
+    if (bytes >= 1048576U)
+        snprintf(buf, cap, "%luM", (unsigned long)(bytes / 1048576U));
+    else if (bytes >= 1024U)
+        snprintf(buf, cap, "%luK", (unsigned long)(bytes / 1024U));
+    else
+        snprintf(buf, cap, "%luB", (unsigned long)bytes);
+}
+
+static void files_sort(void)
+{
+    int i, j;
+    for (i = 0; i < g_files.count - 1; i++) {
+        for (j = i + 1; j < g_files.count; j++) {
+            int swap = 0;
+            int a_up = (strcmp(g_files.names[i], "..") == 0);
+            int b_up = (strcmp(g_files.names[j], "..") == 0);
+            if (b_up && !a_up) swap = 1;
+            else if (!a_up && !b_up) {
+                if (g_files.is_dir[j] != g_files.is_dir[i])
+                    swap = (g_files.is_dir[j] > g_files.is_dir[i]);
+                else if (strcmp(g_files.names[j], g_files.names[i]) < 0)
+                    swap = 1;
+            }
+            if (swap) {
+                char tn[32];
+                uint8_t td;
+                uint32_t ts;
+                memcpy(tn, g_files.names[i], sizeof(tn));
+                memcpy(g_files.names[i], g_files.names[j], sizeof(tn));
+                memcpy(g_files.names[j], tn, sizeof(tn));
+                td = g_files.is_dir[i]; g_files.is_dir[i] = g_files.is_dir[j]; g_files.is_dir[j] = td;
+                ts = g_files.sizes[i]; g_files.sizes[i] = g_files.sizes[j]; g_files.sizes[j] = ts;
+            }
+        }
+    }
+}
 
 static void files_reload(void)
 {
@@ -56,11 +96,17 @@ static void files_reload(void)
         snprintf(g_files.names[g_files.count], sizeof(g_files.names[0]), "%.31s", de->d_name);
         flen = snprintf(full, sizeof(full), "%s/%s",
                         strcmp(g_files.cwd, "/") == 0 ? "" : g_files.cwd, de->d_name);
-        g_files.is_dir[g_files.count] = (flen >= 0 && (size_t)flen < sizeof(full) &&
-                                         stat(full, &st) == 0 && S_ISDIR(st.st_mode)) ? 1 : 0;
+        if (flen >= 0 && (size_t)flen < sizeof(full) && stat(full, &st) == 0) {
+            g_files.is_dir[g_files.count] = S_ISDIR(st.st_mode) ? 1 : 0;
+            g_files.sizes[g_files.count] = S_ISDIR(st.st_mode) ? 0U : (uint32_t)st.st_size;
+        } else {
+            g_files.is_dir[g_files.count] = 0;
+            g_files.sizes[g_files.count] = 0;
+        }
         g_files.count++;
     }
     closedir(d);
+    files_sort();
 }
 
 static int files_enter(lav_app_ctx_t *ctx, lv_obj_t *scr)
@@ -111,8 +157,10 @@ static void files_render(lav_app_ctx_t *ctx, lv_obj_t *scr)
                                          LAV_ICON_FOLDER_SM, disp_name, NULL,
                                          idx == g_files.selected);
             } else {
+                char sz[12];
+                format_file_size(g_files.sizes[idx], sz, sizeof(sz));
                 lav_create_list_row(scr, 6, (lv_coord_t)(54 + i * 18), 112,
-                                    disp_name, NULL, idx == g_files.selected);
+                                    disp_name, sz, idx == g_files.selected);
             }
         }
         lav_create_scrollbar(scr, 120, 54, 90, g_files.count, visible, g_files.scroll);
@@ -290,13 +338,19 @@ static void term_hist_push(const char *cmd)
     if (g_term.hist_count > 0 && strcmp(g_term.hist[g_term.hist_count - 1], cmd) == 0)
         return;
     if (g_term.hist_count < TERM_HISTORY_MAX) {
-        snprintf(g_term.hist[g_term.hist_count], sizeof(g_term.hist[0]), "%s", cmd);
+        size_t len = strlen(cmd);
+        if (len >= sizeof(g_term.hist[0])) len = sizeof(g_term.hist[0]) - 1;
+        memcpy(g_term.hist[g_term.hist_count], cmd, len);
+        g_term.hist[g_term.hist_count][len] = '\0';
         g_term.hist_count++;
     } else {
         int i;
+        size_t len = strlen(cmd);
+        if (len >= sizeof(g_term.hist[0])) len = sizeof(g_term.hist[0]) - 1;
         for (i = 1; i < TERM_HISTORY_MAX; i++)
             memcpy(g_term.hist[i - 1], g_term.hist[i], sizeof(g_term.hist[0]));
-        snprintf(g_term.hist[TERM_HISTORY_MAX - 1], sizeof(g_term.hist[0]), "%s", cmd);
+        memcpy(g_term.hist[TERM_HISTORY_MAX - 1], cmd, len);
+        g_term.hist[TERM_HISTORY_MAX - 1][len] = '\0';
     }
     g_term.hist_idx = g_term.hist_count;
 }
@@ -440,6 +494,7 @@ typedef struct {
     char names[PROC_MAX][20];
     int count;
     int selected;
+    int scroll;
     int confirming;
     int focus_confirm;
 } proc_state_t;
@@ -474,6 +529,8 @@ static void proc_reload(void)
     closedir(d);
     if (g_proc.selected >= g_proc.count)
         g_proc.selected = g_proc.count > 0 ? g_proc.count - 1 : 0;
+    if (g_proc.scroll > g_proc.selected)
+        g_proc.scroll = g_proc.selected;
 }
 
 static int proc_enter(lav_app_ctx_t *ctx, lv_obj_t *scr)
@@ -497,11 +554,14 @@ static void proc_render(lav_app_ctx_t *ctx, lv_obj_t *scr)
     if (g_proc.count == 0) {
         lav_create_state_view(scr, 46, 94, "None", "/proc unavailable");
     } else {
-        for (i = 0; i < g_proc.count && i < 5; i++) {
-            snprintf(pidbuf, sizeof(pidbuf), "%d", g_proc.pids[i]);
-            lav_create_list_row(scr, 6, (lv_coord_t)(46 + i * 19), 116,
-                                g_proc.names[i], pidbuf, i == g_proc.selected);
+        int visible = 5;
+        for (i = 0; i < visible && (g_proc.scroll + i) < g_proc.count; i++) {
+            int idx = g_proc.scroll + i;
+            snprintf(pidbuf, sizeof(pidbuf), "%d", g_proc.pids[idx]);
+            lav_create_list_row(scr, 6, (lv_coord_t)(46 + i * 18), 112,
+                                g_proc.names[idx], pidbuf, idx == g_proc.selected);
         }
+        lav_create_scrollbar(scr, 120, 46, 90, g_proc.count, visible, g_proc.scroll);
     }
     if (g_proc.confirming && g_proc.count > 0) {
         char msg[48];
@@ -523,6 +583,8 @@ static int proc_key(lav_app_ctx_t *ctx, lav_key_t key, lav_key_ev_t ev, uint32_t
                 int pid = g_proc.pids[g_proc.selected];
                 if (pid <= 1) {
                     lavsdk_notify(ctx, "PROC", "Refused PID 1");
+                } else if (pid == (int)getpid()) {
+                    lavsdk_notify(ctx, "PROC", "Refused self");
                 } else if (kill((pid_t)pid, SIGTERM) == 0) {
                     lavsdk_notify(ctx, "PROC", "SIGTERM sent");
                 } else {
@@ -539,11 +601,13 @@ static int proc_key(lav_app_ctx_t *ctx, lav_key_t key, lav_key_ev_t ev, uint32_t
     }
     if (key == LAV_KEY_DOWN && g_proc.selected + 1 < g_proc.count) {
         g_proc.selected++;
+        if (g_proc.selected >= g_proc.scroll + 5) g_proc.scroll++;
         lavsdk_request_redraw(ctx);
         return 1;
     }
     if (key == LAV_KEY_UP && g_proc.selected > 0) {
         g_proc.selected--;
+        if (g_proc.selected < g_proc.scroll) g_proc.scroll--;
         lavsdk_request_redraw(ctx);
         return 1;
     }

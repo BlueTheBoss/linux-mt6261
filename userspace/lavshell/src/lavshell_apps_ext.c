@@ -489,9 +489,25 @@ typedef struct {
     uint32_t start_ms;
     uint32_t elapsed_ms;
     uint32_t last_shown_ds;
+    lv_obj_t *sw_lbl;
 } clock_state_t;
 
 static clock_state_t g_clk;
+
+static void clock_format_sw(uint32_t total_ms, char *buf, size_t cap)
+{
+    uint32_t mins = total_ms / 60000U;
+    uint32_t secs = (total_ms / 1000U) % 60U;
+    uint32_t ds = (total_ms / 100U) % 10U;
+    snprintf(buf, cap, "%02lu:%02lu.%lu",
+             (unsigned long)mins, (unsigned long)secs, (unsigned long)ds);
+}
+
+static void clock_leave(lav_app_ctx_t *ctx)
+{
+    (void)ctx;
+    g_clk.sw_lbl = NULL;
+}
 
 static void clock_render(lav_app_ctx_t *ctx, lv_obj_t *scr)
 {
@@ -499,18 +515,13 @@ static void clock_render(lav_app_ctx_t *ctx, lv_obj_t *scr)
     const lav_palette_t *p = lavui_theme_palette();
     char clk[16], swbuf[24];
     uint32_t total_ms = g_clk.elapsed_ms;
-    uint32_t secs, mins, ds;
 
     if (g_clk.running) {
         total_ms += (uint32_t)(lavui_pal_tick_ms() - g_clk.start_ms);
     }
-    mins = total_ms / 60000U;
-    secs = (total_ms / 1000U) % 60U;
-    ds = (total_ms / 100U) % 10U;
 
     snprintf(clk, sizeof(clk), s->time_valid ? "%02u:%02u" : "--:--", s->hour, s->minute);
-    snprintf(swbuf, sizeof(swbuf), "%02lu:%02lu.%lu",
-             (unsigned long)mins, (unsigned long)secs, (unsigned long)ds);
+    clock_format_sw(total_ms, swbuf, sizeof(swbuf));
 
     lav_create_status_bar(scr, 0, "CLK", s->bat_valid, s->bat_pct);
     lav_create_header(scr, "Clock");
@@ -542,6 +553,7 @@ static void clock_render(lav_app_ctx_t *ctx, lv_obj_t *scr)
 #endif
     lv_obj_set_style_text_color(sw, p->fg, 0);
     lv_obj_set_pos(sw, 6, 102);
+    g_clk.sw_lbl = sw;
 
     lav_create_softkeys(scr, g_clk.running ? "PAUSE" : "START", "RESET", "BACK");
 }
@@ -573,16 +585,24 @@ static int clock_key(lav_app_ctx_t *ctx, lav_key_t key, lav_key_ev_t ev, uint32_
 static void clock_tick(lav_app_ctx_t *ctx, uint32_t now_ms)
 {
     if (g_clk.running) {
-        uint32_t ds = (g_clk.elapsed_ms + (uint32_t)(now_ms - g_clk.start_ms)) / 100U;
+        uint32_t total_ms = g_clk.elapsed_ms + (uint32_t)(now_ms - g_clk.start_ms);
+        uint32_t ds = total_ms / 100U;
         if (ds != g_clk.last_shown_ds) {
             g_clk.last_shown_ds = ds;
-            lavsdk_request_redraw(ctx);
+            if (g_clk.sw_lbl) {
+                char swbuf[24];
+                clock_format_sw(total_ms, swbuf, sizeof(swbuf));
+                lv_label_set_text(g_clk.sw_lbl, swbuf);
+            } else {
+                lavsdk_request_redraw(ctx);
+            }
         }
     }
 }
 
 const lav_app_desc_t g_app_clock = {
-    .app_id = "lavos.clock", .name = "Clock", .version = "1.0",
+    .app_id = "lavos.clock", .name = "Clock", .version = "1.1",
     .icon = LAV_ICON_CLOCK, .capabilities = 0,
-    .on_render = clock_render, .on_key = clock_key, .on_tick = clock_tick,
+    .on_render = clock_render, .on_key = clock_key,
+    .on_tick = clock_tick, .on_exit = clock_leave,
 };
