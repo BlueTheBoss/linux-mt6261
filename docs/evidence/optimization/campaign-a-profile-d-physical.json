@@ -1,0 +1,40 @@
+{
+  "schema": "lavos-campaign-a-physical-v1",
+  "artifact": {
+    "path": "build/out/campaign-a/persistent-D/lavos-xip-profile-d-20ff405.gfh.bin",
+    "size_bytes": 1811456,
+    "sha256": "8b56eeac3bcd4a4a8c8715b06054ad0291e4d9c2a0cc68fe9a4c5f5f789deedd",
+    "slot_start": "0x00a000",
+    "slot_end": "0x1fc000",
+    "headroom_bytes": 228352,
+    "profile": "D (Kernel XIP + LavShell GOTPIC XIP + SLAB + Cache Off)",
+    "source_revision": "20ff405"
+  },
+  "flash_verification": {
+    "tool": "tools/lavflash.py --persistent-gfh",
+    "lavflash_revision": "caadb2c",
+    "readback_file": "~/.local/state/lavflash/backups/verify-readback-20261230T154709Z.bin",
+    "readback_size_bytes": 1811456,
+    "protected_regions_untouched": true
+  },
+  "hardware_observations": {
+    "device": "Lava A3 (MT6261, 4 MiB PSRAM, 4 MiB Winbond SPI NOR)",
+    "cold_boot": "passed (reported: booted really quickly)",
+    "ui_responsiveness": "improved (reported: smoother than before)",
+    "time_progression": "normal (reported: time works fine; previous fast-jumping defect resolved by replacing stale Dec 28 image)",
+    "mem_free_kb": 2828,
+    "baseline_old_gui_v5_mem_free_kb": 1204,
+    "mem_free_gain_kb": 1624,
+    "mem_free_gain_pct": 134.9
+  },
+  "lavemu_comparison": {
+    "lavemu_pre_gui_mem_free_kb": 2820,
+    "physical_delta_vs_lavemu_kb": 8
+  },
+  "notes": [
+    "Replaces stale Dec 28 lavos-gfh-0x00a000.bin (1,186,080 B) that had been flashed in earlier runs.",
+    "Confirms Campaign A Profile D (Kernel XIP + LavShell GOTPIC XIP) executes persistently on physical MT6261 silicon.",
+    "MemTotal, MemAvailable, Slab, and USB serial output on this persistent boot are not yet captured."
+  ],
+  "hardware_verified": true
+}
