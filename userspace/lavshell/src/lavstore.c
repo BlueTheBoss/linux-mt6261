@@ -27,9 +27,10 @@ static int probe_separate_mount(const char *path, int *out_rw)
     if (statvfs(path, &vfs) != 0 || vfs.f_frsize == 0 ||
         statfs(path, &fs) != 0 || statvfs("/", &root_vfs) != 0)
         return 0;
-    /* A distinct mount can still be volatile (for example, tmpfs at /mnt/sd). */
-    if ((unsigned long)fs.f_type == 0x01021994UL || /* TMPFS_MAGIC */
-        (unsigned long)fs.f_type == 0x858458f6UL)  /* RAMFS_MAGIC */
+    /* A distinct mount can still be volatile. Recognize only the block
+     * filesystems selected for LavOS data; unknown types remain nonpersistent. */
+    if ((unsigned long)fs.f_type != 0x0000ef53UL && /* ext2/3/4 */
+        (unsigned long)fs.f_type != 0x00004d44UL)   /* FAT/MSDOS */
         return 0;
     if (vfs.f_fsid == root_vfs.f_fsid)
         return 0;

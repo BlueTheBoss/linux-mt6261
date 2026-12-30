@@ -39,8 +39,8 @@ int main(void)
     {
         struct statfs fs;
         if (statfs(temp, &fs) == 0 &&
-            ((unsigned long)fs.f_type == 0x01021994UL ||
-             (unsigned long)fs.f_type == 0x858458f6UL)) {
+            (unsigned long)fs.f_type != 0x0000ef53UL &&
+            (unsigned long)fs.f_type != 0x00004d44UL) {
             assert(info.persistent == 0);
             assert(strcmp(lavstore_tier_label(&info), "VOLATILE") == 0);
         }
