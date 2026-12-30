@@ -1,0 +1,31 @@
+{
+  "schema": "lavos-audio-pipeline-host-evidence-v1",
+  "requirement": "S1-13: software PCM pipeline and bounded WAV parsing",
+  "implementation_status": "IMPLEMENTED",
+  "validation_status": "HOST_VALIDATED",
+  "source_revision": "b00731fc34c4efca08ede289cfc1df2ed32fbc2d",
+  "hardware_verified": false,
+  "source": {
+    "path": "userspace/lavui/src/lavui_audio.c",
+    "sha256": "a73d1c5d533d15945a9e01185b6795ed0dbecb43bb70ae5e6db1b9f91b736654"
+  },
+  "test_source": "userspace/lavsdk/tests/test_closure.c",
+  "test_command": "cc -std=c99 -Wall -Wextra -Werror -DLV_CONF_INCLUDE_SIMPLE -Iuserspace/lavsdk/include -Iuserspace/lavui/include -Iuserspace/lavui -Ibuild/deps/lvgl-8.3.11 userspace/lavsdk/src/lavsdk_manifest.c userspace/lavui/src/lavui_audio.c userspace/lavui/src/lavui_textin.c userspace/lavsdk/tests/test_closure.c -o /tmp/lavos-test-closure && /tmp/lavos-test-closure",
+  "test_result": "PASS: audio pipeline, manifest edge cases, text input bounds, and test_closure ALL PASS.",
+  "arm_compile": {
+    "command": "arm-none-eabi-gcc -std=c99 -Wall -Wextra -Werror -march=armv5te -marm -msoft-float -Ibuild/toolchain-nommu/sysroot/usr/include -Iuserspace/lavui/include -c userspace/lavui/src/lavui_audio.c -o /tmp/lavui_audio.arm.o",
+    "result": "PASS: linked object reports ARMv5TE and Thumb-1 attributes, with no FPU attribute.",
+    "object_sha256": "1c10b13e8472c007c280d9864cc614dc6ce6521ba12d336d2f028d40d8474f5e"
+  },
+  "changes": [
+    "RIFF declared size and every chunk payload/padding boundary are checked using subtraction-based bounds to avoid 32-bit offset overflow.",
+    "PCM byte rate and block alignment must match sample rate, channels, and sample width.",
+    "PCM data must contain whole sample frames, and data offsets must fit the pipeline's 32-bit representation.",
+    "Host regressions cover oversized RIFF/chunk lengths, malformed layout metadata, and partial sample frames."
+  ],
+  "remaining_blockers": [
+    "The pipeline uses a synthetic software sink; it does not establish PCM playback, capture, DSP readiness, or audio routing on hardware.",
+    "The current in-memory stepping API does not provide a filesystem-backed decoder or asynchronous device queue."
+  ],
+  "next_action": "Keep physical audio disabled; continue bounded streaming/error-path work only from source-backed interfaces, and retain DSP INIT as the hardware blocker."
+}
