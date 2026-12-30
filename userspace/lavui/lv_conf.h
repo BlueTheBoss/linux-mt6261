@@ -183,8 +183,8 @@
 #define LV_USE_THEME_BASIC   0
 #define LV_USE_THEME_MONO    0
 
-/* Layouts: flex only for simple row/column alignment */
-#define LV_USE_FLEX 1
+/* Layouts: disabled (LavOS uses explicit pixel geometry at 128x160) */
+#define LV_USE_FLEX 0
 #define LV_USE_GRID 0
 
 /* Disable unused libs */

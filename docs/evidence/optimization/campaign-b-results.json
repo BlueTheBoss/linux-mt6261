@@ -1,0 +1,81 @@
+{
+  "schema": "lavos-campaign-b-results-v1",
+  "generated_at": "2026-12-30",
+  "git_base": "ef3ff1fd0a6bd96caf00b6e61438ca3636f6fb5c",
+  "b01_slab_vs_slob_xip_lavemu": {
+    "profile_D_SLAB": {
+      "xipImage_bytes": 1209572,
+      "mem_total_kb": 3812,
+      "pre_mount_mem_free_kb": 2880,
+      "pre_mount_mem_avail_kb": 2736,
+      "pre_gui_mem_free_kb": 2820,
+      "pre_gui_mem_avail_kb": 2680,
+      "slab_kb": 480,
+      "sreclaimable_kb": 44,
+      "sunreclaim_kb": 436,
+      "kernel_stack_kb": 112,
+      "mmap_copy_kb": 80,
+      "error": null,
+      "lcd_display_on": true
+    },
+    "profile_E_SLOB": {
+      "xipImage_bytes": 1203676,
+      "mem_total_kb": 3812,
+      "pre_mount_mem_free_kb": 3020,
+      "pre_mount_mem_avail_kb": 2856,
+      "pre_gui_mem_free_kb": 2952,
+      "pre_gui_mem_avail_kb": 2788,
+      "slab_kb": 0,
+      "kernel_stack_kb": 112,
+      "mmap_copy_kb": 80,
+      "error": null,
+      "lcd_display_on": true
+    },
+    "delta_slob_minus_slab": {
+      "xipImage_bytes": -5896,
+      "pre_mount_mem_free_kb": 140,
+      "pre_mount_mem_avail_kb": 120,
+      "pre_gui_mem_free_kb": 132,
+      "pre_gui_mem_avail_kb": 108
+    },
+    "recommendation": "Keep Profile D (SLAB) as conservative canonical candidate until SLOB passes physical stability/recovery acceptance; SLOB offers +108 KiB MemAvailable (+132 KiB MemFree) PRE-GUI in XIP+XIP LavEmu."
+  },
+  "b04_lv_use_flex_disabled": {
+    "before": {
+      "file_bytes": 210820,
+      "text_bytes": 205716,
+      "data_bytes": 4056,
+      "bss_bytes": 37092
+    },
+    "after": {
+      "file_bytes": 206144,
+      "text_bytes": 201104,
+      "data_bytes": 3992,
+      "bss_bytes": 37080
+    },
+    "saved": {
+      "file_bytes": -4676,
+      "text_bytes": -4612,
+      "data_bytes": -64,
+      "bss_bytes": -12
+    },
+    "verified_sha256": "4bdb7cf03aa60f4e61fb13e601f32b789311452c6f81d35b39a6e743a136dae2"
+  },
+  "b04_remaining_opportunities_from_nm": {
+    "duplicate_kern_class_values_4x": 11956,
+    "montserrat_glyph_bitmaps_total": 28334,
+    "inactive_static_bss_g_pkg": 2988,
+    "inactive_static_bss_g_files": 1424,
+    "lvgl_tlsf_heap_work_mem_int": 24576
+  },
+  "b03_headless_baseline": {
+    "init_flushes": 10,
+    "init_bytes": 40960,
+    "draw_buf_rows": 16,
+    "draw_buf_bytes": 4096,
+    "focus_move_flushes": 3,
+    "focus_move_pixels": 5796,
+    "focus_move_bytes": 11592
+  },
+  "hardware_verified": false
+}
