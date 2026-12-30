@@ -7,7 +7,7 @@ import tempfile
 import unittest
 import zlib
 
-from lavflash.core import inspect_image, state_for_devices, usb_devices
+from lavflash.core import inspect_image, resolve_default_persistent_gfh, state_for_devices, usb_devices
 
 
 class LavFlashCoreTests(unittest.TestCase):
@@ -66,6 +66,41 @@ class LavFlashCoreTests(unittest.TestCase):
         self.assertIn("No supported", state)
         state = state_for_devices([("0e8d:0003", "MediaTek BootROM enumerated; protocol handshake unverified")])
         self.assertIn("handshake unverified", state)
+
+
+    def test_resolve_default_persistent_gfh_picks_newest_valid(self):
+        import os, time
+        def make_gfh(path: Path, size: int = 0x600) -> None:
+            buf = bytearray(size)
+            buf[0:4] = b"MMM\x01"
+            buf[8:17] = b"FILE_INFO"
+            buf[0x1B] = 0
+            struct.pack_into("<II", buf, 0x1C, 0x1000A000, size)
+            struct.pack_into("<I", buf, 0x28, 0x5B0)
+            struct.pack_into("<I", buf, 0x30, 0x5B0)
+            struct.pack_into("<I", buf, 0x5B0, 0xEA000006)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(buf)
+
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            old = root / "old/lavos-gfh-0x00a000.bin"
+            new = root / "new/lavos-xip-profile-f.gfh.bin"
+            bad = root / "bad/corrupt.gfh.bin"
+            make_gfh(old)
+            make_gfh(new)
+            bad.parent.mkdir(parents=True, exist_ok=True)
+            bad.write_bytes(b"not a gfh")
+            now = time.time()
+            os.utime(old, (now - 100, now - 100))
+            os.utime(new, (now - 10, now - 10))
+            os.utime(bad, (now, now))
+            prev = os.environ.pop("LAVOS_PERSISTENT_GFH", None)
+            try:
+                self.assertEqual(resolve_default_persistent_gfh(root), new)
+            finally:
+                if prev is not None:
+                    os.environ["LAVOS_PERSISTENT_GFH"] = prev
 
 
 if __name__ == "__main__":

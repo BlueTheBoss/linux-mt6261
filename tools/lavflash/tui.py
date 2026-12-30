@@ -30,6 +30,7 @@ from .core import (
     backup_root,
     discover_images,
     inspect_persistent_gfh,
+    resolve_default_persistent_gfh,
     session_root,
     sha256,
     state_for_devices,
@@ -50,7 +51,11 @@ class LavFlash:
                  persistent_gfh: Path | None = None):
         self.screen = screen
         self.out_root = out_root
-        self.persistent_gfh = persistent_gfh if persistent_gfh is not None else PERSISTENT_GFH_DEFAULT
+        self._explicit_persistent_gfh = persistent_gfh
+        self.persistent_gfh = (
+            persistent_gfh if persistent_gfh is not None
+            else resolve_default_persistent_gfh(out_root)
+        )
         self.images = discover_images(out_root)
         self.valid_images = [item for item in self.images if item.valid]
         self.selected: int | None = None
@@ -717,6 +722,8 @@ class LavFlash:
         if not MTK_DUMP.is_file() or not MTK_PAYLOAD.is_file():
             self.operation = "mtk_dump or payload.bin missing under references/re-mt6261"
             return
+        if self._explicit_persistent_gfh is None:
+            self.persistent_gfh = resolve_default_persistent_gfh(self.out_root)
         try:
             meta = inspect_persistent_gfh(self.persistent_gfh)
         except (OSError, ValueError) as exc:

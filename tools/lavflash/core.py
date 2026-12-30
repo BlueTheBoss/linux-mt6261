@@ -172,6 +172,25 @@ PERSISTENT_GFH_DEFAULT = Path(_PERSISTENT_GFH_ENV) if _PERSISTENT_GFH_ENV else (
 )
 
 
+def resolve_default_persistent_gfh(out_root: Path = ROOT / "build/out") -> Path:
+    """Return explicit env override, or the newest valid persistent GFH under out_root."""
+    env = os.environ.get("LAVOS_PERSISTENT_GFH", "").strip()
+    if env:
+        return Path(env)
+    candidates: list[Path] = []
+    if out_root.is_dir():
+        for pattern in ("**/*.gfh.bin", "**/lavos-gfh-*.bin"):
+            candidates.extend(p for p in out_root.glob(pattern) if p.is_file())
+    candidates = sorted(set(candidates), key=lambda p: p.stat().st_mtime, reverse=True)
+    for path in candidates:
+        try:
+            inspect_persistent_gfh(path)
+            return path
+        except (OSError, ValueError):
+            continue
+    return PERSISTENT_GFH_DEFAULT
+
+
 def backup_root() -> Path:
     import os
     base = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state"))
