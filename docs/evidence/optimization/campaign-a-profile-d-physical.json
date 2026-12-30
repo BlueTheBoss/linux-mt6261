@@ -22,19 +22,40 @@
     "cold_boot": "passed (reported: booted really quickly)",
     "ui_responsiveness": "improved (reported: smoother than before)",
     "time_progression": "normal (reported: time works fine; previous fast-jumping defect resolved by replacing stale Dec 28 image)",
-    "mem_free_kb": 2828,
+    "mem_total_kb": 3812,
+    "mem_free_kb": 2836,
+    "mem_free_kb_initial_gui_system_app": 2828,
+    "mem_available_kb": 2696,
+    "cached_kb": 328,
+    "mmap_copy_kb": 132,
+    "slab_kb": 388,
+    "s_reclaimable_kb": 44,
+    "s_unreclaim_kb": 344,
+    "kernel_stack_kb": 120,
+    "usb_console_interactive": true,
+    "interrupts": {
+      "irq_23_gpt1": 103788,
+      "irq_25_usb": 168
+    },
     "baseline_old_gui_v5_mem_free_kb": 1204,
-    "mem_free_gain_kb": 1624,
-    "mem_free_gain_pct": 134.9
+    "mem_free_gain_kb": 1632,
+    "mem_free_gain_pct": 135.5
   },
   "lavemu_comparison": {
+    "lavemu_pre_gui_mem_total_kb": 3812,
     "lavemu_pre_gui_mem_free_kb": 2820,
-    "physical_delta_vs_lavemu_kb": 8
+    "lavemu_pre_gui_mem_available_kb": 2680,
+    "lavemu_pre_gui_slab_kb": 480,
+    "physical_delta_mem_free_kb": 16,
+    "physical_delta_mem_available_kb": 16,
+    "physical_delta_slab_kb": -92
   },
   "notes": [
     "Replaces stale Dec 28 lavos-gfh-0x00a000.bin (1,186,080 B) that had been flashed in earlier runs.",
     "Confirms Campaign A Profile D (Kernel XIP + LavShell GOTPIC XIP) executes persistently on physical MT6261 silicon.",
-    "MemTotal, MemAvailable, Slab, and USB serial output on this persistent boot are not yet captured."
+    "Interactive USB serial console (lavsh) verified live alongside running GUI (IRQ 25: 168, IRQ 23 GPT1: 103,788).",
+    "Physical MemAvailable (2696 kB / 2.63 MiB) exceeds the 2 MiB Alpha 1 target by +648 kB.",
+    "cat /proc/interrupts line for IRQ 25 was truncated in pasted output; timing builtin is only in timing-diag image."
   ],
   "hardware_verified": true
 }
