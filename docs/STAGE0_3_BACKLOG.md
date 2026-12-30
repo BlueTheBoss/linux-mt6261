@@ -73,7 +73,7 @@ Machine-readable source: [STAGE0_3_BACKLOG.json](STAGE0_3_BACKLOG.json).
 - **Dependencies:** S0-02
 - **Acceptance criteria:** Report source-referenced function boundaries, call edges and literal references for clock, RAM, LCD, USB, MSDC, RTC, keypad, battery, power, audio, NOR and metadata; label references separately from proven accesses.
 - **Implementation:** tools/firmware_literal_xrefs.py; tools/test_firmware_literal_xrefs.py; references/re-mt6261 at 630d5e3652751ba615e855f7d25c2177e86890c7
-- **Test evidence:** Four synthetic literal-xref tests pass; current evidence only cross-checks selected LCD literals and does not establish dereferences.
+- **Test evidence:** Four synthetic literal-xref tests pass; current bounded scanner cross-checks selected LCD literals and does not establish dereferences. The pinned stock RE2 FM/camera report identifies ALICE_2 FM transport and GC6133/GC6153 camera paths; the BT/audio report documents stock BT protocol/patch paths. This is firmware evidence only: it does not establish component population or successful physical operation. See the updated capability boundaries in `docs/hardware/FIRMWARE_REVERSE_ENGINEERING.md`.
 - **Artifact identity:** Pinned public source revision 630d5e3652751ba615e855f7d25c2177e86890c7; private dump data must not be copied to public outputs
 - **Remaining blocker:** Function recovery and systematic cross-peripheral tracing remain incomplete; source licensing must be reviewed before reuse.
 
