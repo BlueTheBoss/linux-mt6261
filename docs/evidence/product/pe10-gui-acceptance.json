@@ -2,9 +2,9 @@
   "schema": "lavos-product-evidence-v1",
   "requirement": "PE10-GUI-ACCEPTANCE",
   "validation_status": "EMULATOR_VALIDATED",
-  "generated_at": "2026-12-30T19:36:39Z",
+  "generated_at": "2026-12-30T19:52:26Z",
   "source": {
-    "git_revision": "3dc40b4",
+    "git_revision": "dcc29e5",
     "source_tree_dirty": false,
     "kernel_patch_series_count": 56,
     "acceptance_tool_sha256": "58c545ea588c514f70185e2d227a67b043fb0eeb4142778626d706fc475e66c1"
@@ -12,29 +12,29 @@
   "artifacts": {
     "lavshell_ram_bflt": {
       "path": "build/out/mt6261-lavos-gui-dev/gui-userspace/lavshell.bflt",
-      "bytes": 215924,
-      "sha256": "0dbac45802dfe026ac3f64bcaeb742a58ea480656576ea43a4df53188ae6f6a9",
+      "bytes": 216128,
+      "sha256": "1fd2b7b53ff853e0e83badb5b9d8563475ebbf3ea5e61b0c5a9b123b66215bdc",
       "estimated_ram_bytes": 258504
     },
     "kernel_image": {
       "path": "build/out/mt6261-lavos-gui-dev/arch/arm/boot/Image",
       "bytes": 1331584,
-      "sha256": "778b91b24190c3143633ccbd14f65715ad35f71b9ba111707407e9511c4375c6"
+      "sha256": "932f4c0d12c6cfae20f38064c7f0d7bc2efd24ec0fda2d1b2a6505570f7d90b2"
     },
     "lavshell_headless": {
       "path": "build/out/lavshell-headless",
-      "bytes": 553736,
-      "sha256": "ac65695470f692dd2f8317b0e23bdc4f5b324f4f6f2dc95bddb5271755eb2563"
+      "bytes": 430080,
+      "sha256": "a8d7fa4630b6782b278808f34c7ac7a3d2b0333a4a2c3a544962ea7fb81debcd"
     },
     "lavshell_simulator": {
       "path": "build/out/lavshell-sim",
-      "bytes": 426144,
-      "sha256": "fee02eb7ab100fa7b363a82e44831547339e14999d3ad80d49b84393ea6fa509"
+      "bytes": 426232,
+      "sha256": "ebaa3c1d27fd9c08ea4f7626764950f8645df4b753784cb32c357840c24dc657"
     },
     "lavshell_pic_xip": {
       "path": "build/out/lavshell-pic-xip.bflt",
-      "bytes": 221008,
-      "sha256": "3df3a9a824d82d62210fa687c7dff18166f3385ec9ef5338ae90c7a8b4d05825",
+      "bytes": 221228,
+      "sha256": "438303a3177b6c39f90641a12c1d04af9e5a06e835e65e18050a8bb059543baa",
       "flags": [
         "GOTPIC"
       ],
@@ -48,6 +48,12 @@
       "bytes": 61455,
       "sha256": "b9c0e051e2d15c46a5c433019f16d5358e07a87d1ccf2a7ffa54c6157699134c",
       "dimensions": "128x160"
+    },
+    "gui_run_init": {
+      "path": "build/out/mt6261-lavos-gui-dev/gui-userspace/gui_run_init.bflt",
+      "bytes": 26364,
+      "sha256": "e829d59d21d248a8f74203b9dff9f8a9a4438a8cf52925e8f565da3fc0583646",
+      "audit_passed": true
     }
   },
   "acceptance": {
@@ -75,7 +81,7 @@
       "pixel_overflow": 0,
       "ramwr_start_count": 20,
       "hardware_verified": false,
-      "kernel_sha256": "778b91b24190c3143633ccbd14f65715ad35f71b9ba111707407e9511c4375c6",
+      "kernel_sha256": "932f4c0d12c6cfae20f38064c7f0d7bc2efd24ec0fda2d1b2a6505570f7d90b2",
       "guest_ppm_sha256": "b9c0e051e2d15c46a5c433019f16d5358e07a87d1ccf2a7ffa54c6157699134c"
     },
     "measurements": {
@@ -84,7 +90,7 @@
       "headless_focus_move_bytes": 11592,
       "headless_focus_move_reduction_percent": 71.7,
       "headless_screenshots": 15,
-      "gui_guest_kernel_sha256": "778b91b24190c3143633ccbd14f65715ad35f71b9ba111707407e9511c4375c6",
+      "gui_guest_kernel_sha256": "932f4c0d12c6cfae20f38064c7f0d7bc2efd24ec0fda2d1b2a6505570f7d90b2",
       "gui_guest_ppm_sha256": "b9c0e051e2d15c46a5c433019f16d5358e07a87d1ccf2a7ffa54c6157699134c"
     }
   },
@@ -105,5 +111,16 @@
     "rule": "Registration rejects null/empty app IDs, null/empty display names, and duplicate app IDs.",
     "regression_test": "The headless lifecycle test attempts to register the same descriptor twice and fails if the duplicate is accepted.",
     "status": "HOST_VALIDATED"
+  },
+  "read_only_sd_mount": {
+    "source": "tools/mt6261/userspace/gui_run_init.c",
+    "supported_types": [
+      "ext2",
+      "vfat"
+    ],
+    "flags": "MS_RDONLY",
+    "no_card_behavior": "Immediate bounded probe; logs fallback and continues GUI startup.",
+    "guest_validation": "LavEmu GUI acceptance passed with no SD device model: Linux/LVGL checkpoint reached, zero framebuffer pixel overflow. Successful mount and filesystem error paths remain unverified.",
+    "physical_writes": false
   }
 }
