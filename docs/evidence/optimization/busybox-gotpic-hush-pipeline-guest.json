@@ -12,7 +12,15 @@
       "tools/mt6261/run_app_xip_guest.py",
       "tools/mt6261/toolchain/build_busybox_pic_xip.py"
     ],
-    "hardware_verified": false
+    "hardware_verified": false,
+    "captured_by_commit": "755c2b8",
+    "working_tree_changes_committed_after_build": true,
+    "source_file_sha256": {
+      "tools/mt6261/userspace/app_xip_probe.c": "e9edbdbd465c7519e822f60a9aeff389e26f08fd08b16b44e564a8255fe2d04b",
+      "tools/mt6261/build_app_xip_probe.py": "5eb0547cb06e0356c9bf5a00c1bb484f44b5e5acadacbb5d86c25e97f3e7a730",
+      "tools/mt6261/run_app_xip_guest.py": "c2ecb1ab80db9c2d0fcd8e48668dbc0d0213eaa6783ccdae386a70adc23d90eb",
+      "tools/mt6261/toolchain/build_busybox_pic_xip.py": "e9a1c41764231312a9edffc7b5815ab52af3735d205a61f77ebb43d9d51b4775"
+    }
   },
   "artifacts": {
     "kernel_image": {
