@@ -1,0 +1,56 @@
+{
+  "schema": "lavos-campaign-c-batch-v1",
+  "generated_at": "2026-12-30",
+  "git_head": "9f1175cd3239c31c93046439552b9ef67940885a",
+  "deployment_classification": "RAM-BOOT_FIRST / SUPERVISED_OWNER_ONLY",
+  "destructive": false,
+  "hardware_verified": false,
+  "artifacts": {
+    "ram_gui_image": {
+      "path": "build/out/mt6261-lavos-gui-dev/arch/arm/boot/Image",
+      "bytes": 1323392,
+      "sha256": "98ddaa4d180da066281422006c9f0956774d833ac8b8855a1ccb35b83315d1ee"
+    },
+    "ram_lavshell_bflt": {
+      "path": "build/out/mt6261-lavos-gui-dev/gui-userspace/lavshell.bflt",
+      "bytes": 209092,
+      "sha256": "a587b5ce8f30a58aa85225eb3a3cac893f05219b8e18cd179d90f792293f4939"
+    },
+    "profile_d_xip_image": {
+      "path": "build/out/campaign-a/profile-D/arch/arm/boot/xipImage",
+      "bytes": 1209572,
+      "sha256": "2f92d0fbdf66007439a5bd1ed39a368bef60f0a072487a17557a8dd095e3a612"
+    },
+    "latest_lavshell_pic_xip_bflt": {
+      "path": "build/out/lavshell-pic-xip.bflt",
+      "bytes": 208900,
+      "sha256": "0539f36c2a6c53a0f2db0a4b5326e66d093859dc6b8782714f64c4b065e001cd"
+    },
+    "latest_app_romfs": {
+      "path": "build/out/campaign-a/latest-app.romfs",
+      "bytes": 209920,
+      "sha256": "ed5f95c861bc9f1fd6b2fa158bef93e8d0ac9fdc9597143ada906a1897685045"
+    }
+  },
+  "nor_budget": {
+    "slot": "0x00a000..0x1fc000",
+    "capacity_bytes": 2039808,
+    "xip_image_window": "0x00a7b0..0x191000 (1,599,568 B)",
+    "xip_image_headroom_bytes": 389996,
+    "app_romfs_window": "0x191000..0x1fc000 (438,272 B)",
+    "app_romfs_headroom_bytes": 228352,
+    "protected_overlap": false
+  },
+  "timing_capture_tool": {
+    "path": "tools/mt6261/capture_timing.py",
+    "command": "python3 tools/mt6261/capture_timing.py /dev/ttyACM0 --command \"/bin/lavtime 180\" --timeout 240 --json build/out/timing-hw.json",
+    "nominal_gpt4_hz": 26041000,
+    "expected_wrap_seconds": 164.93
+  },
+  "checks": [
+    "C01: 180s host-correlated lavtime capture (GPT4 delta, wraps, CLOCK_MONOTONIC, realtime, /proc/uptime, GPT1 IRQ delta)",
+    "C02: Keypad-to-visible latency, duplicate events, and 1+2 rollover observation on physical LCD",
+    "C03: /proc/meminfo baseline before/after opening Files, Terminal, Notes, Clock, Settings, Procs",
+    "C04: USB gadget serial recovery (/bin/lavsh on /dev/ttyGS0) reconnect check"
+  ]
+}
