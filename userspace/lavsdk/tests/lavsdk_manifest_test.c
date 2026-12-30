@@ -60,19 +60,33 @@ int main(void)
 	if (!rejected("format=lavos-app-v1\napp_id=lavos.a\nname=A\nversion=1\n"
 		      "entry=bin/a\nlicense=MIT\napp_type=unknown\n", "invalid"))
 		return 7;
+	if (!rejected("format=lavos-app-v1\napp_id=lavos..notes\nname=A\n"
+		      "version=1\nentry=bin/a\nlicense=MIT\n", "invalid"))
+		return 8;
+	if (!rejected("format=lavos-app-v1\napp_id=lavos.foo_bar\nname=A\n"
+		      "version=1\nentry=bin/a\nlicense=MIT\n", "invalid"))
+		return 9;
 	strcpy(long_manifest, "format=");
 	memset(long_manifest + strlen(long_manifest), 'x', 200);
 	long_manifest[strlen("format=") + 200] = '\0';
 	if (!rejected(long_manifest, "line exceeds"))
-		return 8;
+		return 10;
 	if (!rejected("format=lavos-app-v1\napp_id=lavos.a\n"
 		      "name=This application name is too long\nversion=1\n"
 		      "entry=bin/a\nlicense=MIT\n", "invalid"))
-		return 9;
+		return 11;
 	rc = lavsdk_manifest_parse_kv(embedded_nul, sizeof(embedded_nul),
 				      &manifest, error, sizeof(error));
 	if (!rc || !strstr(error, "NUL"))
-		return 10;
+		return 12;
+	rc = lavsdk_manifest_parse_kv(valid_manifest, strlen(valid_manifest),
+				      &manifest, error, sizeof(error));
+	if (rc)
+		return 13;
+	manifest.app_type = (lav_app_type_t)99;
+	if (!lavsdk_manifest_validate(&manifest, error, sizeof(error)) ||
+	    !strstr(error, "application type"))
+		return 14;
 
 	puts("lavsdk manifest cases passed");
 	return 0;

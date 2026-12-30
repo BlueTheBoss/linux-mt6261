@@ -39,10 +39,17 @@ static int is_valid_id(const char *s)
     const char *p;
     if (!s || !s[0])
         return 0;
+    if (s[0] < 'a' || s[0] > 'z')
+        return 0;
     for (p = s; *p; p++) {
         char c = *p;
-        if (!((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') ||
-              c == '.' || c == '-' || c == '_'))
+        int alnum = (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9');
+        if (alnum)
+            continue;
+        if ((c != '.' && c != '-') || p == s || !p[1] ||
+            p[-1] == '.' || p[-1] == '-' ||
+            !((p[-1] >= 'a' && p[-1] <= 'z') ||
+              (p[-1] >= '0' && p[-1] <= '9')))
             return 0;
     }
     return 1;
@@ -90,6 +97,11 @@ int lavsdk_manifest_validate(const lav_manifest_t *m, char *err_buf, size_t err_
     if (m->memory_limit_kib > 2048) {
         set_err(err_buf, err_cap, "memory_limit_kib exceeds NOMMU budget");
         return -EINVAL;
+    }
+    if (m->app_type < LAV_APP_TYPE_BUILTIN ||
+        m->app_type > LAV_APP_TYPE_SCRIPT) {
+	set_err(err_buf, err_cap, "unsupported application type");
+	return -EINVAL;
     }
     if (m->capabilities & ~allowed_caps) {
 	set_err(err_buf, err_cap, "unknown capability bits");

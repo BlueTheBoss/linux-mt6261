@@ -6,16 +6,16 @@
   "scope": "LVGL-independent native SDK manifest parsing and ARMv5TE test-binary audit",
   "source": {
     "parser": "userspace/lavsdk/src/lavsdk_manifest.c",
-    "parser_sha256": "45a88b27b1d9d3d525da714f415d0c442b83d4cda63c2983d6436258906142dd",
+    "parser_sha256": "28c81f7065eb76335373419f1faaef6bc6e958369593d3b1b590fac44d0858ba",
     "public_header": "userspace/lavsdk/include/lavsdk_manifest.h",
     "public_header_sha256": "c85d0a7da3aa7564ea9ff32e5abed527ebdfb025a9481b154c7b5928626c6a08",
     "test_source": "userspace/lavsdk/tests/lavsdk_manifest_test.c",
-    "test_source_sha256": "d2ffe90b8c79401e89441d64867cc27184020491ff40eb118ac1fb81bb40d7ce",
+    "test_source_sha256": "9cfdc5bebd77c94f065b43829bb04cb2dccec085d56d45c0fc6c8b86e3ec4a24",
     "test_runner": "tools/mt6261/test_lavsdk_manifest.py",
     "test_runner_sha256": "660f2e709962cbf77658651f5ad7bfff7b7cdd41218af9c5fb1a449438097c35"
   },
   "host_validation": {
-    "cases": 10,
+    "cases": 13,
     "result": "PASS",
     "coverage": [
       "valid metadata and exact capability tokens",
@@ -23,16 +23,18 @@
       "negative and overflowing unsigned limits rejected",
       "unknown capability tokens and application types rejected",
       "overlong lines and field values rejected",
-      "embedded NUL bytes rejected"
+      "embedded NUL bytes rejected",
+      "host package-compatible app ID syntax rejects empty separators and underscores",
+      "direct validation rejects out-of-range app type enum values"
     ]
   },
   "arm_target_build": {
     "cpu": "ARMv5TE, ARM state, soft-float",
     "artifact": "/tmp/lavsdk-manifest-test.bflt",
-    "bytes": 22072,
-    "sha256": "610c0d7844fe947b4a530acbc237ad0dfeda2b92082adc3713ffb1650ee3113a",
+    "bytes": 22536,
+    "sha256": "2c188b6715588af3c4198536c4d181d2acdc7d0d47e711f6c5bf441ec817430d",
     "stack_bytes": 8192,
-    "estimated_ram_bytes": 31836,
+    "estimated_ram_bytes": 32284,
     "bflt_audit": "PASS",
     "guest_execution": "NOT_RUN"
   },
