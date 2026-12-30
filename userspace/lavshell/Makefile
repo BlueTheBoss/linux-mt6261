@@ -70,7 +70,11 @@ TARGET_PAL_SRCS := \
 	$(ROOT)/userspace/lavui/src/pal_linux_time.c \
 	$(ROOT)/userspace/lavui/src/pal_linux_sys.c
 
-.PHONY: all headless sim bflt bflt-pic-xip clean
+.PHONY: all headless sim bflt bflt-pic-xip clean FORCE
+
+# These artifacts depend on make-variable compiler profiles. Re-enter each
+# recipe so its internal CFLAGS signature can detect changes to those profiles.
+FORCE:
 
 all: headless sim
 
@@ -79,7 +83,7 @@ SIM_ENV_DEF ?= -DLAVOS_ENV_TARGET_SIM
 
 headless: $(OUT_DIR)/lavshell-headless
 
-$(OUT_DIR)/lavshell-headless: $(APP_SRCS) $(HEADLESS_PAL_SRCS)
+$(OUT_DIR)/lavshell-headless: $(APP_SRCS) $(HEADLESS_PAL_SRCS) FORCE
 	@mkdir -p $(OUT_DIR) $(OBJ_HOST)
 	$(CC) -O2 -Wall -Wno-unused-function -DLAVOS_HEADLESS_MODE $(SIM_ENV_DEF) $(COMMON_DEFS) $(INCLUDES) \
 		$(APP_SRCS) $(HEADLESS_PAL_SRCS) $(LVGL_SRCS) -lm -o $@
@@ -87,7 +91,7 @@ $(OUT_DIR)/lavshell-headless: $(APP_SRCS) $(HEADLESS_PAL_SRCS)
 
 sim: $(OUT_DIR)/lavshell-sim
 
-$(OUT_DIR)/lavshell-sim: $(APP_SRCS) $(SIM_PAL_SRCS)
+$(OUT_DIR)/lavshell-sim: $(APP_SRCS) $(SIM_PAL_SRCS) FORCE
 	@mkdir -p $(OUT_DIR) $(OBJ_SIM)
 	$(CC) -O2 -Wall -Wno-unused-function $(SIM_ENV_DEF) $(COMMON_DEFS) $(INCLUDES) \
 		$(shell sdl2-config --cflags) \
@@ -97,7 +101,7 @@ $(OUT_DIR)/lavshell-sim: $(APP_SRCS) $(SIM_PAL_SRCS)
 
 bflt: $(OUT_DIR)/lavshell.bflt
 
-$(OUT_DIR)/lavshell.bflt: $(APP_SRCS) $(TARGET_PAL_SRCS) $(LVGL_SRCS) $(wildcard $(LVGL_DIR)/lvgl.h $(LVGL_DIR)/lv_conf.h $(LVGL_DIR)/src/*.h $(ROOT)/userspace/lavui/include/*.h $(ROOT)/userspace/lavshell/include/*.h $(ROOT)/userspace/lavsdk/include/*.h)
+$(OUT_DIR)/lavshell.bflt: $(APP_SRCS) $(TARGET_PAL_SRCS) $(LVGL_SRCS) $(wildcard $(LVGL_DIR)/lvgl.h $(LVGL_DIR)/lv_conf.h $(LVGL_DIR)/src/*.h $(ROOT)/userspace/lavui/include/*.h $(ROOT)/userspace/lavshell/include/*.h $(ROOT)/userspace/lavsdk/include/*.h) FORCE
 	@mkdir -p $(OUT_DIR) $(OBJ_ARM)
 	@set -e; \
 	LIBGCC="$$($(CROSS)gcc -march=armv5te -marm -msoft-float -print-libgcc-file-name)"; \
@@ -131,7 +135,7 @@ OBJ_ARM_PIC ?= $(ROOT)/build/obj-lavshell-arm-pic
 
 bflt-pic-xip: $(OUT_DIR)/lavshell-pic-xip.bflt
 
-$(OUT_DIR)/lavshell-pic-xip.bflt: $(APP_SRCS) $(TARGET_PAL_SRCS) $(LVGL_SRCS) $(wildcard $(LVGL_DIR)/lvgl.h $(LVGL_DIR)/lv_conf.h $(LVGL_DIR)/src/*.h $(ROOT)/userspace/lavui/include/*.h $(ROOT)/userspace/lavshell/include/*.h $(ROOT)/userspace/lavsdk/include/*.h)
+$(OUT_DIR)/lavshell-pic-xip.bflt: $(APP_SRCS) $(TARGET_PAL_SRCS) $(LVGL_SRCS) $(wildcard $(LVGL_DIR)/lvgl.h $(LVGL_DIR)/lv_conf.h $(LVGL_DIR)/src/*.h $(ROOT)/userspace/lavui/include/*.h $(ROOT)/userspace/lavshell/include/*.h $(ROOT)/userspace/lavsdk/include/*.h) FORCE
 	@mkdir -p $(OUT_DIR) $(OBJ_ARM_PIC)
 	@set -e; \
 	LIBGCC="$$($(CROSS)gcc -march=armv5te -marm -msoft-float -print-libgcc-file-name)"; \

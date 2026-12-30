@@ -132,6 +132,10 @@ Progress is generated deterministically from the Stage 0–3, optimization, and 
 # Build the reproducible unified GUI candidate (fetches pinned LVGL when missing)
 make gui-image JOBS=4
 
+# Build the GUI acceptance artifacts: unified Image, RAM/PIC shells, simulator, headless
+make gui-acceptance-build JOBS=4
+python3 tools/lavgui_acceptance.py --with-lavemu
+
 # Run LavFlash RAM-boot / guarded NOR flash TUI
 python3 tools/lavflash.py
 

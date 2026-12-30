@@ -25,7 +25,8 @@ KERNEL_MAKE = $(KBUILD_ENV) HOSTCC=gcc HOSTCXX=g++ $(MAKE) -C "$(PREPARED_SRC)" 
 .PHONY: help kernel-source check-env prepare-kernel reference-config fetch-lvgl \
 	menuconfig build size-report mt6261-image mt6261-audit \
 	mt6261-stage-diagnostics gui-runtime gui-userspace gui-userspace-retained-shell \
-	gui-image gui-image-retained-shell clean
+	gui-image gui-image-retained-shell pic-uclibc-profile gui-pic-xip \
+	gui-acceptance-build clean
 
 help:
 	@echo "Pinned Linux 3.18.140 AT91X40 NOMMU reference build"
@@ -40,6 +41,7 @@ help:
 	@echo "  make mt6261-stage-diagnostics build isolated SYSRAM handoff checkpoints"
 	@echo "  make gui-image         build unified GUI userspace, initramfs, Image, and ARM audit"
 	@echo "  make gui-image-retained-shell test the unified Image with the retained LavShell binary"
+	@echo "  make gui-acceptance-build build the unified image, RAM/PIC LavShells, simulator, and headless runner"
 	@echo "  make clean             clean only the output directory"
 	@echo "Variables: ARCH=$(ARCH) CROSS_COMPILE=$(CROSS_COMPILE) JOBS=$(JOBS)"
 
@@ -184,6 +186,26 @@ gui-image-retained-shell: gui-userspace-retained-shell
 	$(MAKE) mt6261-stage-diagnostics MT6261_BUILD_DIR="$(MT6261_GUI_BUILD_DIR)" \
 		PREPARED_SRC="$(PREPARED_SRC)" CROSS_COMPILE="$(CROSS_COMPILE)"
 	CROSS_COMPILE="$(CROSS_COMPILE)" python3 tools/mt6261/audit.py "$(MT6261_GUI_BUILD_DIR)"
+
+pic-uclibc-profile:
+	python3 tools/mt6261/toolchain/build_pic_uclibc_profile.py --jobs "$(JOBS)"
+
+gui-pic-xip: pic-uclibc-profile
+	$(MAKE) -C userspace/lavshell bflt-pic-xip \
+		OUT_DIR="$(CURDIR)/build/out" \
+		SYSROOT="$(MT6261_SYSROOT)" \
+		PIC_SYSROOT="$(CURDIR)/build/toolchain-nommu/pic-profile/sysroot" \
+		CROSS="$(CROSS_COMPILE)" \
+		DRAW_BUF_ROWS="$(GUI_DRAW_BUF_ROWS)" \
+		LV_MEM_SIZE="$(GUI_LV_MEM_SIZE)" \
+		LAVOS_COMPACT_FONTS=1
+
+gui-acceptance-build:
+	$(MAKE) gui-image JOBS="$(JOBS)"
+	$(MAKE) gui-pic-xip JOBS="$(JOBS)"
+	$(MAKE) -C userspace/lavshell headless sim bflt \
+		CROSS="$(CROSS_COMPILE)" DRAW_BUF_ROWS="$(GUI_DRAW_BUF_ROWS)" \
+		LV_MEM_SIZE="$(GUI_LV_MEM_SIZE)" LAVOS_COMPACT_FONTS=1
 
 size-report: build
 	@CROSS_COMPILE="$(CROSS_COMPILE)" ./tools/kernel_size_report.py "$(BUILD_DIR)"

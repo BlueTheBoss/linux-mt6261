@@ -2,12 +2,19 @@
   "schema": "lavos-product-evidence-v1",
   "requirement": "PE10-GUI-ACCEPTANCE",
   "validation_status": "EMULATOR_VALIDATED",
-  "generated_at": "2026-12-30T17:46:53Z",
+  "generated_at": "2026-12-30T18:02:25Z",
   "source": {
-    "git_revision": "ebac781",
+    "git_revision": "110d115",
     "source_tree_dirty": true,
-    "uncommitted_files": ["tools/lavgui_acceptance.py"],
-    "acceptance_tool_sha256": "a41ff66ff3fa708bda983df8d8abfc61ac991c3b7b1067362ac04199bb9433a1"
+    "uncommitted_files": [
+      "Makefile",
+      "docs/CPU_COMPATIBILITY.md",
+      "docs/evidence/product/README.md",
+      "docs/evidence/product/pe10-gui-acceptance.json",
+      "tools/lavgui_acceptance.py",
+      "userspace/lavshell/Makefile"
+    ],
+    "acceptance_tool_sha256": "58c545ea588c514f70185e2d227a67b043fb0eeb4142778626d706fc475e66c1"
   },
   "artifacts": {
     "lavshell_ram_bflt": {
@@ -24,12 +31,22 @@
     "lavshell_headless": {
       "path": "build/out/lavshell-headless",
       "bytes": 425552,
-      "sha256": "4d90418f375fb5f3ce8e9c0bfc9c060001f42ab188f023922221be77ef8466eb"
+      "sha256": "49f4c1ca4c2eefa907e30dc0a12273a02c7d2432c023e84df39655961bde6b32"
     },
     "lavshell_simulator": {
       "path": "build/out/lavshell-sim",
-      "bytes": 558088,
-      "sha256": "89bca0f3c406abf45e57abe08c2f880dc5338debba2c17cf2c3b77080e059894"
+      "bytes": 426152,
+      "sha256": "f62ad6e20462225254a0367b152abf1e48efa1a30936f466db5497e6f540eeab"
+    },
+    "lavshell_pic_xip": {
+      "path": "build/out/lavshell-pic-xip.bflt",
+      "bytes": 220912,
+      "sha256": "0d7ae64f77b4d7619b7c751b7311aa372aa0ac00f4a7fc6f3f14e6bcb14bc94e",
+      "flags": ["GOTPIC"],
+      "private_mapping_bytes": 53248,
+      "relocation_count": 269,
+      "audit_passed": true,
+      "build_command": "make gui-acceptance-build JOBS=4"
     },
     "guest_lcd_capture": {
       "path": "build/out/acceptance-gui/lavemu-lcd.ppm",
@@ -40,10 +57,11 @@
   },
   "acceptance": {
     "command": "python3 tools/lavgui_acceptance.py --with-lavemu",
-    "summary": {"PASS": 7, "HARDWARE_PENDING": 1},
+    "summary": {"PASS": 8, "HARDWARE_PENDING": 1},
     "checks": {
       "GUI-01": "PASS",
       "GUI-02": "PASS",
+      "GUI-02-PIC": "PASS",
       "GUI-03": "PASS",
       "GUI-04": "PASS",
       "GUI-07": "PASS",

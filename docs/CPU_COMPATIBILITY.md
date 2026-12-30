@@ -1,29 +1,55 @@
 # ARM7EJ-S compatibility on Linux 3.18.140
 
-Linux paths and lines below refer to commit
-`6b1ae527b1fdee86e81da0cb26ced75731c6c0fa`. The ARM7TDMI NOMMU path is
-a starting point for a dedicated CPU and machine port. ARM's core
-identification note explicitly lists ARM7EJ-S without core CP15. The legacy
-MPU report covers the SoC's external bus controllers and does not establish
-the behavior of every instruction on a board. See
+Linux references below refer to pinned upstream commit
+`6b1ae527b1fdee86e81da0cb26ced75731c6c0fa`; project kernel changes are
+maintained in the ordered patch series. ARM identifies ARM7EJ-S as a core
+without CP15. The MT6261 SoC has separate external AHB cache and MPU blocks;
+they do not provide a conventional MMU. See
 [Arm Application Note 99, section 2](https://documentation-service.arm.com/static/5ed1094dca06a95ce53f8a9d?token=#page=6),
-[ARM7EJ-S instruction set](https://support.arm.com/documentation/ddi0214/b/introduction/arm7ej-s-processor-instruction-set-summary)
-and [hardware evidence](HARDWARE_EVIDENCE.md).
+[ARM7EJ-S instruction set](https://support.arm.com/documentation/ddi0214/b/introduction/arm7ej-s-processor-instruction-set-summary),
+[hardware evidence](HARDWARE_EVIDENCE.md), and
+[MT6261 bring-up](MT6261_BRINGUP.md).
 
-| Area | Linux 3.18.140 reference behavior | Required MT6261 work |
+## Implemented port and remaining evidence
+
+| Area | Current implementation | Remaining verification |
 |---|---|---|
-| CPU model | `arch/arm/mm/Kconfig:8–19` selects v4T, late data abort, legacy prefetch abort and v4 cache, without CPU_CP15. `arch/arm/mm/proc-arm7tdmi.S:24–62,81–107` provides no-op init/cache-area/switch-mm hooks, reset branch and masked proc_info entries, including AT91. | Add a narrow ARM7EJ-S configuration and proc_info entry. Choose a documented software ID when CP15 is absent. Keep CPU_CP15, CPU_CP15_MPU and ARM_MPU disabled initially. Separate CPU identity and machine identity. |
-| CPU ID dispatch | `arch/arm/kernel/head-nommu.S:45–85,131–160` starts ARM/SVC with IRQ/FIQ disabled. It uses CONFIG_PROCESSOR_ID without CP15. `arch/arm/kernel/setup.c:226–265` decodes the ID and can read CP15 MMFR0 for revised-format IDs even in the reference ELF. The configured AT91 ID 0x14000040 takes an earlier branch. | Ensure software identity cannot enter an extended CP15 probe. Audit `cputype.h:84–140`, setup/cache identification and barrier helpers under the final configuration. Make the architecture explicit on the no-CP15 path if required. |
-| Instruction set | `arch/arm/Makefile:65–76,129–130` sets v4T and soft-float flags for ARM7TDMI. The reference kernel ELF reports v4T and soft-float EABI. The wrapper declares ARMv7-A at `arch/arm/boot/compressed/head.S:14` for shared CPU routines and advertises v7 and VFPv2 in ELF attributes. | Start with an ARM-state, soft-float Image. v4T is an instruction subset of v5TEJ. An explicit v5TE build would need a CPU_32v5 selection (or comparable configuration), correct HWCAP/ELF naming and full disassembly review. No Thumb-2, VFP, exclusive instructions or v6/v7 barriers on executed paths. ELF flags alone cannot prove this. |
-| Decompressor | `head.S:789–803,820–962` selects cache methods by ID. AT91 has no exact entry and reaches the no-op catch-all. The shared wrapper retains CP15 cache/MPU/MMU routines. A synthetic ID that matches the revised mask at 947 can invoke v7 handlers. | Prefer raw Image initially. For zImage, explicitly select audited no-CP15 cache paths and check relocation, load address, wrapper ISA and optional debug stubs. Audit the entry path and call graph rather than counting opcodes alone. |
-| Cache and barriers | `arch/arm/mm/cache-v4.S` supplies return-only maintenance for cacheless v4. `arch/arm/include/asm/barrier.h:16–55` contains CP15 barrier variants gated by architecture/config. `arch/arm/include/asm/cp15.h:101–115` supplies no-CP15 control stubs. | Keep external cache disabled for first execution. Validate write posting, executable copy visibility and later DMA ownership before choosing SoC cache hooks. Never substitute CP15 operations for AHB cache or MPU programming. |
-| Exceptions | `arch/arm/mm/abort-lv4t.S`, `pabort-legacy.S` and `arch/arm/kernel/entry-armv.S` provide ARM7TDMI fault and IRQ flows. `arch/arm/kernel/traps.c:864–900` copies vectors plus stubs at a page offset and flushes the copy. `arch/arm/mm/nommu.c:280–322` reserves the first vectors page. | Compare ARM7EJ-S abort writeback and LR semantics including Thumb faults. Reserve both vector and stub pages with a zero-based RAM map. Verify low vector scoping, software traps, IRQ return and any fault-reporting path before enabling interrupts. |
-| Machine and linker | `arch/arm/mach-at91/Kconfig:68–76` ties AT91X40 to NOMMU and ARM7TDMI. `board-eb01.c:35–52` sets AT91 IRQ/time hooks, and `at91x40_time.c:45–109` uses an Atmel timer. `arch/arm/kernel/vmlinux.lds.S` and `arch/arm/include/asm/memory.h:94–110` couple physical RAM, text offset, vector sections and entry. | Provide a MediaTek-specific machine descriptor, CIRQ and GPT hooks, boot parameters and reserved regions. Set raw link/load address together. A compressed build must decompress to that same address. AT91 MMIO, clock, reset and machine ID have no MT6261 role. |
-| NOMMU userspace | `mm/nommu.c`, `Documentation/nommu-mmap.txt:12–100` and `fs/binfmt_flat.c` describe direct/copy mappings and flat loading. A selected BFLT loader is not a usable init by itself. | First confirm allocator headroom and a small contiguous init image, then select a NOMMU userspace toolchain. Record flat relocations, stacks and process memory separately. |
+| CPU model and ID dispatch | Patch 0004 adds an ARM7EJ-S NOMMU processor record using the ARM7TDMI v4T exception/cache hooks, with core CP15 features disabled. The MT6261 path uses a project-local software processor ID and avoids the generic extended-ID CP15 probe. CPU and machine identities are separate. | The software ID is a dispatch token, not a measured silicon ID. Static source and ELF checks do not prove every CPU exception or ID-dependent path on ARM7EJ-S silicon. |
+| Machine and memory layout | Patch 0005 adds the MT6261 machine descriptor, raw Image layout, boot parameters, low-memory reservation and CIRQ/GPT integration. `configs/mt6261_minimal_defconfig` selects the ARMv5TE, ARM-state, soft-float NOMMU path. The 55-patch series is prepared from the pinned source by `make prepare-kernel`. | The provisional 4 MiB usable-RAM map and legacy SYSRAM range still need complete independent physical characterization. Loader-provided remap/cache state is an explicit contract and must match each boot method. |
+| Instruction set | The MT6261 build targets ARMv5TE in ARM state with soft-float. The raw Image is linked and audited for entry/layout and suspicious later-ISA or coprocessor instructions. The built guest has executed through Linux initialization in LavEmu. | ELF attributes and opcode scans are supporting checks, not proof of all possible executed paths. Maintain the disassembly audit for each released profile and toolchain. ARM7EJ-S exception and banked-register behavior is not established by the ARM926-based LavEmu backend. |
+| Decompressor | The MT6261 boot path builds and enters a raw `Image`; it does not rely on the upstream compressed ARM wrapper. The AT91X40 `zImage` remains a host reference artifact only. | Do not infer MT6261 zImage compatibility from the reference build. A compressed target path would need a separate no-CP15 wrapper and load/relocation audit. |
+| Cache and barriers | Core CP15 cache/MMU operations stay disabled. The first uncached Linux path uses compiler barriers. Patch 0047 adds optional SoC AHB cache/MPU support, and a later F-next physical candidate records cold boot with AHB cache enabled. | OPT-02 remains open for matched cache performance, DMA coherency, invalidation/write-posting behavior and full peripheral interaction. The static MPU is not per-process isolation. |
+| Exceptions and interrupts | Linux uses the upstream ARM7TDMI-style late data-abort and legacy prefetch-abort paths, copied vector/stub pages, and MT6261 CIRQ/GPT integration. Physical kernel operation has been recorded for identified configurations. | ARM7EJ-S abort writeback/LR details, Thumb fault cases, undefined/SWI return, unusual IRQ nesting and exhaustive error paths remain unproven. Ordinary boot does not close these exception cases. |
+| NOMMU userspace | Linux `mm/nommu.c` and `fs/binfmt_flat.c` support the native bFLT path. The project builds uClibc-ng and BusyBox profiles; current GUI acceptance audits the rebuilt shell and executes the unified Image in LavEmu. PIC/GOTPIC and application-XIP paths have separate artifacts and acceptance evidence. | Keep RAM-copy, PIC/XIP and kernel-XIP evidence distinct. Allocator headroom, exec stack overhead, contiguous allocation behavior and long-duration application stability still need matched physical acceptance. |
 
-The reference build proves host compilation only. The immediate source work
-for an MT6261 build is a CPU table entry and no-CP15 selection, then a machine
-descriptor, low-vector reservations, raw Image link layout and a diagnostic
-handoff. Clock events and IRQ enable follow those checks. The current patch
-series described here was the Phase 1 build series. Phase 2 implements the
-CPU and machine changes in [MT6261 bring-up](MT6261_BRINGUP.md).
+## Audit boundaries
+
+The upstream ARM7TDMI implementation is a starting point, not evidence that
+all ARM7EJ-S behavior is identical. `arch/arm/mm/proc-arm7tdmi.S` supplies
+cacheless hooks; `arch/arm/kernel/head-nommu.S` provides the no-CP15 startup
+path. The MT6261 patches select these paths without enabling `CPU_CP15`,
+`CPU_CP15_MPU`, or `ARM_MPU`. Do not treat the external AHB controller as a
+CP15 cache or a conventional memory-management unit.
+
+For target builds, the relevant static check is:
+
+```fish
+make mt6261-audit JOBS=4
+```
+
+The audit records ELF sections, entry and memory bounds, disassembly, and
+instruction/CP15 findings for the built Image. Record the exact config, source
+revision, patch series, compiler, artifact hash and audit output with each
+candidate. Host compilation, ELF inspection and LavEmu execution do not
+substitute for physical exception, timing, cache-coherency or full-RAM tests.
+
+## Compatibility conclusion
+
+Linux 3.18.140 has an implemented ARM7EJ-S/MT6261 port and a demonstrated
+physical boot/userspace foundation for identified profiles. It is not yet
+accurate to describe the CPU/machine port itself as future work. Phase 02
+remains incomplete because the full exception-path audit, all-profile linked
+code review, complete RAM characterization, and relevant long-duration
+physical acceptance are still open. The old NOMMU kernel also provides no
+conventional process memory protection and should not be represented as a
+modern secure general-purpose Linux system.

@@ -97,6 +97,7 @@ def main() -> int:
     csv_rows: list[dict] = []
 
     bflt_path = gui_userspace_dir / "lavshell.bflt"
+    pic_bflt_path = OUT_DIR / "lavshell-pic-xip.bflt"
     headless_path = OUT_DIR / "lavshell-headless"
     sim_path = OUT_DIR / "lavshell-sim"
     sdk_test_path = OUT_DIR / "test_lavsdk"
@@ -104,18 +105,22 @@ def main() -> int:
     shots_dir = OUT_DIR / "shots"
 
     # GUI-01: Current-source build artifacts exist & hashes recorded.
-    if bflt_path.is_file() and headless_path.is_file() and sim_path.is_file():
+    if all(p.is_file() for p in (bflt_path, pic_bflt_path, headless_path, sim_path)):
         bflt_sha = sha256_file(bflt_path)
+        pic_bflt_sha = sha256_file(pic_bflt_path)
         headless_sha = sha256_file(headless_path)
         sim_sha = sha256_file(sim_path)
         results.append(check_item(
             "GUI-01", "reproducible_build_artifacts", "HOST", "PASS",
             f"lavshell.bflt={bflt_path.stat().st_size}B sha256={bflt_sha}; "
+            f"lavshell-pic-xip.bflt={pic_bflt_path.stat().st_size}B sha256={pic_bflt_sha}; "
             f"headless={headless_path.stat().st_size}B sha256={headless_sha}; "
             f"sim={sim_path.stat().st_size}B sha256={sim_sha}",
             {
                 "bflt_bytes": bflt_path.stat().st_size,
                 "bflt_sha256": bflt_sha,
+                "pic_xip_bflt_bytes": pic_bflt_path.stat().st_size,
+                "pic_xip_bflt_sha256": pic_bflt_sha,
                 "headless_bytes": headless_path.stat().st_size,
                 "headless_sha256": headless_sha,
                 "sim_bytes": sim_path.stat().st_size,
@@ -125,7 +130,7 @@ def main() -> int:
         ))
         csv_rows.append({"metric": "lavshell_bflt_bytes", "value": bflt_path.stat().st_size, "unit": "bytes", "env": "BUILD"})
     else:
-        missing = [str(p.relative_to(ROOT)) for p in (bflt_path, headless_path, sim_path) if not p.is_file()]
+        missing = [str(p.relative_to(ROOT)) for p in (bflt_path, pic_bflt_path, headless_path, sim_path) if not p.is_file()]
         results.append(check_item(
             "GUI-01", "reproducible_build_artifacts", "HOST", "FAIL",
             "Missing current-source artifacts: " + ", ".join(missing),
@@ -153,6 +158,34 @@ def main() -> int:
             results.append(check_item("GUI-02", "bflt_architecture_audit", "HOST", "FAIL", out[:300]))
     else:
         results.append(check_item("GUI-02", "bflt_architecture_audit", "HOST", "SKIPPED", "lavshell.bflt missing"))
+
+    # GUI-02: The separately built PIC/GOTPIC shell must also pass the bFLT audit.
+    if pic_bflt_path.is_file():
+        rc, out = run_cmd([
+            sys.executable, str(ROOT / "tools/mt6261/audit_bflt.py"),
+            str(pic_bflt_path), "--max-ram-bytes", "1048576", "--min-stack-bytes", "16384"
+        ])
+        if rc == 0:
+            data = json.loads(out)
+            gotpic = "GOTPIC" in data.get("flags_decoded", [])
+            results.append(check_item(
+                "GUI-02", "bflt_pic_xip_architecture_audit", "HOST",
+                "PASS" if data.get("passed") and gotpic else "FAIL",
+                f"gotpic={gotpic} text={data.get('text_size')}B ram_mapping={data.get('nommu_private_mapping', {}).get('page_aligned_mmap_bytes')}B relocs={data.get('reloc_count')}",
+                {
+                    "file_size": data.get("file_size"),
+                    "sha256": data.get("sha256"),
+                    "flags_decoded": data.get("flags_decoded"),
+                    "page_aligned_mmap_bytes": data.get("nommu_private_mapping", {}).get("page_aligned_mmap_bytes"),
+                    "reloc_count": data.get("reloc_count"),
+                    "hardware_verified": False,
+                },
+                str(pic_bflt_path.relative_to(ROOT)),
+            ))
+        else:
+            results.append(check_item("GUI-02", "bflt_pic_xip_architecture_audit", "HOST", "FAIL", out[:300], artifact=str(pic_bflt_path.relative_to(ROOT))))
+    else:
+        results.append(check_item("GUI-02", "bflt_pic_xip_architecture_audit", "HOST", "FAIL", f"Missing {pic_bflt_path.relative_to(ROOT)}"))
 
     # GUI-04, GUI-05, GUI-07, GUI-08, GUI-12: Headless rendering & dirty-rect test
     if headless_path.is_file():

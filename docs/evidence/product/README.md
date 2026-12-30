@@ -4,10 +4,11 @@
 
 - Report: [`pe10-gui-acceptance.json`](pe10-gui-acceptance.json)
 - Level: `EMULATOR_VALIDATED`; `hardware_verified` is `false`.
-- Scope: rebuilt the current unified GUI Image and native LavShell, then ran
-  `tools/lavgui_acceptance.py --with-lavemu`. Seven host/emulator checks pass;
-  the physical GUI gate remains pending. The report identifies the dirty
-  source tree because the runner fix was not committed when the run completed.
+- Scope: `make gui-acceptance-build JOBS=4` rebuilt the unified GUI Image,
+  RAM-copy and GOTPIC LavShells, simulator, and headless runner. The acceptance
+  runner passed eight host/emulator checks; the physical GUI gate remains
+  pending. The GOTPIC shell passed its bFLT audit but was not executed in the
+  guest by this report; physical application-XIP acceptance remains pending.
 
 ## PE-13 clean kernel reproducibility
 
