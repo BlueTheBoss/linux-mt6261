@@ -11,4 +11,4 @@ Status: **`SOURCE_SUPPORTED`**.
 - **Why SD cannot do direct XIP:** Ordinary SD cards behind the MSDC PIO controller (`0xA0130000`) are block-addressed, **not** CPU-addressable memory. True app XIP requires either:
   1. **Mapped SPI NOR** (`0x10000000` window — e.g., remaining `~438 KiB` below `0x1FC000` or freed space after Kernel XIP), OR
   2. **ROMFS `direct_mapping`** backed by a NOR MTD/linear address window.
-- **Impact on BusyBox (`212 KiB` `order-6`):** With app XIP from NOR, 3 concurrent BusyBox instances would allocate only `3 × (data + bss + stack)` (~`40–50 KiB` total) instead of `~768 KiB` contiguous `order-6` blocks!
+- **Impact on BusyBox (`212 KiB` `order-6` RAM bFLT):** A GOTPIC build maps text from NOR and needs a measured 32 KiB private allocation block per instance. Three concurrent shell/applets therefore need about 96 KiB of these blocks instead of 768 KiB for three full order-6 RAM copies. An actual Linux LavEmu guest now passes two Hush `echo | grep` pipelines with the BusyBox payload and applets executing from the same NOR text address; broader workloads and physical memory savings remain pending.

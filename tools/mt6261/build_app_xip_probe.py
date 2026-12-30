@@ -13,7 +13,10 @@ import sys
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def build(output: Path, busybox: bool = False) -> dict:
+def build(output: Path, busybox: bool = False,
+          busybox_pipeline: bool = False) -> dict:
+    if busybox and busybox_pipeline:
+        raise ValueError("select either BusyBox true or the Hush pipeline")
     output = output.resolve()
     if any(char.isspace() for char in str(output)):
         raise ValueError("output path must not contain whitespace")
@@ -22,7 +25,9 @@ def build(output: Path, busybox: bool = False) -> dict:
     command = [
         str(ROOT / "tools/mt6261/toolchain/lavos-cc"),
     ]
-    if busybox:
+    if busybox_pipeline:
+        command.append("-DAPP_XIP_BUSYBOX_PIPELINE=1")
+    elif busybox:
         command.append("-DAPP_XIP_BUSYBOX=1")
     command.extend(["-o", str(init),
         str(ROOT / "tools/mt6261/userspace/app_xip_probe.c"),
@@ -52,7 +57,8 @@ def build(output: Path, busybox: bool = False) -> dict:
             manifest_list.read_bytes()).hexdigest(),
         "application_payload": "provided separately from the virtual NOR ROMFS",
         "runs_application_repetitions": 2,
-        "busybox_applet_mode": busybox,
+        "busybox_applet_mode": busybox or busybox_pipeline,
+        "busybox_pipeline_mode": busybox_pipeline,
     }
     (output / "manifest.json").write_text(
         json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
@@ -64,9 +70,12 @@ def main() -> int:
     parser.add_argument("output", type=Path)
     parser.add_argument("--busybox", action="store_true",
                         help="invoke the directly mapped payload as BusyBox true")
+    parser.add_argument("--busybox-pipeline", action="store_true",
+                        help="invoke a GOTPIC BusyBox Hush echo/grep pipeline")
     args = parser.parse_args()
     try:
-        report = build(args.output, busybox=args.busybox)
+        report = build(args.output, busybox=args.busybox,
+                       busybox_pipeline=args.busybox_pipeline)
     except (OSError, subprocess.CalledProcessError, ValueError) as exc:
         print("build_app_xip_probe: " + str(exc), file=sys.stderr)
         return 1

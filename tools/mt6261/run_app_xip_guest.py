@@ -71,7 +71,7 @@ def decode_log(vmlinux: Path, cpu: ArmCpu) -> list[str]:
 
 
 def run(build_dir: Path, nor_path: Path, manifest_path: Path,
-        instruction_budget: int) -> dict:
+        instruction_budget: int, expect_busybox_pipeline: bool = False) -> dict:
     build_dir = build_dir.resolve()
     image_path = build_dir / "arch/arm/boot/Image"
     vmlinux = build_dir / "vmlinux"
@@ -128,13 +128,16 @@ def run(build_dir: Path, nor_path: Path, manifest_path: Path,
             })
 
     expected_xip_range = (0x10191000, 0x101FC000)
-    mappings_valid = len(map_addresses) == 2 and all(
+    expected_runs = 2
+    mappings_valid = ((len(map_addresses) >= expected_runs if expect_busybox_pipeline
+                       else len(map_addresses) == expected_runs) and
+                      all(
         item["text_start"] == expected_text and item["entry"] == expected_entry and
         expected_xip_range[0] <= item["text_start"] < expected_xip_range[1] and
         item["data_start"] <= item["data_end"] and
         item["bss_start"] == item["data_end"] and
         item["data_start"] < RAM_END and item["bss_end"] < RAM_END
-        for item in map_addresses)
+        for item in map_addresses))
     app_exec = []
     for line in exec_lines:
         match = re.search(
@@ -147,14 +150,30 @@ def run(build_dir: Path, nor_path: Path, manifest_path: Path,
                 "argc": int(match.group(3)),
                 "envc": int(match.group(4)),
             })
-    stack_valid = (len(app_exec) == 2 and all(
-        0 < item["stack"] < RAM_END and item["argc"] == 3 and item["envc"] == 2
-        for item in app_exec))
+    mappings_valid = mappings_valid and len(map_addresses) == len(app_exec)
+    expected_argc = 4 if expect_busybox_pipeline else 3
+    if expect_busybox_pipeline:
+        app_runs = [item for item in app_exec if item["argc"] == expected_argc]
+        applet_runs = [item for item in app_exec if item["argc"] == 2]
+        stack_valid = (len(app_runs) == expected_runs and len(applet_runs) == 4 and
+                       len(app_exec) == 6 and
+                       all(0 < item["stack"] < RAM_END and item["envc"] == 2
+                           for item in app_runs) and
+                       all(0 < item["stack"] < RAM_END and item["envc"] == 4
+                           for item in applet_runs))
+    else:
+        stack_valid = (len(app_exec) == expected_runs and all(
+            0 < item["stack"] < RAM_END and item["argc"] == expected_argc and
+            item["envc"] == 2 for item in app_exec))
+    pipeline_passed = any(
+        "APP-XIP-GUEST: PASS BusyBox GOTPIC Hush pipeline" in line
+        for line in lines)
     passed = (
         error is None and
         any("APP-XIP-GUEST: mounted direct NOR ROMFS read-only" in line for line in lines) and
         any("APP-XIP-GUEST: write-open rejected" in line for line in lines) and
         any("APP-XIP-GUEST: PASS repeated direct XIP" in line for line in lines) and
+        (not expect_busybox_pipeline or pipeline_passed) and
         len(iteration_pass_lines) == 2 and mappings_valid and stack_valid
     )
     result = {
@@ -175,6 +194,8 @@ def run(build_dir: Path, nor_path: Path, manifest_path: Path,
         "actual_exec_records": exec_lines,
         "application_exec_addresses": app_exec,
         "stack_arguments_environment_passed": stack_valid,
+        "busybox_hush_pipeline_expected": expect_busybox_pipeline,
+        "busybox_hush_pipeline_passed": pipeline_passed,
         "app_output_records": output_lines,
         "iteration_pass_records": iteration_pass_lines,
         "app_repetitions": len(iteration_pass_lines),
@@ -206,11 +227,13 @@ def main() -> int:
     parser.add_argument("placement_manifest", type=Path)
     parser.add_argument("--instructions", type=int, default=100_000_000)
     parser.add_argument("--result", type=Path, required=True)
+    parser.add_argument("--expect-busybox-pipeline", action="store_true",
+                        help="require two successful direct-NOR GOTPIC Hush pipelines")
     args = parser.parse_args()
     if args.instructions <= 0:
         parser.error("instruction budget must be positive")
     result = run(args.build_dir, args.nor_image, args.placement_manifest,
-                 args.instructions)
+                 args.instructions, args.expect_busybox_pipeline)
     args.result.parent.mkdir(parents=True, exist_ok=True)
     args.result.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n",
                            encoding="utf-8")

@@ -11,3 +11,15 @@ Starting HEAD: `91d7f09` (`main`)
 5. **`OPT-01` SD write spec:** Documented physical `CMD24` prerequisites (`250 ms` `SDCBUSY`, `100 ms` resp timeout) and recommended Stage 4/5 storage layout in `docs/optimization/SD_WRITE_CANDIDATE_SPEC.md`.
 6. **`OPT-06` SLOB PTY characterization:** Verified exact config diff (`UNIX98_PTYS`, `LEGACY_PTYS`, `MT6261_INITCALL_TRACE` only); retained `SLAB` as canonical baseline.
 7. **`OPT-J` Roadmap & README automation:** Created `docs/roadmap/PROGRESS_POLICY.md`, `tools/docs/generate_readme.py`, `tools/docs/test_generate_readme.py` (`3/3 PASS`), 3 deterministic SVGs in `docs/assets/progress/`, and overhauled `README.md`.
+
+## Current-source application-XIP follow-up
+
+A standalone-shell BusyBox 1.36.1 GOTPIC build (217,760 B; 213,448 B text;
+32 KiB private block per execution) was packaged into a disposable 4 MiB NOR
+fixture. An actual Linux LavEmu guest passed two Hush `echo | grep` pipelines.
+The shell and four applet processes mapped the same executable text from
+`0x10191140`; every `APP-XIP` mapping passed, and writes to the NOR ROMFS were
+rejected. This extends the prior `true`-only BusyBox XIP proof. Evidence:
+`docs/evidence/optimization/busybox-gotpic-hush-pipeline-guest.json`.
+Physical ARM7EJ-S, recovery, product-rootfs applet discovery, full BusyBox
+applet coverage, and physical memory savings remain pending.

@@ -10,6 +10,8 @@
 #include <unistd.h>
 
 #define APP_PATH "/xip/bin/xip_tiny_pic_xip.bflt"
+#define BUSYBOX_PIPELINE_SCRIPT \
+	"echo APP-XIP-PIPELINE-OK | grep APP-XIP-PIPELINE-OK"
 
 static int log_fd = -1;
 
@@ -22,7 +24,10 @@ static void klog(const char *text)
 static int run_app(int iteration)
 {
 	char iteration_arg[24];
-#ifdef APP_XIP_BUSYBOX
+#ifdef APP_XIP_BUSYBOX_PIPELINE
+	char *argv[] = { (char *)"busybox", (char *)"hush", (char *)"-c",
+			 (char *)BUSYBOX_PIPELINE_SCRIPT, NULL };
+#elif defined(APP_XIP_BUSYBOX)
 	char *argv[] = { (char *)"busybox", (char *)"true", iteration_arg, NULL };
 #else
 	char *argv[] = { (char *)APP_PATH, (char *)"app-xip-probe",
@@ -112,6 +117,11 @@ int main(void)
 		if (rc != 0)
 			errors++;
 	}
+
+#ifdef APP_XIP_BUSYBOX_PIPELINE
+	if (errors == 0)
+		klog("<6>APP-XIP-GUEST: PASS BusyBox GOTPIC Hush pipeline\n");
+#endif
 
 	if (errors == 0)
 		klog("<6>APP-XIP-GUEST: PASS repeated direct XIP, writable data/BSS, stack, syscalls, exit\n");

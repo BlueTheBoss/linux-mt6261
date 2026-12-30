@@ -1,7 +1,7 @@
 {
   "schema": "lavos-optimization-backlog-v1",
   "baseline_commit": "48debaf",
-  "updated": "2026-12-27",
+  "updated": "2026-12-30",
   "items": [
     {
       "id": "OPT-01",
@@ -76,9 +76,10 @@
         "docs/evidence/optimization/run07-freestanding-pic-xip.json (xip_tiny_pic_xip.bflt: 156 B, relocs_in_text=0, xip_ro_text_clean=true)",
         "docs/evidence/optimization/application-xip-nor-guest.json (actual Linux LavEmu execution of PIC libc-linked GOTPIC bFLT twice from virtual NOR; 16,892 B text mapped from NOR, 0 B copied to RAM).",
         "Isolated PIC uClibc-ng libc.a SHA-256 3990db2c9e33128b28267b5b02c98d7d404e3cf27f13373e1444df022483a72b; 25 writable data relocations in the bFLT.",
-        "docs/evidence/optimization/application-xip-nor-guest.json: full configured BusyBox PIC/GOTPIC bFLT (218,148 B; 213,836 B text; 3,796 B initialized data; 3,900 B BSS; 113 writable relocations) passed actual Linux LavEmu execution of BusyBox true twice at 0x10191140 with zero executable text copied to RAM."
+        "docs/evidence/optimization/application-xip-nor-guest.json: full configured BusyBox PIC/GOTPIC bFLT (218,148 B; 213,836 B text; 3,796 B initialized data; 3,900 B BSS; 113 writable relocations) passed actual Linux LavEmu execution of BusyBox true twice at 0x10191140 with zero executable text copied to RAM.",
+        "docs/evidence/optimization/busybox-gotpic-hush-pipeline-guest.json (actual Linux LavEmu guest: two Hush echo|grep pipelines; BusyBox and four applet execs mapped from the same NOR text; 32 KiB private block per exec)"
       ],
-      "blocker": "Physical application-XIP acceptance, protected-region review, recovery compatibility, and actual physical memory savings remain pending. The current larger-utility guest proof exercises BusyBox true only; XIP Hush/pipelines and the remaining BusyBox applets have not been validated."
+      "blocker": "Physical application-XIP acceptance, protected-region review, recovery compatibility, and measured physical memory savings remain pending. The GOTPIC BusyBox Hush echo/grep pipeline now passes twice in an actual Linux virtual-NOR guest; normal product-rootfs/package discovery, the full applet sweep, and broader shell workloads remain open."
     },
     {
       "id": "OPT-06",

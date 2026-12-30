@@ -15,6 +15,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -53,7 +54,8 @@ def command_text(path: Path, lines: int = 60) -> str:
     return "\n".join(path.read_text(encoding="utf-8", errors="replace").splitlines()[-lines:])
 
 
-def build(jobs: int) -> dict:
+def build(jobs: int, prefer_applets: bool = False,
+          standalone_shell: bool = False) -> dict:
     if not SOURCE.is_dir() or not (SOURCE / ".config").is_file():
         raise FileNotFoundError("configured conventional BusyBox source is missing")
     profile = json.loads(PROFILE.read_text(encoding="utf-8"))
@@ -63,6 +65,36 @@ def build(jobs: int) -> dict:
     if WORK.exists():
         shutil.rmtree(WORK)
     shutil.copytree(SOURCE, WORK, symlinks=True)
+    if prefer_applets or standalone_shell:
+        config = WORK / ".config"
+        contents = config.read_text(encoding="utf-8")
+        replacements = []
+        if prefer_applets:
+            replacements.append(("FEATURE_PREFER_APPLETS", None))
+        if standalone_shell:
+            replacements.extend((
+                ("FEATURE_SH_STANDALONE", None),
+                ("BUSYBOX_EXEC_PATH", '"/xip/bin/xip_tiny_pic_xip.bflt"'),
+            ))
+        for symbol, value in replacements:
+            if value is None:
+                disabled = f"# CONFIG_{symbol} is not set"
+                enabled = f"CONFIG_{symbol}=y"
+            else:
+                enabled = f"CONFIG_{symbol}={value}"
+                pattern = rf"^(?:# )?CONFIG_{re.escape(symbol)}(?:=.*| is not set)$"
+                if re.search(pattern, contents, flags=re.MULTILINE):
+                    contents = re.sub(pattern, enabled, contents, count=1,
+                                      flags=re.MULTILINE)
+                    continue
+                contents += "\n" + enabled + "\n"
+                continue
+            if enabled not in contents:
+                if disabled in contents:
+                    contents = contents.replace(disabled, enabled, 1)
+                else:
+                    contents += "\n" + enabled + "\n"
+        config.write_text(contents, encoding="utf-8")
     config_sha = digest(WORK / ".config")
     shutil.copyfile(WORK / ".config", OUTPUT / "busybox-pic.config")
     run_logged(["make", "clean"], WORK, OUTPUT / "busybox-pic-clean.log")
@@ -140,6 +172,8 @@ def build(jobs: int) -> dict:
         "physical_nor_touched": False,
         "source": "build/toolchain-nommu/busybox-1.36.1",
         "source_config_sha256": config_sha,
+        "feature_prefer_applets": prefer_applets,
+        "feature_sh_standalone": standalone_shell,
         "isolated_pic_libc_sha256": profile["libc_archive_sha256"],
         "compiler_flags": extra_cflags,
         "make_unstripped_returncode": make_result.returncode,
@@ -159,11 +193,15 @@ def build(jobs: int) -> dict:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--jobs", type=int, default=min(os.cpu_count() or 1, 4))
+    parser.add_argument("--prefer-applets", action="store_true",
+                        help="prefer in-BusyBox applets for the GOTPIC shell workload")
+    parser.add_argument("--standalone-shell", action="store_true",
+                        help="re-exec Hush applets from the direct-NOR GOTPIC payload")
     args = parser.parse_args()
     if args.jobs <= 0:
         parser.error("jobs must be positive")
     try:
-        report = build(args.jobs)
+        report = build(args.jobs, args.prefer_applets, args.standalone_shell)
     except (OSError, ValueError, RuntimeError, subprocess.CalledProcessError) as exc:
         failure = {
             "schema": "lavos-busybox-pic-xip-feasibility-v1",

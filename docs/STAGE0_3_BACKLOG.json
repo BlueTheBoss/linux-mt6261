@@ -38,7 +38,7 @@
     {
       "id": "S0-02",
       "description": "Reconcile the MT6261 hardware specification and register provenance across stock source, legacy code, Linux drivers and emulator assumptions.",
-      "originating_requirement": "C01 §§9–10; docs/hardware/*; docs/HANDOFF.md",
+      "originating_requirement": "C01 \u00a7\u00a79\u201310; docs/hardware/*; docs/HANDOFF.md",
       "state": "IN_PROGRESS",
       "priority": "P0",
       "dependencies": [
@@ -61,7 +61,7 @@
     {
       "id": "S0-03",
       "description": "Resolve memory map, SYSRAM size discrepancy, usable PSRAM boundaries and reservations.",
-      "originating_requirement": "C01 §§9,11; docs/hardware/MEMORY_MAP.md; docs/HANDOFF.md",
+      "originating_requirement": "C01 \u00a7\u00a79,11; docs/hardware/MEMORY_MAP.md; docs/HANDOFF.md",
       "state": "IN_PROGRESS",
       "priority": "P0",
       "dependencies": [
@@ -83,7 +83,7 @@
     {
       "id": "S0-04",
       "description": "Complete ARM7EJ-S/ARMv5TEJ kernel entry, ARM/Thumb, exception, IRQ, SVC, stack and NOMMU compatibility audit.",
-      "originating_requirement": "C01 §11; docs/CPU_COMPATIBILITY.md; docs/CORE_BRINGUP.md",
+      "originating_requirement": "C01 \u00a711; docs/CPU_COMPATIBILITY.md; docs/CORE_BRINGUP.md",
       "state": "IN_PROGRESS",
       "priority": "P0",
       "dependencies": [
@@ -104,7 +104,7 @@
     {
       "id": "S0-05",
       "description": "Validate timer progression, IRQ entry/return, status acknowledgement and wrap behavior against elapsed host time.",
-      "originating_requirement": "C01 §11; docs/CORE_BRINGUP.md; docs/KNOWN_HARDWARE_ISSUES.md",
+      "originating_requirement": "C01 \u00a711; docs/CORE_BRINGUP.md; docs/KNOWN_HARDWARE_ISSUES.md",
       "state": "IN_PROGRESS",
       "priority": "P1",
       "dependencies": [
@@ -124,7 +124,7 @@
     {
       "id": "S0-06",
       "description": "Extend stock firmware static analysis for initialization functions and call relationships across required peripherals.",
-      "originating_requirement": "C01 §10; docs/hardware/FIRMWARE_REVERSE_ENGINEERING.md; docs/LEGACY_INTEGRATION.md",
+      "originating_requirement": "C01 \u00a710; docs/hardware/FIRMWARE_REVERSE_ENGINEERING.md; docs/LEGACY_INTEGRATION.md",
       "state": "IN_PROGRESS",
       "priority": "P1",
       "dependencies": [
@@ -146,7 +146,7 @@
     {
       "id": "S0-07",
       "description": "Record reproducible kernel/native toolchain provenance, architecture audits and licensing without bundling private firmware.",
-      "originating_requirement": "C01; C12 §§56,66; docs/toolchains/README.md",
+      "originating_requirement": "C01; C12 \u00a7\u00a756,66; docs/toolchains/README.md",
       "state": "IN_PROGRESS",
       "priority": "P1",
       "dependencies": [
@@ -191,7 +191,7 @@
     {
       "id": "S1-02",
       "description": "Complete and validate physical USB gadget control and endpoint behavior, including EP0 selection and acknowledgement semantics.",
-      "originating_requirement": "C02 §12; USB-008/009; docs/USB_CONSOLE_ROADMAP.md",
+      "originating_requirement": "C02 \u00a712; USB-008/009; docs/USB_CONSOLE_ROADMAP.md",
       "state": "HARDWARE_PENDING",
       "priority": "P0",
       "dependencies": [
@@ -212,7 +212,7 @@
     {
       "id": "S1-03",
       "description": "Validate EP1 in-flight ownership, interrupt acknowledgement, queue handling, packet boundaries and sequential serial integrity.",
-      "originating_requirement": "C02 §§12–13; USB-008/010; docs/USB_CONSOLE_ROADMAP.md",
+      "originating_requirement": "C02 \u00a7\u00a712\u201313; USB-008/010; docs/USB_CONSOLE_ROADMAP.md",
       "state": "HARDWARE_VERIFIED",
       "priority": "P0",
       "dependencies": [
@@ -232,7 +232,7 @@
     {
       "id": "S1-04",
       "description": "Run deterministic USB stress, concurrent traffic, interruptions, reconnect and bounded stability acceptance.",
-      "originating_requirement": "C02 §13; USB-007/010; docs/USB_CONSOLE_ROADMAP.md",
+      "originating_requirement": "C02 \u00a713; USB-007/010; docs/USB_CONSOLE_ROADMAP.md",
       "state": "HARDWARE_PENDING",
       "priority": "P1",
       "dependencies": [
@@ -253,7 +253,7 @@
     {
       "id": "S1-05",
       "description": "Integrate the LXF1 receiver with a raw Linux USB TTY, response queue and bounded transfer lifecycle.",
-      "originating_requirement": "C02 §§14–15; USB_TRANSFER_PROTOCOL.md; userspace/lavxfer/*",
+      "originating_requirement": "C02 \u00a7\u00a714\u201315; USB_TRANSFER_PROTOCOL.md; userspace/lavxfer/*",
       "state": "EMULATOR_VALIDATED",
       "priority": "P0",
       "dependencies": [
@@ -271,7 +271,7 @@
     {
       "id": "S1-06",
       "description": "Demonstrate host-to-guest LXF1 transfer and exact physical RAM-backed file acceptance.",
-      "originating_requirement": "C02 §15; XFER-001; P3-006",
+      "originating_requirement": "C02 \u00a715; XFER-001; P3-006",
       "state": "EMULATOR_VALIDATED",
       "priority": "P0",
       "dependencies": [
@@ -288,7 +288,7 @@
     {
       "id": "S1-07",
       "description": "Complete LCD/framebuffer behavior, color/orientation/clipping/readback, concurrent activity and lightweight LavBoot readability.",
-      "originating_requirement": "C03 §16; P3-003/004; docs/LCD_EARLY_CONSOLE.md",
+      "originating_requirement": "C03 \u00a716; P3-003/004; docs/LCD_EARLY_CONSOLE.md",
       "state": "IN_PROGRESS",
       "priority": "P1",
       "dependencies": [
@@ -309,7 +309,7 @@
     {
       "id": "S1-08",
       "description": "Retain all 20 verified individual keypad mappings and classify simultaneous 1+2 behavior with raw matrix evidence.",
-      "originating_requirement": "C03 §17; INPUT-001; docs/PHASE07_INPUT_AUDIT.md",
+      "originating_requirement": "C03 \u00a717; INPUT-001; docs/PHASE07_INPUT_AUDIT.md",
       "state": "IN_PROGRESS",
       "priority": "P1",
       "dependencies": [
@@ -329,7 +329,7 @@
     {
       "id": "S1-09",
       "description": "Validate corrected native keypad LED sysfs path, error reporting and repeated physical toggles.",
-      "originating_requirement": "C03 §18; LED-001; STAGE3 acceptance",
+      "originating_requirement": "C03 \u00a718; LED-001; STAGE3 acceptance",
       "state": "HARDWARE_VERIFIED",
       "priority": "P1",
       "dependencies": [
@@ -350,7 +350,7 @@
     {
       "id": "S1-10",
       "description": "Interpret RTC fields and validate stable read-only calendar snapshots while preserving invalid hardware values.",
-      "originating_requirement": "C03 §19; RTC-001; docs/PHASE07_RTC_AUDIT.md",
+      "originating_requirement": "C03 \u00a719; RTC-001; docs/PHASE07_RTC_AUDIT.md",
       "state": "IN_PROGRESS",
       "priority": "P1",
       "dependencies": [
@@ -370,7 +370,7 @@
     {
       "id": "S1-11",
       "description": "Preserve physical read-only SDHC support and perform filesystem reads only from an existing supported card without writes.",
-      "originating_requirement": "C06 §31; SD-001/002; P3-005",
+      "originating_requirement": "C06 \u00a731; SD-001/002; P3-005",
       "state": "HARDWARE_VERIFIED",
       "priority": "P0",
       "dependencies": [
@@ -392,7 +392,7 @@
     {
       "id": "S1-12",
       "description": "Research read-only battery/charging status and document backlight/watchdog behavior where supported.",
-      "originating_requirement": "C09 §§41–42; docs/BATTERY_RAM_VALIDATION.md; docs/KNOWN_HARDWARE_ISSUES.md",
+      "originating_requirement": "C09 \u00a7\u00a741\u201342; docs/BATTERY_RAM_VALIDATION.md; docs/KNOWN_HARDWARE_ISSUES.md",
       "state": "HOST_VALIDATED",
       "priority": "P2",
       "dependencies": [
@@ -414,7 +414,7 @@
     {
       "id": "S1-13",
       "description": "Establish an evidence-backed audio and microphone architecture or isolate exact missing DSP/hardware dependencies.",
-      "originating_requirement": "C09 §43; docs/HANDOFF.md; legacy audio research",
+      "originating_requirement": "C09 \u00a743; docs/HANDOFF.md; legacy audio research",
       "state": "DEFERRED",
       "priority": "P2",
       "dependencies": [
@@ -433,14 +433,14 @@
     },
     {
       "id": "S1-14",
-      "description": "Classify FM, Bluetooth and camera research against Stage 0–3 scope and defer later-stage functionality explicitly.",
-      "originating_requirement": "C09 §44; docs/HANDOFF.md; legacy reports",
+      "description": "Classify FM, Bluetooth and camera research against Stage 0\u20133 scope and defer later-stage functionality explicitly.",
+      "originating_requirement": "C09 \u00a744; docs/HANDOFF.md; legacy reports",
       "state": "DEFERRED",
       "priority": "P3",
       "dependencies": [
         "S0-06"
       ],
-      "acceptance_criteria": "Record source-backed Stage 0–3 relevance and known evidence without implementing Stage 6 connectivity or unsupported application functions.",
+      "acceptance_criteria": "Record source-backed Stage 0\u20133 relevance and known evidence without implementing Stage 6 connectivity or unsupported application functions.",
       "implementation": [
         "Legacy reports and docs/hardware/FIRMWARE_REVERSE_ENGINEERING.md"
       ],
@@ -454,7 +454,7 @@
     {
       "id": "S2-01",
       "description": "Enforce ARM7EJ-S execution restrictions in LavEmu and test ARM/Thumb, CPSR, unsupported instructions and exception boundaries.",
-      "originating_requirement": "C04 §20; docs/emulation/ARCHITECTURE.md",
+      "originating_requirement": "C04 \u00a720; docs/emulation/ARCHITECTURE.md",
       "state": "HOST_VALIDATED",
       "priority": "P0",
       "dependencies": [
@@ -475,7 +475,7 @@
     {
       "id": "S2-02",
       "description": "Validate strict versus accelerated equivalence, timer progression and performance using matched guest workloads.",
-      "originating_requirement": "C04 §20; docs/emulation/ARCHITECTURE.md; docs/emulation/KERNEL_BOOT.md",
+      "originating_requirement": "C04 \u00a720; docs/emulation/ARCHITECTURE.md; docs/emulation/KERNEL_BOOT.md",
       "state": "IN_PROGRESS",
       "priority": "P1",
       "dependencies": [
@@ -496,7 +496,7 @@
     {
       "id": "S2-03",
       "description": "Complete actual Linux guest IRQ/timer/MMIO handling and bounded guest-visible progression tests.",
-      "originating_requirement": "C04 §§20,23; docs/emulation/KERNEL_BOOT.md",
+      "originating_requirement": "C04 \u00a7\u00a720,23; docs/emulation/KERNEL_BOOT.md",
       "state": "EMULATOR_VALIDATED",
       "priority": "P0",
       "dependencies": [
@@ -509,7 +509,7 @@
         "emulator/lavemu/kernel_probe.py"
       ],
       "test_evidence": [
-        "Full bounded actual Linux guest run reached trace checkpoint “init execution attempt” at 60,007,352 instructions, completed modeled USB EP0 enumeration, issued 63 virtual MSDC commands, and had no guest error. Machine-readable result: docs/evidence/STAGE0_3/emulator-basic-stage3.json. Hardware remains separate."
+        "Full bounded actual Linux guest run reached trace checkpoint \u201cinit execution attempt\u201d at 60,007,352 instructions, completed modeled USB EP0 enumeration, issued 63 virtual MSDC commands, and had no guest error. Machine-readable result: docs/evidence/STAGE0_3/emulator-basic-stage3.json. Hardware remains separate."
       ],
       "artifact_identity": "Image SHA-256 b747955092257274c23af52d2b06e5aacdfe4f65121b2f8ab94c65706c0a0754; 60,007,352 guest instructions; 83.271942 host seconds.",
       "remaining_blocker": "Complete peripheral and exception fault coverage remains open.",
@@ -518,7 +518,7 @@
     {
       "id": "S2-04",
       "description": "Complete evidence-backed peripheral models for USB, LCD, keypad, RTC, MSDC, NOR/SFI, cache/MPU, battery/power and audio.",
-      "originating_requirement": "C04 §21; docs/emulation/*; docs/hardware/mt6261-spec.json",
+      "originating_requirement": "C04 \u00a721; docs/emulation/*; docs/hardware/mt6261-spec.json",
       "state": "IN_PROGRESS",
       "priority": "P1",
       "dependencies": [
@@ -543,7 +543,7 @@
     {
       "id": "S2-05",
       "description": "Complete interactive desktop frontend acceptance with an actual Linux guest and verify lifecycle and user-visible I/O.",
-      "originating_requirement": "C04 §22; docs/emulation/*; PRE_STAGE3_ACCEPTANCE",
+      "originating_requirement": "C04 \u00a722; docs/emulation/*; PRE_STAGE3_ACCEPTANCE",
       "state": "EMULATOR_VALIDATED",
       "priority": "P1",
       "dependencies": [
@@ -565,7 +565,7 @@
     {
       "id": "S2-06",
       "description": "Extend unified acceptance into clearly separated quick, full guest, peripheral, frontend, writable-storage, persistent-boot and physical evidence modes.",
-      "originating_requirement": "C04 §23; C12 §§57,61",
+      "originating_requirement": "C04 \u00a723; C12 \u00a7\u00a757,61",
       "state": "IN_PROGRESS",
       "priority": "P0",
       "dependencies": [
@@ -608,7 +608,7 @@
     {
       "id": "S2-08",
       "description": "Implement modeled persistent cold boot through BootROM, metadata, virtual stage, Linux, MMC rootfs and native shell.",
-      "originating_requirement": "C11 §§49–51; docs/STAGE3_PERSISTENT_BOOT_READINESS.md",
+      "originating_requirement": "C11 \u00a7\u00a749\u201351; docs/STAGE3_PERSISTENT_BOOT_READINESS.md",
       "state": "EMULATOR_VALIDATED",
       "priority": "P1",
       "dependencies": [
@@ -626,7 +626,7 @@
     {
       "id": "S2-09",
       "description": "Validate virtual installation, interrupted update, recovery and actual guest boot from disposable NOR overlays.",
-      "originating_requirement": "C11 §§52–53; docs/UPDATE_AND_RECOVERY.md",
+      "originating_requirement": "C11 \u00a7\u00a752\u201353; docs/UPDATE_AND_RECOVERY.md",
       "state": "EMULATOR_VALIDATED",
       "priority": "P1",
       "dependencies": [
@@ -642,7 +642,7 @@
     {
       "id": "S2-10",
       "description": "Recover stock initialization function boundaries and call/xref findings for source-backed hardware documentation.",
-      "originating_requirement": "C01 §10; C09; docs/hardware/FIRMWARE_REVERSE_ENGINEERING.md",
+      "originating_requirement": "C01 \u00a710; C09; docs/hardware/FIRMWARE_REVERSE_ENGINEERING.md",
       "state": "IN_PROGRESS",
       "priority": "P2",
       "dependencies": [
@@ -663,7 +663,7 @@
     {
       "id": "S3-01",
       "description": "Complete BusyBox 1.36.1 applet dispatch, links, PATH and actual applet execution in NOMMU guest.",
-      "originating_requirement": "C05 §24; Stage 3 GATE 1; docs/STAGE3_PROGRESS.md",
+      "originating_requirement": "C05 \u00a724; Stage 3 GATE 1; docs/STAGE3_PROGRESS.md",
       "state": "EMULATOR_VALIDATED",
       "priority": "P0",
       "dependencies": [
@@ -683,7 +683,7 @@
     {
       "id": "S3-02",
       "description": "Validate interactive BusyBox hush shell behavior, built-ins, redirection, pipelines, scripts, child execution and exit status.",
-      "originating_requirement": "C05 §24; Stage 3 GATE 1",
+      "originating_requirement": "C05 \u00a724; Stage 3 GATE 1",
       "state": "EMULATOR_VALIDATED",
       "priority": "P0",
       "dependencies": [
@@ -692,15 +692,15 @@
       ],
       "acceptance_criteria": "Actual guest maintains interactive hush across repeated commands and demonstrates supported built-ins, I/O redirection, pipelines, scripts, errors and child exit status.",
       "implementation": "BusyBox 1.36.1 hush (ENABLE_HUSH_ECHO=1, ENABLE_HUSH_TEST=1, d9c3dc1e...) running on minimal-recovery kernel 0c9059c3 (-131,072 B RAM initramfs)",
-      "test_evidence": "Root cause of rc=139/SIGSEGV PROVEN: fs/binfmt_flat.c:605 allocates contiguous order-6 (256 KiB) block per FLAT_FLAG_RAM /bin/busybox instance; v2 acceptance initramfs left insufficient contiguous PSRAM causing -ENOMEM after flush_old_exec() -> fs/exec.c:1430 force_sigsegv(SIGSEGV). Fixed with minimal-recovery kernel 0c9059c3 (-131,072 B). exec_repro PASSED 7/7 (execve-true:0, execve-false:1, execvp-true:0, execvp-false:1, execve-echo:ARG-OK/0, execve-env:PATH+HOME/0, pipe-echo:PIPE-CHILD-OK/0). hush PASSED echo HUSH-OK -> HUSH-OK, false; echo rc=$? -> rc=1, true; echo rc=$? -> rc=0, redirection to /tmp/h.txt read back via lavsh cat, and exit -> exec exit=0. Concurrent 3-instance BusyBox pipe (hush + subshell + cat = 3x256 KiB) returns empty on 4 MiB PSRAM; single-child pipe() works.",
-      "artifact_identity": "minimal-recovery Image 0c9059c31142fa8359a3730187482e44ecf13818d38141d041f878b1c3b4e9c9 (1,599,840 B); v3 SD 6f8498fab5b06163d1bde155d7c68812b36f5f3d617339aa3ea9d19e7f2b2f4b; exec_repro.bflt c80c21e25b3dd096dab00feaecfd850e9f29820a021ee3083a369772479981dd",
-      "remaining_blocker": "Multi-process BusyBox-to-BusyBox pipelines require smaller binary or shared text (XIP/GOTPIC) on 4 MiB PSRAM; physical acceptance of 0c9059c3 remains pending.",
+      "test_evidence": "Root cause of rc=139/SIGSEGV PROVEN: fs/binfmt_flat.c:605 allocates contiguous order-6 (256 KiB) block per FLAT_FLAG_RAM /bin/busybox instance; v2 acceptance initramfs left insufficient contiguous PSRAM causing -ENOMEM after flush_old_exec() -> fs/exec.c:1430 force_sigsegv(SIGSEGV). Fixed with minimal-recovery kernel 0c9059c3 (-131,072 B). exec_repro PASSED 7/7 (execve-true:0, execve-false:1, execvp-true:0, execvp-false:1, execve-echo:ARG-OK/0, execve-env:PATH+HOME/0, pipe-echo:PIPE-CHILD-OK/0). hush PASSED echo HUSH-OK -> HUSH-OK, false; echo rc=$? -> rc=1, true; echo rc=$? -> rc=0, redirection to /tmp/h.txt read back via lavsh cat, and exit -> exec exit=0. Concurrent 3-instance BusyBox pipe (hush + subshell + cat = 3x256 KiB) returns empty on 4 MiB PSRAM; single-child pipe() works. Follow-up actual Linux guest under LavEmu ran two BusyBox GOTPIC Hush echo|grep pipelines from direct virtual NOR; shell plus four applet executions all mapped text at 0x10191140 and used 32 KiB private blocks. Evidence: docs/evidence/optimization/busybox-gotpic-hush-pipeline-guest.json. The aggregate HWA RAM-copy profile still reproduces pipeline exit 139 and concurrent-child failure because it lacks the contiguous order-6 blocks; this is a profile resource limitation, not a regression of the XIP run.",
+      "artifact_identity": "minimal-recovery Image 0c9059c31142fa8359a3730187482e44ecf13818d38141d041f878b1c3b4e9c9 (1,599,840 B); v3 SD 6f8498fab5b06163d1bde155d7c68812b36f5f3d617339aa3ea9d19e7f2b2f4b; exec_repro.bflt c80c21e25b3dd096dab00feaecfd850e9f29820a021ee3083a369772479981dd; GOTPIC BusyBox BFLT 217,760 B SHA-256 be220de3abe00e6e44780a186dc0af935c4f02211a17999e4ab3417fa6fb2717; pipeline guest Image 50M-budget run SHA-256 cc610d86d7c54740bd3b33bd2f636022a31030ffb4de2750f91a4bb46c6eed63; virtual NOR SHA-256 a123d03e4254ee14667c958b361791ccef4c66f73e33b96cbdedca373e20c2f3; hardware_verified=false.",
+      "remaining_blocker": "Direct-NOR GOTPIC shell pipeline is emulator-validated. The standard RAM-copy HWA profile remains memory-constrained for multi-BusyBox pipeline/concurrent workloads; normal product-rootfs discovery and shell integration, broader applet/script coverage, and physical ARM7EJ-S acceptance remain open.",
       "responsible_campaign": "C05"
     },
     {
       "id": "S3-03",
       "description": "Regression-test native bFLT ABI, uClibc startup, argument/environment layout, relocations, memory, syscalls and child process semantics.",
-      "originating_requirement": "C05 §25; docs/userspace/APPLICATION_ABI.md",
+      "originating_requirement": "C05 \u00a725; docs/userspace/APPLICATION_ABI.md",
       "state": "EMULATOR_VALIDATED",
       "priority": "P0",
       "dependencies": [
@@ -722,7 +722,7 @@
     {
       "id": "S3-04",
       "description": "Complete LavInit PID 1 lifecycle/reaping/recovery and improve LavSH error reporting and existing hardware commands.",
-      "originating_requirement": "C05 §26; docs/userspace/APPLICATION_ABI.md; Stage 3 acceptance",
+      "originating_requirement": "C05 \u00a726; docs/userspace/APPLICATION_ABI.md; Stage 3 acceptance",
       "state": "IN_PROGRESS",
       "priority": "P0",
       "dependencies": [
@@ -739,7 +739,7 @@
     {
       "id": "S3-05",
       "description": "Demonstrate native BusyBox, interactive shell, libc, child processes, RAM file operations and scripts on the actual phone.",
-      "originating_requirement": "C05 §27; C12 §58; P3-001..009",
+      "originating_requirement": "C05 \u00a727; C12 \u00a758; P3-001..009",
       "state": "HARDWARE_PENDING",
       "priority": "P0",
       "dependencies": [
@@ -762,7 +762,7 @@
     {
       "id": "S3-06",
       "description": "Generate deterministic ROMFS system image with executables, applet dispatch, config, init, recovery, LXF1/LavVM and full manifest.",
-      "originating_requirement": "C06 §§28,30; docs/STAGE3_FILESYSTEMS.md",
+      "originating_requirement": "C06 \u00a7\u00a728,30; docs/STAGE3_FILESYSTEMS.md",
       "state": "EMULATOR_VALIDATED",
       "priority": "P0",
       "dependencies": [
@@ -783,7 +783,7 @@
     {
       "id": "S3-07",
       "description": "Provide an actual SD-backed primary root filesystem transition with minimal RAM recovery and actionable failure diagnostics.",
-      "originating_requirement": "C06 §§28–29; Stage 3 root gate",
+      "originating_requirement": "C06 \u00a7\u00a728\u201329; Stage 3 root gate",
       "state": "EMULATOR_VALIDATED",
       "priority": "P0",
       "dependencies": [
@@ -802,7 +802,7 @@
     {
       "id": "S3-08",
       "description": "Inspect physical SD layout read-only and validate filesystem access without exposing private card contents.",
-      "originating_requirement": "C06 §31; P3-005",
+      "originating_requirement": "C06 \u00a731; P3-005",
       "state": "HARDWARE_PENDING",
       "priority": "P1",
       "dependencies": [
@@ -822,7 +822,7 @@
     {
       "id": "S3-09",
       "description": "Implement isolated native virtual MMC guest write path with CMD24, protection, bounds, FIFO, completion and fault handling.",
-      "originating_requirement": "C07 §32; docs/STAGE3_PHYSICAL_SD_WRITE_READINESS.md",
+      "originating_requirement": "C07 \u00a732; docs/STAGE3_PHYSICAL_SD_WRITE_READINESS.md",
       "state": "EMULATOR_VALIDATED",
       "priority": "P1",
       "dependencies": [
@@ -838,7 +838,7 @@
     {
       "id": "S3-10",
       "description": "Measure writable filesystem candidates and select user-data filesystem while retaining ROMFS for immutable system files.",
-      "originating_requirement": "C07 §§33,35; docs/STAGE3_FILESYSTEMS.md",
+      "originating_requirement": "C07 \u00a7\u00a733,35; docs/STAGE3_FILESYSTEMS.md",
       "state": "EMULATOR_VALIDATED",
       "priority": "P1",
       "dependencies": [
@@ -856,7 +856,7 @@
     {
       "id": "S3-11",
       "description": "Demonstrate actual guest filesystem create/edit/rename/delete/sync/unmount/remount and independent host verification on disposable virtual media.",
-      "originating_requirement": "C07 §34",
+      "originating_requirement": "C07 \u00a734",
       "state": "EMULATOR_VALIDATED",
       "priority": "P1",
       "dependencies": [
@@ -873,7 +873,7 @@
     {
       "id": "S3-12",
       "description": "Define immutable system and writable data partition roles, paths, limits and recovery behavior for future use.",
-      "originating_requirement": "C07 §35",
+      "originating_requirement": "C07 \u00a735",
       "state": "HOST_VALIDATED",
       "priority": "P2",
       "dependencies": [
@@ -899,7 +899,7 @@
     {
       "id": "S3-13",
       "description": "Maintain a physical SD write-readiness assessment with exact technical unknowns and authorization boundary.",
-      "originating_requirement": "C07 §36; docs/STAGE3_PHYSICAL_SD_WRITE_READINESS.md",
+      "originating_requirement": "C07 \u00a736; docs/STAGE3_PHYSICAL_SD_WRITE_READINESS.md",
       "state": "DEFERRED",
       "priority": "P2",
       "dependencies": [
@@ -920,7 +920,7 @@
     {
       "id": "S3-14",
       "description": "Measure comparable physical and emulator memory boundaries from boot through userspace, MMC, transfer, LavVM and framebuffer activity.",
-      "originating_requirement": "C08 §§37–38; C12 §60; docs/STAGE3_MEMORY_BUDGET.md",
+      "originating_requirement": "C08 \u00a7\u00a737\u201338; C12 \u00a760; docs/STAGE3_MEMORY_BUDGET.md",
       "state": "IN_PROGRESS",
       "priority": "P0",
       "dependencies": [
@@ -940,7 +940,7 @@
     {
       "id": "S3-15",
       "description": "Evaluate SLAB/SLOB under matched workload including PTY-enabled SLOB and retain reliable allocator choice.",
-      "originating_requirement": "C08 §38; docs/STAGE3_MEMORY_BUDGET.md",
+      "originating_requirement": "C08 \u00a738; docs/STAGE3_MEMORY_BUDGET.md",
       "state": "EMULATOR_VALIDATED",
       "priority": "P2",
       "dependencies": [
@@ -962,7 +962,7 @@
     {
       "id": "S3-16",
       "description": "Extend LavVM actual guest acceptance to a backing dataset larger than available RAM with bounded cache and fault-safe integrity.",
-      "originating_requirement": "C08 §39; userspace/lavvm/README.md",
+      "originating_requirement": "C08 \u00a739; userspace/lavvm/README.md",
       "state": "EMULATOR_VALIDATED",
       "priority": "P1",
       "dependencies": [
@@ -979,7 +979,7 @@
     {
       "id": "S3-17",
       "description": "Run a bounded physical LavVM demonstration with read-only backing or verified RAM fixture and no memory exhaustion.",
-      "originating_requirement": "C08 §40; C12 §58",
+      "originating_requirement": "C08 \u00a740; C12 \u00a758",
       "state": "HARDWARE_PENDING",
       "priority": "P1",
       "dependencies": [
@@ -1000,7 +1000,7 @@
     {
       "id": "S3-18",
       "description": "Implement source-backed read-only battery and power-state reporting where supported.",
-      "originating_requirement": "C09 §41",
+      "originating_requirement": "C09 \u00a741",
       "state": "TODO",
       "priority": "P2",
       "dependencies": [
@@ -1021,7 +1021,7 @@
     {
       "id": "S3-19",
       "description": "Establish external AHB cache and MPU semantics and a Linux-safe coherency contract before any enablement.",
-      "originating_requirement": "C10 §§45–46; docs/CACHE_FEASIBILITY.md",
+      "originating_requirement": "C10 \u00a7\u00a745\u201346; docs/CACHE_FEASIBILITY.md",
       "state": "BLOCKED",
       "priority": "P2",
       "dependencies": [
@@ -1042,7 +1042,7 @@
     {
       "id": "S3-20",
       "description": "Investigate virtual NOR kernel XIP mapping, linker layout, data/BSS initialization and actual ARM execution feasibility.",
-      "originating_requirement": "C10 §47; docs/XIP_FEASIBILITY.md",
+      "originating_requirement": "C10 \u00a747; docs/XIP_FEASIBILITY.md",
       "state": "BLOCKED",
       "priority": "P2",
       "dependencies": [
@@ -1063,7 +1063,7 @@
     {
       "id": "S3-21",
       "description": "Investigate bFLT userspace XIP/direct mapping and measure actual memory savings if a prototype is possible.",
-      "originating_requirement": "C10 §48; docs/XIP_FEASIBILITY.md; docs/userspace/APPLICATION_ABI.md",
+      "originating_requirement": "C10 \u00a748; docs/XIP_FEASIBILITY.md; docs/userspace/APPLICATION_ABI.md",
       "state": "EMULATOR_VALIDATED",
       "priority": "P2",
       "dependencies": [
@@ -1090,7 +1090,7 @@
     {
       "id": "S3-22",
       "description": "Complete read-only NOR layout and boot metadata research with uncertain/private regions explicitly protected.",
-      "originating_requirement": "C11 §49; docs/hardware/FLASH_LAYOUT.md; docs/PERSISTENT_BOOT_READINESS.md",
+      "originating_requirement": "C11 \u00a749; docs/hardware/FLASH_LAYOUT.md; docs/PERSISTENT_BOOT_READINESS.md",
       "state": "IN_PROGRESS",
       "priority": "P1",
       "dependencies": [
@@ -1112,7 +1112,7 @@
     {
       "id": "S3-23",
       "description": "Design the minimum persistent boot architecture from BootROM/GFH through RAM initialization, kernel load, SD root and recovery.",
-      "originating_requirement": "C11 §50; docs/STAGE3_PERSISTENT_BOOT_READINESS.md",
+      "originating_requirement": "C11 \u00a750; docs/STAGE3_PERSISTENT_BOOT_READINESS.md",
       "state": "IN_PROGRESS",
       "priority": "P1",
       "dependencies": [
@@ -1133,7 +1133,7 @@
     {
       "id": "S3-24",
       "description": "Demonstrate actual modeled virtual persistent cold boot to native shell through disposable NOR overlay and SD rootfs.",
-      "originating_requirement": "C11 §51",
+      "originating_requirement": "C11 \u00a751",
       "state": "EMULATOR_VALIDATED",
       "priority": "P1",
       "dependencies": [
@@ -1150,7 +1150,7 @@
     {
       "id": "S3-25",
       "description": "Validate disposable virtual installer/update/interruption/recovery by actual guest boot after each state transition.",
-      "originating_requirement": "C11 §§52–53; docs/UPDATE_AND_RECOVERY.md",
+      "originating_requirement": "C11 \u00a7\u00a752\u201353; docs/UPDATE_AND_RECOVERY.md",
       "state": "EMULATOR_VALIDATED",
       "priority": "P1",
       "dependencies": [
@@ -1165,8 +1165,8 @@
     },
     {
       "id": "S3-26",
-      "description": "Create final integrated Stage 0–3 physical config and artifact provenance without exposing experimental configs as normal boot choices.",
-      "originating_requirement": "C12 §§55–56",
+      "description": "Create final integrated Stage 0\u20133 physical config and artifact provenance without exposing experimental configs as normal boot choices.",
+      "originating_requirement": "C12 \u00a7\u00a755\u201356",
       "state": "IN_PROGRESS",
       "priority": "P0",
       "dependencies": [
@@ -1189,7 +1189,7 @@
     {
       "id": "S3-27",
       "description": "Run full actual Linux guest integrated acceptance over boot, MMC/rootfs, native userspace, USB/LXF1, LavVM, peripherals, faults and recovery.",
-      "originating_requirement": "C12 §57; C04 §23",
+      "originating_requirement": "C12 \u00a757; C04 \u00a723",
       "state": "IN_PROGRESS",
       "priority": "P0",
       "dependencies": [
@@ -1209,13 +1209,13 @@
         "The complete 15-ID HW-A catalogue has run in actual Linux under LavEmu with live USB EP0/EP1 host automation, structured protocol validation and report generation. HW-11 now passes a five-sector exact repeated-read workload. Overall suite retains real FAIL/BLOCKED/USER_CONFIRMATION_REQUIRED states and is not accepted; docs/evidence/optimization/lavtest-hw-a-final-guest-e2e.json and lavtest-hw11-multisector-guest.json."
       ],
       "artifact_identity": "Existing stage3-final-acceptance-quick.json is host mode only and hardware_verified=false",
-      "remaining_blocker": "Full Stage 0–3 integrated scope is still incomplete: native concurrency and LCD timing fail or lack supported measurement; some tests require operator confirmation; actual guest fault/recovery and physical acceptance remain open.",
+      "remaining_blocker": "Full Stage 0\u20133 integrated scope is still incomplete: native concurrency and LCD timing fail or lack supported measurement; some tests require operator confirmation; actual guest fault/recovery and physical acceptance remain open.",
       "responsible_campaign": "C12"
     },
     {
       "id": "S3-28",
       "description": "Complete applicable physical RAM-only P3 acceptance with exact hashes, dedicated native fixture and no persistent storage changes.",
-      "originating_requirement": "C12 §58; P3-001..009",
+      "originating_requirement": "C12 \u00a758; P3-001..009",
       "state": "IN_PROGRESS",
       "priority": "P0",
       "dependencies": [
@@ -1240,7 +1240,7 @@
     {
       "id": "S3-29",
       "description": "Measure physical and emulator artifact validation, transfer, handoff, shell startup, SD, USB and framebuffer performance on matched workloads.",
-      "originating_requirement": "C12 §59",
+      "originating_requirement": "C12 \u00a759",
       "state": "IN_PROGRESS",
       "priority": "P1",
       "dependencies": [
@@ -1263,8 +1263,8 @@
     },
     {
       "id": "S3-30",
-      "description": "Reconcile all Stages 0–3 documentation, regression evidence, gate classifications and Stage 4 memory readiness without beginning GUI work.",
-      "originating_requirement": "C12 §§60–69; docs/MASTER_ROADMAP.md; docs/AUTONOMOUS_PROGRESS.md",
+      "description": "Reconcile all Stages 0\u20133 documentation, regression evidence, gate classifications and Stage 4 memory readiness without beginning GUI work.",
+      "originating_requirement": "C12 \u00a7\u00a760\u201369; docs/MASTER_ROADMAP.md; docs/AUTONOMOUS_PROGRESS.md",
       "state": "IN_PROGRESS",
       "priority": "P0",
       "dependencies": [

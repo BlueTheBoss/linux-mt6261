@@ -1,0 +1,82 @@
+{
+  "schema": "lavos-busybox-gotpic-hush-pipeline-guest-v1",
+  "requirement": "OPT-05 / S3-02 XIP BusyBox Hush pipeline feasibility",
+  "generated_at": "2026-12-30T19:08:15Z",
+  "validation_status": "EMULATOR_VALIDATED",
+  "source": {
+    "git_revision": "3c3b2a4",
+    "source_tree_dirty": true,
+    "modified_sources": [
+      "tools/mt6261/userspace/app_xip_probe.c",
+      "tools/mt6261/build_app_xip_probe.py",
+      "tools/mt6261/run_app_xip_guest.py",
+      "tools/mt6261/toolchain/build_busybox_pic_xip.py"
+    ],
+    "hardware_verified": false
+  },
+  "artifacts": {
+    "kernel_image": {
+      "path": "/home/armevox/linux-mt6261/build/out/app-xip-busybox-pipeline/arch/arm/boot/Image",
+      "bytes": 883680,
+      "sha256": "e96ff3ed3766971d4899ebdf7969c1e37ad993c83818641fd24cede73c62755e",
+      "config": "configs/mt6261_app_xip_defconfig plus generated INITRAMFS_SOURCE override",
+      "config_sha256": "f40e6107b8c084ba94e80f658eb7cd9d8ebf245fe58fd3b5da8481f88188f52e"
+    },
+    "busybox_gotpic_bflt": {
+      "path": "build/out/app-xip-pic-libc/busybox-pic-xip.bflt",
+      "bytes": 217760,
+      "sha256": "be220de3abe00e6e44780a186dc0af935c4f02211a17999e4ab3417fa6fb2717",
+      "text_bytes": 213448,
+      "private_mapping_bytes": 32768,
+      "relocation_count": 113,
+      "flags": [
+        "GOTPIC"
+      ],
+      "build_profile": "isolated ARM EABI / ARMv5TE soft-float NOMMU bFLT PIC/GOTPIC, standalone Hush applet re-exec"
+    },
+    "virtual_nor": {
+      "path": "/home/armevox/linux-mt6261/build/out/app-xip-busybox-pipeline/virtual-nor.img",
+      "bytes": 4194304,
+      "sha256": "a123d03e4254ee14667c958b361791ccef4c66f73e33b96cbdedca373e20c2f3",
+      "romfs_sha256": "bd987883dbfe015e6e344a86e5550797ec2edfdd9bb31f01c9ed3fd4562c80f0",
+      "payload_start": 270078208,
+      "text_start": 270078272,
+      "protected_region_overlap": false
+    },
+    "ram_coordinator": {
+      "path": "build/out/app-xip-busybox-pipeline/app_xip_probe.bflt",
+      "bytes": 18504,
+      "sha256": "231aa3a5bd468cf30964a97e3ec210f3aa0dbaa2ccc72326dd54e90c536d70cc"
+    }
+  },
+  "command": "python3 tools/mt6261/run_app_xip_guest.py build/out/app-xip-busybox-pipeline build/out/app-xip-busybox-pipeline/virtual-nor.img build/out/app-xip-busybox-pipeline/placement.json --expect-busybox-pipeline --instructions 50000000 --result build/out/app-xip-busybox-pipeline/result.json",
+  "guest": {
+    "passed": true,
+    "instructions": 50008715,
+    "guest_error": null,
+    "direct_nor_romfs_read_only": true,
+    "write_open_rejected": true,
+    "busybox_hush_pipeline_passed": true,
+    "busybox_app_exec_count": 6,
+    "repeated_pipeline_runs": 2,
+    "pipeline_output_records": [
+      "APP-XIP-PIPELINE-OK",
+      "APP-XIP-PIPELINE-OK"
+    ],
+    "all_gotpic_text_start_addresses": [
+      270078272
+    ],
+    "private_mapping_bytes_per_exec": 32768,
+    "mapped_exec_count": 6
+  },
+  "limitations": [
+    "This is an isolated virtual NOR/LavEmu experiment, not a production install or physical NOR test.",
+    "It validates a Hush echo/grep pipeline and repeated XIP mapping, not every BusyBox applet, all shell features, long-duration memory stability, or physical ARM7EJ-S behavior.",
+    "Feature standalone-shell points BusyBox applet re-exec at /xip/bin/xip_tiny_pic_xip.bflt; normal product applet discovery and NOR package policy remain to be integrated."
+  ],
+  "environment": {
+    "compiler": "arm-none-eabi-gcc (Arch Repository) 16.2.0",
+    "unicorn_candidate": "2.1.4 ARM926 candidate backend with LavEmu CP15 guard",
+    "execution_profile": "actual Linux guest, accelerated synthetic timer; 50,000,000 instruction budget"
+  }
+}

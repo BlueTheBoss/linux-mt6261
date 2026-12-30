@@ -68,10 +68,16 @@ data, BSS, and stack remained in RAM, and 0 text bytes were copied to RAM per
 process. The guest result is recorded in
 [`application-xip-nor-guest.json`](../evidence/optimization/application-xip-nor-guest.json).
 
-This checks the full configured BusyBox image and its `true` applet. It does
-not establish Hush/pipeline behavior or every applet under XIP. Physical
-ARM7EJ-S execution, protected-region review, recovery compatibility, and
-measured physical memory savings remain pending.
+The earlier run checked only BusyBox `true`. A follow-up GOTPIC build enables
+Hush standalone applet re-execution through its direct-NOR path and now runs
+two `echo | grep` pipelines in the actual Linux guest. The shell and four
+echo/grep applet executions all map text at `0x10191140`; each uses a 32 KiB
+private allocation block, with no BusyBox text copied to RAM. See
+[`busybox-gotpic-hush-pipeline-guest.json`](../evidence/optimization/busybox-gotpic-hush-pipeline-guest.json).
+This validates that pipeline workload only, not every BusyBox applet or all
+shell features. Physical ARM7EJ-S execution, product-rootfs discovery,
+protected-region review, recovery compatibility, and measured physical memory
+savings remain pending.
 
 ## Reproduction
 
@@ -97,6 +103,29 @@ python3 tools/mt6261/test_app_xip_nor_fixture.py
 The complete current guest log, old freestanding failure, and PIC application
 measurements are in
 [`application-xip-nor-guest.json`](../evidence/optimization/application-xip-nor-guest.json).
+
+### BusyBox Hush pipeline follow-up
+
+The following build uses the isolated BusyBox GOTPIC profile with Hush's
+standalone applet dispatch and a disposable virtual NOR fixture. The prepared
+source path is the current pinned, patched Linux tree. No physical NOR is
+accessed.
+
+```fish
+python3 tools/mt6261/toolchain/build_busybox_pic_xip.py --jobs 4 --standalone-shell
+python3 tools/mt6261/build_app_xip_probe.py build/out/app-xip-busybox-pipeline --busybox-pipeline
+python3 tools/mt6261/build_app_xip_nor_fixture.py build/out/app-xip-pic-libc/busybox-pic-xip.bflt build/out/app-xip-busybox-pipeline/virtual-nor.img --romfs build/out/app-xip-busybox-pipeline/app.romfs --manifest build/out/app-xip-busybox-pipeline/placement.json
+mkdir -p build/out/app-xip-busybox-pipeline
+cp build/out/app-xip-busybox/.config build/out/app-xip-busybox-pipeline/.config
+set PREPARED_SRC build/prepared/linux-3.18.140
+$PREPARED_SRC/scripts/config --file build/out/app-xip-busybox-pipeline/.config --set-str INITRAMFS_SOURCE "$PWD/build/out/app-xip-busybox-pipeline/initramfs.list"
+make -C $PREPARED_SRC O="$PWD/build/out/app-xip-busybox-pipeline" ARCH=arm CROSS_COMPILE=arm-none-eabi- olddefconfig
+make -C $PREPARED_SRC O="$PWD/build/out/app-xip-busybox-pipeline" ARCH=arm CROSS_COMPILE=arm-none-eabi- -j4 Image
+python3 tools/mt6261/run_app_xip_guest.py build/out/app-xip-busybox-pipeline build/out/app-xip-busybox-pipeline/virtual-nor.img build/out/app-xip-busybox-pipeline/placement.json --expect-busybox-pipeline --instructions 50000000 --result build/out/app-xip-busybox-pipeline/result.json
+```
+
+The exact run identity and guest observations are in
+[`busybox-gotpic-hush-pipeline-guest.json`](../evidence/optimization/busybox-gotpic-hush-pipeline-guest.json).
 
 ## Patch base note
 

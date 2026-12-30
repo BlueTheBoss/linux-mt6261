@@ -89,7 +89,7 @@ checkpoint.
 | Area | Current evidence | Current choice / remaining gate |
 |---|---|---|
 | Kernel XIP | Config B and D boot in LavEmu; B virtual MemTotal gain is 1408 KiB; virtual recovery matrix passed. | Keep as a candidate. Physical supervised cold boot, full native workload, memory and recovery acceptance remain pending. |
-| App XIP | A PIC uClibc-ng GOTPIC app ran twice from virtual NOR in actual Linux. Text was 16,892 bytes at `0x10191140`; 0 text bytes were copied to RAM. A 218,148-byte PIC/GOTPIC BusyBox image also ran `true` twice from NOR with 213,836 bytes of text mapped and 0 copied. Data, BSS, and stack were RAM-backed in both guest runs. | Guest prototypes validated. Physical execution, protected-region review, recovery, and measured physical memory savings remain pending; BusyBox Hush/pipelines and other applets are not covered by XIP evidence. |
+| App XIP | A PIC uClibc-ng GOTPIC app ran twice from virtual NOR in actual Linux. Text was 16,892 bytes at `0x10191140`; 0 text bytes were copied to RAM. A 217,760-byte PIC/GOTPIC BusyBox image also ran `true` twice from NOR with 213,448 bytes of text mapped and 0 copied. A follow-up actual Linux LavEmu run passed two Hush `echo | grep` pipelines; the shell and four echo/grep applet executions all used the same NOR text address and 32 KiB private allocations. Data, BSS, and stack remained RAM-backed. | Guest prototypes validated. Physical execution, protected-region review, recovery, product-rootfs discovery, full applet sweep, and measured physical memory savings remain pending. |
 | LCD | The final actual guest model matched 18 ordered update windows, each RGB565 payload hash, 7,680 rectangle payload bytes, 49 RAMWR starts, 313,600 total pixel bytes, zero overflow, and the expected final framebuffer hash. | Keep burst PIO and rectangular updates in the candidate. Physical visible confirmation and original-versus-optimized latency remain pending. HW-05 rejects the current LavEmu timing samples, so no FPS or throughput claim is made. |
 | LCD DMA | Research exists; no accepted physical PIO-vs-DMA evidence. | Optional deferral if PIO meets measured Stage 4 needs. Do not block Stage 4 on DMA research. |
 | Writable SD | Physical ordinary reads are recorded; disposable virtual driver tests exist. | Physical writes stay disabled until a separately approved disposable card passes exact data, sync, remount, reboot, and filesystem checks. |
@@ -175,7 +175,7 @@ before selecting a final Stage 4 foundation.
 - Physical disposable-card MMC writes; the existing 32 GB card is excluded.
 - Physical cache/MPU tests only after reviewed semantics and readiness; keep
   uncertain prohibited-access tests in virtual guests.
-- Physical application XIP, protected-region review, recovery validation, and physical memory savings. PIC BusyBox `true` runs in LavEmu; Hush/pipeline and other applet XIP behavior remain open.
+- Physical application XIP, protected-region review, recovery validation, and physical memory savings. PIC BusyBox `true` and two Hush `echo | grep` pipelines run in LavEmu; broader applet coverage and physical XIP remain open.
 - SLOB matched PTY/no-PTY result; retain SLAB if unreliable or marginal.
 - Requirement-specific evidence mapping, full repository regression, strict
   README metrics, and reconciliation of all Stage 0–3 canonical requirements.
