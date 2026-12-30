@@ -54,6 +54,16 @@ typedef struct {
     char last_error[32];
 } lav_audio_pipeline_t;
 
+/* Bounded single-owner PCM handoff buffer. This is software plumbing only;
+ * a driver must provide its own synchronization before concurrent use. */
+typedef struct {
+    int16_t samples[LAV_AUDIO_BUF_SAMPLES];
+    uint16_t head;
+    uint16_t count;
+    uint32_t underrun_samples;
+    uint32_t overrun_samples;
+} lav_pcm_ring_t;
+
 /* Parse a 44-byte RIFF/WAVE PCM header (returns 0 on valid header, <0 on error). */
 int lav_wav_parse_header(const uint8_t *buf, size_t len, lav_wav_info_t *out);
 
@@ -69,6 +79,14 @@ void lav_audio_stop(lav_audio_pipeline_t *p);
 int lav_audio_next(lav_audio_pipeline_t *p);
 int lav_audio_prev(lav_audio_pipeline_t *p);
 uint8_t lav_audio_progress_pct(const lav_audio_pipeline_t *p);
+
+void lav_pcm_ring_init(lav_pcm_ring_t *ring);
+/* Accept up to available capacity and count rejected tail samples as overrun. */
+int lav_pcm_ring_write(lav_pcm_ring_t *ring, const int16_t *samples,
+                       size_t sample_count, size_t *accepted);
+/* Read up to requested samples, zero-fill shortages, and count underruns. */
+int lav_pcm_ring_read(lav_pcm_ring_t *ring, int16_t *samples,
+                      size_t requested, size_t *read_count);
 
 #ifdef __cplusplus
 }

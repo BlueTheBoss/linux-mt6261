@@ -207,3 +207,61 @@ uint8_t lav_audio_progress_pct(const lav_audio_pipeline_t *p)
     if (!p || p->wav.data_bytes == 0) return 0;
     return (uint8_t)(((uint64_t)p->pos_bytes * 100ULL) / p->wav.data_bytes);
 }
+
+static uint32_t add_saturating_u32(uint32_t value, size_t amount)
+{
+    if (amount > (size_t)(UINT32_MAX - value))
+        return UINT32_MAX;
+    return value + (uint32_t)amount;
+}
+
+void lav_pcm_ring_init(lav_pcm_ring_t *ring)
+{
+    if (ring)
+        memset(ring, 0, sizeof(*ring));
+}
+
+int lav_pcm_ring_write(lav_pcm_ring_t *ring, const int16_t *samples,
+                       size_t sample_count, size_t *accepted)
+{
+    size_t free_samples, count, i;
+    if (accepted) *accepted = 0;
+    if (!ring || (sample_count != 0 && !samples) ||
+        sample_count > LAV_AUDIO_BUF_SAMPLES)
+        return -1;
+    free_samples = LAV_AUDIO_BUF_SAMPLES - ring->count;
+    count = sample_count < free_samples ? sample_count : free_samples;
+    for (i = 0; i < count; i++) {
+        size_t slot = ((size_t)ring->head + ring->count + i) %
+                      LAV_AUDIO_BUF_SAMPLES;
+        ring->samples[slot] = samples[i];
+    }
+    ring->count = (uint16_t)(ring->count + count);
+    ring->overrun_samples = add_saturating_u32(
+        ring->overrun_samples, sample_count - count);
+    if (accepted) *accepted = count;
+    return 0;
+}
+
+int lav_pcm_ring_read(lav_pcm_ring_t *ring, int16_t *samples,
+                      size_t requested, size_t *read_count)
+{
+    size_t count, i;
+    if (read_count) *read_count = 0;
+    if (!ring || (requested != 0 && !samples) ||
+        requested > LAV_AUDIO_BUF_SAMPLES)
+        return -1;
+    count = requested < ring->count ? requested : ring->count;
+    for (i = 0; i < count; i++)
+        samples[i] = ring->samples[((size_t)ring->head + i) %
+                                   LAV_AUDIO_BUF_SAMPLES];
+    for (i = count; i < requested; i++)
+        samples[i] = 0;
+    ring->head = (uint16_t)(((size_t)ring->head + count) %
+                            LAV_AUDIO_BUF_SAMPLES);
+    ring->count = (uint16_t)(ring->count - count);
+    ring->underrun_samples = add_saturating_u32(
+        ring->underrun_samples, requested - count);
+    if (read_count) *read_count = count;
+    return 0;
+}

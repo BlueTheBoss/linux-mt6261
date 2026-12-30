@@ -110,6 +110,45 @@ static void test_audio_pipeline(void)
     printf("PASS: test_audio_pipeline\n");
 }
 
+static void test_pcm_ring(void)
+{
+    lav_pcm_ring_t ring;
+    int16_t in[LAV_AUDIO_BUF_SAMPLES];
+    int16_t out[LAV_AUDIO_BUF_SAMPLES];
+    size_t accepted = 0, read_count = 0, i;
+
+    lav_pcm_ring_init(&ring);
+    in[0] = 123; in[1] = -321; in[2] = 77;
+    assert(lav_pcm_ring_write(&ring, in, 3, &accepted) == 0);
+    assert(accepted == 3 && ring.count == 3);
+    assert(lav_pcm_ring_read(&ring, out, 2, &read_count) == 0);
+    assert(read_count == 2 && out[0] == 123 && out[1] == -321);
+    assert(lav_pcm_ring_read(&ring, out, 2, &read_count) == 0);
+    assert(read_count == 1 && out[0] == 77 && out[1] == 0);
+    assert(ring.underrun_samples == 1 && ring.count == 0);
+
+    for (i = 0; i < LAV_AUDIO_BUF_SAMPLES; i++)
+        in[i] = (int16_t)i;
+    assert(lav_pcm_ring_write(&ring, in, LAV_AUDIO_BUF_SAMPLES, &accepted) == 0);
+    assert(accepted == LAV_AUDIO_BUF_SAMPLES && ring.count == LAV_AUDIO_BUF_SAMPLES);
+    assert(lav_pcm_ring_write(&ring, in, 2, &accepted) == 0);
+    assert(accepted == 0 && ring.overrun_samples == 2);
+    assert(lav_pcm_ring_read(&ring, out, LAV_AUDIO_BUF_SAMPLES + 1,
+                             &read_count) < 0);
+    assert(ring.count == LAV_AUDIO_BUF_SAMPLES);
+    assert(lav_pcm_ring_read(&ring, out, 200, &read_count) == 0);
+    assert(read_count == 200);
+    assert(lav_pcm_ring_write(&ring, in, 200, &accepted) == 0);
+    assert(accepted == 200 && ring.count == LAV_AUDIO_BUF_SAMPLES);
+    assert(lav_pcm_ring_read(&ring, out, LAV_AUDIO_BUF_SAMPLES, &read_count) == 0);
+    assert(read_count == LAV_AUDIO_BUF_SAMPLES);
+    for (i = 0; i < 56; i++)
+        assert(out[i] == (int16_t)(200 + i));
+    for (i = 0; i < 200; i++)
+        assert(out[56 + i] == (int16_t)i);
+    printf("PASS: test_pcm_ring\n");
+}
+
 static void test_manifest_edge_cases(void)
 {
     lav_manifest_t m;
@@ -143,6 +182,7 @@ static void test_textin_bounds(void)
 int main(void)
 {
     test_audio_pipeline();
+    test_pcm_ring();
     test_manifest_edge_cases();
     test_textin_bounds();
     printf("test_closure: ALL PASS\n");
