@@ -9,6 +9,7 @@
  *   - Footer divider y=146, soft keys left/right
  */
 #include "lavshell.h"
+#include "lavsettings.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -173,7 +174,10 @@ void lavshell_register_builtin_apps(void)
 
 void lavshell_init(void)
 {
+    lav_settings_t st;
     memset(&g_ctx, 0, sizeof(g_ctx));
+    if (lavsettings_load(NULL, &st) == 0)
+        lavui_theme_set(st.paper_theme ? LAV_THEME_PAPER : LAV_THEME_OBSIDIAN);
     lavui_pal_sys_query(&g_ctx.sys);
     g_last_sys_poll_ms = lavui_pal_tick_ms();
     g_sys_poll_loops = 0;
@@ -522,7 +526,14 @@ void lavshell_handle_key(lav_key_t key, lav_key_ev_t ev, uint32_t now_ms)
         if (key == LAV_KEY_DOWN && g_qs_focus < 3) { g_qs_focus++; g_dirty = 1; }
         else if (key == LAV_KEY_UP && g_qs_focus > 0) { g_qs_focus--; g_dirty = 1; }
         else if (key == LAV_KEY_OK || key == LAV_KEY_SOFT_LEFT) {
-            if (g_qs_focus == 0) { lavui_theme_toggle(); g_dirty = 1; }
+            if (g_qs_focus == 0) {
+                lav_settings_t st;
+                lavui_theme_toggle();
+                (void)lavsettings_load(NULL, &st);
+                st.paper_theme = (lavui_theme_current() == LAV_THEME_PAPER) ? 1 : 0;
+                (void)lavsettings_save(NULL, &st);
+                g_dirty = 1;
+            }
             else if (g_qs_focus == 1) { lavsdk_notify(&g_ctx, "DISP", "Backlight HW unavailable"); }
             else if (g_qs_focus == 2) { lavshell_set_screen(LAV_SCREEN_NOTIFICATIONS); }
             else if (g_qs_focus == 3) { g_power_focus = 0; lavshell_set_screen(LAV_SCREEN_POWER_MENU); }

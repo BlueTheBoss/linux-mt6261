@@ -6,6 +6,7 @@
  * follow Modern Monochrome Brutalism, and expose only real OS data.
  */
 #include "lavshell.h"
+#include "lavsettings.h"
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -267,22 +268,45 @@ const lav_app_desc_t g_app_system = {
 };
 
 /* =========================================================================
- * 3. TERMINAL (reusable textin + real vfork/execve command runner)
+ * 3. TERMINAL (reusable textin + command history + bounded looped pipe read)
  * ========================================================================= */
+#define TERM_HISTORY_MAX 8
 typedef struct {
     char cmd[64];
     char out[220];
+    char hist[TERM_HISTORY_MAX][64];
+    int hist_count;
+    int hist_idx;
     lav_textin_t ti;
     int last_rc;
+    int has_rc;
 } term_state_t;
 
 static term_state_t g_term;
+
+static void term_hist_push(const char *cmd)
+{
+    if (!cmd || !cmd[0]) return;
+    if (g_term.hist_count > 0 && strcmp(g_term.hist[g_term.hist_count - 1], cmd) == 0)
+        return;
+    if (g_term.hist_count < TERM_HISTORY_MAX) {
+        snprintf(g_term.hist[g_term.hist_count], sizeof(g_term.hist[0]), "%s", cmd);
+        g_term.hist_count++;
+    } else {
+        int i;
+        for (i = 1; i < TERM_HISTORY_MAX; i++)
+            memcpy(g_term.hist[i - 1], g_term.hist[i], sizeof(g_term.hist[0]));
+        snprintf(g_term.hist[TERM_HISTORY_MAX - 1], sizeof(g_term.hist[0]), "%s", cmd);
+    }
+    g_term.hist_idx = g_term.hist_count;
+}
 
 static int term_enter(lav_app_ctx_t *ctx, lv_obj_t *scr)
 {
     (void)ctx; (void)scr;
     if (!g_term.ti.buf) {
         lav_textin_init(&g_term.ti, g_term.cmd, sizeof(g_term.cmd), LAV_TEXT_MODE_LOWER);
+        g_term.hist_idx = 0;
         snprintf(g_term.out, sizeof(g_term.out), "Ready. OK=run #=mode *=del");
     }
     return 0;
@@ -293,6 +317,7 @@ static void term_exec_cmd(const char *cmd)
     int pfd[2];
     pid_t pid;
     if (!cmd || !cmd[0]) return;
+    term_hist_push(cmd);
     if (pipe(pfd) != 0) {
         snprintf(g_term.out, sizeof(g_term.out), "pipe err %d", errno);
         return;
@@ -307,14 +332,25 @@ static void term_exec_cmd(const char *cmd)
         execve("/bin/sh", argv, NULL);
         _exit(127);
     } else if (pid > 0) {
-        ssize_t n;
+        size_t total = 0;
         int status = 0;
         close(pfd[1]);
-        n = read(pfd[0], g_term.out, sizeof(g_term.out) - 1);
-        g_term.out[n > 0 ? n : 0] = '\0';
+        while (total < sizeof(g_term.out) - 1) {
+            ssize_t n = read(pfd[0], g_term.out + total, sizeof(g_term.out) - 1 - total);
+            if (n > 0)
+                total += (size_t)n;
+            else if (n < 0 && errno == EINTR)
+                continue;
+            else
+                break;
+        }
+        g_term.out[total] = '\0';
         close(pfd[0]);
         (void)waitpid(pid, &status, 0);
         g_term.last_rc = WIFEXITED(status) ? WEXITSTATUS(status) : -1;
+        g_term.has_rc = 1;
+        if (total == 0)
+            snprintf(g_term.out, sizeof(g_term.out), "[rc=%d]", g_term.last_rc);
     } else {
         close(pfd[0]);
         close(pfd[1]);
@@ -326,10 +362,13 @@ static void term_render(lav_app_ctx_t *ctx, lv_obj_t *scr)
 {
     const lav_sys_info_t *s = lavsdk_sys_info(ctx);
     const lav_palette_t *p = lavui_theme_palette();
-    char clk[16];
-    snprintf(clk, sizeof(clk), s->time_valid ? "%02u:%02u" : "--:--", s->hour, s->minute);
+    char hdr[16];
+    if (g_term.has_rc)
+        snprintf(hdr, sizeof(hdr), "TERM:%d", g_term.last_rc);
+    else
+        snprintf(hdr, sizeof(hdr), "TERM");
 
-    lav_create_status_bar(scr, 0, "TERM", s->bat_valid, s->bat_pct);
+    lav_create_status_bar(scr, 0, hdr, s->bat_valid, s->bat_pct);
     lav_create_divider(scr, 6, 17, 116, 1, p->border);
 
     lv_obj_t *out = lv_label_create(scr);
@@ -349,6 +388,26 @@ static int term_key(lav_app_ctx_t *ctx, lav_key_t key, lav_key_ev_t ev, uint32_t
 {
     if (key == LAV_KEY_OK || key == LAV_KEY_SOFT_LEFT) {
         term_exec_cmd(g_term.cmd);
+        lavsdk_request_redraw(ctx);
+        return 1;
+    }
+    if (key == LAV_KEY_UP && g_term.hist_count > 0 && g_term.hist_idx > 0) {
+        g_term.hist_idx--;
+        memcpy(g_term.cmd, g_term.hist[g_term.hist_idx], sizeof(g_term.cmd));
+        g_term.cmd[sizeof(g_term.cmd) - 1] = '\0';
+        g_term.ti.len = (int)strlen(g_term.cmd);
+        lavsdk_request_redraw(ctx);
+        return 1;
+    }
+    if (key == LAV_KEY_DOWN && g_term.hist_idx < g_term.hist_count) {
+        g_term.hist_idx++;
+        if (g_term.hist_idx < g_term.hist_count) {
+            memcpy(g_term.cmd, g_term.hist[g_term.hist_idx], sizeof(g_term.cmd));
+            g_term.cmd[sizeof(g_term.cmd) - 1] = '\0';
+        } else {
+            g_term.cmd[0] = '\0';
+        }
+        g_term.ti.len = (int)strlen(g_term.cmd);
         lavsdk_request_redraw(ctx);
         return 1;
     }
@@ -574,13 +633,15 @@ static void settings_render(lav_app_ctx_t *ctx, lv_obj_t *scr)
         lav_create_list_row(scr, 6, 82, 116, "Free", sfree, 0);
         lav_create_softkeys(scr, NULL, NULL, "BACK");
     } else if (g_settings_page == SET_PAGE_DEV) {
+        char heapinfo[20];
         const char *env_str = s->env_mode == LAV_ENV_TARGET_SIM ? "SIM" :
                               (s->env_mode == LAV_ENV_HOST ? "HOST" : "NATIVE");
         snprintf(bufinfo, sizeof(bufinfo), "%d rows", LAVUI_DRAW_BUF_ROWS);
+        snprintf(heapinfo, sizeof(heapinfo), "%u KiB", (unsigned)(LV_MEM_SIZE / 1024U));
         lav_create_header(scr, "Developer");
         lav_create_list_row(scr, 6, 46, 116, "Env mode", env_str, 0);
         lav_create_list_row(scr, 6, 64, 116, "Draw buf", bufinfo, 0);
-        lav_create_list_row(scr, 6, 82, 116, "LVGL heap", "32 KiB", 0);
+        lav_create_list_row(scr, 6, 82, 116, "LVGL heap", heapinfo, 0);
         lav_create_list_row(scr, 6, 100, 116, "Apps", "10 built-in", 0);
         lav_create_softkeys(scr, NULL, NULL, "BACK");
     } else {
@@ -604,7 +665,11 @@ static int settings_key(lav_app_ctx_t *ctx, lav_key_t key, lav_key_ev_t ev, uint
         }
         if (g_settings_page == SET_PAGE_APPEARANCE &&
             (key == LAV_KEY_OK || key == LAV_KEY_SOFT_LEFT)) {
+            lav_settings_t st;
             lavui_theme_toggle();
+            (void)lavsettings_load(NULL, &st);
+            st.paper_theme = (lavui_theme_current() == LAV_THEME_PAPER) ? 1 : 0;
+            (void)lavsettings_save(NULL, &st);
             lavsdk_request_redraw(ctx);
             return 1;
         }

@@ -51,6 +51,7 @@ APP_SRCS := \
 	$(ROOT)/userspace/lavshell/src/lavshell_shell.c \
 	$(ROOT)/userspace/lavshell/src/lavshell_apps.c \
 	$(ROOT)/userspace/lavshell/src/lavcalc.c \
+	$(ROOT)/userspace/lavshell/src/lavsettings.c \
 	$(ROOT)/userspace/lavshell/src/lavshell_apps_ext.c \
 	$(ROOT)/userspace/lavshell/src/lavshell_main.c
 
