@@ -88,6 +88,7 @@ def main() -> int:
     parser.add_argument("profile_dir", type=Path)
     parser.add_argument("--app-bflt", type=Path, default=ROOT / "build/out/lavshell-pic-xip.bflt")
     parser.add_argument("--instructions", type=int, default=80_000_000)
+    parser.add_argument("--enable-cache-mpu", action="store_true")
     parser.add_argument("--out-dir", type=Path, default=ROOT / "build/out/campaign-a/coldboot-D")
     args = parser.parse_args()
 
@@ -131,10 +132,15 @@ def main() -> int:
     print("CONTAINER:", json.dumps(container, indent=2), flush=True)
 
     memory = AddressSpace.mt6261(nor_image=nor_path)
+    cache_model = None
+    if args.enable_cache_mpu:
+        from lavemu.cache import AhbCacheMpuModel
+        cache_model = AhbCacheMpuModel()
     cpu = ArmCpu(memory=memory, instructions_per_tick=10000,
                  execution_profile="accelerated", lcd_panel="st7735s",
                  rtc_profile="synthetic-progressing",
-                 allow_upll_word_access=True)
+                 allow_upll_word_access=True,
+                 cache_model=cache_model)
     lcd = next((d for d in cpu.mmio.devices if isinstance(d, VirtualLcdPanel)), None)
     tags = (5, 0x54410001, 1, 4096, 0,
             4, 0x54410002, 0x003FB000, 0,

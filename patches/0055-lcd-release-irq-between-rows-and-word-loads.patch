@@ -1,0 +1,78 @@
+From: LavOS contributors <lavos@local>
+Subject: [PATCH] lcd: release IRQs between rows in fb_ioctl and use u16 pixel loads
+
+Avoid masking timer/keypad/USB interrupts for an entire 160-row LCD
+transfer inside lcd_fb_ioctl(). Track concurrent bus access with
+lcd_bus_seq (bumped in pixel_window()), release lcd_bus_lock briefly
+between rows, and re-issue pixel_window() only if another writer ran
+while unlocked. Align lcd_fb_shadow to 4 bytes and read pixels as u16
+halfwords instead of indexed byte loads in the hot burst loop.
+
+---
+--- a/arch/arm/mach-mt6261/lcd_console.c
++++ b/arch/arm/mach-mt6261/lcd_console.c
+@@ -51,8 +51,9 @@
+ #ifdef CONFIG_MT6261_LCD_FRAMEBUFFER
+ #define LCD_FB_ROW_BYTES (LCD_W * 2)
+ #define LCD_FB_BYTES     (LCD_W * LCD_H * 2)
+-static u8 lcd_fb_shadow[LCD_FB_BYTES];
++static u8 lcd_fb_shadow[LCD_FB_BYTES] __aligned(4);
+ static DEFINE_SPINLOCK(lcd_bus_lock);
++static u32 lcd_bus_seq;
+ #endif
+ 
+ #ifdef CONFIG_MT6261_LCD_DIAG
+@@ -375,6 +376,9 @@
+ 
+ static bool pixel_window(u16 x, u16 y, u16 w, u16 h)
+ {
++#ifdef CONFIG_MT6261_LCD_FRAMEBUFFER
++	lcd_bus_seq++;
++#endif
+ 	if (!(sif_cmd(0x2a) && sif_data(x >> 8) && sif_data(x) &&
+ 		sif_data((x+w-1) >> 8) && sif_data(x+w-1) &&
+ 		sif_cmd(0x2b) && sif_data(y >> 8) && sif_data(y) &&
+@@ -618,6 +622,7 @@
+ 	u8 row_buf[LCD_FB_ROW_BYTES];
+ 	unsigned int row, col;
+ 	unsigned long flags;
++	u32 seq;
+ 	int ret = 0;
+ 
+ 	if (cmd != MT6261_FB_IOCTL_FLUSH_RECT)
+@@ -645,16 +650,32 @@
+ 		ret = -ETIMEDOUT;
+ 		goto out_unlock;
+ 	}
++	seq = lcd_bus_seq;
+ 	for (row = 0; row < r.h; row++) {
+-		const u8 *px = lcd_fb_shadow + (r.y + row) * LCD_FB_ROW_BYTES + r.x * 2;
++		const u16 *px;
++		if (row > 0) {
++			spin_unlock_irqrestore(&lcd_bus_lock, flags);
++			spin_lock_irqsave(&lcd_bus_lock, flags);
++			if (lcd_bus_seq != seq) {
++				if (!pixel_window(r.x, r.y + row, r.w, r.h - row) ||
++				    !sif_pixel_begin()) {
++					lcd_live = false;
++					ret = -ETIMEDOUT;
++					goto out_unlock;
++				}
++				seq = lcd_bus_seq;
++			}
++		}
++		px = (const u16 *)(lcd_fb_shadow + (r.y + row) * LCD_FB_ROW_BYTES + r.x * 2);
+ 		for (col = 0; col < r.w; col++) {
+-			if (!sif_data_burst(px[col * 2 + 1]) ||
+-			    !sif_data_burst(px[col * 2])) {
++			u16 c = *px++;
++			if (!sif_data_burst((u8)(c >> 8)) ||
++			    !sif_data_burst((u8)c)) {
+ 				lcd_live = false;
+ 				ret = -ETIMEDOUT;
+ 				goto out_unlock;
+ 			}
+ 		}
+ 	}
+ out_unlock:
+ 	spin_unlock_irqrestore(&lcd_bus_lock, flags);

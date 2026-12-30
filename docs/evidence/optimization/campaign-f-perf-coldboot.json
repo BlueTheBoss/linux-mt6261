@@ -1,0 +1,35 @@
+{
+  "schema": "lavos-campaign-f-perf-coldboot-v1",
+  "profile": "F (Kernel XIP + LavShell GOTPIC XIP + SLAB + AHB NOR Cache ON + patch 0055 + DRAW_BUF_ROWS=40 + LV_DISP_DEF_REFR_PERIOD=20ms)",
+  "changes": [
+    "Enabled CONFIG_MT6261_AHB_CACHE_MPU=y (Profile F, 0x10000000..0x10200000 NOR cached, PSRAM uncached)",
+    "Added patches/0055-lcd-release-irq-between-rows-and-word-loads.patch (releases lcd_bus_lock between rows with lcd_bus_seq re-window guard; 4-byte aligned lcd_fb_shadow + u16 pixel loads)",
+    "Increased DRAW_BUF_ROWS from 16 to 40 (10,240 B draw buffer; keeps LavShell GOTPIC XIP at buddy order 4 / 65,536 B)",
+    "Reduced LV_DISP_DEF_REFR_PERIOD from 30 ms to 20 ms"
+  ],
+  "lavemu_comparison_vs_profile_d": {
+    "error": null,
+    "lcd_display_on": true,
+    "lcd_ramwr_start_count_profile_d": 20,
+    "lcd_ramwr_start_count_profile_f": 6,
+    "lcd_ramwr_reduction_pct": 70.0,
+    "lcd_pixel_bytes_written": 87414,
+    "lcd_pixel_overflow": 0,
+    "lavshell_headless_init_flushes_before": 10,
+    "lavshell_headless_init_flushes_after": 4,
+    "lavshell_buddy_order": 4,
+    "mem_total_kb": 3812,
+    "mem_free_pre_gui_kb": 2820,
+    "mem_available_pre_gui_kb": 2680
+  },
+  "persistent_gfh_artifact": {
+    "path": "build/out/campaign-a/persistent-F/lavos-xip-profile-f-perf.gfh.bin",
+    "size_bytes": 1811456,
+    "headroom_bytes": 228352,
+    "sha256": "0a9d0bbfbb5e06b94c67fdfb76f41103b522fbe65c47bec80d3ad917c68bb970",
+    "gfh_audit_valid": true,
+    "warnings": []
+  },
+  "hardware_verified": false,
+  "note": "LavEmu models functional cache/MPU register semantics only, not physical cache speedup. Physical validation requires flashing persistent-F."
+}

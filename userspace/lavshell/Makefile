@@ -8,7 +8,7 @@ OBJ_HOST := $(ROOT)/build/obj-lavshell-host
 OBJ_SIM  := $(ROOT)/build/obj-lavshell-sim
 OBJ_ARM  := $(ROOT)/build/obj-lavshell-arm
 
-DRAW_BUF_ROWS ?= 16
+DRAW_BUF_ROWS ?= 40
 STACK_SIZE    ?= 16384
 LV_MEM_SIZE   ?= 32768
 LAVOS_COMPACT_FONTS ?= 0
