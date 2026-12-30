@@ -167,28 +167,83 @@ NOR_SLOT_MAX = NOR_SLOT_END - NOR_SLOT_START  # 0x1F2000 (2,039,808 B)
 NOR_ERASE_ALIGN = 0x1000
 import os
 _PERSISTENT_GFH_ENV = os.environ.get("LAVOS_PERSISTENT_GFH", "").strip()
+PERSISTENT_MANIFEST_PATH = ROOT / "configs/artifacts/persistent-manifest.json"
 PERSISTENT_GFH_DEFAULT = Path(_PERSISTENT_GFH_ENV) if _PERSISTENT_GFH_ENV else (
-    ROOT / "build/out/lavos-persistent/lavos-gfh-0x00a000.bin"
+    ROOT / "build/out/campaign-a/persistent-F/lavos-xip-profile-f-perf.gfh.bin"
 )
 
 
-def resolve_default_persistent_gfh(out_root: Path = ROOT / "build/out") -> Path:
-    """Return explicit env override, or the newest valid persistent GFH under out_root."""
+def load_persistent_manifest(manifest_path: Path = PERSISTENT_MANIFEST_PATH) -> dict[str, object]:
+    """Load and validate the canonical persistent artifact manifest."""
+    if not manifest_path.is_file():
+        raise ValueError(f"persistent artifact manifest not found: {manifest_path}")
+    data = json.loads(manifest_path.read_text())
+    if data.get("schema") != "lavos-persistent-artifact-manifest-v1":
+        raise ValueError(f"unexpected manifest schema: {data.get('schema')!r}")
+    artifacts = data.get("artifacts")
+    if not isinstance(artifacts, dict) or not artifacts:
+        raise ValueError("manifest contains no artifacts")
+    return data
+
+
+def resolve_manifest_artifact(
+    name: str | None = None,
+    manifest_path: Path = PERSISTENT_MANIFEST_PATH,
+    repo_root: Path = ROOT,
+) -> tuple[Path, dict[str, object]]:
+    """Resolve and verify an artifact from the canonical manifest."""
+    manifest = load_persistent_manifest(manifest_path)
+    key = name or manifest.get("active_product")
+    artifacts = manifest["artifacts"]
+    if not isinstance(key, str) or key not in artifacts:
+        raise ValueError(f"artifact key {key!r} not found in manifest {manifest_path}")
+    entry = artifacts[key]
+    if not isinstance(entry, dict):
+        raise ValueError(f"manifest entry {key!r} is malformed")
+    classification = entry.get("classification", "")
+    if classification in {"deprecated", "experimental"} and name is None:
+        raise ValueError(
+            f"active_product {key!r} has disallowed classification {classification!r}")
+    raw_path = entry.get("path", "")
+    if not isinstance(raw_path, str) or not raw_path:
+        raise ValueError(f"manifest entry {key!r} has missing path")
+    path = Path(raw_path)
+    if not path.is_absolute():
+        path = repo_root / path
+    meta = inspect_persistent_gfh(path)
+    expected_size = entry.get("size_bytes")
+    if expected_size is not None and meta["size"] != expected_size:
+        raise ValueError(
+            f"manifest size mismatch for {key!r}: expected {expected_size} B, got {meta['size']} B")
+    expected_sha = entry.get("sha256")
+    if expected_sha is not None and meta["sha256"] != expected_sha:
+        raise ValueError(
+            f"manifest SHA-256 mismatch for {key!r}: expected {expected_sha}, got {meta['sha256']}")
+    if entry.get("slot_start") and int(str(entry["slot_start"]), 16) != NOR_SLOT_START:
+        raise ValueError(f"manifest slot_start mismatch for {key!r}")
+    if entry.get("slot_end") and int(str(entry["slot_end"]), 16) != NOR_SLOT_END:
+        raise ValueError(f"manifest slot_end mismatch for {key!r}")
+    meta["manifest_key"] = key
+    meta["classification"] = classification
+    meta["source_revision"] = entry.get("source_revision", "unknown")
+    meta["profile"] = entry.get("profile", "unknown")
+    meta["validation_status"] = entry.get("validation_status", "unknown")
+    return path, meta
+
+
+def resolve_default_persistent_gfh(
+    out_root: Path = ROOT / "build/out",
+    manifest_path: Path = PERSISTENT_MANIFEST_PATH,
+) -> Path:
+    """Return explicit env override, or the verified active product from the canonical manifest.
+
+    Never silently selects an experimental or deprecated artifact by filesystem mtime.
+    """
     env = os.environ.get("LAVOS_PERSISTENT_GFH", "").strip()
     if env:
         return Path(env)
-    candidates: list[Path] = []
-    if out_root.is_dir():
-        for pattern in ("**/*.gfh.bin", "**/lavos-gfh-*.bin"):
-            candidates.extend(p for p in out_root.glob(pattern) if p.is_file())
-    candidates = sorted(set(candidates), key=lambda p: p.stat().st_mtime, reverse=True)
-    for path in candidates:
-        try:
-            inspect_persistent_gfh(path)
-            return path
-        except (OSError, ValueError):
-            continue
-    return PERSISTENT_GFH_DEFAULT
+    path, _ = resolve_manifest_artifact(manifest_path=manifest_path, repo_root=ROOT)
+    return path
 
 
 def backup_root() -> Path:

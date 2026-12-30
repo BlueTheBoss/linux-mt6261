@@ -31,6 +31,7 @@ from .core import (
     discover_images,
     inspect_persistent_gfh,
     resolve_default_persistent_gfh,
+    resolve_manifest_artifact,
     session_root,
     sha256,
     state_for_devices,
@@ -723,15 +724,25 @@ class LavFlash:
             self.operation = "mtk_dump or payload.bin missing under references/re-mt6261"
             return
         if self._explicit_persistent_gfh is None:
-            self.persistent_gfh = resolve_default_persistent_gfh(self.out_root)
+            try:
+                self.persistent_gfh = resolve_default_persistent_gfh(self.out_root)
+            except (OSError, ValueError) as exc:
+                self.operation = f"Persistent manifest rejected: {exc}"
+                return
         try:
-            meta = inspect_persistent_gfh(self.persistent_gfh)
+            if self._explicit_persistent_gfh is None and not os.environ.get("LAVOS_PERSISTENT_GFH", "").strip():
+                _, meta = resolve_manifest_artifact()
+            else:
+                meta = inspect_persistent_gfh(self.persistent_gfh)
         except (OSError, ValueError) as exc:
             self.operation = f"Persistent GFH rejected: {exc}"
             return
         curses.endwin()
         print("\n=== PERSISTENT NOR FLASH (0x00A000..0x1FC000) ===")
         print(f"Artifact:   {meta['path']}")
+        if "manifest_key" in meta:
+            print(f"Manifest:   {meta['manifest_key']} ({meta['classification']}, rev {meta['source_revision']})")
+            print(f"Profile:    {meta['profile']}")
         print(f"Size:       {meta['size']:,} B (erase 0x{meta['erase_len']:x} B, headroom {meta['headroom']:,} B)")
         print(f"SHA-256:    {meta['sha256']}")
         print(f"Entry:      0x{meta['entry_addr']:08x}")

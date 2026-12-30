@@ -1,0 +1,48 @@
+{
+  "schema": "lavos-persistent-artifact-manifest-v1",
+  "slot_start": "0x00a000",
+  "slot_end": "0x1fc000",
+  "slot_max_bytes": 2039808,
+  "active_product": "profile-f-perf",
+  "artifacts": {
+    "profile-f-perf": {
+      "path": "build/out/campaign-a/persistent-F/lavos-xip-profile-f-perf.gfh.bin",
+      "source_revision": "db27640",
+      "profile": "F (Kernel XIP + LavShell GOTPIC XIP + SLAB + AHB NOR Cache ON + patch 0055 + DRAW_BUF_ROWS=40 + REFR=20ms)",
+      "classification": "known_good_physical",
+      "size_bytes": 1811456,
+      "sha256": "0a9d0bbfbb5e06b94c67fdfb76f41103b522fbe65c47bec80d3ad917c68bb970",
+      "slot_start": "0x00a000",
+      "slot_end": "0x1fc000",
+      "validation_status": "hardware_verified_boot_and_ui",
+      "recovery_compatible": true,
+      "evidence": "docs/evidence/optimization/campaign-f-perf-physical.json"
+    },
+    "profile-d-xip": {
+      "path": "build/out/campaign-a/persistent-D/lavos-xip-profile-d-20ff405.gfh.bin",
+      "source_revision": "20ff405",
+      "profile": "D (Kernel XIP + LavShell GOTPIC XIP + SLAB + Cache OFF)",
+      "classification": "known_good_physical",
+      "size_bytes": 1811456,
+      "sha256": "8b56eeac3bcd4a4a8c8715b06054ad0291e4d9c2a0cc68fe9a4c5f5f789deedd",
+      "slot_start": "0x00a000",
+      "slot_end": "0x1fc000",
+      "validation_status": "hardware_verified_meminfo_and_usb",
+      "recovery_compatible": true,
+      "evidence": "docs/evidence/optimization/campaign-a-profile-d-physical.json"
+    },
+    "legacy-v5": {
+      "path": "build/out/lavos-persistent/lavos-gfh-0x00a000.bin",
+      "source_revision": "pre-campaign-a",
+      "profile": "Legacy v5 persistent GFH (RAM kernel, stale pre-XIP baseline)",
+      "classification": "deprecated",
+      "size_bytes": 1186080,
+      "sha256": "d706022bd094cd1ebd2360ddce939a946e2ea6cf5fbb802e680060ca2b6c1613",
+      "slot_start": "0x00a000",
+      "slot_end": "0x1fc000",
+      "validation_status": "superseded_stale",
+      "recovery_compatible": true,
+      "notes": "Do not auto-select; superseded by Profile D and Profile F."
+    }
+  }
+}

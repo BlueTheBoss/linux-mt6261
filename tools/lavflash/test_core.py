@@ -7,7 +7,13 @@ import tempfile
 import unittest
 import zlib
 
-from lavflash.core import inspect_image, resolve_default_persistent_gfh, state_for_devices, usb_devices
+from lavflash.core import (
+    inspect_image,
+    resolve_default_persistent_gfh,
+    resolve_manifest_artifact,
+    state_for_devices,
+    usb_devices,
+)
 
 
 class LavFlashCoreTests(unittest.TestCase):
@@ -68,9 +74,10 @@ class LavFlashCoreTests(unittest.TestCase):
         self.assertIn("handshake unverified", state)
 
 
-    def test_resolve_default_persistent_gfh_picks_newest_valid(self):
-        import os, time
-        def make_gfh(path: Path, size: int = 0x600) -> None:
+    def test_resolve_manifest_artifact_verifies_hash_and_classification(self):
+        import hashlib, os
+
+        def make_gfh(path: Path, size: int = 0x600) -> str:
             buf = bytearray(size)
             buf[0:4] = b"MMM\x01"
             buf[8:17] = b"FILE_INFO"
@@ -81,26 +88,71 @@ class LavFlashCoreTests(unittest.TestCase):
             struct.pack_into("<I", buf, 0x5B0, 0xEA000006)
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(buf)
+            return hashlib.sha256(buf).hexdigest()
 
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
-            old = root / "old/lavos-gfh-0x00a000.bin"
-            new = root / "new/lavos-xip-profile-f.gfh.bin"
-            bad = root / "bad/corrupt.gfh.bin"
-            make_gfh(old)
-            make_gfh(new)
-            bad.parent.mkdir(parents=True, exist_ok=True)
-            bad.write_bytes(b"not a gfh")
-            now = time.time()
-            os.utime(old, (now - 100, now - 100))
-            os.utime(new, (now - 10, now - 10))
-            os.utime(bad, (now, now))
+            good = root / "prod/profile-f.gfh.bin"
+            good_sha = make_gfh(good)
+            manifest = root / "manifest.json"
+            manifest.write_text(json.dumps({
+                "schema": "lavos-persistent-artifact-manifest-v1",
+                "active_product": "prod",
+                "artifacts": {
+                    "prod": {
+                        "path": "prod/profile-f.gfh.bin",
+                        "source_revision": "db27640",
+                        "profile": "F",
+                        "classification": "known_good_physical",
+                        "size_bytes": 0x600,
+                        "sha256": good_sha,
+                        "slot_start": "0x00a000",
+                        "slot_end": "0x1fc000",
+                    },
+                },
+            }))
+            path, meta = resolve_manifest_artifact(manifest_path=manifest, repo_root=root)
+            self.assertEqual(path, good)
+            self.assertEqual(meta["classification"], "known_good_physical")
+
+            # Tampered hash must be rejected.
+            good.write_bytes(good.read_bytes()[:-1] + b"\x01")
+            with self.assertRaisesRegex(ValueError, "SHA-256 mismatch"):
+                resolve_manifest_artifact(manifest_path=manifest, repo_root=root)
+
+            # Experimental/deprecated active_product must be rejected.
+            good_sha = make_gfh(good)
+            manifest.write_text(json.dumps({
+                "schema": "lavos-persistent-artifact-manifest-v1",
+                "active_product": "exp",
+                "artifacts": {
+                    "exp": {
+                        "path": "prod/profile-f.gfh.bin",
+                        "classification": "experimental",
+                        "size_bytes": 0x600,
+                        "sha256": good_sha,
+                        "slot_start": "0x00a000",
+                        "slot_end": "0x1fc000",
+                    },
+                },
+            }))
+            with self.assertRaisesRegex(ValueError, "disallowed classification"):
+                resolve_manifest_artifact(manifest_path=manifest, repo_root=root)
+
             prev = os.environ.pop("LAVOS_PERSISTENT_GFH", None)
             try:
-                self.assertEqual(resolve_default_persistent_gfh(root), new)
+                with self.assertRaisesRegex(ValueError, "disallowed classification"):
+                    resolve_default_persistent_gfh(root, manifest_path=manifest)
             finally:
                 if prev is not None:
                     os.environ["LAVOS_PERSISTENT_GFH"] = prev
+
+    def test_canonical_repo_manifest_resolves_profile_f(self):
+        path, meta = resolve_manifest_artifact()
+        self.assertEqual(meta["manifest_key"], "profile-f-perf")
+        self.assertEqual(meta["classification"], "known_good_physical")
+        self.assertEqual(meta["size"], 1811456)
+        self.assertTrue(path.is_file())
 
 
 if __name__ == "__main__":
