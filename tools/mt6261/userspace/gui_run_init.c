@@ -78,6 +78,36 @@ static int run_bin(const char *path, char *const argv[])
 	return WIFEXITED(status) ? WEXITSTATUS(status) : -1;
 }
 
+static void mount_sd_read_only(void)
+{
+	int fd;
+	char line[128];
+
+	if ((mkdir("/mnt", 0755) != 0 && errno != EEXIST) ||
+	    (mkdir("/mnt/sd", 0755) != 0 && errno != EEXIST)) {
+		klog("<4>GUI-RUN: cannot prepare /mnt/sd; storage unavailable\n");
+		return;
+	}
+	fd = open("/dev/mmcblk0p1", O_RDONLY | O_NONBLOCK);
+	if (fd < 0) {
+		klog("<6>GUI-RUN: no SD partition; using volatile data fallback\n");
+		return;
+	}
+	close(fd);
+	if (mount("/dev/mmcblk0p1", "/mnt/sd", "ext2", MS_RDONLY, NULL) == 0) {
+		klog("<6>GUI-RUN: SD ext filesystem mounted read-only at /mnt/sd\n");
+		return;
+	}
+	if (mount("/dev/mmcblk0p1", "/mnt/sd", "vfat", MS_RDONLY, NULL) == 0) {
+		klog("<6>GUI-RUN: SD FAT filesystem mounted read-only at /mnt/sd\n");
+		return;
+	}
+	snprintf(line, sizeof(line),
+		 "<4>GUI-RUN: SD filesystem unsupported or invalid (errno=%d); data stays volatile\n",
+		 errno);
+	klog(line);
+}
+
 static pid_t start_usb_recovery_shell(char *const argv[])
 {
 	int sfd = open("/dev/ttyGS0", O_RDWR);
@@ -135,6 +165,8 @@ int main(void)
 	(void)mount("proc", "/proc", "proc", 0, NULL);
 	(void)mount("sysfs", "/sys", "sysfs", 0, NULL);
 	(void)mount("tmpfs", "/tmp", "tmpfs", 0, "size=262144");
+	mount_sd_read_only();
+	dump_meminfo("pre-gui");
 	shell_pid = start_usb_recovery_shell(argv_sh);
 
 	{
