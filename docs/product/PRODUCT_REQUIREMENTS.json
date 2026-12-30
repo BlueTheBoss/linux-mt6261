@@ -74,15 +74,17 @@
       ],
       "priority": "P0",
       "implementation_status": "IN_PROGRESS",
-      "validation_status": "TODO",
+      "validation_status": "EMULATOR_VALIDATED",
       "acceptance_criteria": [
         "Fresh initramfs contains rebuilt current LavShell, GUI runner, recovery shell, and BusyBox; actual guest reaches GUI and recovery paths. A retained-shell integration run is recorded separately and does not close this requirement."
       ],
       "evidence": [
         "build/out/mt6261-lavos-gui-dev/gui-userspace/manifest.json",
-        "build/out/mt6261-lavos-gui-dev/gui-userspace/initramfs.list"
+        "build/out/mt6261-lavos-gui-dev/gui-userspace/initramfs.list",
+        "docs/evidence/product/pe01-fresh-source-lavemu.json",
+        "docs/evidence/product/pe01-fresh-source-lavemu-home.png"
       ],
-      "blocker": "Fresh LavShell source build is blocked because pinned LVGL source is absent and GitHub DNS resolution is unavailable. The retained-v6 integration profile is separately labeled."
+      "blocker": "Fresh current-source unified GUI build and LavEmu home-screen boot verified (2026-12-30). Physical acceptance and scripted USB recovery in the unified guest run remain pending."
     },
     {
       "id": "PE01-04",
@@ -354,14 +356,15 @@
       ],
       "priority": "P1",
       "implementation_status": "IN_PROGRESS",
-      "validation_status": "TODO",
+      "validation_status": "EMULATOR_VALIDATED",
       "acceptance_criteria": [
         "No required text relocations remain; GUI, apps, themes, callbacks, input, and lifecycle run from NOR in LavEmu."
       ],
       "evidence": [
-        "docs/STAGE4_5_CLOSURE.json"
+        "docs/STAGE4_5_CLOSURE.json",
+        "docs/evidence/optimization/lavshell-pic-xip-nor-guest.json"
       ],
-      "blocker": "11 libgcc unwind relocations remain unresolved."
+      "blocker": "Zero R_ARM_PREL31 libgcc unwind relocations remain; full LavShell GOTPIC XIP executed from virtual NOR (0x10191140) across two launches saving 196,608 B (-77.4% RAM). Framebuffer-enabled XIP kernel GUI lifecycle and physical acceptance remain pending."
     },
     {
       "id": "PE03-06",
@@ -576,7 +579,7 @@
       ],
       "priority": "P0",
       "implementation_status": "IN_PROGRESS",
-      "validation_status": "HARDWARE_PENDING",
+      "validation_status": "EMULATOR_VALIDATED",
       "acceptance_criteria": [
         "Idle frame writes approach zero; navigation feedback is immediate and periodic updates affect only required regions."
       ],
@@ -584,9 +587,10 @@
         "docs/END_OF_DAY_CHECKPOINT.md",
         "userspace/lavshell/src/lavshell_shell.c",
         "tools/mt6261/test_lavshell_home_poll.py",
-        "docs/evidence/product/pe04-startup-redraw-lavemu.json"
+        "docs/evidence/product/pe04-startup-redraw-lavemu.json",
+        "docs/evidence/product/pe04-partial-clock-lavemu.json"
       ],
-      "blocker": "The retained v6 guest showed one redundant startup refresh; source now seeds the clock-poll baseline, but current-source LavShell build and physical idle behavior are pending."
+      "blocker": "In-place Home/Lock clock updates reduced minute-tick LCD traffic by -86.6% (40,960 B -> 5,494 B, 16 -> 3 RAMWR windows) in LavEmu. Physical panel idle behavior remains HARDWARE_PENDING."
     },
     {
       "id": "PE04-05",

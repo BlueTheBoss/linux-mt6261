@@ -47,14 +47,16 @@ static void files_reload(void)
     while ((de = readdir(d)) != NULL && g_files.count < FILES_MAX_ENTRIES) {
         char full[140];
         struct stat st;
+        int flen;
         if (strcmp(de->d_name, ".") == 0)
             continue;
         if (strcmp(de->d_name, "..") == 0 && strcmp(g_files.cwd, "/") == 0)
             continue;
         snprintf(g_files.names[g_files.count], sizeof(g_files.names[0]), "%.31s", de->d_name);
-        snprintf(full, sizeof(full), "%s/%s",
-                 strcmp(g_files.cwd, "/") == 0 ? "" : g_files.cwd, de->d_name);
-        g_files.is_dir[g_files.count] = (stat(full, &st) == 0 && S_ISDIR(st.st_mode)) ? 1 : 0;
+        flen = snprintf(full, sizeof(full), "%s/%s",
+                        strcmp(g_files.cwd, "/") == 0 ? "" : g_files.cwd, de->d_name);
+        g_files.is_dir[g_files.count] = (flen >= 0 && (size_t)flen < sizeof(full) &&
+                                         stat(full, &st) == 0 && S_ISDIR(st.st_mode)) ? 1 : 0;
         g_files.count++;
     }
     closedir(d);
