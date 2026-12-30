@@ -2,9 +2,9 @@
   "schema": "lavos-product-evidence-v1",
   "requirement": "PE10-GUI-ACCEPTANCE",
   "validation_status": "EMULATOR_VALIDATED",
-  "generated_at": "2026-12-30T18:48:11Z",
+  "generated_at": "2026-12-30T19:26:15Z",
   "source": {
-    "git_revision": "862f636",
+    "git_revision": "f9b3762",
     "source_tree_dirty": false,
     "kernel_patch_series_count": 56,
     "acceptance_tool_sha256": "58c545ea588c514f70185e2d227a67b043fb0eeb4142778626d706fc475e66c1"
@@ -13,28 +13,28 @@
     "lavshell_ram_bflt": {
       "path": "build/out/mt6261-lavos-gui-dev/gui-userspace/lavshell.bflt",
       "bytes": 215828,
-      "sha256": "945ecc7747f1e4e5007efd8dce6e541d1a90eb27b69f6d4a08dab99d3565e345",
+      "sha256": "b56bd72e9902aee85915fd534c17078f3383fe9628354eb042e4dfd6a10cb94b",
       "estimated_ram_bytes": 258504
     },
     "kernel_image": {
       "path": "build/out/mt6261-lavos-gui-dev/arch/arm/boot/Image",
       "bytes": 1331584,
-      "sha256": "ddccf7d98e790286ee17054819136e0d1033eb961a8953202bc919c8b570f1c1"
+      "sha256": "d8ac679af643f0619ad8fbc54fb9c949fc8561d279c6e7e663932bfa96cd6aff"
     },
     "lavshell_headless": {
       "path": "build/out/lavshell-headless",
-      "bytes": 425552,
-      "sha256": "49f4c1ca4c2eefa907e30dc0a12273a02c7d2432c023e84df39655961bde6b32"
+      "bytes": 425544,
+      "sha256": "5c9ff94bf3b1c466b81dc11be817453e511ce47e948115b8240309efad828bb7"
     },
     "lavshell_simulator": {
       "path": "build/out/lavshell-sim",
-      "bytes": 426152,
-      "sha256": "f62ad6e20462225254a0367b152abf1e48efa1a30936f466db5497e6f540eeab"
+      "bytes": 426144,
+      "sha256": "a783763ea2286b8482f3f14a118b136a4a9235f3dd253bfc06068eafa94be524"
     },
     "lavshell_pic_xip": {
       "path": "build/out/lavshell-pic-xip.bflt",
       "bytes": 220912,
-      "sha256": "0d7ae64f77b4d7619b7c751b7311aa372aa0ac00f4a7fc6f3f14e6bcb14bc94e",
+      "sha256": "768e48e79e8b73e302492d6e09c0acb67441fa1f6f1a30da5fafca6cd7f7c2ff",
       "flags": [
         "GOTPIC"
       ],
@@ -75,7 +75,7 @@
       "pixel_overflow": 0,
       "ramwr_start_count": 20,
       "hardware_verified": false,
-      "kernel_sha256": "ddccf7d98e790286ee17054819136e0d1033eb961a8953202bc919c8b570f1c1",
+      "kernel_sha256": "d8ac679af643f0619ad8fbc54fb9c949fc8561d279c6e7e663932bfa96cd6aff",
       "guest_ppm_sha256": "b9c0e051e2d15c46a5c433019f16d5358e07a87d1ccf2a7ffa54c6157699134c"
     },
     "measurements": {
@@ -84,7 +84,7 @@
       "headless_focus_move_bytes": 11592,
       "headless_focus_move_reduction_percent": 71.7,
       "headless_screenshots": 15,
-      "gui_guest_kernel_sha256": "ddccf7d98e790286ee17054819136e0d1033eb961a8953202bc919c8b570f1c1",
+      "gui_guest_kernel_sha256": "d8ac679af643f0619ad8fbc54fb9c949fc8561d279c6e7e663932bfa96cd6aff",
       "gui_guest_ppm_sha256": "b9c0e051e2d15c46a5c433019f16d5358e07a87d1ccf2a7ffa54c6157699134c"
     }
   },
@@ -92,5 +92,12 @@
     "LavEmu uses a synthetic RTC and an ARM926 Unicorn candidate backend; this is not physical hardware verification.",
     "GUI recovery paths and physical GUI responsiveness were not part of this run.",
     "GOTPIC LavShell passed its bFLT audit but was not executed in this native guest run."
-  ]
+  ],
+  "lifecycle_fix": {
+    "change": "Selecting the already active LavShell app resumes the existing instance instead of invoking on_enter again.",
+    "source": "userspace/lavshell/src/lavshell_shell.c",
+    "status": "IMPLEMENTED",
+    "validation": "HOST_VALIDATED (current-source headless, SDL, RAM bFLT and PIC/XIP builds; general GUI suite 8 PASS, 1 HARDWARE_PENDING)",
+    "specific_interaction_test": "Not yet added. The regression scenario is: enter Notes and make an unsaved edit, open Lock or Quick Settings, return Home, reopen Notes, and verify the edit remains pending."
+  }
 }
