@@ -72,12 +72,13 @@ ahead when it does not depend on an unresolved gate.
 - The canonical branch is `main`; the PE-01, PE-02, PE-03, and PE-04
   checkpoints completed in this campaign are committed. The branch was pushed
   successfully to `origin/main` on 2026-12-30.
-- Linux source is pinned to v3.18.140. The current series has 54 patches.
-  Two sequential clean HWA output builds produced identical `.config`, cpio,
-  `vmlinux`, `System.map`, and raw `Image` hashes. Patch 0054 applies the
-  explicit build timestamp to regular-file cpio entries. Both clean outputs
-  built successfully; one passed the ARM/layout audit. Full profile/toolchain
-  reproducibility and the complete release manifest remain open.
+- Linux source is pinned to v3.18.140. The current series has 56 patches.
+  Historical two-output clean HWA builds used the 54-patch series and produced
+  identical `.config`, cpio, `vmlinux`, `System.map`, and raw `Image` hashes.
+  Patch 0054 applied the explicit build timestamp to regular-file cpio entries;
+  patch 0056 now adds machine identity/help text. Full current-series
+  profile/toolchain reproducibility and the complete release manifest remain
+  open.
 - GUI v5 is the first physically displayed LavShell. GUI v6 is built but its
   physical responsiveness is unverified. Neither status proves that all ten
   applications meet their acceptance contracts.

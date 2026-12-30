@@ -18,9 +18,9 @@ SDHC, persistent boot, and GUI evidence.
 
 ## Current repository baseline — 2026-12-30
 
-- Canonical `main` is at `ebac781`; the worktree may contain later uncommitted
-  acceptance-tooling and documentation changes. Linux 3.18.140 remains pinned
-  for the ARMv5TEJ/NOMMU platform, with 55 ordered project patches.
+- Canonical `main` is at `3bf037b`; the worktree is clean and the checkpoint is
+  pushed to `origin/main`. Linux 3.18.140 remains pinned for the ARMv5TEJ/NOMMU
+  platform, with 56 ordered project patches.
 - The 2026-12-30 F-next physical record reports a cold boot and working launcher
   focus, Files CRUD/copy/move/search/sort, multi-document Notes, alarm mode,
   and PTY Terminal on an identified 1,822,720-byte candidate. The artifact
