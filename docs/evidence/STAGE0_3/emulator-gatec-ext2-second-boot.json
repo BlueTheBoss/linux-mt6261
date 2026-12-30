@@ -1,0 +1,89 @@
+{
+  "schema": "lavos-virtual-ext2-second-boot-v1",
+  "image": {
+    "path": "build/out/virt-sd-reboot/arch/arm/boot/Image",
+    "bytes": 1632640,
+    "sha256": "435c689991a7168f64a3e19b37127b6c2fd2419dd84dc77bd191e91c11d74bf3"
+  },
+  "sd_image": {
+    "path": "build/out/virt-sd-reboot/disposable-sd.ext2.img",
+    "bytes": 2097152,
+    "sha256": "6a8c383920d73d0f7366ddeef5f1f04ac3aed9d20c0e40489826932c4e038d4d",
+    "physical_device_writes": false
+  },
+  "first_cold_boot": {
+    "instruction_budget": 65000000,
+    "instruction_count": 65007649,
+    "elapsed_seconds_host_only": 82.086,
+    "error": null,
+    "guest_lines": [
+      "EXT2-RW-3D: starting virtual-only guest ext2 RW probe",
+      "EXT2-RW-3D: seed hello.txt OK",
+      "EXT2-RW-3D: create OK",
+      "EXT2-RW-3D: modify OK",
+      "EXT2-RW-3D: rename OK",
+      "EXT2-RW-3D: mkdir+nested write OK",
+      "EXT2-RW-3D: unlink OK",
+      "EXT2-RW-3D: umount RW OK",
+      "EXT2-RW-3D: persisted hello.txt OK",
+      "EXT2-RW-3D: persisted renamed.txt OK",
+      "EXT2-RW-3D: persisted sub/nested.txt OK",
+      "EXT2-RW-3D: persisted unlink/rename absence OK",
+      "EXT2-RW-3D: final umount OK",
+      "EXT2-RW-3D: PASS"
+    ],
+    "cmd17_count": 46,
+    "cmd24_count": 38,
+    "hardware_verified": false,
+    "trace_checkpoint_code": 13,
+    "trace_checkpoint_name": "init execution attempt"
+  },
+  "second_cold_boot_same_sd_image": {
+    "instruction_budget": 65000000,
+    "instruction_count": 65007921,
+    "elapsed_seconds_host_only": 80.098,
+    "error": null,
+    "guest_lines": [
+      "EXT2-RW-3D: starting virtual-only guest ext2 RW probe",
+      "EXT2-RW-3D: second cold boot persisted files and unlink OK",
+      "EXT2-RW-3D: second cold boot umount OK",
+      "EXT2-RW-3D: PASS"
+    ],
+    "cmd17_count": 28,
+    "cmd24_count": 10,
+    "hardware_verified": false,
+    "trace_checkpoint_code": 13,
+    "trace_checkpoint_name": "init execution attempt"
+  },
+  "host_oracle": {
+    "e2fsck_returncode": 0,
+    "e2fsck_summary": "lavos-data: 15/248 files (0.0% non-contiguous), 92/2016 blocks",
+    "verified_file_sha256": {
+      "hello.txt": "7d245181e85f338b90f59fda498138125f2e41c83f9134360e500856fb41122a",
+      "renamed.txt": "7ffb3f0c873e67bc7e1d98078a82d908c99d86202ae0c0112154fc7545140dad",
+      "sub/nested.txt": "ed8b5f53503ad10592cdf4217d81673f5663d45f1911d0c8085e85f12e8fe044"
+    },
+    "removed_files_absent": true,
+    "partition_sha256": "ca76d75772fa7393ad45ab060bbfa547af2f72d0c3f30d9eddaa80a6aa721547"
+  },
+  "hardware_verified": false,
+  "validation_status": "EMULATOR_VALIDATED",
+  "recorded_at_utc": "2026-12-30T18:37:36Z",
+  "source": {
+    "revision_before_test": "c613b41",
+    "test_source_dirty": true,
+    "runner": "tools/mt6261/run_virtual_ext2_reboot.py",
+    "runner_sha256": "1735edca2558178cb9010673b0b9112b21ed9c875d4fbbe81122ab7a7e0b3677",
+    "guest_probe": "tools/mt6261/userspace/ext2_rw_probe.c",
+    "guest_probe_sha256": "66c57339719643ee8c8807c9bf777bd990cdf692d210123b08ad37cfda8c01e6",
+    "kernel_config": "configs/mt6261_virt_sd_rw_defconfig",
+    "kernel_config_sha256": "a2bff48227d3460a53c8b1feccb1d77709fca6a8700066163885d5e9f353a0ad"
+  },
+  "command": "python3 tools/mt6261/run_virtual_ext2_reboot.py --jobs 4 --result docs/evidence/STAGE0_3/emulator-gatec-ext2-second-boot.json",
+  "limitations": [
+    "LavEmu models two independent cold guest boots with one persistent host-file-backed virtual SD image; this is not a physical device reboot test.",
+    "The ARM926 Unicorn backend is a candidate model, not ARM7EJ-S silicon.",
+    "The verifier guest mounts ext2 read-write to match current init/probe behavior, but performs no file mutations; device-level writes remain enabled only for this disposable virtual card.",
+    "Physical SD write acceptance remains pending separately."
+  ]
+}

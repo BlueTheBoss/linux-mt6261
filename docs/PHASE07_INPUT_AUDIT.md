@@ -52,14 +52,17 @@ do not treat multi-key behavior as verified. The strict transcript decoder
 also needs to account for an observed serial record duplication. See
 `INPUT-001` in `docs/PENDING_HARDWARE_TESTS.md`.
 
-LavEmu's expanded guest test scripts all twenty matrix positions from the key
-map above, pressing and releasing each one in order. It checks every Linux
-`EV_KEY` code/value and the associated `SYN_REPORT` in the guest's
-`/dev/input/event0` transcript, and rejects missing or reordered events. The
-guest returned to the prompt after 33,082,236 instructions. This validates
-only the scripted virtual model and guest path; it does not validate physical
-matrix wiring, GPIO electrical behavior or silicon debounce. Physical testing
-remains pending in `INPUT-001`.
+LavEmu's guest test scripts all twenty matrix positions from the key map
+above, pressing and releasing each one in order. On the current dedicated
+keypad image it completed 40 matrix transitions and five serial commands; the
+captured `/dev/input/event0` scan contained 80 input events and matched every
+Linux `EV_KEY` code/value and associated `SYN_REPORT` in order. The recorded
+guest stopped at 33,673,349 instructions with no emulator error. See
+[`keypad-guest-regression.json`](evidence/optimization/keypad-guest-regression.json)
+for the artifact identity and result. This validates only the scripted virtual
+model and guest path; physical matrix wiring, GPIO electrical behavior,
+silicon debounce, simultaneous-key rollover and keypad-to-display latency
+remain pending in `INPUT-001`.
 
 ## Indicators and backlight
 

@@ -33,11 +33,19 @@ SDHC, persistent boot, and GUI evidence.
   artifacts. LavShell v5 was physically displayed; v6 is a candidate awaiting
   physical confirmation. The currently installed GUI revision is unknown.
 - PE-01 rebuilt Linux 3.18.140 with the current 56-patch series and passed the
-  ARM/layout audit. The current-source LavShell and unified initramfs now build
-  from the pinned LVGL source, and the exact fresh Image reached the guest init
-  attempt and rendered through LavEmu. The corrected acceptance run and its
-  artifact hashes are recorded in `docs/evidence/product/pe10-gui-acceptance.json`.
-  Full USB recovery-path and physical current-source acceptance remain open.
+  ARM/layout audit. The current-source LavShell and unified initramfs build from
+  pinned LVGL. The GUI suite has eight host/emulator passes; a separate basic
+  guest run reaches USB EP0 enumeration. A GUI-profile RTC/CDC attempt reads one
+  synthetic RTC sample but does not send EP1 OUT commands, so full USB recovery
+  remains open. Physical current-source acceptance is also pending. Reports are
+  indexed in `docs/evidence/product/README.md`.
+- S3-09/S3-11 now include a second independent Linux guest boot with the same
+  disposable virtual ext2 card. The guest verified persisted writes and
+  removals; host `e2fsck -fn` returned 0. This is emulator evidence only; all
+  physical SD writes remain unauthorized and pending.
+- The dedicated keypad guest acceptance verifies all 20 mapped keys and 80
+  ordered input events in LavEmu. Physical wiring, debounce, rollover, and input
+  latency remain open in `docs/PHASE07_INPUT_AUDIT.md`.
 - Physical GUI timing is abnormal and keypad response was slow on v5. A libc
   time ABI mismatch was found and corrected in the development profiles, but
   the physical GPT/RTC cause remains unverified. The suspected contiguous

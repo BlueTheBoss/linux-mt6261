@@ -1,0 +1,190 @@
+{
+  "schema": "lavos-emulator-basic-acceptance-summary-v1",
+  "recorded_at": "2026-12-30T18:28:03Z",
+  "source_commit": "c613b4149633255baff1a7f5b2d6370ce8631b3f",
+  "source_tree_dirty": true,
+  "relevant_worktree_changes": [
+    "docs/evidence/product/README.md",
+    "docs/evidence/product/quick-host-acceptance-c613b41.json",
+    "docs/hardware/FIRMWARE_REVERSE_ENGINEERING.md",
+    "docs/hardware/PERIPHERAL_CLOSURE_NOTES.md",
+    "docs/hardware/REGISTER_MAP.md",
+    "docs/hardware/SOC_ARCHITECTURE.md",
+    "tools/lavos_acceptance.py",
+    "tools/mt6261/test_keypad_audit.py"
+  ],
+  "command": "python3 tools/lavos_acceptance.py --mode emulator --image build/out/mt6261-lavos-gui-dev/arch/arm/boot/Image --profile basic --result build/out/acceptance-emulator-current-rerun.json",
+  "environment": "LAVEMU plus host checks",
+  "hardware_verified": false,
+  "status": "EMULATOR_VALIDATED",
+  "elapsed_seconds_host_only": 56.456714,
+  "host_records": [
+    {
+      "name": "lavemu-unit",
+      "status": "HOST_VALIDATED",
+      "passed": true,
+      "elapsed_seconds_host_only": 2.740723
+    },
+    {
+      "name": "lavflash-unit",
+      "status": "HOST_VALIDATED",
+      "passed": true,
+      "elapsed_seconds_host_only": 4.262876
+    },
+    {
+      "name": "msdc-host",
+      "status": "HOST_VALIDATED",
+      "passed": true,
+      "elapsed_seconds_host_only": 0.221786
+    },
+    {
+      "name": "mkromfs-unit",
+      "status": "HOST_VALIDATED",
+      "passed": true,
+      "elapsed_seconds_host_only": 0.08946
+    },
+    {
+      "name": "system-rootfs-unit",
+      "status": "HOST_VALIDATED",
+      "passed": true,
+      "elapsed_seconds_host_only": 0.119609
+    },
+    {
+      "name": "firmware-literal-xrefs",
+      "status": "HOST_VALIDATED",
+      "passed": true,
+      "elapsed_seconds_host_only": 0.133822
+    },
+    {
+      "name": "hardware-spec",
+      "status": "HOST_VALIDATED",
+      "passed": true,
+      "elapsed_seconds_host_only": 0.101912
+    },
+    {
+      "name": "application-packages",
+      "status": "HOST_VALIDATED",
+      "passed": true,
+      "elapsed_seconds_host_only": 0.161796
+    },
+    {
+      "name": "serial-initramfs",
+      "status": "HOST_VALIDATED",
+      "passed": true,
+      "elapsed_seconds_host_only": 0.207769
+    },
+    {
+      "name": "gfh-audit",
+      "status": "HOST_VALIDATED",
+      "passed": true,
+      "elapsed_seconds_host_only": 0.094633
+    },
+    {
+      "name": "gfh-container-scan",
+      "status": "HOST_VALIDATED",
+      "passed": true,
+      "elapsed_seconds_host_only": 0.105399
+    },
+    {
+      "name": "flash-layout",
+      "status": "HOST_VALIDATED",
+      "passed": true,
+      "elapsed_seconds_host_only": 0.273489
+    },
+    {
+      "name": "virtual-nor-install",
+      "status": "HOST_VALIDATED",
+      "passed": true,
+      "elapsed_seconds_host_only": 0.151833
+    },
+    {
+      "name": "transfer-protocol",
+      "status": "HOST_VALIDATED",
+      "passed": true,
+      "elapsed_seconds_host_only": 0.081338
+    },
+    {
+      "name": "lavxfer-tty",
+      "status": "HOST_VALIDATED",
+      "passed": true,
+      "elapsed_seconds_host_only": 0.677396
+    },
+    {
+      "name": "serial-capture-harness",
+      "status": "HOST_VALIDATED",
+      "passed": true,
+      "elapsed_seconds_host_only": 2.261026
+    },
+    {
+      "name": "boot-progress",
+      "status": "HOST_VALIDATED",
+      "passed": true,
+      "elapsed_seconds_host_only": 0.159869
+    },
+    {
+      "name": "usb-trace-audit",
+      "status": "HOST_VALIDATED",
+      "passed": true,
+      "elapsed_seconds_host_only": 0.089387
+    },
+    {
+      "name": "lavxfer",
+      "status": "HOST_VALIDATED",
+      "passed": true,
+      "elapsed_seconds_host_only": 2.454487
+    },
+    {
+      "name": "lavvm",
+      "status": "HOST_VALIDATED",
+      "passed": true,
+      "elapsed_seconds_host_only": 0.007548
+    }
+  ],
+  "guest": {
+    "name": "lavemu-actual-guest-basic",
+    "status": "EMULATOR_VALIDATED",
+    "passed": true,
+    "command": [
+      "/usr/bin/python3",
+      "-m",
+      "lavemu",
+      "direct-image",
+      "/home/armevox/linux-mt6261/build/out/mt6261-lavos-gui-dev/arch/arm/boot/Image",
+      "--instructions",
+      "60000000",
+      "--instructions-per-tick",
+      "10000",
+      "--execution-profile",
+      "accelerated",
+      "--allow-upll-word-access",
+      "--lcd-panel",
+      "lcd-002",
+      "--rtc-profile",
+      "synthetic-valid",
+      "--msdc-profile",
+      "verified-a3-r2",
+      "--sd-image",
+      "/home/armevox/linux-mt6261/build/out/synthetic-sd-1024.img",
+      "--usb-host-enumerate"
+    ],
+    "checks": {
+      "guest_error_free": true,
+      "linux_entry": true,
+      "usb_ep0_enumeration": true
+    },
+    "image_sha256": "ddccf7d98e790286ee17054819136e0d1033eb961a8953202bc919c8b570f1c1",
+    "instruction_count": 60029111,
+    "trace_checkpoint_name": "USB control response",
+    "virtual_msdc_command_count": 0,
+    "hardware_verified": false
+  },
+  "resolved_fixture_issue": {
+    "first_attempt": "Failed because the generic guest command did not map the read-only RTC registers; LavEmu rejected a 16-bit read at 0xA0710014 before USB enumeration.",
+    "fix": "The generic emulator acceptance command now explicitly maps the existing synthetic-valid RTC fixture.",
+    "rerun": "guest_error_free=true and usb_ep0_enumeration=true."
+  },
+  "acceptance_tool_sha256": "2d8d41b44c30302057bc2e2c71d2b4e6b461243c2b0117e0b4d820c0d3692449",
+  "limitations": [
+    "The guest uses LavEmu synthetic peripherals; this report does not establish physical USB, RTC, SD, timing, or hardware acceptance."
+  ]
+}

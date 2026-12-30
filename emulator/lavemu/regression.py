@@ -19,6 +19,23 @@ def guest_result_passes(profile, result):
         return False
     if profile == "basic":
         return True
+    if profile == "keypad":
+        # The serial command path is the keypad test trigger; require its clean
+        # transcript and all matrix transitions directly. Some USB host fixture
+        # modes do not set the separate enumeration summary flag even though
+        # the guest has completed the serial command exchange.
+        if (not result.get("virtual_usb_serial_complete") or
+                result.get("virtual_usb_serial_integrity_errors")):
+            return False
+        events = result.get("virtual_keypad_transitions", [])
+        expected = [
+            (word, bit, pressed)
+            for word, bit, _code in ScriptedUsbDevice.KEYPAD_SCRIPT
+            for pressed in (True, False)
+        ]
+        actual = [(event.get("word"), event.get("bit"), event.get("pressed"))
+                  for event in events]
+        return actual == expected
     if not result.get("virtual_usb_enumeration_complete"):
         return False
     if profile == "enumerate":
@@ -29,16 +46,6 @@ def guest_result_passes(profile, result):
         return False
     if profile == "serial":
         return True
-    if profile == "keypad":
-        events = result.get("virtual_keypad_transitions", [])
-        expected = [
-            (word, bit, pressed)
-            for word, bit, _code in ScriptedUsbDevice.KEYPAD_SCRIPT
-            for pressed in (True, False)
-        ]
-        actual = [(event.get("word"), event.get("bit"), event.get("pressed"))
-                  for event in events]
-        return actual == expected
     if profile == "led":
         events = result.get("virtual_keypad_led_events", [])
         writes = [(event.get("register"), event.get("value"))

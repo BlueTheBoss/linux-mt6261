@@ -226,6 +226,7 @@ def _emulator_guest_check(env, image: Path, sd_image: Path, profile: str,
         "--execution-profile", "accelerated",
         "--allow-upll-word-access",
         "--lcd-panel", "lcd-002",
+        "--rtc-profile", "synthetic-valid",
     ]
     if sd_image is not None:
         command += ["--msdc-profile", "verified-a3-r2", "--sd-image", str(sd_image)]
@@ -234,12 +235,12 @@ def _emulator_guest_check(env, image: Path, sd_image: Path, profile: str,
         "enumerate": ["--usb-host-enumerate"],
         "serial": ["--usb-host-serial"],
         "keypad": ["--usb-host-keypad"],
-        "led": ["--usb-host-led"],
-        "rtc": ["--usb-host-rtc"],
-        "memory": ["--usb-host-memory"],
-        "rootfs": ["--usb-host-rootfs"],
-        "rootfs-apps": ["--usb-host-rootfs-apps"],
-        "recovery": ["--usb-host-recovery"],
+        "led": ["--usb-host-serial", "--usb-host-led"],
+        "rtc": ["--usb-host-serial", "--usb-host-rtc"],
+        "memory": ["--usb-host-serial", "--usb-host-memory"],
+        "rootfs": ["--usb-host-serial", "--usb-host-rootfs"],
+        "rootfs-apps": ["--usb-host-serial", "--usb-host-rootfs-apps"],
+        "recovery": ["--usb-host-serial", "--usb-host-recovery"],
         "msdc": [],
     }
     command += profile_flags[profile]

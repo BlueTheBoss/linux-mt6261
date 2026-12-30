@@ -1,0 +1,40 @@
+{
+  "schema": "lavos-mt6261-keypad-guest-evidence-v1",
+  "requirement": "HW-06 / S1-08 / INPUT-001 virtual portion",
+  "generated_at": "2026-12-30T18:34:41Z",
+  "source": {
+    "git_revision": "c613b41",
+    "source_tree_dirty": true
+  },
+  "artifact": {
+    "path": "build/out/mt6261-emulator-keypad/arch/arm/boot/Image",
+    "bytes": 1002912,
+    "sha256": "8abac56282cf4aef2a01cc8a75bbe4b57a8f29e5f53d7bd8f810c719c9276ba8"
+  },
+  "environment": {
+    "backend": "Unicorn 2.1.4 ARM926 candidate with LavEmu CP15 guard",
+    "execution_profile": "accelerated",
+    "hardware_verified": false
+  },
+  "command": "python3 tools/mt6261/run_keypad_guest_acceptance.py --image build/out/mt6261-emulator-keypad/arch/arm/boot/Image --instructions 50000000 --execution-profile accelerated",
+  "status": "EMULATOR_VALIDATED",
+  "result": {
+    "passed": true,
+    "start_kernel_checkpoint_reached": true,
+    "instruction_count": 33673349,
+    "guest_error": null,
+    "usb_serial_complete": true,
+    "usb_serial_commands_verified": 5,
+    "usb_serial_integrity_errors": [],
+    "virtual_matrix_transitions": 40,
+    "ordered_keys": 20,
+    "event_scans": 1,
+    "first_scan_exact": true,
+    "linux_input_events_in_scan": 80,
+    "event_contract": "mapped key press/release events with SYN_REPORT in documented order"
+  },
+  "limitations": [
+    "Validates the scripted virtual KPD model and guest input-event path only; does not validate physical matrix wiring, electrical behavior, silicon debounce, rollover, or keypad-to-display latency.",
+    "Unicorn ARM926 is a candidate backend, not physical ARM7EJ-S verification."
+  ]
+}

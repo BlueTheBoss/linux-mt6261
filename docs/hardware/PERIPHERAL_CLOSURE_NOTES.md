@@ -25,5 +25,5 @@ Date: 2026-12-27
 ## CL-07 — Read-Only RTC Calendar Semantics
 
 - **Verified baseline:** `drivers/rtc/rtc-mt6261.c` (`patches/0017` + `patches/0030`) reads `MT6261_RTC_BASE = 0xA0710000` (`TC_SEC=0x14`, `TC_MIN=0x18`, `TC_HOU=0x1c`, `TC_DOM=0x20`, `TC_DOW=0x24`, `TC_MTH=0x28`, `TC_YEA=0x2c`) with a 4-attempt `sec_before == sec_after` consistency loop.
-- **Physical observation (`RTC-001`):** Seconds counter advances reliably; raw `TC_MTH` returned `0` (`tm_mon = 0 - 1 = -1`), so `rtc_valid_tm()` correctly rejects the sample with `-EINVAL` and `patches/0030` logs the raw fields without mutating RTC state.
+- **Physical observation (`RTC-001`):** Across three stable samples in one physical read-only run, the seconds field changed from 22 to 35 to 48; this establishes observed progression for that run, not absolute rate or long-duration accuracy. Raw `TC_MTH` was `0` (`tm_mon = 0 - 1 = -1`), so `rtc_valid_tm()` correctly rejects each sample with `-EINVAL`; `patches/0030` logs raw fields without mutating RTC state. The pasted owner output has no retained raw-log path.
 - **Limitation & policy:** Physical RTC writes remain **prohibited**. Full calendar validity requires either initialized hardware RTC fields or an explicitly authorized future RTC-set policy; until then, expose monotonic/uptime and raw read-only seconds only.

@@ -2,7 +2,7 @@
 
 **LavOS** is an independent, genuine **Linux 3.18.140 NOMMU** port for the **Lava A3** feature phone (MediaTek MT6261, ARM7EJ-S ARMv5TEJ, 4 MiB PSRAM, 4 MiB SPI NOR, 128×160 RGB565 LCD).
 
-> **Current milestone:** Persistent boot and LavShell v5 have physical evidence. A fresh unified GUI-profile Linux Image and initramfs have been built and the exact Image reached the LavShell home screen in LavEmu using the retained v6 shell and a synthetic RTC. This direct-image run is emulator evidence, not a persistent-boot or hardware result. The current-source LavShell rebuild is blocked by the unavailable pinned LVGL source; complete application acceptance remains open.
+> **Current milestone:** Persistent boot and LavShell v5 have physical evidence. The current 56-patch GUI Image, initramfs, RAM and GOTPIC shells, simulator, and headless runner build from pinned LVGL. The guest reaches Linux initialization and renders in LavEmu; eight GUI checks pass, and a separate basic guest run passes USB EP0 enumeration. These are host/emulator results, not physical responsiveness, persistent current-source boot, or full USB recovery acceptance. Complete application acceptance remains open.
 
 ## Overall Progress
 

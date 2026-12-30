@@ -12,6 +12,32 @@
   audit but was not executed in the guest by this report; physical
   application-XIP acceptance remains pending.
 
+## Consolidated Linux guest acceptance
+
+- Report: [`emulator-basic-acceptance-c613b41.json`](emulator-basic-acceptance-c613b41.json)
+- Level: `EMULATOR_VALIDATED`; 20 host checks and the actual Linux basic guest
+  profile passed. The guest reached USB control response with no MMIO error.
+- Scope: the exact GUI Image, read-only synthetic RTC fixture, LavEmu units,
+  host subsystem checks, and scripted USB EP0 enumeration. Hardware status is
+  false; no physical peripherals were exercised.
+
+## GUI-profile RTC and CDC serial investigation
+
+- Report: [`gui-profile-rtc-serial-failure-c613b41.json`](gui-profile-rtc-serial-failure-c613b41.json)
+- Level: `FAILED` for the current GUI profile's RTC-over-CDC workload; the
+  guest and EP0 enumeration succeed but EP1 OUT is not enabled for commands.
+- Scope: records the original missing-fixture failure, the explicit synthetic
+  RTC reruns at 60M and 100M instructions, and the direct packet trace. The
+  endpoint/TTY cause remains unresolved; this is not physical RTC evidence.
+
+## Consolidated quick host acceptance
+
+- Report: [`quick-host-acceptance-c613b41.json`](quick-host-acceptance-c613b41.json)
+- Level: `HOST_VALIDATED`; 20 of 20 checks passed in 16.66 host seconds.
+- Scope: LavEmu unit tests, LavFlash, SD protocol model, rootfs/package checks,
+  hardware-spec validation, boot-progress and USB trace tools, LavVM, and
+  transfer utilities. No Linux guest or physical hardware was exercised.
+
 ## PE-13 clean kernel reproducibility
 
 - Report: [`pe13-reproducible-kernel-build.json`](pe13-reproducible-kernel-build.json)
@@ -31,9 +57,10 @@
   checks also cover an eight-result history ring and checked memory store/add/
   subtract/recall/clear operations. The expanded standalone test cross-built
   as ARMv5TE bFLT and passed audit. Source now maps memory and eight history
-  recall slots to a keypad tools page, but the changed LavShell was not
-  compiled because pinned LVGL is unavailable. Guest, theme, and keypad
-  acceptance remain open.
+  recall slots to a keypad tools page. The current-source LavShell now builds
+  from pinned LVGL, but this GUI report does not exercise calculator screen
+  interactions; app-specific guest, theme, and physical keypad acceptance
+  remain open.
 
 ## PE-10 native SDK manifest parser
 

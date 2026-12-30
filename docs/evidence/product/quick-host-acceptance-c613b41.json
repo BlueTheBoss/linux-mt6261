@@ -1,0 +1,157 @@
+{
+  "schema": "lavos-host-acceptance-summary-v1",
+  "command": "python3 tools/lavos_acceptance.py --mode quick --result build/out/acceptance-quick-current.json",
+  "source_commit": "c613b4149633255baff1a7f5b2d6370ce8631b3f",
+  "environment": "HOST",
+  "hardware_verified": false,
+  "elapsed_seconds_host_only": 16.655587,
+  "status": "HOST_VALIDATED",
+  "passed_records": 20,
+  "total_records": 20,
+  "records": [
+    {
+      "name": "lavemu-unit",
+      "status": "HOST_VALIDATED",
+      "passed": true,
+      "elapsed_seconds_host_only": 3.450253,
+      "exit_code": 0
+    },
+    {
+      "name": "lavflash-unit",
+      "status": "HOST_VALIDATED",
+      "passed": true,
+      "elapsed_seconds_host_only": 5.241962,
+      "exit_code": 0
+    },
+    {
+      "name": "msdc-host",
+      "status": "HOST_VALIDATED",
+      "passed": true,
+      "elapsed_seconds_host_only": 0.554312,
+      "exit_code": 0
+    },
+    {
+      "name": "mkromfs-unit",
+      "status": "HOST_VALIDATED",
+      "passed": true,
+      "elapsed_seconds_host_only": 0.11039,
+      "exit_code": 0
+    },
+    {
+      "name": "system-rootfs-unit",
+      "status": "HOST_VALIDATED",
+      "passed": true,
+      "elapsed_seconds_host_only": 0.122185,
+      "exit_code": 0
+    },
+    {
+      "name": "firmware-literal-xrefs",
+      "status": "HOST_VALIDATED",
+      "passed": true,
+      "elapsed_seconds_host_only": 0.150354,
+      "exit_code": 0
+    },
+    {
+      "name": "hardware-spec",
+      "status": "HOST_VALIDATED",
+      "passed": true,
+      "elapsed_seconds_host_only": 0.103421,
+      "exit_code": 0
+    },
+    {
+      "name": "application-packages",
+      "status": "HOST_VALIDATED",
+      "passed": true,
+      "elapsed_seconds_host_only": 0.2275,
+      "exit_code": 0
+    },
+    {
+      "name": "serial-initramfs",
+      "status": "HOST_VALIDATED",
+      "passed": true,
+      "elapsed_seconds_host_only": 0.304534,
+      "exit_code": 0
+    },
+    {
+      "name": "gfh-audit",
+      "status": "HOST_VALIDATED",
+      "passed": true,
+      "elapsed_seconds_host_only": 0.09972,
+      "exit_code": 0
+    },
+    {
+      "name": "gfh-container-scan",
+      "status": "HOST_VALIDATED",
+      "passed": true,
+      "elapsed_seconds_host_only": 0.098797,
+      "exit_code": 0
+    },
+    {
+      "name": "flash-layout",
+      "status": "HOST_VALIDATED",
+      "passed": true,
+      "elapsed_seconds_host_only": 0.238298,
+      "exit_code": 0
+    },
+    {
+      "name": "virtual-nor-install",
+      "status": "HOST_VALIDATED",
+      "passed": true,
+      "elapsed_seconds_host_only": 0.153685,
+      "exit_code": 0
+    },
+    {
+      "name": "transfer-protocol",
+      "status": "HOST_VALIDATED",
+      "passed": true,
+      "elapsed_seconds_host_only": 0.080401,
+      "exit_code": 0
+    },
+    {
+      "name": "lavxfer-tty",
+      "status": "HOST_VALIDATED",
+      "passed": true,
+      "elapsed_seconds_host_only": 0.645132,
+      "exit_code": 0
+    },
+    {
+      "name": "serial-capture-harness",
+      "status": "HOST_VALIDATED",
+      "passed": true,
+      "elapsed_seconds_host_only": 2.275505,
+      "exit_code": 0
+    },
+    {
+      "name": "boot-progress",
+      "status": "HOST_VALIDATED",
+      "passed": true,
+      "elapsed_seconds_host_only": 0.174866,
+      "exit_code": 0
+    },
+    {
+      "name": "usb-trace-audit",
+      "status": "HOST_VALIDATED",
+      "passed": true,
+      "elapsed_seconds_host_only": 0.096644,
+      "exit_code": 0
+    },
+    {
+      "name": "lavxfer",
+      "status": "HOST_VALIDATED",
+      "passed": true,
+      "elapsed_seconds_host_only": 2.521602,
+      "exit_code": 0
+    },
+    {
+      "name": "lavvm",
+      "status": "HOST_VALIDATED",
+      "passed": true,
+      "elapsed_seconds_host_only": 0.006026,
+      "exit_code": 0
+    }
+  ],
+  "limitations": [
+    "Quick mode runs host tests only; it does not boot Linux in LavEmu or establish physical hardware behavior."
+  ],
+  "recorded_at": "2026-12-30T18:25:44Z"
+}

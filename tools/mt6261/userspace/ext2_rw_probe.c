@@ -59,7 +59,7 @@ static int check(int cond, const char *ok, const char *fail)
 
 int main(void)
 {
-	char buf[128];
+	char buf[128] = { 0 };
 	int tries, errs = 0;
 	struct timespec ts = { 0, 100000000L };
 
@@ -84,8 +84,30 @@ int main(void)
 		errs++;
 		goto out;
 	}
-	errs += check(read_all_str("/mnt/hello.txt", buf, sizeof(buf)) > 0 &&
-		      strcmp(buf, "lavos-ext2-seed-ok\n") == 0,
+	if (read_all_str("/mnt/hello.txt", buf, sizeof(buf)) > 0 &&
+	    strcmp(buf, "lavos-ext2-modified-ok\n") == 0) {
+		int persisted =
+			read_all_str("/mnt/renamed.txt", buf, sizeof(buf)) > 0 &&
+			strcmp(buf, "lavos-ext2-write-ok\n") == 0;
+		persisted = persisted &&
+			read_all_str("/mnt/sub/nested.txt", buf, sizeof(buf)) > 0 &&
+			strcmp(buf, "lavos-nested-ok\n") == 0;
+		persisted = persisted && access("/mnt/keep.bin", F_OK) != 0 &&
+			access("/mnt/created.txt", F_OK) != 0;
+		errs += check(persisted,
+			      "<6>EXT2-RW-3D: second cold boot persisted files and unlink OK\n",
+			      "<3>EXT2-RW-3D: FAIL second cold boot persisted state\n");
+		errs += check(umount("/mnt") == 0,
+			      "<6>EXT2-RW-3D: second cold boot umount OK\n",
+			      "<3>EXT2-RW-3D: FAIL second cold boot umount\n");
+		goto out;
+	}
+	if (strcmp(buf, "lavos-ext2-seed-ok\n") != 0) {
+		klog("<3>EXT2-RW-3D: FAIL unexpected preexisting card state\n");
+		errs++;
+		goto out;
+	}
+	errs += check(1,
 		      "<6>EXT2-RW-3D: seed hello.txt OK\n",
 		      "<3>EXT2-RW-3D: FAIL seed hello.txt\n");
 	errs += check(write_all_str("/mnt/created.txt", "lavos-ext2-write-ok\n") == 0,

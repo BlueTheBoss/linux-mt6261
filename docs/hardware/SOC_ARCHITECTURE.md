@@ -23,9 +23,13 @@ particular kernel path is not assumed from the CPU name. See
 
 The ARM7EJ-S target has no conventional core CP15 interface in the reviewed
 CPU references. MT6261 has separate SoC bus cache and MPU blocks at reported
-MMIO bases `0xA0530000` and `0xA0540000`. These are not ARM CP15 operations and
-do not supply a conventional MMU. The current verified Linux config leaves
-external cache disabled.
+MMIO bases `0xA0530000` and `0xA0540000`. These are not ARM CP15 operations and do not supply a conventional MMU.
+The current GUI development defconfig keeps the external cache disabled. A
+separate F-next physical artifact identifies AHB cache as enabled and records
+a successful cold boot; that run does not measure cache speedup or close DMA
+coherency and peripheral-interaction gates. See
+[the F-next physical evidence](../evidence/optimization/campaign-f-next-physical.json)
+and [cache feasibility](../CACHE_FEASIBILITY.md).
 
 Avoid assuming that a generic ARM926 model is architecturally identical to
 ARM7EJ-S. LavEmu can use an ARMv5TE-capable backend only with explicit target

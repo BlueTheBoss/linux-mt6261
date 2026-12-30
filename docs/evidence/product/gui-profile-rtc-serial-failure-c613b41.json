@@ -1,0 +1,82 @@
+{
+  "schema": "lavos-guest-profile-failure-v1",
+  "recorded_at": "2026-12-30T18:37:58Z",
+  "requirement": "Current GUI-profile RTC and CDC serial integration investigation",
+  "status": "FAILED",
+  "source_commit": "c613b4149633255baff1a7f5b2d6370ce8631b3f",
+  "source_tree_dirty": true,
+  "artifact": {
+    "path": "build/out/mt6261-lavos-gui-dev/arch/arm/boot/Image",
+    "sha256": "ddccf7d98e790286ee17054819136e0d1033eb961a8953202bc919c8b570f1c1",
+    "bytes": 1331584
+  },
+  "attempts": [
+    {
+      "approach": "Run profile without an RTC MMIO fixture",
+      "result": "LavEmu rejected a 16-bit read at 0xA0710014 before USB EP0 enumeration."
+    },
+    {
+      "approach": "Add the explicit synthetic-valid RTC profile and run the guest profile at 60M instructions",
+      "result": "Linux entry and USB enumeration succeeded, but the RTC serial profile oracle did not complete."
+    },
+    {
+      "approach": "Repeat the explicit synthetic-valid profile at 100M instructions",
+      "result": "Same outcome; increasing the instruction budget did not enable the serial command path."
+    },
+    {
+      "approach": "Capture direct LavEmu output with USB serial and RTC scripting enabled",
+      "result": {
+        "guest_error": null,
+        "start_kernel_checkpoint_reached": true,
+        "virtual_usb_enumeration_complete": true,
+        "virtual_usb_serial_complete": false,
+        "virtual_usb_host_control_responses": 5,
+        "virtual_usb_host_ep1_in_packets": 3,
+        "virtual_usb_host_ep1_out_packets": 0,
+        "virtual_usb_serial_commands_verified": 0,
+        "virtual_rtc_register_reads": 8,
+        "rtc_register_values": [
+          [
+            "0xa0710014",
+            56
+          ],
+          [
+            "0xa0710018",
+            34
+          ],
+          [
+            "0xa071001c",
+            12
+          ],
+          [
+            "0xa0710020",
+            29
+          ],
+          [
+            "0xa0710024",
+            4
+          ],
+          [
+            "0xa0710028",
+            2
+          ],
+          [
+            "0xa071002c",
+            24
+          ],
+          [
+            "0xa0710014",
+            56
+          ]
+        ],
+        "hardware_verified": false
+      }
+    }
+  ],
+  "current_hypothesis": "The current GUI-profile guest enumerates EP0 and emits its initial EP1 IN greeting/prompt, but the tested guest path does not make EP1 OUT commands receivable. The lower-layer driver versus tty-open/configuration cause is not established.",
+  "next_action": "Investigate EP1 OUT readiness on the current GUI profile with source-backed endpoint/TTY evidence. Keep RTC behavior validated only by the existing dedicated HWA/LavTest evidence until this guest path succeeds.",
+  "runner_source_sha256": "29b1f6ea3e5daeba8ff51989d4371425b4a071d676052a214f1a64dcbf92e2b9",
+  "limitations": [
+    "LavEmu uses a synthetic read-only RTC fixture and ARM926 candidate backend; no physical RTC or USB behavior is inferred."
+  ]
+}

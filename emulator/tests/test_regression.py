@@ -53,6 +53,16 @@ class RegressionContractTests(unittest.TestCase):
                     for word, bit, _code in ScriptedUsbDevice.KEYPAD_SCRIPT
                     for pressed in (True, False)]}
         self.assertTrue(guest_result_passes("keypad", base))
+        # The keypad profile is driven by a completed, integrity-checked USB
+        # serial command and matrix transitions; the host summary may omit its
+        # distinct enumeration flag even when that command exchange completed.
+        self.assertTrue(guest_result_passes(
+            "keypad", dict(base, virtual_usb_enumeration_complete=False)))
+        self.assertFalse(guest_result_passes(
+            "keypad", dict(base, virtual_usb_serial_complete=False)))
+        self.assertFalse(guest_result_passes(
+            "keypad", dict(base, virtual_usb_serial_integrity_errors=[
+                {"reason": "duplicate"}])))
         self.assertFalse(guest_result_passes(
             "keypad", dict(base, virtual_keypad_transitions=[
                 {"word": 4, "bit": 3, "pressed": True}])))

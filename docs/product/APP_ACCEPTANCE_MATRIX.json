@@ -136,9 +136,10 @@
         "userspace/lavshell/include/lavcalc.h",
         "tools/mt6261/test_lavcalc.py",
         "userspace/lavshell/src/lavshell_apps_ext.c",
-        "docs/STAGE5_IMPLEMENTATION.md"
+        "docs/STAGE5_IMPLEMENTATION.md",
+        "docs/evidence/product/pe10-gui-acceptance.json"
       ],
-      "blocker": "Hash-key memory/history controls are present in source, but integrated LavShell compilation and native guest GUI acceptance remain open because pinned LVGL is unavailable."
+      "blocker": "The current-source LavShell now builds with pinned LVGL. Calculator arithmetic has host evidence, but calculator screen interaction and history/memory behavior have not been separately exercised in the native guest; theme and physical keypad acceptance remain open."
     },
     {
       "id": "PE07-08",
