@@ -336,8 +336,10 @@ static void pkg_reload(void)
         FILE *f;
         char mbuf[512];
         size_t n;
+        int mlen;
         if (de->d_name[0] == '.') continue;
-        snprintf(mpath, sizeof(mpath), "%s/%s/manifest.kv", base, de->d_name);
+        mlen = snprintf(mpath, sizeof(mpath), "%s/%s/manifest.kv", base, de->d_name);
+        if (mlen < 0 || (size_t)mlen >= sizeof(mpath)) continue;
         f = fopen(mpath, "r");
         if (!f) continue;
         n = fread(mbuf, 1, sizeof(mbuf) - 1, f);

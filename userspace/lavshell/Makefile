@@ -68,7 +68,7 @@ TARGET_PAL_SRCS := \
 	$(ROOT)/userspace/lavui/src/pal_linux_time.c \
 	$(ROOT)/userspace/lavui/src/pal_linux_sys.c
 
-.PHONY: all headless sim bflt clean
+.PHONY: all headless sim bflt bflt-pic-xip clean
 
 all: headless sim
 
@@ -115,6 +115,33 @@ $(OUT_DIR)/lavshell.bflt: $(APP_SRCS) $(TARGET_PAL_SRCS) $(LVGL_SRCS) $(wildcard
 		--start-group $(SYSROOT)/usr/lib/libc.a "$$LIBGCC" --end-group; \
 	$(CROSS)size $(OBJ_ARM)/lavshell.elf; \
 	python3 $(ROOT)/tools/mt6261/elf2bflt.py $(OBJ_ARM)/lavshell.elf $@ --stack-size $(STACK_SIZE); \
+	python3 $(ROOT)/tools/mt6261/audit_bflt.py $@ --max-ram-bytes 1048576 --min-stack-bytes $(STACK_SIZE)
+
+PIC_SYSROOT ?= $(ROOT)/build/toolchain-nommu/pic-profile/sysroot
+OBJ_ARM_PIC ?= $(ROOT)/build/obj-lavshell-arm-pic
+
+bflt-pic-xip: $(OUT_DIR)/lavshell-pic-xip.bflt
+
+$(OUT_DIR)/lavshell-pic-xip.bflt: $(APP_SRCS) $(TARGET_PAL_SRCS) $(LVGL_SRCS) $(wildcard $(LVGL_DIR)/lvgl.h $(LVGL_DIR)/lv_conf.h $(LVGL_DIR)/src/*.h $(ROOT)/userspace/lavui/include/*.h $(ROOT)/userspace/lavshell/include/*.h $(ROOT)/userspace/lavsdk/include/*.h)
+	@mkdir -p $(OUT_DIR) $(OBJ_ARM_PIC)
+	@set -e; \
+	LIBGCC="$$($(CROSS)gcc -march=armv5te -marm -msoft-float -print-libgcc-file-name)"; \
+	INC_GCC="$$($(CROSS)gcc -print-file-name=include)"; \
+	CFLAGS="-march=armv5te -marm -msoft-float -Os -ffreestanding -nostdinc -isystem $(PIC_SYSROOT)/usr/include -isystem $(SYSROOT)/usr/include -isystem $$INC_GCC -fno-stack-protector -fPIC -fno-unwind-tables -fno-asynchronous-unwind-tables -mno-pic-data-is-text-relative -msingle-pic-base -mpic-register=r10 -mno-thumb-interwork -ffunction-sections -fdata-sections $(COMMON_DEFS) $(INCLUDES)"; \
+	OBJS=""; \
+	for src in $(APP_SRCS) $(TARGET_PAL_SRCS) $(LVGL_SRCS); do \
+		obj="$(OBJ_ARM_PIC)/$$(echo $$src | md5sum | cut -d' ' -f1).o"; \
+		if [ ! -f "$$obj" ] || [ "$$src" -nt "$$obj" ]; then \
+			$(CROSS)gcc $$CFLAGS -c "$$src" -o "$$obj"; \
+		fi; \
+		OBJS="$$OBJS $$obj"; \
+	done; \
+	$(CROSS)as -march=armv5te -o $(OBJ_ARM_PIC)/lavos_crt0_pic.o $(ROOT)/tools/mt6261/userspace/lavos_crt0_pic.S; \
+	$(CROSS)ld -q --gc-sections -T $(ROOT)/tools/mt6261/bflt_pic.ld \
+		-o $(OBJ_ARM_PIC)/lavshell_pic.elf $(OBJ_ARM_PIC)/lavos_crt0_pic.o $$OBJS \
+		--start-group $(PIC_SYSROOT)/usr/lib/libc.a "$$LIBGCC" --end-group; \
+	$(CROSS)size $(OBJ_ARM_PIC)/lavshell_pic.elf; \
+	python3 $(ROOT)/tools/mt6261/elf2bflt.py $(OBJ_ARM_PIC)/lavshell_pic.elf $@ --stack-size $(STACK_SIZE) --xip --gotpic; \
 	python3 $(ROOT)/tools/mt6261/audit_bflt.py $@ --max-ram-bytes 1048576 --min-stack-bytes $(STACK_SIZE)
 
 clean:
