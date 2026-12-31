@@ -58,7 +58,8 @@ def decode_printk_log(raw: bytes) -> list[str]:
 def run_guest(build_dir: Path, disk: Path, instruction_budget: int,
               readonly: bool, log_prefix: str = "EXT2-RW-3D:",
               keypad_script: str | None = None,
-              rtc_profile: str | None = None) -> dict:
+              rtc_profile: str | None = None,
+              lcd_ppm_path: Path | None = None) -> dict:
     image_path = build_dir / "arch/arm/boot/Image"
     vmlinux = build_dir / "vmlinux"
     log_addr = find_symbol(vmlinux, "__log_buf")
@@ -136,6 +137,21 @@ def run_guest(build_dir: Path, disk: Path, instruction_budget: int,
         linear_log = (raw_log[first_idx:next_idx] if first_idx <= next_idx else
                       raw_log[first_idx:] + raw_log[:next_idx])
         logs = decode_printk_log(linear_log)
+    lcd_capture = None
+    if lcd_ppm_path is not None:
+        lcd_device = next((device for device in cpu.mmio.devices
+                           if device.__class__.__name__ == "VirtualLcdPanel"), None)
+        if lcd_device is None:
+            raise RuntimeError("LCD capture requested but no virtual LCD device is enabled")
+        ppm = lcd_device.ppm_bytes()
+        lcd_ppm_path.parent.mkdir(parents=True, exist_ok=True)
+        lcd_ppm_path.write_bytes(ppm)
+        lcd_capture = {
+            "path": str(lcd_ppm_path),
+            "bytes": len(ppm),
+            "sha256": hashlib.sha256(ppm).hexdigest(),
+            "format": "P6 RGB888 converted from captured RGB565",
+        }
     commands = [event.get("opcode") for event in msdc.events
                 if event.get("action") == "command"]
     return {
@@ -152,6 +168,7 @@ def run_guest(build_dir: Path, disk: Path, instruction_budget: int,
         "cmd17_count": commands.count(17),
         "cmd24_count": commands.count(24),
         "keypad_script": injected_keys,
+        "lcd_capture": lcd_capture,
         "hardware_verified": False,
     }
 
