@@ -1,6 +1,7 @@
 {
   "schema": "lavos-gui-ext2-virtual-exploration-v1",
   "requirement": "PE05-04",
+  "related_requirements": ["PE06-02"],
   "source_revision": "d4809da",
   "validation_status": "IN_PROGRESS",
   "environment": "LAVEMU_NATIVE_LINUX",

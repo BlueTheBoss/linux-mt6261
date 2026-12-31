@@ -804,15 +804,16 @@
       ],
       "priority": "P1",
       "implementation_status": "IN_PROGRESS",
-      "validation_status": "HOST_VALIDATED",
+      "validation_status": "EMULATOR_VALIDATED",
       "acceptance_criteria": [
         "Every enabled setting changes real behavior and persists; unavailable hardware controls are marked unavailable."
       ],
       "evidence": [
         "userspace/lavshell/src/lavshell_apps.c",
-        "userspace/lavui/src/lavui_theme.c"
+        "userspace/lavui/src/lavui_theme.c",
+        "docs/evidence/product/gui-ext2-virtual-exploration.json"
       ],
-      "blocker": null
+      "blocker": "The GUI theme setting writes its value to the virtual ext2 data tier, but clean guest unmount and second-boot reload are still unverified; other enabled setting behaviors and physical persistence remain to be accepted."
     },
     {
       "id": "PE06-03",
