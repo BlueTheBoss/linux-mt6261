@@ -115,6 +115,45 @@ class LavFlashCoreTests(unittest.TestCase):
             self.assertEqual(path, good)
             self.assertEqual(meta["classification"], "known_good_physical")
 
+            original = json.loads(manifest.read_text())
+            entry = original["artifacts"]["prod"]
+            for field in ("size_bytes", "sha256", "slot_start", "slot_end",
+                          "source_revision", "profile", "classification"):
+                with self.subTest(missing=field):
+                    incomplete = dict(entry)
+                    del incomplete[field]
+                    manifest.write_text(json.dumps({**original, "artifacts": {"prod": incomplete}}))
+                    with self.assertRaises(ValueError):
+                        resolve_manifest_artifact(manifest_path=manifest, repo_root=root)
+            for field, value in (("sha256", ""), ("size_bytes", True),
+                                 ("slot_end", "0x200000"), ("classification", "unknown"),
+                                 ("recovery_compatible", False)):
+                with self.subTest(field=field):
+                    invalid = {**entry, field: value}
+                    manifest.write_text(json.dumps({**original, "artifacts": {"prod": invalid}}))
+                    with self.assertRaises(ValueError):
+                        resolve_manifest_artifact(manifest_path=manifest, repo_root=root)
+            manifest.write_text(json.dumps({**original, "slot_max_bytes": 0x400000}))
+            with self.assertRaisesRegex(ValueError, "slot_max_bytes"):
+                resolve_manifest_artifact(manifest_path=manifest, repo_root=root)
+            manifest.write_text(json.dumps(original).replace(
+                '"active_product":', '"active_product": "exp", "active_product":'))
+            with self.assertRaisesRegex(ValueError, "duplicate manifest field"):
+                resolve_manifest_artifact(manifest_path=manifest, repo_root=root)
+            manifest.write_text(json.dumps(original))
+            for branch in (0xea000012, 0xeafffffd, 0xfa000006, 0x0a000006):
+                with self.subTest(branch=hex(branch)):
+                    data = bytearray(good.read_bytes())
+                    struct.pack_into("<I", data, 0x5b0, branch)
+                    good.write_bytes(data)
+                    entry["sha256"] = hashlib.sha256(data).hexdigest()
+                    manifest.write_text(json.dumps(original))
+                    with self.assertRaisesRegex(ValueError, "branch target|unconditional ARM B"):
+                        resolve_manifest_artifact(manifest_path=manifest, repo_root=root)
+            make_gfh(good)
+            entry["sha256"] = good_sha
+            manifest.write_text(json.dumps(original))
+
             # Tampered hash must be rejected.
             good.write_bytes(good.read_bytes()[:-1] + b"\x01")
             with self.assertRaisesRegex(ValueError, "SHA-256 mismatch"):

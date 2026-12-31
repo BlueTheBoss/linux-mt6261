@@ -3,21 +3,21 @@
   "requirement": "S0-05 / Phase 04: independent host-correlated timer acceptance tooling",
   "implementation_status": "IMPLEMENTED",
   "validation_status": "HOST_VALIDATED",
-  "source_revision": "d7ffdd580f90371fba1b1c13b96871c44278c323",
+  "source_revision": "b7140e0d62d364ed0dcbbe147e653d7478270a4d + uncommitted timing-capture refinement",
   "hardware_verified": false,
   "implementation": {
     "script": "tools/mt6261/capture_timing.py",
-    "script_sha256": "a07a4b60468af1ebe7bf6ac7b5f714ebf2e7f2b240066c575f6e8a3512258272",
+    "script_sha256": "db14e8b473d05ecfeb0f7669854bcf64f95eacea7a3a4a491d38cc816ef8e3ef",
     "tests": "tools/mt6261/test_capture_timing.py",
-    "tests_sha256": "2c962c28ee4404c2bee81ed6dcd92756a8867612a8562833b2294bad5698d000"
+    "tests_sha256": "ae1f65e1815a7359a974b967081c0f0c37f3ebd3ed12535064adbd17a4589c0f"
   },
-  "test_command": "PYTHONPATH=tools/mt6261 python3 tools/mt6261/test_capture_timing.py -v",
-  "test_result": "PASS: 5 host tests including independent timing delta and sample alignment.",
+  "test_command": "python3 tools/mt6261/test_capture_timing.py -v",
+  "test_result": "PASS: 7 host tests. Covers independently timed host intervals, aligned guest sample endpoints, sample loss/order/batching checks, 60/180-sample spans, and serial capture.",
   "transport_accounting": {
     "host_elapsed": "timestamps command start through LAVTIME-DONE receipt",
-    "sample_elapsed": "timestamps receipt of each complete LAVTIME-SAMPLE line and compares first-to-last span with guest intervals 2..N",
+    "sample_elapsed": "timestamps serial receipt before decode/printing; compares host receipt span with guest monotonic sample endpoints and reports inter-sample guest gaps.",
     "residual_policy": "USB latency, jitter and line batching remain explicit and unadjusted; no transport correction is invented",
-    "loss_detection": "reports whether received sample-line count matches guest-reported sample count"
+    "loss_detection": "requires contiguous sample indices matching the guest completion count before calculating a drift comparison."
   },
   "owner_operated_batch": "docs/acceptance/CAMPAIGN_C_BATCH.md, Step C: 60-second and 180-second captures",
   "remaining_blocker": "No physical 60-second or 180-second capture has been recorded; clock accuracy and GPT4 wrap behavior remain HARDWARE_PENDING."

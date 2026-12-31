@@ -23,6 +23,15 @@ static uint32_t g_next_repeat_ms = 0;
 static uint16_t g_repeat_period_ms = LAV_REPEAT_DEFAULT_MS;
 static int g_long_fired = 0;
 
+static int repeat_eligible(lav_key_t key)
+{
+    /* Repeating action keys can retrigger navigation or mode changes after
+     * their long-press action. Repeat movement keys and text backspace only. */
+    return key == LAV_KEY_UP || key == LAV_KEY_DOWN ||
+           key == LAV_KEY_LEFT || key == LAV_KEY_RIGHT ||
+           key == LAV_KEY_STAR;
+}
+
 static lav_key_t map_evdev_code(uint16_t code)
 {
     switch (code) {
@@ -143,7 +152,7 @@ int lavui_pal_input_poll(lav_key_event_t *out, uint32_t now_ms)
         return 1;
     }
 
-    if (g_held_key != LAV_KEY_NONE &&
+    if (g_held_key != LAV_KEY_NONE && repeat_eligible(g_held_key) &&
         (int32_t)(now_ms - g_next_repeat_ms) >= 0) {
         /* Do not emit catch-up bursts if the main loop was delayed. */
         g_next_repeat_ms = now_ms + g_repeat_period_ms;

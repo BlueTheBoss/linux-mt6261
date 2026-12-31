@@ -12,6 +12,48 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+static void test_full_overwrite(void)
+{
+	char path[] = "/tmp/lavvm-overwrite-XXXXXX";
+	unsigned char source[1024], actual[1024];
+	struct lavvm_stats stats;
+	struct lavvm *vm;
+	int fd = mkstemp(path);
+	size_t i;
+
+	assert(fd >= 0 && unlink(path) == 0);
+	memset(actual, 0x55, sizeof(actual));
+	assert(write(fd, actual, sizeof(actual)) == (ssize_t)sizeof(actual));
+	for (i = 0; i < sizeof(source); i++)
+		source[i] = (unsigned char)(i * 17u);
+	/* The final block contains only 35 logical bytes. */
+	vm = lavvm_create(fd, 995, 64, 2);
+	assert(vm);
+	assert(lavvm_write(vm, 0, source, 995) == 0);
+	assert(lavvm_sync(vm) == 0);
+	assert(lavvm_get_stats(vm, &stats) == 0);
+	assert(stats.resident_blocks == 2 && stats.evictions == 14);
+	assert(stats.writebacks == 16 && stats.dirty_blocks == 0);
+	assert(pread(fd, actual, sizeof(actual), 0) == (ssize_t)sizeof(actual));
+	assert(memcmp(actual, source, 995) == 0);
+	for (i = 995; i < sizeof(actual); i++)
+		assert(actual[i] == 0x55);
+	printf("Full overwrite: reads=%llu writebacks=%llu allocated_bytes=%zu\n",
+	       (unsigned long long)stats.reads,
+	       (unsigned long long)stats.writebacks, stats.allocated_bytes);
+	assert(stats.reads == 0);
+
+	/* A partial overwrite on a miss still needs the surrounding bytes. */
+	assert(lavvm_write(vm, 5, "X", 1) == 0);
+	assert(lavvm_get_stats(vm, &stats) == 0 && stats.reads == 1);
+	assert(lavvm_sync(vm) == 0);
+	source[5] = 'X';
+	assert(pread(fd, actual, 995, 0) == 995);
+	assert(memcmp(actual, source, 995) == 0);
+	lavvm_destroy(vm);
+	assert(close(fd) == 0);
+}
+
 int main(void)
 {
 	char path[] = "/tmp/lavvm-test-XXXXXX";
@@ -115,6 +157,7 @@ int main(void)
 	       errno == EINVAL);
 	assert(close(partial_fd) == 0);
 	assert(unlink(partial_path) == 0);
+	test_full_overwrite();
 	puts("LavVM host tests passed: bounded allocation accounting, cache, partial reads, eviction, sync, bounds, short-read recovery");
 	return 0;
 }

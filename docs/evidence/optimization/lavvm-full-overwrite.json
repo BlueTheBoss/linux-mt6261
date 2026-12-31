@@ -1,0 +1,26 @@
+{
+  "requirement": "PE03-11",
+  "base_revision": "b7140e0d62d364ed0dcbbe147e653d7478270a4d",
+  "validation_status": "HOST_VALIDATED",
+  "hardware_verified": false,
+  "sources": {
+    "userspace/lavvm/lavvm.c": "88728028e53514c48dfdba7eb32ef575182fa5d6c4c76fd1af7b65415e9a57ff",
+    "userspace/lavvm/test_lavvm.c": "af49780f1f860afc341ff344c5c535fe340251c444d0f0c3478786092cf42e7f"
+  },
+  "host": {
+    "compiler": "GCC 16.2.1",
+    "command": "make -C userspace/lavvm check",
+    "workload": "Overwrite 995 bytes in a 1024-byte file using two 64-byte slots. Sync, verify the entire file, then replace one byte in an evicted block and verify the logical range again.",
+    "before": {"reads": 16, "writebacks": 16, "allocated_bytes": 320},
+    "after": {"reads": 0, "writebacks": 16, "allocated_bytes": 320},
+    "result": "PASS. The 35-byte final block preserved all 29 bytes outside the logical range. The partial overwrite required one read. The original code failed the zero-read assertion.",
+    "sanitizers": "AddressSanitizer and UndefinedBehaviorSanitizer passed with ASAN_OPTIONS=detect_leaks=0 after LeakSanitizer failed under ptrace."
+  },
+  "arm_build": {
+    "command": "env CROSS_COMPILE=arm-none-eabi- LAVOS_SYSROOT=/home/armevox/linux-mt6261/build/toolchain-nommu/sysroot tools/mt6261/toolchain/lavos-cc -s 16384 -I userspace/lavvm -o build/out/lavvm-tests/lavvm_large_probe.bflt tools/mt6261/userspace/lavvm_large_probe.c userspace/lavvm/lavvm.c",
+    "bytes": 16980,
+    "sha256": "5dcbc17702cbcc289b55f1065ab9796127bbc62725cb9dcda278324134f87452",
+    "armv5te_audit": "PASS"
+  },
+  "next_action": "Run the rebuilt probe on a disposable virtual SD and compare cache sizes using the same access sequence."
+}

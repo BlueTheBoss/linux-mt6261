@@ -128,7 +128,8 @@ static void touch(struct lavvm *vm, struct lavvm_slot *slot)
 	slot->used = ++vm->clock;
 }
 
-static struct lavvm_slot *get_slot(struct lavvm *vm, uint64_t block)
+static struct lavvm_slot *get_slot(struct lavvm *vm, uint64_t block,
+				   int full_overwrite)
 {
 	struct lavvm_slot *slot = find_slot(vm, block);
 	int was_valid = 0;
@@ -161,7 +162,6 @@ static struct lavvm_slot *get_slot(struct lavvm *vm, uint64_t block)
 		if (flush_slot(vm, slot))
 			return NULL;
 		vm->stats.evictions++;
-		was_valid = 1;
 	}
 	/* A short read may overwrite part of this slot before failing. Do not
 	 * leave the previous block marked valid with a partially replaced buffer. */
@@ -169,16 +169,19 @@ static struct lavvm_slot *get_slot(struct lavvm *vm, uint64_t block)
 		was_valid = 1;
 		slot->valid = 0;
 	}
-	if (full_pread(vm->fd, slot->data, block_length(vm, block),
-		       block * (uint64_t)vm->block_size)) {
-		if (was_valid)
-			vm->stats.resident_blocks--;
-		return NULL;
+	/* The caller replaces every logical byte before the next cache access. */
+	if (!full_overwrite) {
+		if (full_pread(vm->fd, slot->data, block_length(vm, block),
+			       block * (uint64_t)vm->block_size)) {
+			if (was_valid)
+				vm->stats.resident_blocks--;
+			return NULL;
+		}
+		vm->stats.reads++;
 	}
 	slot->block = block;
 	slot->valid = 1;
 	slot->dirty = 0;
-	vm->stats.reads++;
 	if (!was_valid)
 		vm->stats.resident_blocks++;
 	touch(vm, slot);
@@ -260,7 +263,8 @@ static int transfer(struct lavvm *vm, uint64_t offset, void *buffer,
 		struct lavvm_slot *slot;
 		if (n > length - done)
 			n = length - done;
-		slot = get_slot(vm, block);
+		slot = get_slot(vm, block, write && within == 0 &&
+				n == block_length(vm, block));
 		if (!slot)
 			return -1;
 		if (write) {

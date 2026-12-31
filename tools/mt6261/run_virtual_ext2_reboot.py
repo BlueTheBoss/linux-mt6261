@@ -55,7 +55,7 @@ def decode_printk_log(raw: bytes) -> list[str]:
     return lines
 
 
-def run_guest(build_dir: Path, disk: Path, instruction_budget: int,
+def run_guest(build_dir: Path, disk: Path | None, instruction_budget: int,
               readonly: bool, log_prefix: str = "EXT2-RW-3D:",
               keypad_script: str | None = None,
               rtc_profile: str | None = None,
@@ -67,8 +67,10 @@ def run_guest(build_dir: Path, disk: Path, instruction_budget: int,
     log_first_addr = find_symbol(vmlinux, "log_first_idx")
     log_next_addr = find_symbol(vmlinux, "log_next_idx")
     log_size = 1 << 14
-    store = VirtualSdImage(disk, readonly=readonly)
-    card = VirtualSdCard(image=store, high_capacity=True)
+    if disk is None and not readonly:
+        raise ValueError("absent card requires read-only mode")
+    store = VirtualSdImage(disk, readonly=readonly) if disk is not None else None
+    card = VirtualSdCard(image=store, high_capacity=True, present=store is not None)
     msdc = MsdcController(
         card=card,
         r2_register_order=MsdcController.VERIFIED_A3_R2_ORDER,
@@ -153,7 +155,8 @@ def run_guest(build_dir: Path, disk: Path, instruction_budget: int,
     except CpuFault as exc:
         error = str(exc)
     finally:
-        store.close()
+        if store is not None:
+            store.close()
     elapsed = time.monotonic() - started
     raw_log = cpu.read(log_addr, log_size)
     first_idx = struct.unpack("<I", cpu.read(log_first_addr, 4))[0]
@@ -178,6 +181,9 @@ def run_guest(build_dir: Path, disk: Path, instruction_budget: int,
             "bytes": len(ppm),
             "sha256": hashlib.sha256(ppm).hexdigest(),
             "format": "P6 RGB888 converted from captured RGB565",
+            "pixel_bytes_written": lcd_device.pixel_bytes_written,
+            "pixel_overflow": lcd_device.pixel_overflow,
+            "display_on": lcd_device.display_on,
         }
     commands = [event.get("opcode") for event in msdc.events
                 if event.get("action") == "command"]

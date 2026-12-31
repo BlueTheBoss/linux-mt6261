@@ -1,0 +1,64 @@
+{
+  "schema": "lavos-gui-sd-fallback-virtual-evidence-v1",
+  "requirement_ids": [
+    "PE01-06",
+    "PE05-02"
+  ],
+  "source_revision": "b7140e0d62d364ed0dcbbe147e653d7478270a4d",
+  "validation_status": "EMULATOR_VALIDATED",
+  "hardware_verified": false,
+  "profile": "configs/mt6261_lavos_gui_virt_sd_rw_defconfig with CONFIG_MMC_MT6261_VIRT_RW disabled; native guest writes prohibited",
+  "command": "python3 tools/mt6261/run_gui_sd_fallback.py --instructions 40000000",
+  "runner_sha256": "e8fc3627cc9d62c2992153bfd70f2d4fad6352f13cb77dcf89f0ed5aa723f5f2",
+  "kernel_sha256": "3c46d1da7d09676107f6eb50cecf20a1ee4b17b2390521fbae3fb4b7db570935",
+  "shell_sha256": "4e739aa0914277013083099e9fa9751456e3623c2c451a0461a6352487ef926e",
+  "init_sha256": "6a7620b6f537a07784da57aaaad021b73b5e1057f02401a6e7fccf85cc575a84",
+  "results": {
+    "absent": {
+      "guest_error": null,
+      "cmd17_count": 0,
+      "cmd24_count": 0,
+      "display_on": true,
+      "pixel_bytes_written": 81920,
+      "pixel_overflow": 0,
+      "media_sha256_before": null,
+      "fallback_branch_seen": true,
+      "lavshell_exec_seen": true,
+      "recovery_shell_marker_seen": true
+    },
+    "invalid": {
+      "guest_error": null,
+      "cmd17_count": 13,
+      "cmd24_count": 0,
+      "display_on": true,
+      "pixel_bytes_written": 81920,
+      "pixel_overflow": 0,
+      "media_sha256_before": "2528a1044769f17cc5489f9d7d66690f91e08238bdc4a8c54ea07cfaa0e1bf1f",
+      "fallback_branch_seen": true,
+      "lavshell_exec_seen": true,
+      "recovery_shell_marker_seen": true
+    },
+    "readonly": {
+      "guest_error": null,
+      "cmd17_count": 17,
+      "cmd24_count": 0,
+      "display_on": true,
+      "pixel_bytes_written": 81920,
+      "pixel_overflow": 0,
+      "media_sha256_before": "59f07994a4ffd058a290e29f6c23fbd65a1f0cb1721f655ab117d50c69fd83dc",
+      "fallback_branch_seen": true,
+      "lavshell_exec_seen": true,
+      "recovery_shell_marker_seen": true
+    }
+  },
+  "acceptance": {
+    "gui_exec_and_usb_recovery_shell_marker": "PASS for all three cases",
+    "lcd_display_on_and_no_overflow": "PASS; 81920 pixel bytes captured per case, two RGB565 frames",
+    "native_sd_write_commands": "0 CMD24 commands in all cases",
+    "media_unchanged": "Runner compared SHA-256 before and after each present-card run"
+  },
+  "limitations": [
+    "LavEmu only; no physical SD or hardware verification.",
+    "This validates startup fallback and recovery-shell entry marker, not sustained USB EP1 recovery commands."
+  ]
+}

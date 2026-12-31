@@ -143,15 +143,16 @@
       ],
       "priority": "P0",
       "implementation_status": "IN_PROGRESS",
-      "validation_status": "TODO",
+      "validation_status": "EMULATOR_VALIDATED",
       "acceptance_criteria": [
         "GUI and recovery shell start from one fresh native image; missing SD and GUI failure retain recovery access."
       ],
       "evidence": [
         "tools/mt6261/userspace/gui_run_init.c",
-        "build/out/mt6261-lavos-gui-dev/gui-userspace/manifest.json"
+        "build/out/mt6261-lavos-gui-dev/gui-userspace/manifest.json",
+        "docs/evidence/product/gui-sd-fallback-virtual.json"
       ],
-      "blocker": "Emulator evidence covers the retained-v6 GUI startup path only. GUI failure fallback, missing-SD recovery, and physical startup behavior remain to be validated."
+      "blocker": "Virtual GUI startup and USB recovery-shell entry now pass with absent, invalid, and read-only SD. GUI crash-path acceptance and all physical startup behavior remain pending."
     },
     {
       "id": "PE01-07",
@@ -516,7 +517,8 @@
       ],
       "evidence": [
         "userspace/lavvm/README.md",
-        "docs/evidence/STAGE0_3/emulator-gated-lavvm-8m.json"
+        "docs/evidence/STAGE0_3/emulator-gated-lavvm-8m.json",
+        "docs/evidence/optimization/lavvm-full-overwrite.json"
       ],
       "blocker": null
     },
@@ -698,14 +700,15 @@
       ],
       "priority": "P1",
       "implementation_status": "IN_PROGRESS",
-      "validation_status": "TODO",
+      "validation_status": "EMULATOR_VALIDATED",
       "acceptance_criteria": [
         "Read-only recovery/system, optional writable storage, missing-card operation, integrity checks, and safe unmount are demonstrated."
       ],
       "evidence": [
-        "docs/STORAGE_AND_MEMORY.md"
+        "docs/STORAGE_AND_MEMORY.md",
+        "docs/evidence/product/gui-sd-fallback-virtual.json"
       ],
-      "blocker": null
+      "blocker": "Virtual GUI operation is demonstrated with absent, invalid, and read-only SD. Full filesystem-layout, safe-unmount, interruption, and physical storage acceptance remain open."
     },
     {
       "id": "PE05-03",

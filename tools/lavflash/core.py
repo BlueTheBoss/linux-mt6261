@@ -173,13 +173,37 @@ PERSISTENT_GFH_DEFAULT = Path(_PERSISTENT_GFH_ENV) if _PERSISTENT_GFH_ENV else (
 )
 
 
+def _unique_manifest_fields(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    fields = {}
+    for key, value in pairs:
+        if key in fields:
+            raise ValueError(f"duplicate manifest field {key!r}")
+        fields[key] = value
+    return fields
+
+
+def _check_manifest_slot(fields: dict, *, required: bool) -> None:
+    for key, expected in (("slot_start", NOR_SLOT_START), ("slot_end", NOR_SLOT_END)):
+        if not required and key not in fields:
+            continue
+        value = fields.get(key)
+        if not isinstance(value, str) or int(value, 16) != expected:
+            raise ValueError(f"manifest {key} mismatch")
+    if "slot_max_bytes" in fields and fields["slot_max_bytes"] != NOR_SLOT_MAX:
+        raise ValueError("manifest slot_max_bytes mismatch")
+
+
 def load_persistent_manifest(manifest_path: Path = PERSISTENT_MANIFEST_PATH) -> dict[str, object]:
     """Load and validate the canonical persistent artifact manifest."""
     if not manifest_path.is_file():
         raise ValueError(f"persistent artifact manifest not found: {manifest_path}")
-    data = json.loads(manifest_path.read_text())
+    data = json.loads(manifest_path.read_text(encoding="utf-8"),
+                      object_pairs_hook=_unique_manifest_fields)
+    if not isinstance(data, dict):
+        raise ValueError("persistent manifest must be a JSON object")
     if data.get("schema") != "lavos-persistent-artifact-manifest-v1":
         raise ValueError(f"unexpected manifest schema: {data.get('schema')!r}")
+    _check_manifest_slot(data, required=False)
     artifacts = data.get("artifacts")
     if not isinstance(artifacts, dict) or not artifacts:
         raise ValueError("manifest contains no artifacts")
@@ -193,40 +217,51 @@ def resolve_manifest_artifact(
 ) -> tuple[Path, dict[str, object]]:
     """Resolve and verify an artifact from the canonical manifest."""
     manifest = load_persistent_manifest(manifest_path)
-    key = name or manifest.get("active_product")
+    key = manifest.get("active_product") if name is None else name
     artifacts = manifest["artifacts"]
-    if not isinstance(key, str) or key not in artifacts:
+    if not isinstance(key, str) or not key or key not in artifacts:
         raise ValueError(f"artifact key {key!r} not found in manifest {manifest_path}")
     entry = artifacts[key]
     if not isinstance(entry, dict):
         raise ValueError(f"manifest entry {key!r} is malformed")
     classification = entry.get("classification", "")
-    if classification in {"deprecated", "experimental"} and name is None:
+    active_classes = ("known_good_physical", "product_candidate", "release_candidate")
+    if name is None and classification not in active_classes:
         raise ValueError(
             f"active_product {key!r} has disallowed classification {classification!r}")
+    if classification not in (*active_classes, "experimental", "known_good_recovery", "deprecated"):
+        raise ValueError(f"unknown manifest classification {classification!r}")
+    for field in ("source_revision", "profile"):
+        value = entry.get(field)
+        if not isinstance(value, str) or not value.strip():
+            raise ValueError(f"manifest entry {key!r} has missing {field}")
+    _check_manifest_slot(entry, required=True)
+    if "recovery_compatible" in entry and entry["recovery_compatible"] is not True:
+        raise ValueError(f"manifest entry {key!r} is not recovery compatible")
     raw_path = entry.get("path", "")
     if not isinstance(raw_path, str) or not raw_path:
         raise ValueError(f"manifest entry {key!r} has missing path")
     path = Path(raw_path)
     if not path.is_absolute():
         path = repo_root / path
-    meta = inspect_persistent_gfh(path)
     expected_size = entry.get("size_bytes")
-    if expected_size is not None and meta["size"] != expected_size:
+    if type(expected_size) is not int or not 0 < expected_size <= NOR_SLOT_MAX:
+        raise ValueError(f"invalid manifest size_bytes for {key!r}")
+    expected_sha = entry.get("sha256")
+    if not isinstance(expected_sha, str) or len(expected_sha) != 64 or any(
+            digit not in "0123456789abcdef" for digit in expected_sha):
+        raise ValueError(f"invalid manifest sha256 for {key!r}")
+    meta = inspect_persistent_gfh(path)
+    if meta["size"] != expected_size:
         raise ValueError(
             f"manifest size mismatch for {key!r}: expected {expected_size} B, got {meta['size']} B")
-    expected_sha = entry.get("sha256")
-    if expected_sha is not None and meta["sha256"] != expected_sha:
+    if meta["sha256"] != expected_sha:
         raise ValueError(
             f"manifest SHA-256 mismatch for {key!r}: expected {expected_sha}, got {meta['sha256']}")
-    if entry.get("slot_start") and int(str(entry["slot_start"]), 16) != NOR_SLOT_START:
-        raise ValueError(f"manifest slot_start mismatch for {key!r}")
-    if entry.get("slot_end") and int(str(entry["slot_end"]), 16) != NOR_SLOT_END:
-        raise ValueError(f"manifest slot_end mismatch for {key!r}")
     meta["manifest_key"] = key
     meta["classification"] = classification
-    meta["source_revision"] = entry.get("source_revision", "unknown")
-    meta["profile"] = entry.get("profile", "unknown")
+    meta["source_revision"] = entry["source_revision"]
+    meta["profile"] = entry["profile"]
     meta["validation_status"] = entry.get("validation_status", "unknown")
     return path, meta
 
@@ -276,8 +311,15 @@ def inspect_persistent_gfh(path: Path) -> dict[str, object]:
     if file_len != len(data):
         raise ValueError(f"GFH file_len={file_len} != actual size {len(data)}")
     entry_word = struct.unpack_from("<I", data, 0x5B0)[0]
-    if ((entry_word >> 25) & 7) != 5:
-        raise ValueError(f"entry word 0x{entry_word:08x} at 0x5b0 is not an ARM branch")
+    if entry_word >> 24 != 0xea:
+        raise ValueError(f"entry word 0x{entry_word:08x} is not an unconditional ARM B")
+    # ARM B uses a signed 24-bit word displacement relative to PC + 8.
+    displacement = entry_word & 0xffffff
+    if displacement & 0x800000:
+        displacement -= 0x1000000
+    target = jump_off + 8 + displacement * 4
+    if target < hdr_off or target + 4 > len(data):
+        raise ValueError(f"GFH branch target 0x{target:x} outside payload")
     erase_len = (len(data) + NOR_ERASE_ALIGN - 1) & ~(NOR_ERASE_ALIGN - 1)
     if NOR_SLOT_START + erase_len > NOR_SLOT_END:
         raise ValueError(
