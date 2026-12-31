@@ -12,6 +12,7 @@
 
 static int fail_next_fsync;
 static int fail_next_rename;
+static unsigned fsync_failure_countdown;
 
 int __real_fsync(int fd);
 int __real_rename(const char *oldpath, const char *newpath);
@@ -20,6 +21,10 @@ int __wrap_fsync(int fd)
 {
 	if (fail_next_fsync) {
 		fail_next_fsync = 0;
+		errno = EIO;
+		return -1;
+	}
+	if (fsync_failure_countdown && --fsync_failure_countdown == 0) {
 		errno = EIO;
 		return -1;
 	}
@@ -145,6 +150,20 @@ int main(void)
     assert(fread(readback, 1, sizeof(readback), f) == sizeof(readback));
     fclose(f);
     assert(memcmp(payload, readback, sizeof(payload)) == 0);
+
+    /* If the directory sync fails after rename, report uncertain durability
+     * while accurately leaving the replacement visible. */
+    memset(payload, 'P', sizeof(payload));
+    fsync_failure_countdown = 2;
+    assert(lavstore_write_atomic(path, payload, sizeof(payload)) == -EIO);
+    assert(access(tmp_path, F_OK) != 0);
+    f = fopen(path, "rb");
+    assert(f != NULL);
+    assert(fread(readback, 1, sizeof(readback), f) == sizeof(readback));
+    fclose(f);
+    assert(memcmp(payload, readback, sizeof(payload)) == 0);
+
+    memset(payload, 'Z', sizeof(payload));
     assert(lavstore_copy_stream(path, copy_path, &copied) == 0);
     assert(copied == sizeof(payload));
 
