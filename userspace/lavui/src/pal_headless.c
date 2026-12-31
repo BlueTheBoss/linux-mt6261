@@ -93,6 +93,12 @@ int lavui_pal_input_init(const char *evdev_path)
     return 0;
 }
 
+void lavui_pal_input_set_repeat(uint16_t period_ms, uint32_t now_ms)
+{
+    (void)period_ms;
+    (void)now_ms;
+}
+
 void lavui_pal_input_shutdown(void)
 {
 }

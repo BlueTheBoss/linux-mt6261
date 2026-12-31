@@ -136,6 +136,7 @@ def _quick_checks(env):
         ("lavxfer-tty", [py, "-m", "unittest", "tools.mt6261.test_lavxfer_tty", "-q"]),
         ("serial-capture-harness", [py, "tools/mt6261/test_usb_serial_regression.py", "-q"]),
         ("boot-progress", [py, "-m", "unittest", "tools.mt6261.test_lavos_boot_progress", "-q"]),
+        ("key-repeat-pal", [py, "tools/mt6261/test_key_repeat_pal.py", "-q"]),
         ("usb-trace-audit", [py, "-m", "unittest", "tools.mt6261.test_usb_trace_audit", "-q"]),
         ("lavxfer", ["make", "-C", "userspace/lavxfer", "check", "sanitize", "arm-check"]),
         ("lavvm", ["make", "-C", "userspace/lavvm", "check"]),

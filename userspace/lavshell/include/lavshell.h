@@ -38,6 +38,7 @@ void lavshell_launch_app_by_id(const char *app_id);
 void lavshell_handle_key(lav_key_t key, lav_key_ev_t ev, uint32_t now_ms);
 void lavshell_tick(uint32_t now_ms);
 void lavshell_render_now(void);
+void lavshell_set_key_repeat_ms(uint16_t repeat_ms);
 
 /* Built-in Stage 5 apps (registered in lavshell_apps.c / lavshell_apps_ext.c). */
 extern const lav_app_desc_t g_app_files;

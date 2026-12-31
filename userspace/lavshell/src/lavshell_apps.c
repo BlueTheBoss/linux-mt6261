@@ -1227,14 +1227,21 @@ static void settings_render(lav_app_ctx_t *ctx, lv_obj_t *scr)
         lav_create_softkeys(scr, "OPEN", NULL, "BACK");
     } else if (g_settings_page == SET_PAGE_APPEARANCE) {
         lav_settings_t st;
+        char repeat_text[16];
         (void)lavsettings_load(NULL, &st);
+        snprintf(repeat_text, sizeof(repeat_text), "%ums",
+                 (unsigned)st.key_repeat_ms);
         lav_create_header(scr, "Prefs");
         lav_create_toggle_row(scr, 6, 46, 116, "Paper theme",
                               lavui_theme_current() == LAV_THEME_PAPER, g_settings_app_focus == 0);
         lav_create_toggle_row(scr, 6, 66, 116, "24h clock",
                               st.clock_24h != 0, g_settings_app_focus == 1);
-        lav_create_list_row(scr, 6, 86, 116, "Reset defaults", "!", g_settings_app_focus == 2);
-        lav_create_softkeys(scr, "SET", NULL, "BACK");
+        lav_create_list_row(scr, 6, 86, 116, "Key repeat", repeat_text,
+                            g_settings_app_focus == 2);
+        lav_create_list_row(scr, 6, 106, 116, "Reset defaults", "!",
+                            g_settings_app_focus == 3);
+        lav_create_softkeys(scr, g_settings_app_focus == 2 ? "- / +" : "SET",
+                            NULL, "BACK");
     } else if (g_settings_page == SET_PAGE_DISPLAY) {
         lav_create_header(scr, "Display");
         lav_create_list_row(scr, 6, 46, 116, "Resolution", "128x160", 0);
@@ -1293,13 +1300,34 @@ static int settings_key(lav_app_ctx_t *ctx, lav_key_t key, lav_key_ev_t ev, uint
             return 1;
         }
         if (g_settings_page == SET_PAGE_APPEARANCE) {
-            if (key == LAV_KEY_DOWN && g_settings_app_focus < 2) {
+            if (key == LAV_KEY_DOWN && g_settings_app_focus < 3) {
                 g_settings_app_focus++;
                 lavsdk_request_redraw(ctx);
                 return 1;
             }
             if (key == LAV_KEY_UP && g_settings_app_focus > 0) {
                 g_settings_app_focus--;
+                lavsdk_request_redraw(ctx);
+                return 1;
+            }
+            if (g_settings_app_focus == 2 &&
+                (key == LAV_KEY_LEFT || key == LAV_KEY_RIGHT ||
+                 key == LAV_KEY_OK || key == LAV_KEY_SOFT_LEFT)) {
+                lav_settings_t st;
+                int repeat_ms;
+                (void)lavsettings_load(NULL, &st);
+                repeat_ms = (int)st.key_repeat_ms;
+                if (key == LAV_KEY_LEFT)
+                    repeat_ms -= 50;
+                else
+                    repeat_ms += 50;
+                if (repeat_ms < 150) repeat_ms = 150;
+                if (repeat_ms > 1000) repeat_ms = 1000;
+                st.key_repeat_ms = (uint16_t)repeat_ms;
+                if (lavsettings_save(NULL, &st) == 0)
+                    lavshell_set_key_repeat_ms(st.key_repeat_ms);
+                else
+                    lavsdk_notify(ctx, "SET", "Repeat save failed");
                 lavsdk_request_redraw(ctx);
                 return 1;
             }
@@ -1321,6 +1349,7 @@ static int settings_key(lav_app_ctx_t *ctx, lav_key_t key, lav_key_ev_t ev, uint
                 } else {
                     if (lavsettings_reset(NULL, &st) == 0) {
                         lavui_theme_set(LAV_THEME_OBSIDIAN);
+                        lavshell_set_key_repeat_ms(st.key_repeat_ms);
                         lavsdk_notify(ctx, "SET", "Defaults restored");
                     } else {
                         lavsdk_notify(ctx, "SET", "Reset failed (RO?)");

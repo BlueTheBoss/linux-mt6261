@@ -813,9 +813,12 @@
         "userspace/lavui/src/lavui_theme.c",
         "docs/evidence/product/gui-ext2-virtual-exploration.json",
         "userspace/lavshell/src/lavsettings.c",
-        "userspace/lavshell/tests/lavsettings_test.c"
+        "userspace/lavshell/tests/lavsettings_test.c",
+        "userspace/lavui/src/pal_linux_kpd.c",
+        "userspace/lavui/tests/pal_linux_kpd_repeat_test.c",
+        "tools/mt6261/test_key_repeat_pal.py"
       ],
-      "blocker": "Theme and 12/24-hour clock preferences now change GUI behavior and pass clean two-boot native virtual ext2 persistence. Other enabled setting behavior and physical persistence remain to be accepted; hardware-specific unavailable controls must remain unavailable."
+      "blocker": "Theme, 12/24-hour clock, and key-repeat preferences now change native GUI/input behavior and pass clean two-boot native virtual ext2 persistence. Other enabled setting behavior and physical persistence remain to be accepted; hardware-specific unavailable controls must remain unavailable."
     },
     {
       "id": "PE06-03",

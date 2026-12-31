@@ -14,10 +14,13 @@
 #include <unistd.h>
 
 #define LAV_LONG_PRESS_MS 600
+#define LAV_REPEAT_DEFAULT_MS 400
 
 static int g_kpd_fd = -1;
 static lav_key_t g_held_key = LAV_KEY_NONE;
 static uint32_t g_held_since_ms = 0;
+static uint32_t g_next_repeat_ms = 0;
+static uint16_t g_repeat_period_ms = LAV_REPEAT_DEFAULT_MS;
 static int g_long_fired = 0;
 
 static lav_key_t map_evdev_code(uint16_t code)
@@ -55,10 +58,22 @@ int lavui_pal_input_init(const char *evdev_path)
     const char *path = (evdev_path && evdev_path[0]) ? evdev_path : "/dev/input/event0";
     g_held_key = LAV_KEY_NONE;
     g_long_fired = 0;
+    g_repeat_period_ms = LAV_REPEAT_DEFAULT_MS;
     g_kpd_fd = open(path, O_RDONLY | O_NONBLOCK);
     if (g_kpd_fd < 0)
         return -errno;
     return 0;
+}
+
+void lavui_pal_input_set_repeat(uint16_t period_ms, uint32_t now_ms)
+{
+    if (period_ms < 150)
+        period_ms = 150;
+    else if (period_ms > 1000)
+        period_ms = 1000;
+    g_repeat_period_ms = period_ms;
+    if (g_held_key != LAV_KEY_NONE)
+        g_next_repeat_ms = now_ms + g_repeat_period_ms;
 }
 
 void lavui_pal_input_shutdown(void)
@@ -96,19 +111,21 @@ int lavui_pal_input_poll(lav_key_event_t *out, uint32_t now_ms)
             if (ev.value == 1) {
                 g_held_key = k;
                 g_held_since_ms = now_ms;
+                g_next_repeat_ms = now_ms + LAV_LONG_PRESS_MS;
                 g_long_fired = 0;
                 out->key = k;
                 out->ev = LAV_KEY_EV_PRESS;
                 out->timestamp_ms = now_ms;
                 return 1;
             } else if (ev.value == 2) {
-                out->key = k;
-                out->ev = LAV_KEY_EV_REPEAT;
-                out->timestamp_ms = now_ms;
-                return 1;
+                /* Use the saved LavOS interval below instead of kernel REP
+                 * timing, which may differ between stock and virtual input. */
+                continue;
             } else if (ev.value == 0) {
-                if (g_held_key == k)
+                if (g_held_key == k) {
                     g_held_key = LAV_KEY_NONE;
+                    g_long_fired = 0;
+                }
                 out->key = k;
                 out->ev = LAV_KEY_EV_RELEASE;
                 out->timestamp_ms = now_ms;
@@ -122,6 +139,16 @@ int lavui_pal_input_poll(lav_key_event_t *out, uint32_t now_ms)
         g_long_fired = 1;
         out->key = g_held_key;
         out->ev = LAV_KEY_EV_LONG;
+        out->timestamp_ms = now_ms;
+        return 1;
+    }
+
+    if (g_held_key != LAV_KEY_NONE &&
+        (int32_t)(now_ms - g_next_repeat_ms) >= 0) {
+        /* Do not emit catch-up bursts if the main loop was delayed. */
+        g_next_repeat_ms = now_ms + g_repeat_period_ms;
+        out->key = g_held_key;
+        out->ev = LAV_KEY_EV_REPEAT;
         out->timestamp_ms = now_ms;
         return 1;
     }

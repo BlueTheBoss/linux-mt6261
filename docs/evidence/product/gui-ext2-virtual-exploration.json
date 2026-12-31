@@ -198,5 +198,43 @@
       "lavshell_apps.c": "72e727a497f8c2fc67e7fccc58af515316369fca177fb5aac2b90f8733a3f643",
       "lavshell_apps_ext.c": "ccb407b457c9718eaeb54096b4a43a8502b9ad1b1aeb02276088600bf6974c11"
     }
+  },
+  "key_repeat_setting": {
+    "requirement": "PE06-02",
+    "status": "EMULATOR_VALIDATED",
+    "runtime": "Native Linux keypad PAL synthesizes repeat events from the saved interval; kernel-provided EV_KEY repeat events are ignored to avoid differing repeat cadence. Initial repeat delay remains 600 ms to preserve long-press timing; subsequent interval is clamped to 150..1000 ms and delayed loops do not produce catch-up bursts.",
+    "settings_ui": "Appearance > Key repeat; Left decreases and Right/OK/SET increases in 50 ms steps, then atomically saves and applies the selected interval.",
+    "host_test_command": "python3 tools/mt6261/test_key_repeat_pal.py -v",
+    "host_test_result": "PASS: 200 ms cadence, 150/1000 ms clamping, release stops repeats, long press remains one-shot, wraparound works, delayed polls do not burst repeats.",
+    "virtual_gui_command": "python3 tools/mt6261/run_gui_virtual_storage_shutdown.py --instructions 165000000 --keypad-after-gui-exec --keypad-script 'SOFT_LEFT@2000000:300000,DOWN@4000000:300000,RIGHT@6000000:300000,OK@8000000:300000,OK@10000000:300000,DOWN@12000000:300000,DOWN@14000000:300000,RIGHT@16000000:300000' --require-settings --verify-reboot",
+    "kernel_image_sha256": "d564f8edbfe9a25b5606aeb0907d67a96f600f26f5d5877926141a5f2c825515",
+    "lavshell_bflt_sha256": "4e739aa0914277013083099e9fa9751456e3623c2c451a0461a6352487ef926e",
+    "settings_content": "theme=obsidian\\nclock_24h=1\\nkey_repeat_ms=450\\n",
+    "settings_sha256": "19fe346d73d0af6d026753e468006c12c17358aa767f2f448daaa5d835143fff",
+    "first_boot": {
+      "instruction_count": 165053194,
+      "msdc_cmd17_count": 24,
+      "msdc_cmd24_count": 56,
+      "timer_marker": "steps=394 elapsed_ms=45098\\n",
+      "e2fsck_exit_code": 0,
+      "e2fsck_summary": "LAVOS_GUI_RW: 17/248 files (0.0% non-contiguous), 94/2016 blocks"
+    },
+    "second_boot_same_image": {
+      "instruction_count": 165043795,
+      "msdc_cmd17_count": 26,
+      "msdc_cmd24_count": 26,
+      "settings_sha256": "19fe346d73d0af6d026753e468006c12c17358aa767f2f448daaa5d835143fff",
+      "e2fsck_exit_code": 0,
+      "e2fsck_summary": "LAVOS_GUI_RW: 17/248 files (0.0% non-contiguous), 94/2016 blocks"
+    },
+    "source_sha256": {
+      "pal_linux_kpd.c": "1eb32893dbd544b242c5e1f9da42379e55fa31cd044304abf4643fcb71f625f1",
+      "pal_linux_kpd_repeat_test.c": "2d44fff29d9e24f080dcb207a838468428ea5f85322b97384c35fcb071e274f9",
+      "test_key_repeat_pal.py": "7455bd97e9dd848420b2b7ac1b5bb078002236d5d1bd4f43cf72b0767d097474",
+      "lavshell_apps.c": "be311cd370a01bc0a6766ec978c01a6ccb9744d7c02a9e261f5df29f988edcec",
+      "lavshell_shell.c": "226d1af50abf4d4497fdccecd3a72bfdb8ca6772ec913dcaa9bd83ad9bb45560"
+    },
+    "physical_writes": false,
+    "hardware_verified": false
   }
 }

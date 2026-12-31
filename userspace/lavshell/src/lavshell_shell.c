@@ -10,6 +10,7 @@
  */
 #include "lavshell.h"
 #include "lavsettings.h"
+#include "lavui_pal.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -237,6 +238,7 @@ void lavshell_init(void)
     memset(&g_ctx, 0, sizeof(g_ctx));
     if (lavsettings_load(NULL, &st) == 0)
         lavui_theme_set(st.paper_theme ? LAV_THEME_PAPER : LAV_THEME_OBSIDIAN);
+    lavui_pal_input_set_repeat(st.key_repeat_ms, lavui_pal_tick_ms());
     lavui_pal_sys_query(&g_ctx.sys);
     g_last_sys_poll_ms = lavui_pal_tick_ms();
     g_sys_poll_loops = 0;
@@ -248,6 +250,11 @@ void lavshell_init(void)
     g_dirty = 1;
     g_root = lv_scr_act();
     lavsdk_notify(&g_ctx, "LAV", "LavShell initialized");
+}
+
+void lavshell_set_key_repeat_ms(uint16_t repeat_ms)
+{
+    lavui_pal_input_set_repeat(repeat_ms, lavui_pal_tick_ms());
 }
 
 void lavshell_set_screen(lav_screen_t scr)

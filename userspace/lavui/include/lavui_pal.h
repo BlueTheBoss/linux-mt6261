@@ -129,6 +129,7 @@ void lavui_pal_disp_reset_stats(void);
 int lavui_pal_input_init(const char *evdev_path);
 void lavui_pal_input_shutdown(void);
 int lavui_pal_input_poll(lav_key_event_t *out, uint32_t now_ms);
+void lavui_pal_input_set_repeat(uint16_t period_ms, uint32_t now_ms);
 
 /* Sleep / wait for input up to timeout_ms (reduces idle CPU). */
 void lavui_pal_wait_ms(uint32_t timeout_ms);
