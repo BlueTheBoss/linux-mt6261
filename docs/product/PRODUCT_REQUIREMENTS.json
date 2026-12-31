@@ -813,7 +813,7 @@
         "userspace/lavui/src/lavui_theme.c",
         "docs/evidence/product/gui-ext2-virtual-exploration.json"
       ],
-      "blocker": "The GUI theme setting writes its value to the virtual ext2 data tier, but clean guest unmount and second-boot reload are still unverified; other enabled setting behaviors and physical persistence remain to be accepted."
+      "blocker": "The GUI theme setting writes to virtual ext2 and the Paper theme reloads after a second native guest boot, but e2fsck still reports stale bitmap state after the abrupt emulator stop. Clean guest sync/unmount, clean filesystem verification, other enabled setting behaviors, and physical persistence remain to be accepted."
     },
     {
       "id": "PE06-03",

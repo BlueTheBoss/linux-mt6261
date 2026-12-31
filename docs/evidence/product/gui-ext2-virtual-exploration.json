@@ -37,6 +37,24 @@
       "observed": "Block and inode bitmap differences and free block/inode summary mismatches remained after the emulator instruction-budget stop."
     }
   },
+  "second_boot": {
+    "same_virtual_disk": true,
+    "instruction_budget": 105000000,
+    "instruction_count": 105034846,
+    "msdc_cmd17_count": 22,
+    "msdc_cmd24_count": 4,
+    "guest_observations": [
+      "Native Linux mounted the same ext2 image read-write and started LavShell.",
+      "The guest framebuffer rendered the saved Paper theme after startup."
+    ],
+    "framebuffer": {
+      "path": "build/out/gui-virt-sd-rw/settings-second-boot.ppm",
+      "sha256": "154b3d0712fadb01068f7b5af4ebe5f37a50e44c84ce0737e89fbe1f1ce43655",
+      "mean_rgb_luma": 204
+    },
+    "virtual_disk_sha256_after_second_boot": "4ecb4c025413c8336cee5fa05e3524a72fc5f2aa81269875e8403dfd2e02ab0a",
+    "e2fsck_exit_code_after_second_boot": 4
+  },
   "acceptance": "NOT_ACCEPTED",
-  "next_action": "Run the GUI Settings workload with a verified guest-side sync and unmount completion marker, then boot a second native guest against the same image and verify the selected theme loads."
+  "next_action": "Run the GUI Settings workload with a verified guest-side sync and unmount completion marker and require a clean e2fsck result; retain physical SD write acceptance as owner-operated."
 }
