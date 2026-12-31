@@ -35,7 +35,7 @@
     }
   ],
   "runtime_link_check": "Neither LavShell ELF contains __gnu_Unwind symbols; the three EHABI personality stubs are present. Both exact ELF/bFLT pairs passed the fail-closed ARMv5TE audit.",
-  "native_c_build_audit": "lavos-cc, LavShell, standard BusyBox, PIC/GOTPIC BusyBox, and HWA packaging now enforce exact ELF/bFLT ARMv5TE scans. All 11 HWA payloads passed with zero unsupported findings; both standard and PIC BusyBox builds also passed. The canonical BusyBox builder now enables the top-level CONFIG_BUSYBOX option; without it applet requests resolve to an empty applet registry.",
+  "native_c_build_audit": "lavos-cc, LavShell, standard BusyBox, PIC/GOTPIC BusyBox, and HWA packaging now enforce exact ELF/bFLT ARMv5TE scans. All 11 HWA payloads passed with zero unsupported findings; both standard and PIC BusyBox builds also passed. The canonical BusyBox builder now enables the top-level CONFIG_BUSYBOX option; without it applet requests resolve to an empty applet registry. The builder now verifies required resolved .config symbols after oldconfig so an empty applet registry cannot produce a superficially valid ISA scan.",
   "validation": [
     {
       "level": "HOST_VALIDATED",
@@ -73,6 +73,10 @@
       "guest_e2e": "build/out/mt6261-hardware-acceptance/guest-hush-stderr-capture.json",
       "session_id": "emu-12147c154c",
       "result": "Bounded LavTest capture now retains child stderr. Direct BusyBox and direct vfork/exec pass; Hush external-child, redirection and pipeline still exit 139, and no explanatory stderr is emitted. PTY remains separately passing."
+    },
+    {
+      "level": "HOST_VALIDATED",
+      "result": "Canonical BusyBox builder now fails closed if Kconfig drops the top-level applet registry, Hush selection, HWA applets, or NOMMU re-exec path. tools/mt6261/test_busybox_nommu_builder.py passes 2/2; a fresh standard build resolves the asserted options and passes the 44,862-instruction ARMv5TE exact-pair audit."
     }
   ],
   "limitations": [

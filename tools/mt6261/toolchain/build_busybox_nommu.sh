@@ -128,7 +128,19 @@ for sym in \
     fi
 done
 { yes "" || true; } | make -C "$BB_SRC" HOSTCC="gcc -std=gnu11" oldconfig >/dev/null
-grep -E '^(CONFIG_NOMMU|CONFIG_STATIC|CONFIG_SH_IS_HUSH|CONFIG_HUSH=|CONFIG_LS=|CONFIG_CAT=|CONFIG_MOUNT=|CONFIG_FREE=|CONFIG_PS=|CONFIG_UNAME=|CONFIG_INIT=)' "$BB_SRC/.config" || true
+for sym in CONFIG_STATIC CONFIG_NOMMU CONFIG_BUSYBOX CONFIG_SH_IS_HUSH \
+    CONFIG_HUSH CONFIG_HUSH_INTERACTIVE CONFIG_ECHO CONFIG_CAT CONFIG_TRUE \
+    CONFIG_FALSE CONFIG_GREP CONFIG_ENV; do
+    if ! grep -qx "${sym}=y" "$BB_SRC/.config"; then
+        echo "Required BusyBox option was not resolved by Kconfig: ${sym}" >&2
+        exit 1
+    fi
+done
+if ! grep -qx 'CONFIG_BUSYBOX_EXEC_PATH="/bin/busybox"' "$BB_SRC/.config"; then
+    echo "BusyBox NOMMU re-exec path was not resolved by Kconfig" >&2
+    exit 1
+fi
+grep -E '^(CONFIG_NOMMU|CONFIG_STATIC|CONFIG_BUSYBOX|CONFIG_SH_IS_HUSH|CONFIG_HUSH=|CONFIG_ECHO=|CONFIG_CAT=|CONFIG_TRUE=|CONFIG_FALSE=|CONFIG_GREP=|CONFIG_ENV=)' "$BB_SRC/.config"
 
 # Override cross CFLAGS/LDFLAGS cleanly for non-PIC uClibc-ng + elf2bflt.
 LIBGCC="$(arm-none-eabi-gcc -march=armv5te -marm -msoft-float -print-libgcc-file-name)"
