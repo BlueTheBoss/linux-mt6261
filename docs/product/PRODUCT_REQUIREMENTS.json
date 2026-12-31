@@ -281,9 +281,10 @@
         "tools/mt6261/audit_armv5te_bflt.py",
         "tools/mt6261/userspace/lavos_ehabi_stubs.S",
         "tools/mt6261/toolchain/lavos-cc",
-        "docs/evidence/product/pe02-native-bflt-isa-resolution.json"
+        "docs/evidence/product/pe02-native-bflt-isa-resolution.json",
+        "docs/evidence/STAGE0_3/rootfs/emulator-hush-0c9059c3.json"
       ],
-      "blocker": "Physical ARM7EJ-S execution remains pending. PIC/GOTPIC BusyBox guest execution and broader non-C++ exception behavior are not part of this C-only acceptance. Separately, current native Linux guest testing shows BusyBox Hush external-child execution exits by signal 11 (139); direct BusyBox true/false, direct vfork/exec, PTY and ARMv5TE exact-pair scans pass. Root cause remains open."
+      "blocker": "Physical ARM7EJ-S execution remains pending. PIC/GOTPIC BusyBox guest execution and broader non-C++ exception behavior are outside the C-only emitted-code audit. The old BusyBox Hush SIGSEGV was traced to -ENOMEM while loading a second 256 KiB RAM-copy BusyBox from an initramfs already containing BusyBox; single-child Hush commands and redirection pass in the minimal-recovery profile. A three-instance pipeline still exceeds contiguous NOMMU memory."
     },
     {
       "id": "PE03-01",

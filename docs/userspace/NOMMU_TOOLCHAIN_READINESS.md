@@ -52,9 +52,16 @@ and the machine-readable guest reports under `build/out/`.
 - BusyBox 1.36.1 executed in LavEmu from read-only SD ROMFS. The recorded
   commands covered `echo`, `uname`, `ls`, `hush -c` and a missing applet with
   expected status `127`. This validates those guest paths, not every applet.
-- The configured hush binary includes `CONFIG_HUSH_INTERACTIVE=y`, but no
-  retained actual guest transcript demonstrates a complete interactive hush
-  session with editing, redirection, pipelines, scripts and repeated children.
+- A retained interactive hush guest transcript exists in
+  `docs/evidence/STAGE0_3/rootfs/emulator-hush-0c9059c3.json`: interactive
+  `echo`, `true`/`false` status propagation, and a single-child command path
+  passed in the minimal-recovery profile. The corresponding root-cause note is
+  in `docs/STAGE0_3_CAMPAIGN_PROGRESS.md`: the earlier `SIGSEGV` was an
+  `-ENOMEM` while loading a second RAM-copy BusyBox from an initramfs that
+  already embedded BusyBox. Keeping BusyBox on the read-only SD ROMFS removed
+  that specific failure. A three-instance Hush pipeline still exceeds
+  contiguous NOMMU memory; pipelines and broader script/session workloads are
+  not accepted.
 - `libc_smoke.bflt` passed actual guest checks for argc/argv/envp, allocation,
   errno, procfs, file I/O, clock, `vfork()` and `waitpid()` in
   `build/out/stage3b-libc-smoke-report.json` (`hardware_verified: false`).
@@ -64,6 +71,10 @@ and the machine-readable guest reports under `build/out/`.
 - `fork()` is not supported by NOMMU. The supported process creation pattern
   is `vfork()` followed by `execve()`; behavior must be tested against the
   exact kernel/libc pair.
+- Do not generalize the minimal-recovery Hush result to every initramfs. The
+  RAM-resident image profile and number of concurrent bFLT instances determine
+  contiguous allocation headroom; the old failure remains reproducible with
+  the oversized embedded-BusyBox profile.
 - ROMFS was mounted at `/mnt` and files executed from there. This is not an
   SD-backed primary root transition.
 
