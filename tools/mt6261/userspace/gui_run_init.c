@@ -12,6 +12,7 @@
 #include <sys/mount.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
+#include <time.h>
 #include <unistd.h>
 
 static void klog(const char *msg)
@@ -77,6 +78,75 @@ static int run_bin(const char *path, char *const argv[])
 	klog(line);
 	return WIFEXITED(status) ? WEXITSTATUS(status) : -1;
 }
+
+#ifdef LAVOS_VIRT_SD_RW_TIMER_DIAGNOSTIC
+static int write_virtual_marker(const char *name, const char *value)
+{
+	char path[96];
+	int fd, n;
+	size_t len;
+
+	n = snprintf(path, sizeof(path), "/mnt/sd/%s", name);
+	if (n <= 0 || (size_t)n >= sizeof(path))
+		return -1;
+	fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+	if (fd < 0)
+		return -1;
+	len = strlen(value);
+	if (write(fd, value, len) != (ssize_t)len || fsync(fd) != 0) {
+		close(fd);
+		return -1;
+	}
+	close(fd);
+	return 0;
+}
+
+static int run_gui_virtual_timer_diagnostic(char *const argv[])
+{
+	struct timespec start, now, delay = { 0, 100000000L };
+	char report[64];
+	pid_t pid;
+	unsigned int steps;
+	long long elapsed_ms = 0;
+
+	pid = vfork();
+	if (pid == 0) {
+		int kfd = open("/dev/kmsg", O_WRONLY);
+		if (kfd >= 0) {
+			dup2(kfd, 1);
+			dup2(kfd, 2);
+			if (kfd > 2)
+				close(kfd);
+		}
+		execve(argv[0], argv, NULL);
+		_exit(127);
+	}
+	if (pid < 0)
+		return -1;
+	if (write_virtual_marker(".lavos-gui-after-exec", "GUI child exec returned to PID 1\n") != 0)
+		return -1;
+	if (clock_gettime(CLOCK_MONOTONIC, &start) != 0)
+		return -1;
+	for (steps = 0; steps < 500; steps++) {
+		(void)nanosleep(&delay, NULL);
+		if (clock_gettime(CLOCK_MONOTONIC, &now) != 0)
+			return -1;
+		elapsed_ms = (long long)(now.tv_sec - start.tv_sec) * 1000LL +
+			(long long)(now.tv_nsec - start.tv_nsec) / 1000000LL;
+		if (elapsed_ms >= 45000)
+			break;
+	}
+	snprintf(report, sizeof(report), "steps=%u elapsed_ms=%lld\n",
+		 steps + 1, elapsed_ms);
+	if (write_virtual_marker(".lavos-gui-timer-wait", report) != 0)
+		return -1;
+	sync();
+	if (umount("/mnt/sd") != 0)
+		return -1;
+	klog("<6>GUI-RUN: virtual timer diagnostic synced and unmounted\n");
+	return 0;
+}
+#endif
 
 static void mount_sd_read_only(void)
 {
@@ -188,7 +258,11 @@ int main(void)
 		tfd = open("/dev/input/event0", O_RDONLY | O_NONBLOCK);
 		if (tfd >= 0) { kpd_ok = 1; close(tfd); }
 
+#ifdef LAVOS_VIRT_SD_RW_TIMER_DIAGNOSTIC
+		rc = run_gui_virtual_timer_diagnostic(argv_gui);
+#else
 		rc = run_bin("/bin/lavshell", argv_gui);
+#endif
 
 		{
 			FILE *mf = fopen("/proc/meminfo", "r");

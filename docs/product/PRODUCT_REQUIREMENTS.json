@@ -738,7 +738,7 @@
       ],
       "priority": "P1",
       "implementation_status": "IN_PROGRESS",
-      "validation_status": "HOST_VALIDATED",
+      "validation_status": "EMULATOR_VALIDATED",
       "acceptance_criteria": [
         "Settings, notes, contacts, events, and tasks survive restart or report recovery from malformed/partial files."
       ],
@@ -750,7 +750,7 @@
         "docs/evidence/STAGE0_3/lavstore-virtual-persistence.json",
         "docs/evidence/product/gui-ext2-virtual-exploration.json"
       ],
-      "blocker": "Host fsync/rename fault injection preserves existing destinations and cleans temporary files; a parent-directory fsync error after rename is correctly reported as durability-uncertain. Actual guest persistence passes the LavStore two-boot virtual test. The GUI Settings path writes and reloads the selected theme on virtual ext2. Three distinct GUI clean-shutdown harness approaches failed to produce their on-card completion marker before the instruction-budget stop; ext2 allocation summaries remain stale. The exact attempts, evidence, and next diagnostic are in docs/evidence/product/gui-ext2-virtual-exploration.json. Clean GUI sync/unmount, interrupted-write recovery, and physical acceptance remain open."
+      "blocker": "Host fsync/rename fault injection preserves existing destinations and cleans temporary files; a parent-directory fsync error after rename is correctly reported as durability-uncertain. Actual guest persistence passes the LavStore two-boot virtual test. A corrected GUI fixture now records PID 1 and monotonic timer progress, syncs/unmounts the virtual ext2 medium, and passes e2fsck. A separate Settings workflow writes and reloads the selected theme, but the scripted Settings action has not yet been reproduced in the clean-shutdown fixture. Combined GUI save/reboot verification, interrupted-write recovery, and physical acceptance remain open."
     },
     {
       "id": "PE05-05",
@@ -813,7 +813,7 @@
         "userspace/lavui/src/lavui_theme.c",
         "docs/evidence/product/gui-ext2-virtual-exploration.json"
       ],
-      "blocker": "The GUI theme setting writes to virtual ext2 and the Paper theme reloads after a second native guest boot, but e2fsck still reports stale bitmap state after the abrupt emulator stop. Clean guest sync/unmount, clean filesystem verification, other enabled setting behaviors, and physical persistence remain to be accepted."
+      "blocker": "The GUI theme setting writes to virtual ext2 and the Paper theme reloads after a second native guest boot. A separate GUI fixture now syncs/unmounts cleanly with passing e2fsck, but the Settings workflow has not yet been reproduced in that clean-shutdown fixture. Other enabled setting behaviors and physical persistence remain to be accepted."
     },
     {
       "id": "PE06-03",

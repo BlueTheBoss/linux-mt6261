@@ -56,30 +56,39 @@
     "e2fsck_exit_code_after_second_boot": 4
   },
   "clean_shutdown_investigation": {
-    "status": "BLOCKED",
-    "acceptance_marker_observed": false,
-    "filesystem_clean": false,
-    "attempts": [
-      {
-        "approach": "Wait 60 guest seconds, SIGKILL the GUI child, wait for it, then write a marker, sync, and unmount.",
-        "instruction_budget": 160000000,
-        "result": "Settings survived but the marker was absent; e2fsck reported stale allocation summaries."
-      },
-      {
-        "approach": "Reduce the timed child-stop path to 20 guest seconds and increase the instruction budget.",
-        "instruction_budget": 135000000,
-        "result": "Settings survived but the marker was absent; e2fsck still reported stale allocation summaries."
-      },
-      {
-        "approach": "Leave the GUI idle, then write the marker, sync, and unmount without waiting for or killing the child.",
-        "instruction_budget": 145000000,
-        "result": "Settings survived but the marker was absent; e2fsck still reported stale allocation summaries."
-      }
-    ],
-    "observed_failure": "The test init did not produce its post-GUI marker before emulator instruction-budget exhaustion. Guest printk extraction also returned only startup lines, so there is no reliable guest-side timeout or unmount result.",
-    "current_hypothesis": "The guest-side timeout path is not reaching its post-GUI section within the simulated instruction budget, or the process/timer behavior differs from the assumed guest-second timing. The existing LavStore probe's own sync/unmount path remains the working reference.",
-    "next_action": "Add an on-card progress marker immediately after GUI exec and another after the wait, then correlate marker presence with a direct guest timer probe before attempting further clean-shutdown variants."
+    "status": "EMULATOR_VALIDATED",
+    "harness_correction": "The earlier markerless runs used a stale kernel Image because the initramfs list had changed without rebuilding the kernel that embeds it. Those runs do not count as shutdown attempts.",
+    "build": {
+      "config": "configs/mt6261_lavos_gui_virt_sd_rw_defconfig",
+      "kernel_image_sha256": "380b53119787a1c6a963062302f01e2bbc13492d654a4bb50e583091722c117f",
+      "virtual_init_bflt_sha256": "a7dad7dd936cfa285f654dbf8214cfacfc829aaedab17c6bd0cd8e66c68aba1d",
+      "physical_rw_enabled": false
+    },
+    "runner": "tools/mt6261/run_gui_virtual_storage_shutdown.py",
+    "command": "python3 tools/mt6261/run_gui_virtual_storage_shutdown.py --instructions 165000000",
+    "instruction_budget": 165000000,
+    "instruction_count": 165053369,
+    "guest_timer": {
+      "method": "CLOCK_MONOTONIC with 100 ms nanosleep intervals",
+      "completion_marker": "steps=405 elapsed_ms=45108\n",
+      "target_elapsed_ms": 45000
+    },
+    "markers": {
+      "after_exec": "GUI child exec returned to PID 1\n",
+      "timer_wait": "steps=405 elapsed_ms=45108\n"
+    },
+    "guest_settings_file": "NOT_PRESENT_IN_THIS_RUN (the runner had no keypad script)",
+    "physical_writes": false,
+    "virtual_disk_sha256": "deaee9a64b23bef3ee7b2c8b6d418250a9a704989189864f8f0353c311c507ae",
+    "e2fsck": {
+      "command": "e2fsck -fn",
+      "exit_code": 0,
+      "summary": "LAVOS_GUI_RW: 16/248 files (0.0% non-contiguous), 93/2016 blocks",
+      "errors_reported": false
+    },
+    "runner_report": "build/out/gui-virt-sd-rw/gui-storage-shutdown.json",
+    "next_action": "Run the saved Settings keypad sequence through the rebuilt clean-shutdown runner with its timing inside the measured GUI window, then require Settings readback and second-boot theme reload on that same clean image."
   },
   "acceptance": "NOT_ACCEPTED",
-  "next_action": "Run the GUI Settings workload with a verified guest-side sync and unmount completion marker and require a clean e2fsck result; retain physical SD write acceptance as owner-operated."
+  "next_action": "Run the saved Settings keypad sequence inside the measured GUI window in the corrected shutdown runner, then verify settings.kv and the reloaded theme on the same clean image."
 }
