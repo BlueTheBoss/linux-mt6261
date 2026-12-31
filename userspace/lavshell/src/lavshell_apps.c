@@ -8,6 +8,7 @@
 #include "lavshell.h"
 #include "lavsettings.h"
 #include "lavstore.h"
+#include "lavchild.h"
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -749,8 +750,8 @@ static void term_pty_close(void)
 {
     if (!g_term) return;
     if (g_term->child_pid > 0) {
-        (void)kill(g_term->child_pid, SIGTERM);
-        (void)waitpid(g_term->child_pid, NULL, WNOHANG);
+        if (lav_process_stop_and_reap(g_term->child_pid, 100) != 0)
+            g_term->last_rc = -1;
         g_term->child_pid = 0;
     }
     if (g_term->pty_fd >= 0) {

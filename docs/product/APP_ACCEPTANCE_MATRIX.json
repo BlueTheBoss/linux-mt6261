@@ -36,15 +36,17 @@
         "PE07-00"
       ],
       "implementation_status": "IN_PROGRESS",
-      "validation_status": "TODO",
+      "validation_status": "EMULATOR_VALIDATED",
       "acceptance_criteria": [
         "Actual PTY and LavSH, history/editing, scrollback, child cleanup, and supported ANSI behavior."
       ],
       "evidence": [
         "userspace/lavshell/src/lavshell_apps.c",
-        "docs/STAGE5_IMPLEMENTATION.md"
+        "docs/STAGE5_IMPLEMENTATION.md",
+        "docs/evidence/product/pe07-terminal-child-reap-host.json",
+        "docs/evidence/optimization/lavtest-hw-a-final-guest-e2e.json"
       ],
-      "blocker": "Existing interface or prototype does not yet establish the full acceptance contract."
+      "blocker": "The PTY/LavSH guest probe passes and Terminal teardown now has host-tested bounded TERM/KILL/reap behavior. The graphical Terminal still needs native guest keypad workflow acceptance for editing, scrollback, supported ANSI handling, and app-exit cleanup; physical acceptance is pending."
     },
     {
       "id": "PE07-03",

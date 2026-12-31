@@ -184,3 +184,12 @@
   cache sizes of 1, 2, 4, 8, and 16 blocks. Requested allocation and backing
   reads are recorded for each profile; this host microbenchmark does not set a
   production cache size or establish physical throughput.
+
+## PE-07 Terminal child cleanup
+
+- Report: [`pe07-terminal-child-reap-host.json`](pe07-terminal-child-reap-host.json)
+- Level: `HOST_VALIDATED`; `hardware_verified` is `false`.
+- Scope: the reusable child cleanup helper passed TERM, forced-KILL, and reap
+  cases; current headless and ARMv5TE LavShell builds passed. Existing actual
+  Linux guest evidence covers PTY traffic, LavSH over PTY, and child reaping.
+  Keypad-driven graphical Terminal workflows and physical behavior remain open.

@@ -48,6 +48,7 @@ APP_SRCS := \
 	$(ROOT)/userspace/lavui/src/lavui_widgets.c \
 	$(ROOT)/userspace/lavui/src/lavui_textin.c \
 	$(ROOT)/userspace/lavsdk/src/lavsdk_manifest.c \
+	$(ROOT)/userspace/lavshell/src/lavchild.c \
 	$(ROOT)/userspace/lavshell/src/lavshell_shell.c \
 	$(ROOT)/userspace/lavshell/src/lavshell_apps.c \
 	$(ROOT)/userspace/lavshell/src/lavcalc.c \
@@ -70,11 +71,25 @@ TARGET_PAL_SRCS := \
 	$(ROOT)/userspace/lavui/src/pal_linux_time.c \
 	$(ROOT)/userspace/lavui/src/pal_linux_sys.c
 
-.PHONY: all headless sim bflt bflt-pic-xip clean FORCE
+.PHONY: all headless sim bflt bflt-pic-xip check-child clean FORCE
+
+CHILD_TEST := $(ROOT)/build/out/lavshell-tests/lavchild-test
 
 # These artifacts depend on make-variable compiler profiles. Re-enter each
 # recipe so its internal CFLAGS signature can detect changes to those profiles.
 FORCE:
+
+check-child: $(CHILD_TEST)
+	$(CHILD_TEST)
+
+$(CHILD_TEST): $(ROOT)/userspace/lavshell/src/lavchild.c \
+		$(ROOT)/userspace/lavshell/include/lavchild.h \
+		$(ROOT)/userspace/lavshell/tests/lavchild_test.c
+	@mkdir -p $(dir $@)
+	$(CC) -O2 -std=c11 -Wall -Wextra -Werror \
+		-I$(ROOT)/userspace/lavshell/include \
+		$(ROOT)/userspace/lavshell/src/lavchild.c \
+		$(ROOT)/userspace/lavshell/tests/lavchild_test.c -o $@
 
 all: headless sim
 

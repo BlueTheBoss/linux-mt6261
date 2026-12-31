@@ -1,0 +1,35 @@
+{
+  "schema": "lavos-terminal-child-reap-host-and-build-v1",
+  "requirement": "PE07-02",
+  "source_revision": "8cbcb7c442e7d0ea647fc98d8c8c32e3f0529481",
+  "implementation_status": "IN_PROGRESS",
+  "validation_status": "HOST_VALIDATED",
+  "hardware_verified": false,
+  "change": "Terminal teardown now sends SIGTERM, polls waitpid for a bounded grace period, escalates to SIGKILL when needed, and reaps the child before closing its PTY. The helper returns an error rather than silently dropping an unreaped child identity.",
+  "sources": {
+    "userspace/lavshell/src/lavchild.c": "843c871b9bd991126002c76f7d45592daac5bc992c777b0af4ce3741d6344ccf",
+    "userspace/lavshell/include/lavchild.h": "85a3091c376a7abce05e3c0cd5c4fb573fdbcdded89eac310784aafc19a1756d",
+    "userspace/lavshell/src/lavshell_apps.c": "a995410c6da17da8781bae6082726a8509feec2f794e71e1b8cd16b3b7ce3139",
+    "userspace/lavshell/tests/lavchild_test.c": "ed44e60dff338f154203f399aa4598821fa03ac8a32c44616149c5b700c60ded"
+  },
+  "host_test": {
+    "command": "make -C userspace/lavshell check-child",
+    "result": "PASS: default SIGTERM child and SIGTERM-ignoring child are both reaped; invalid PID is rejected."
+  },
+  "builds": [
+    {
+      "command": "make -C userspace/lavshell headless",
+      "result": "PASS"
+    },
+    {
+      "command": "build/out/lavshell-headless --lifecycle-test",
+      "result": "PASS: duplicate registration rejected; resume and 100 lifecycle transitions passed."
+    },
+    {
+      "command": "make -C userspace/lavshell bflt",
+      "result": "PASS: 337056-byte bFLT, SHA-256 031741219bf1545b4d1ae583f144cfb9d073e5e9d68f0c89cae06a1b1606064e; emitted ARM code passed audit with no findings."
+    }
+  ],
+  "related_guest_evidence": "docs/evidence/optimization/lavtest-hw-a-final-guest-e2e.json: actual Linux guest PTY master/slave traffic, LavSH over PTY, child exit/reap, and nine allocation cycles passed. That report does not exercise the graphical Terminal app teardown helper.",
+  "remaining_blocker": "The graphical Terminal app still needs end-to-end keypad-driven command editing, scrollback, supported ANSI behavior, and app-exit child cleanup in an actual native GUI guest. Physical acceptance remains pending."
+}
