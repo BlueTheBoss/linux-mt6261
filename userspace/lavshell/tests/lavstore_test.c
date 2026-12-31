@@ -10,12 +10,39 @@
 #include <sys/vfs.h>
 #include <unistd.h>
 
+static int fail_next_fsync;
+static int fail_next_rename;
+
+int __real_fsync(int fd);
+int __real_rename(const char *oldpath, const char *newpath);
+
+int __wrap_fsync(int fd)
+{
+	if (fail_next_fsync) {
+		fail_next_fsync = 0;
+		errno = EIO;
+		return -1;
+	}
+	return __real_fsync(fd);
+}
+
+int __wrap_rename(const char *oldpath, const char *newpath)
+{
+	if (fail_next_rename) {
+		fail_next_rename = 0;
+		errno = EIO;
+		return -1;
+	}
+	return __real_rename(oldpath, newpath);
+}
+
 int main(void)
 {
     char temp[] = "/tmp/lavstore-test-XXXXXX";
     char bad[256];
     char path[256];
     char copy_path[256];
+    char tmp_path[256];
     char payload[1200];
     char readback[1200];
     lavstore_info_t info;
@@ -73,6 +100,41 @@ int main(void)
     assert(fread(readback, 1, sizeof(readback), f) == sizeof(readback));
     fclose(f);
     assert(memcmp(payload, readback, sizeof(payload)) == 0);
+
+    /* Inject temp-file sync and rename failures. Both must leave the old
+     * destination untouched and clean the temporary sibling. */
+    assert(snprintf(tmp_path, sizeof(tmp_path), "%s.tmp", path) > 0);
+    memset(payload, 'Q', sizeof(payload));
+    fail_next_fsync = 1;
+    assert(lavstore_write_atomic(path, payload, sizeof(payload)) == -EIO);
+    assert(access(tmp_path, F_OK) != 0);
+    f = fopen(path, "rb");
+    assert(f != NULL);
+    assert(fread(readback, 1, sizeof(readback), f) == sizeof(readback));
+    fclose(f);
+    for (i = 0; i < sizeof(readback); i++)
+        assert(readback[i] == (char)('A' + (i % 26)));
+
+    fail_next_rename = 1;
+    assert(lavstore_write_atomic(path, payload, sizeof(payload)) == -EIO);
+    assert(access(tmp_path, F_OK) != 0);
+    f = fopen(path, "rb");
+    assert(f != NULL);
+    assert(fread(readback, 1, sizeof(readback), f) == sizeof(readback));
+    fclose(f);
+    for (i = 0; i < sizeof(readback); i++)
+        assert(readback[i] == (char)('A' + (i % 26)));
+
+    assert(snprintf(tmp_path, sizeof(tmp_path), "%s.tmp", copy_path) > 0);
+    fail_next_fsync = 1;
+    assert(lavstore_copy_stream(path, copy_path, &copied) == -EIO);
+    assert(access(tmp_path, F_OK) != 0);
+    f = fopen(copy_path, "rb");
+    assert(f != NULL);
+    assert(fread(readback, 1, sizeof(readback), f) == sizeof(readback));
+    fclose(f);
+    for (i = 0; i < sizeof(readback); i++)
+        assert(readback[i] == (char)('A' + (i % 26)));
 
     /* Replacing an existing file keeps the new content readable after the
      * implementation has synced both file data and its directory entry. */
