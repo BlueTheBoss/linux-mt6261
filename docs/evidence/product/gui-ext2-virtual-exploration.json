@@ -1,7 +1,7 @@
 {
   "schema": "lavos-gui-ext2-virtual-exploration-v1",
   "requirement": "PE05-04",
-  "source_revision": "87e2af1",
+  "source_revision": "d4809da",
   "validation_status": "IN_PROGRESS",
   "environment": "LAVEMU_NATIVE_LINUX",
   "physical_writes": false,
@@ -15,27 +15,27 @@
     "virtual_init_bflt_sha256": "7379840a2bace069f3f023385d40b2c821014fe8fff82e8c6917c4c5277a8e42"
   },
   "workload": {
-    "instruction_budget": 180000000,
-    "instruction_count": 180066738,
-    "host_elapsed_seconds": 154.246,
-    "msdc_cmd24_count": 52,
-    "input": "Scripted native keypad events navigated LavShell and edited a Notes document.",
+    "instruction_budget": 105000000,
+    "instruction_count": 105044788,
+    "msdc_cmd24_count": 24,
+    "input": "Short SOFT_LEFT press opened Launcher; DOWN, RIGHT, and three OK presses opened Settings, opened Appearance, and toggled the theme.",
     "guest_observations": [
       "Native Linux mounted the disposable ext2 partition read-write through the virtual-only driver option.",
-      "LavShell started and the Notes document was written to the virtual card.",
-      "Settings data was not found in this run."
+      "LavShell started and the Settings screen wrote the selected theme and settings to the virtual card."
     ],
     "host_readback": {
-      "path": "/lavos/notes/n.txt",
-      "bytes": 3,
-      "content_hex": "776761"
+      "path": "/lavos/settings.kv",
+      "bytes": 42,
+      "content": "theme=paper\nclock_24h=1\nkey_repeat_ms=400\n",
+      "sha256": "03859c8cc139b50816d37d90d9e628eb3b87f55553b70ef033dd314293aa1c99"
     },
     "e2fsck": {
       "command": "e2fsck -fn",
       "result": "INCOMPLETE",
-      "observed": "Free block and inode summaries differed from a recount by three each after the emulator instruction-budget stop."
+      "exit_code": 4,
+      "observed": "Block and inode bitmap differences and free block/inode summary mismatches remained after the emulator instruction-budget stop."
     }
   },
   "acceptance": "NOT_ACCEPTED",
-  "next_action": "Run the GUI workload with a verified guest-side save, sync, and unmount completion marker before treating the virtual filesystem as clean persistence evidence."
+  "next_action": "Run the GUI Settings workload with a verified guest-side sync and unmount completion marker, then boot a second native guest against the same image and verify the selected theme loads."
 }

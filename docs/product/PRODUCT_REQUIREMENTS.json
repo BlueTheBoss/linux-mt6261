@@ -750,7 +750,7 @@
         "docs/evidence/STAGE0_3/lavstore-virtual-persistence.json",
         "docs/evidence/product/gui-ext2-virtual-exploration.json"
       ],
-      "blocker": "Host fsync/rename fault injection preserves existing destinations and cleans temporary files; a parent-directory fsync error after rename is correctly reported as durability-uncertain. Actual guest persistence passes the LavStore two-boot virtual test. The GUI-keyed Notes exploration wrote data but ended with mismatched ext2 free-space summaries after the instruction-budget stop, and Settings were absent; a clean GUI guest sync/unmount workflow and physical acceptance remain open."
+      "blocker": "Host fsync/rename fault injection preserves existing destinations and cleans temporary files; a parent-directory fsync error after rename is correctly reported as durability-uncertain. Actual guest persistence passes the LavStore two-boot virtual test. The GUI Settings path now writes and reads back the selected theme on the virtual ext2 image, but e2fsck still reports dirty bitmap/free-count metadata after the instruction-budget stop. Clean GUI sync/unmount, second-boot Settings reload, interrupted-write recovery, and physical acceptance remain open."
     },
     {
       "id": "PE05-05",
