@@ -115,6 +115,39 @@ static int ensure_dir(const char *path)
     return 0;
 }
 
+/* Persist a completed rename across a sudden loss of power. Syncing the
+ * temporary file alone does not make the directory entry durable. */
+static int sync_parent_directory(const char *path)
+{
+	char parent[192];
+	const char *slash;
+	size_t len;
+	int fd, rc, saved_errno;
+
+	if (!path || !path[0]) return -EINVAL;
+	slash = strrchr(path, '/');
+	if (!slash) {
+		strcpy(parent, ".");
+	} else if (slash == path) {
+		strcpy(parent, "/");
+	} else {
+		len = (size_t)(slash - path);
+		if (len >= sizeof(parent)) return -ENAMETOOLONG;
+		memcpy(parent, path, len);
+		parent[len] = '\0';
+	}
+
+	fd = open(parent, O_RDONLY);
+	if (fd < 0) return -errno;
+	rc = fsync(fd);
+	saved_errno = errno;
+	if (close(fd) != 0 && rc == 0) {
+		rc = -1;
+		saved_errno = errno;
+	}
+	return rc == 0 ? 0 : -(saved_errno ? saved_errno : EIO);
+}
+
 int lavstore_dir(const char *subdir, char *out, size_t cap)
 {
     lavstore_info_t info;
@@ -200,7 +233,7 @@ int lavstore_write_atomic(const char *path, const void *data, size_t len)
         unlink(tmp);
         return -err;
     }
-    return 0;
+	return sync_parent_directory(path);
 }
 
 int lavstore_copy_stream(const char *src_path, const char *dst_path, uint32_t *out_bytes)
@@ -269,6 +302,10 @@ int lavstore_copy_stream(const char *src_path, const char *dst_path, uint32_t *o
         unlink(tmp);
         return -err;
     }
+	{
+		int rc = sync_parent_directory(dst_path);
+		if (rc != 0) return rc;
+	}
     if (out_bytes)
         *out_bytes = total;
     return 0;

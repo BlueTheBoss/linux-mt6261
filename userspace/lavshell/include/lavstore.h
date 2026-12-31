@@ -33,7 +33,8 @@ int lavstore_path(const char *subdir, const char *name, char *out, size_t cap);
 /* Build directory path <root>[/<subdir>], creating it if missing. */
 int lavstore_dir(const char *subdir, char *out, size_t cap);
 
-/* Atomic write via <path>.tmp + fsync + close + rename. Returns 0 or -errno. */
+/* Atomic write via <path>.tmp + fsync + close + rename + parent sync.
+ * Returns 0 or -errno. A parent-sync error may be reported after rename. */
 int lavstore_write_atomic(const char *path, const void *data, size_t len);
 
 /* Streaming copy with bounded 512 B buffer and atomic replace. Returns 0 or -errno. */

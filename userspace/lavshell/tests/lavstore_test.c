@@ -74,6 +74,18 @@ int main(void)
     fclose(f);
     assert(memcmp(payload, readback, sizeof(payload)) == 0);
 
+    /* Replacing an existing file keeps the new content readable after the
+     * implementation has synced both file data and its directory entry. */
+    memset(payload, 'Z', sizeof(payload));
+    assert(lavstore_write_atomic(path, payload, sizeof(payload)) == 0);
+    f = fopen(path, "rb");
+    assert(f != NULL);
+    assert(fread(readback, 1, sizeof(readback), f) == sizeof(readback));
+    fclose(f);
+    assert(memcmp(payload, readback, sizeof(payload)) == 0);
+    assert(lavstore_copy_stream(path, copy_path, &copied) == 0);
+    assert(copied == sizeof(payload));
+
     /* An existing non-directory root is an error, not a successful path. */
     assert(snprintf(bad, sizeof(bad), "%s/not-a-directory", temp) > 0);
     f = fopen(bad, "w");
