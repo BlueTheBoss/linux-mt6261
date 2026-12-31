@@ -10,6 +10,7 @@ BB_SHA256="b8cc24c9574d809e7279c3be349795c5d5ceb6fdf19ca709f80cde50e47de314"
 BB_SRC="$WORK/busybox-${BB_VER}"
 SYSROOT="$WORK/sysroot"
 OUT_BFLT="${1:-$ROOT/build/out/busybox.bflt}"
+STACK_SIZE="${LAVOS_BUSYBOX_STACK_SIZE:-16384}"
 
 mkdir -p "$WORK/dl" "$(dirname "$OUT_BFLT")"
 if [[ ! -f "$WORK/dl/$BB_TAR" ]]; then
@@ -27,6 +28,7 @@ FRAG="$WORK/busybox.allconfig"
 cat > "$FRAG" <<'EOF'
 CONFIG_STATIC=y
 CONFIG_NOMMU=y
+CONFIG_BUSYBOX=y
 # CONFIG_DESKTOP is not set
 # CONFIG_SHOW_USAGE is not set
 # CONFIG_FEATURE_VERBOSE_USAGE is not set
@@ -106,7 +108,7 @@ KCONFIG_ALLCONFIG="$FRAG" make -C "$BB_SRC" HOSTCC="gcc -std=gnu11" allnoconfig 
 # BusyBox's conf may leave disabled lines in .config; flip our requested
 # applets in-place so first occurrence wins, then run oldconfig non-interactively.
 for sym in \
-    CONFIG_STATIC CONFIG_NOMMU CONFIG_BUSYBOX_EXEC_PATH \
+    CONFIG_STATIC CONFIG_NOMMU CONFIG_BUSYBOX CONFIG_BUSYBOX_EXEC_PATH \
     CONFIG_SH_IS_HUSH CONFIG_HUSH CONFIG_HUSH_INTERACTIVE \
     CONFIG_HUSH_TICK CONFIG_HUSH_IF CONFIG_HUSH_LOOPS CONFIG_HUSH_CASE \
     CONFIG_HUSH_FUNCTIONS CONFIG_HUSH_LOCAL CONFIG_HUSH_EXPORT \
@@ -168,6 +170,6 @@ make -C "$BB_SRC" HOSTCC="gcc -std=gnu11" \
         --end-group
 )
 
-python3 "$ROOT/tools/mt6261/elf2bflt.py" "$BB_SRC/busybox_unstripped" "$OUT_BFLT" --stack-size 16384
-python3 "$ROOT/tools/mt6261/audit_bflt.py" "$OUT_BFLT" --min-stack-bytes 16384
+python3 "$ROOT/tools/mt6261/elf2bflt.py" "$BB_SRC/busybox_unstripped" "$OUT_BFLT" --stack-size "$STACK_SIZE"
+python3 "$ROOT/tools/mt6261/audit_bflt.py" "$OUT_BFLT" --min-stack-bytes "$STACK_SIZE"
 python3 "$ROOT/tools/mt6261/audit_armv5te_bflt.py" "$BB_SRC/busybox_unstripped" --bflt "$OUT_BFLT"

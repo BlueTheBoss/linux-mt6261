@@ -1,7 +1,7 @@
 {
   "schema": "lavos-native-armv5te-isa-resolution-v1",
   "requirement": "PE02-05 / Phase 02: native C bFLT ARMv5TE emitted-code compatibility",
-  "source_revision": "5b00d81e9da6178bf3aed60d37b27f40609b4094",
+  "source_revision": "0e946622c54ef3a6b33697ed54adc37f41dc0124",
   "implementation_status": "IMPLEMENTED",
   "validation_status": "EMULATOR_VALIDATED",
   "requirement_status": "IN_PROGRESS",
@@ -35,7 +35,7 @@
     }
   ],
   "runtime_link_check": "Neither LavShell ELF contains __gnu_Unwind symbols; the three EHABI personality stubs are present. Both exact ELF/bFLT pairs passed the fail-closed ARMv5TE audit.",
-  "native_c_build_audit": "lavos-cc, LavShell, standard BusyBox, PIC/GOTPIC BusyBox, and HWA packaging now enforce exact ELF/bFLT ARMv5TE scans. All 11 HWA payloads passed with zero unsupported findings; both standard and PIC BusyBox builds also passed.",
+  "native_c_build_audit": "lavos-cc, LavShell, standard BusyBox, PIC/GOTPIC BusyBox, and HWA packaging now enforce exact ELF/bFLT ARMv5TE scans. All 11 HWA payloads passed with zero unsupported findings; both standard and PIC BusyBox builds also passed. The canonical BusyBox builder now enables the top-level CONFIG_BUSYBOX option; without it applet requests resolve to an empty applet registry.",
   "validation": [
     {
       "level": "HOST_VALIDATED",
@@ -52,15 +52,29 @@
       "level": "EMULATOR_VALIDATED",
       "candidate_run": "build/out/lavtest-ehabi-stub-guest.json",
       "result": "In a separate combined run, PTY passed; HW-03 failed because BusyBox pipeline_exit=139; HW-15 returned USER_CONFIRMATION_REQUIRED because integrated peripheral phase was not run. These findings remain open and are not attributed to the EHABI change without comparative evidence."
+    },
+    {
+      "level": "EMULATOR_VALIDATED",
+      "artifact_sha256": "bb473ab47150ca660a52a110556b03967f5eee7735ee0ec10084c9525d02da93",
+      "guest_e2e": "build/out/mt6261-hardware-acceptance/guest-busybox-full.json",
+      "session_id": "emu-0d860e7fd0",
+      "result": "Actual Linux guest: BusyBox true/false and direct LavTest vfork/exec pass; Hush builtin passes; Hush external command, redirection and pipeline still terminate with signal 11 (139). This is a separate shell-child failure, not an ISA audit failure."
+    },
+    {
+      "level": "EMULATOR_VALIDATED",
+      "artifact_sha256": "bb473ab47150ca660a52a110556b03967f5eee7735ee0ec10084c9525d02da93",
+      "guest_e2e": "build/out/mt6261-hardware-acceptance/guest-pty-after-busybox-fix.json",
+      "session_id": "emu-c2fc2f4c53",
+      "result": "Actual Linux guest PTY acceptance passed after canonical BusyBox rebuild; master/slave communication and cleanup remain intact."
     }
   ],
   "limitations": [
     "Physical ARM7EJ-S execution remains pending.",
     "PIC/GOTPIC BusyBox guest execution remains unvalidated.",
     "The C-only contract does not include C++ exception unwinding.",
-    "A separate HWA libc acceptance invocation reported BusyBox pipeline_exit=139; cause is not yet isolated."
+    "Hush external-child execution remains failed (SIGSEGV/139) while direct vfork/exec and PTY tests pass; memory pressure is only a hypothesis, not established."
   ],
-  "next_action": "Investigate the HWA BusyBox pipeline exit 139 and run guest execution for the PIC BusyBox/LavShell artifacts; retain physical ARM7EJ-S acceptance as HARDWARE_PENDING.",
+  "next_action": "Trace BusyBox hush NOMMU pseudo_exec/vfork child path and isolate why external commands signal 11; run PIC BusyBox actual guest execution; retain physical ARM7EJ-S acceptance as HARDWARE_PENDING.",
   "additional_artifacts": [
     {
       "profile": "Standard BusyBox bFLT",

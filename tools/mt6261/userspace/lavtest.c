@@ -693,7 +693,9 @@ static void test_libc(void)
 	int bad = 0;
 	int format1_ok, format2_ok;
 	int probe_rc, smoke_rc, repro_rc, busybox_true, busybox_false;
-	int hush_rc, redirect_rc, pipeline_rc, concurrent_rc, repeated_rc = 0;
+	int hush_builtin_rc, hush_external_true_rc, hush_rc, redirect_rc;
+	int pipeline_rc, concurrent_rc;
+	int repeated_rc = 0;
 	int i;
 	int32_t s32 = -123456789;
 	uint32_t u32 = 4000000001U;
@@ -722,6 +724,10 @@ static void test_libc(void)
 		char *repro[] = { "/bin/exec_repro", NULL };
 		char *bb_true[] = { "/bin/busybox", "true", NULL };
 		char *bb_false[] = { "/bin/busybox", "false", NULL };
+		char *hush_builtin[] = { "/bin/busybox", "hush", "-c",
+					 "echo HUSH-BUILTIN", NULL };
+		char *hush_external_true[] = { "/bin/busybox", "hush", "-c",
+					       "/bin/busybox true", NULL };
 		char *hush[] = { "/bin/busybox", "hush", "-c",
 				 "/bin/busybox echo HUSH-OUTPUT", NULL };
 		char *redirect[] = { "/bin/busybox", "hush", "-c",
@@ -743,6 +749,16 @@ static void test_libc(void)
 		busybox_true = run_exec("/bin/busybox", bb_true);
 		busybox_false = run_exec("/bin/busybox", bb_false);
 		bad |= busybox_true != 0 || busybox_false != 1;
+		hush_builtin_rc = run_exec_capture("/bin/busybox", hush_builtin,
+						   child_output, sizeof(child_output),
+						   10000U, 60000U);
+		bad |= hush_builtin_rc != 0 ||
+			strstr(child_output, "HUSH-BUILTIN") == NULL;
+		hush_external_true_rc = run_exec_capture("/bin/busybox",
+							 hush_external_true, child_output,
+							 sizeof(child_output),
+							 10000U, 60000U);
+		bad |= hush_external_true_rc != 0;
 		hush_rc = run_exec_capture("/bin/busybox", hush, child_output,
 					   sizeof(child_output), 10000U, 60000U);
 		bad |= hush_rc != 0 || strstr(child_output, "HUSH-OUTPUT") == NULL;
@@ -770,10 +786,11 @@ static void test_libc(void)
 		if (repro_output[i] == '|' || repro_output[i] == '\n' || repro_output[i] == '\r')
 			repro_output[i] = '/';
 	snprintf(buf, sizeof(buf),
-		 "format=%s args_env=%d libc_smoke_rc=%d exec_repro_rc=%d busybox_true=%d busybox_false=%d hush=%d redirection=%d pipeline=%d concurrent=%d repeated=%s",
+		 "format=%s args_env=%d libc_smoke_rc=%d exec_repro_rc=%d busybox_true=%d busybox_false=%d hush_builtin=%d hush_external_true=%d hush=%d redirection=%d pipeline=%d concurrent=%d repeated=%s",
 		 format1_ok && format2_ok ? "PASS" : "FAIL",
 		 probe_rc, smoke_rc, repro_rc, busybox_true,
-		 busybox_false, hush_rc, redirect_rc, pipeline_rc, concurrent_rc,
+		 busybox_false, hush_builtin_rc, hush_external_true_rc, hush_rc,
+		 redirect_rc, pipeline_rc, concurrent_rc,
 		 repeated_rc ? "FAIL" : "PASS");
 	if (bad) {
 		size_t used = strlen(buf);
@@ -782,9 +799,10 @@ static void test_libc(void)
 			 format1, format2, repro_output);
 	}
 	snprintf(measures, sizeof(measures),
-		 "format_cases=6;format1_ok=%d;format2_ok=%d;args_env_exit=%d;libc_smoke_exit=%d;exec_repro_exit=%d;busybox_true=%d;busybox_false=%d;hush_exit=%d;redirection_exit=%d;pipeline_exit=%d;concurrent_busybox_true_children=%d;repeated_true_runs=3",
+		 "format_cases=6;format1_ok=%d;format2_ok=%d;args_env_exit=%d;libc_smoke_exit=%d;exec_repro_exit=%d;busybox_true=%d;busybox_false=%d;hush_builtin_exit=%d;hush_external_true_exit=%d;hush_exit=%d;redirection_exit=%d;pipeline_exit=%d;concurrent_busybox_true_children=%d;repeated_true_runs=3",
 		 format1_ok, format2_ok,
-		 probe_rc, smoke_rc, repro_rc, busybox_true, busybox_false, hush_rc,
+		 probe_rc, smoke_rc, repro_rc, busybox_true, busybox_false,
+		 hush_builtin_rc, hush_external_true_rc, hush_rc,
 		 redirect_rc, pipeline_rc, concurrent_rc);
 	finish("HW-03", "LIBC-01", t, bad ? "FAIL" : "PASS",
 	       buf, measures, bad ? "one or more native userspace checks failed" : "",

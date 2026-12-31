@@ -6,12 +6,12 @@
       "id": "HW-A",
       "purpose": "Unified RAM-boot acceptance image (LavTest + fb_rect_test + lavfb_bench + burst PIO LCD)",
       "artifact": "build/out/mt6261-hardware-acceptance/arch/arm/boot/Image",
-      "sha256": "4f145d38a08e090eb4af82e1f99ace844caad960ac4e62e0c38393a4d512fcd0",
+      "sha256": "bb473ab47150ca660a52a110556b03967f5eee7735ee0ec10084c9525d02da93",
       "destructive": false,
       "approval_required": false,
       "readiness": "READY_FOR_RAM_BOOT",
       "bytes": 1788480,
-      "source_revision": "5b00d81e9da6178bf3aed60d37b27f40609b4094",
+      "source_revision": "0e946622c54ef3a6b33697ed54adc37f41dc0124",
       "configuration": "configs/mt6261_hardware_acceptance_defconfig",
       "required_hardware_state": "Lava A3, powered, USB 0e8d:0003 available; RAM profiles only unless profile says supervised deployment.",
       "applicable_tests": [
@@ -51,7 +51,7 @@
       "expected_memory_requirements": {
         "physical_psram_bytes": 4194304,
         "runtime_peak": "Observed guest snapshots: MemTotal 2396 KiB; MemAvailable 1072 KiB before and after HW-02, 1052 KiB during the 16 KiB probe, and 824 KiB at HW-13 post-PTY. Virtual only; not a continuous peak or physical result.",
-        "contiguous_allocation_limit": "BusyBox bFLT uses a 256 KiB order-6 text allocation; pipeline and concurrent-child tests can fail when simultaneous contiguous headroom is insufficient. HWA keeps SLAB and runs diagnostics sequentially."
+        "contiguous_allocation_limit": "BusyBox bFLT text currently requires an order-6 (256 KiB) mapping. Concurrent allocation pressure is plausible but not proven as the cause of Hush signal 11; see current LavTest guest evidence."
       },
       "recovery_dependencies": [
         "HW-RECOVERY; known-good RAM recovery path and verified private backup remain available"
@@ -75,7 +75,8 @@
         "This optimized burst-PIO image is paired with HW-LCD-A; both use the same bundled diagnostics and the same LavEmu LCD guest workload.",
         "Updated HW-11 performs bounded repeated multi-sector comparisons and reports sysfs capacity, partition count, mount visibility, and timer validity; actual Linux guest revalidation is in progress.",
         "Latest HW-11 also verifies exact capacity-end EOF and reports read/seek errno on data faults; actual timeout and CRC fault results are retained as FAIL evidence.",
-        "All 11 HW-A bFLT payloads are paired with their exact ELFs and pass the fail-closed ARMv5TE audit; the generic VFP/WMMX unwinder is excluded through uClibc-documented unused EHABI stubs. Native guest PTY and child cleanup pass in LavEmu; physical ARM7EJ-S validation remains pending."
+        "All 11 HW-A bFLT payloads are paired with their exact ELFs and pass the fail-closed ARMv5TE audit; the generic VFP/WMMX unwinder is excluded through uClibc-documented unused EHABI stubs. Native guest PTY and child cleanup pass in LavEmu; physical ARM7EJ-S validation remains pending.",
+        "Current full BusyBox guest run validates direct true/false and direct vfork/exec, but Hush external-child execution, redirection, and pipeline exit with signal 11 (139)."
       ],
       "runtime_memory_observations": {
         "validation_level": "actual Linux guest under LavEmu; virtual only",
@@ -90,9 +91,9 @@
         },
         "limitations": "Snapshots are discrete diagnostic checkpoints, not a continuous peak. The final HWA physical candidate has not been run on hardware."
       },
-      "diagnostic_manifest_sha256": "a83b87eb939720c3c5c7723a289e978ea56bc80349dc1c601371196456215917",
+      "diagnostic_manifest_sha256": "0691cbf046c89313c8214ecbcafdc3a860eff81504bbecbc5c56d9431e5018f2",
       "initramfs_list_sha256": "3e19757819ab4bb5080c39449f4b3493dd98f5f8faf135a41192ae4a36177ab4",
-      "lavtest_bflt_sha256": "7c59696e35d37b9bff644ea26d1729e22f758f1f223354ed7a410f906c258430"
+      "lavtest_bflt_sha256": "8a504c9ec25ac0406978906cacf662cb3df68d5aa4d280259ed890738d03ff66"
     },
     {
       "id": "HW-LCD-A",
