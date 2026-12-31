@@ -193,3 +193,12 @@
   cases; current headless and ARMv5TE LavShell builds passed. Existing actual
   Linux guest evidence covers PTY traffic, LavSH over PTY, and child reaping.
   Keypad-driven graphical Terminal workflows and physical behavior remain open.
+
+## PE-02 BusyBox GOTPIC Hush pipeline
+
+- Report: [`../optimization/busybox-gotpic-hush-pipeline-guest.json`](../optimization/busybox-gotpic-hush-pipeline-guest.json)
+- Level: `EMULATOR_VALIDATED`; `hardware_verified` is `false`.
+- Scope: isolated GOTPIC BusyBox XIP passed two `echo | grep` pipelines in an
+  actual Linux LavEmu guest. Six BusyBox applet executions shared one NOR text
+  mapping and used separate 32 KiB private mappings. This does not establish
+  product rootfs integration, full applet coverage, or physical XIP behavior.

@@ -20,7 +20,7 @@ they do not provide a conventional MMU. See
 | Decompressor | The MT6261 boot path builds and enters a raw `Image`; it does not rely on the upstream compressed ARM wrapper. The AT91X40 `zImage` remains a host reference artifact only. | Do not infer MT6261 zImage compatibility from the reference build. A compressed target path would need a separate no-CP15 wrapper and load/relocation audit. |
 | Cache and barriers | Core CP15 cache/MMU operations stay disabled. The first uncached Linux path uses compiler barriers. Patch 0047 adds optional SoC AHB cache/MPU support, and a later F-next physical candidate records cold boot with AHB cache enabled. | OPT-02 remains open for matched cache performance, DMA coherency, invalidation/write-posting behavior and full peripheral interaction. The static MPU is not per-process isolation. |
 | Exceptions and interrupts | Linux uses the upstream ARM7TDMI-style late data-abort and legacy prefetch-abort paths, copied vector/stub pages, and MT6261 CIRQ/GPT integration. Physical kernel operation has been recorded for identified configurations. | ARM7EJ-S abort writeback/LR details, Thumb fault cases, undefined/SWI return, unusual IRQ nesting and exhaustive error paths remain unproven. Ordinary boot does not close these exception cases. |
-| NOMMU userspace | Linux `mm/nommu.c` and `fs/binfmt_flat.c` support the native bFLT path. Rebuilt LavShell and BusyBox pairs pass exact emitted-code checks; actual Linux guest tests pass direct BusyBox applets, PTY use, and single-child Hush commands/redirection in the minimal-recovery profile. | The earlier `SIGSEGV` was traced to `-ENOMEM` while loading a second 256 KiB RAM-copy BusyBox from an initramfs that already embedded BusyBox; keeping BusyBox on the SD ROMFS in the minimal-recovery profile removed that specific failure. A three-instance Hush pipeline still exceeds contiguous NOMMU memory. PIC/GOTPIC BusyBox guest execution, allocator headroom, exec stack overhead, and long-duration physical stability remain open. See the dated Gate A evidence in `STAGE0_3_CAMPAIGN_PROGRESS.md`; these accelerated LavEmu runs are not physical ARM7EJ-S evidence. |
+| NOMMU userspace | Linux `mm/nommu.c` and `fs/binfmt_flat.c` support the native bFLT path. Rebuilt LavShell and BusyBox pairs pass exact emitted-code checks; actual Linux guest tests pass direct applets, PTY use, and Hush commands. An isolated GOTPIC BusyBox passed two `echo | grep` pipelines with all six BusyBox executions sharing one NOR text mapping and 32 KiB private mappings. | The earlier RAM-copy `SIGSEGV` was `-ENOMEM` while loading a second 256 KiB BusyBox from an initramfs that already embedded BusyBox. Keeping BusyBox on SD ROMFS removed that specific failure; a three-instance RAM-copy pipeline still exceeds contiguous NOMMU memory. The GOTPIC pipeline is an isolated virtual-NOR experiment, not product-rootfs integration or physical acceptance. Full applet coverage, allocator headroom, exec stack overhead, and long-duration physical stability remain open. |
 
 The fresh-series host checkpoint in
 [`kernel-patch-isa-audit-e1e7570.json`](evidence/product/kernel-patch-isa-audit-e1e7570.json)
@@ -40,7 +40,9 @@ those references before libc so the generic libgcc unwinder is not linked.
 This resolves the earlier 46-instruction finding for the supported C-only
 builds. Runtime shell behavior remains a separate acceptance concern: Hush
 single-child commands and redirection pass in the minimal-recovery guest
-profile, but a three-process pipeline exceeds available contiguous NOMMU RAM.
+profile. A three-process RAM-copy pipeline exceeds available contiguous NOMMU
+RAM; an isolated GOTPIC BusyBox guest passed two `echo | grep` pipelines, but
+the product rootfs and physical XIP paths are not accepted.
 
 ## Audit boundaries
 

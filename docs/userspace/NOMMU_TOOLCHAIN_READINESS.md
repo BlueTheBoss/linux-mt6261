@@ -62,6 +62,13 @@ and the machine-readable guest reports under `build/out/`.
   that specific failure. A three-instance Hush pipeline still exceeds
   contiguous NOMMU memory; pipelines and broader script/session workloads are
   not accepted.
+- An isolated PIC/GOTPIC BusyBox XIP experiment later passed two `echo | grep`
+  pipelines in an actual Linux LavEmu guest. Six BusyBox executions shared one
+  NOR text mapping; each kept a 32 KiB private mapping for writable state and
+  stack. Evidence is in
+  `docs/evidence/optimization/busybox-gotpic-hush-pipeline-guest.json`. This
+  does not integrate GOTPIC BusyBox into the product rootfs, establish a
+  general applet sweep, or establish physical XIP behavior.
 - `libc_smoke.bflt` passed actual guest checks for argc/argv/envp, allocation,
   errno, procfs, file I/O, clock, `vfork()` and `waitpid()` in
   `build/out/stage3b-libc-smoke-report.json` (`hardware_verified: false`).
@@ -71,10 +78,11 @@ and the machine-readable guest reports under `build/out/`.
 - `fork()` is not supported by NOMMU. The supported process creation pattern
   is `vfork()` followed by `execve()`; behavior must be tested against the
   exact kernel/libc pair.
-- Do not generalize the minimal-recovery Hush result to every initramfs. The
-  RAM-resident image profile and number of concurrent bFLT instances determine
-  contiguous allocation headroom; the old failure remains reproducible with
-  the oversized embedded-BusyBox profile.
+- Do not generalize the minimal-recovery RAM-copy result to every initramfs or
+  the GOTPIC pipeline result to the product. The RAM-resident image profile and
+  number of concurrent bFLT instances determine contiguous allocation
+  headroom; NOR XIP changes that memory demand but remains an isolated virtual
+  experiment.
 - ROMFS was mounted at `/mnt` and files executed from there. This is not an
   SD-backed primary root transition.
 
