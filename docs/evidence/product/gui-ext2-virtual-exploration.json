@@ -55,6 +55,31 @@
     "virtual_disk_sha256_after_second_boot": "4ecb4c025413c8336cee5fa05e3524a72fc5f2aa81269875e8403dfd2e02ab0a",
     "e2fsck_exit_code_after_second_boot": 4
   },
+  "clean_shutdown_investigation": {
+    "status": "BLOCKED",
+    "acceptance_marker_observed": false,
+    "filesystem_clean": false,
+    "attempts": [
+      {
+        "approach": "Wait 60 guest seconds, SIGKILL the GUI child, wait for it, then write a marker, sync, and unmount.",
+        "instruction_budget": 160000000,
+        "result": "Settings survived but the marker was absent; e2fsck reported stale allocation summaries."
+      },
+      {
+        "approach": "Reduce the timed child-stop path to 20 guest seconds and increase the instruction budget.",
+        "instruction_budget": 135000000,
+        "result": "Settings survived but the marker was absent; e2fsck still reported stale allocation summaries."
+      },
+      {
+        "approach": "Leave the GUI idle, then write the marker, sync, and unmount without waiting for or killing the child.",
+        "instruction_budget": 145000000,
+        "result": "Settings survived but the marker was absent; e2fsck still reported stale allocation summaries."
+      }
+    ],
+    "observed_failure": "The test init did not produce its post-GUI marker before emulator instruction-budget exhaustion. Guest printk extraction also returned only startup lines, so there is no reliable guest-side timeout or unmount result.",
+    "current_hypothesis": "The guest-side timeout path is not reaching its post-GUI section within the simulated instruction budget, or the process/timer behavior differs from the assumed guest-second timing. The existing LavStore probe's own sync/unmount path remains the working reference.",
+    "next_action": "Add an on-card progress marker immediately after GUI exec and another after the wait, then correlate marker presence with a direct guest timer probe before attempting further clean-shutdown variants."
+  },
   "acceptance": "NOT_ACCEPTED",
   "next_action": "Run the GUI Settings workload with a verified guest-side sync and unmount completion marker and require a clean e2fsck result; retain physical SD write acceptance as owner-operated."
 }
