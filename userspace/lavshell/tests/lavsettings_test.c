@@ -51,6 +51,14 @@ int main(void)
     assert(r.clock_24h == 1);
     assert(r.key_repeat_ms == 400);
 
+    /* A failed destination must be reported instead of looking persistent. */
+    {
+        char bad_path[256];
+        int n = snprintf(bad_path, sizeof(bad_path), "%s/missing/settings.kv", tmpl);
+        assert(n > 0 && (size_t)n < sizeof(bad_path));
+        assert(lavsettings_save(bad_path, &r) < 0);
+    }
+
     unlink(tmpl);
     puts("lavsettings tests passed");
     return 0;

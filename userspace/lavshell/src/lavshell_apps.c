@@ -1306,14 +1306,18 @@ static int settings_key(lav_app_ctx_t *ctx, lav_key_t key, lav_key_ev_t ev, uint
             if (key == LAV_KEY_OK || key == LAV_KEY_SOFT_LEFT) {
                 lav_settings_t st;
                 if (g_settings_app_focus == 0) {
-                    lavui_theme_toggle();
+                    int paper = (lavui_theme_current() != LAV_THEME_PAPER);
                     (void)lavsettings_load(NULL, &st);
-                    st.paper_theme = (lavui_theme_current() == LAV_THEME_PAPER) ? 1 : 0;
-                    (void)lavsettings_save(NULL, &st);
+                    st.paper_theme = paper;
+                    if (lavsettings_save(NULL, &st) == 0)
+                        lavui_theme_set(paper ? LAV_THEME_PAPER : LAV_THEME_OBSIDIAN);
+                    else
+                        lavsdk_notify(ctx, "SET", "Theme save failed");
                 } else if (g_settings_app_focus == 1) {
                     (void)lavsettings_load(NULL, &st);
                     st.clock_24h = st.clock_24h ? 0 : 1;
-                    (void)lavsettings_save(NULL, &st);
+                    if (lavsettings_save(NULL, &st) != 0)
+                        lavsdk_notify(ctx, "SET", "Clock save failed");
                 } else {
                     if (lavsettings_reset(NULL, &st) == 0) {
                         lavui_theme_set(LAV_THEME_OBSIDIAN);

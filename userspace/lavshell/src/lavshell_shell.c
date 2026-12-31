@@ -596,11 +596,15 @@ void lavshell_handle_key(lav_key_t key, lav_key_ev_t ev, uint32_t now_ms)
         else if (key == LAV_KEY_OK || key == LAV_KEY_SOFT_LEFT) {
             if (g_qs_focus == 0) {
                 lav_settings_t st;
-                lavui_theme_toggle();
+                int paper = (lavui_theme_current() != LAV_THEME_PAPER);
                 (void)lavsettings_load(NULL, &st);
-                st.paper_theme = (lavui_theme_current() == LAV_THEME_PAPER) ? 1 : 0;
-                (void)lavsettings_save(NULL, &st);
-                g_dirty = 1;
+                st.paper_theme = paper;
+                if (lavsettings_save(NULL, &st) == 0) {
+                    lavui_theme_set(paper ? LAV_THEME_PAPER : LAV_THEME_OBSIDIAN);
+                    g_dirty = 1;
+                } else {
+                    lavsdk_notify(&g_ctx, "SET", "Theme save failed");
+                }
             }
             else if (g_qs_focus == 1) { lavsdk_notify(&g_ctx, "DISP", "Backlight HW unavailable"); }
             else if (g_qs_focus == 2) { lavshell_set_screen(LAV_SCREEN_NOTIFICATIONS); }
