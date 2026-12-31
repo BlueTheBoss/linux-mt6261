@@ -737,15 +737,19 @@
         "PE06-02"
       ],
       "priority": "P1",
-      "implementation_status": "TODO",
-      "validation_status": "TODO",
+      "implementation_status": "IN_PROGRESS",
+      "validation_status": "HOST_VALIDATED",
       "acceptance_criteria": [
         "Settings, notes, contacts, events, and tasks survive restart or report recovery from malformed/partial files."
       ],
       "evidence": [
-        "userspace/lavsdk/README.md"
+        "userspace/lavshell/src/lavstore.c",
+        "userspace/lavshell/tests/lavstore_test.c",
+        "tools/mt6261/test_lavstore.py",
+        "docs/evidence/STAGE0_3/lavstore-host-validation.json",
+        "docs/evidence/STAGE0_3/lavstore-virtual-persistence.json"
       ],
-      "blocker": null
+      "blocker": "Host fsync/rename fault injection preserves existing destinations and cleans temporary files. Actual guest block-write faults, ext2 journal recovery, GUI persistence workflows and physical acceptance remain open."
     },
     {
       "id": "PE05-05",

@@ -3,9 +3,9 @@
   "requirement": "S3-10 / LavStore path and persistence reporting slice",
   "implementation_status": "IN_PROGRESS",
   "validation_status": "HOST_VALIDATED",
-  "source_revision": "cebb440",
+  "source_revision": "8394d0f7b8aaeaecff3a6b58066f57c0a0bbec94",
   "test_command": "python3 tools/mt6261/test_lavstore.py -v",
-  "test_result": "PASS: host harness covers missing override fallback, nonpersistent labeling on the host tmpfs, directory/subdirectory creation, traversal rejection, atomic write, bounded streaming copy/readback, and non-directory root errors.",
+  "test_result": "PASS: host harness covers missing override fallback, nonpersistent labeling on host tmpfs, path bounds, directory creation, traversal rejection, atomic write, bounded streaming copy/readback, and non-directory root errors. Injected temporary-file fsync and rename failures preserve the prior destination and remove the .tmp sibling; injected copy fsync failure preserves the prior copy and cleans its temporary file.",
   "additional_regressions": [
     {
       "command": "python3 tools/mt6261/test_lavcalc.py -v",
@@ -27,12 +27,43 @@
     "An invalid LAVOS_DATA_DIR now falls back to the explicit volatile root instead of being marked persistent.",
     "Persistence probing requires a distinct writable ext2/3/4 or FAT mount; tmpfs and unknown filesystem types remain nonpersistent.",
     "A writable DATA-tier override that cannot be established as persistent is labeled VOLATILE.",
-    "Directory creation errors propagate, and an existing non-directory path returns ENOTDIR."
+    "Directory creation errors propagate, and an existing non-directory path returns ENOTDIR.",
+    "Host fault injection verifies sync and rename failures retain old destinations and clean temporary files."
   ],
   "hardware_verified": false,
   "remaining_phase06_work": [
-    "Integrate current LavStore source into the virtual ext2 reboot-persistence guest and verify persisted user settings and Notes through the GUI.",
+    "Run controlled actual Linux guest block-write faults and verify ext2 journal recovery and application-visible errors.",
+    "Integrate current LavStore source into graphical Settings and Notes guest workflows and verify persistence across reboot.",
     "Complete mount lifecycle and failure reporting for SD insertion, removal, read-only state, full storage, and invalid filesystems.",
-    "Physical writable SD acceptance remains owner-gated and is not claimed here."
-  ]
+    "Physical writable SD acceptance remains owner-operated and pending; no physical writes are claimed."
+  ],
+  "failure_injection": {
+    "linker_wrappers": [
+      "fsync",
+      "rename"
+    ],
+    "cases": [
+      {
+        "operation": "lavstore_write_atomic",
+        "fault": "temporary-file fsync returns EIO",
+        "expected": "old destination bytes preserved; temporary sibling absent",
+        "result": "PASS"
+      },
+      {
+        "operation": "lavstore_write_atomic",
+        "fault": "rename returns EIO",
+        "expected": "old destination bytes preserved; temporary sibling absent",
+        "result": "PASS"
+      },
+      {
+        "operation": "lavstore_copy_stream",
+        "fault": "temporary-file fsync returns EIO",
+        "expected": "old destination bytes preserved; temporary sibling absent",
+        "result": "PASS"
+      }
+    ],
+    "scope": "Host syscall fault injection only; this does not simulate ext2 journal replay, abrupt power loss, or physical SD behavior.",
+    "test_source_sha256": "dfc9d51f817a1c1aee1a0ad6ed452bcc7d9404f9dcc832682c9638d92d405fe9",
+    "harness_sha256": "d4385089084c08c63e8ccbeba2d859f373ea3fed39d4e79617a7329af2202501"
+  }
 }
