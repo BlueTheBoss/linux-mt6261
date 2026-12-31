@@ -109,6 +109,7 @@ static int run_gui_virtual_timer_diagnostic(char *const argv[])
 	unsigned int steps;
 	long long elapsed_ms = 0;
 
+	klog("<6>GUI-RUN: exec /bin/lavshell\n");
 	pid = vfork();
 	if (pid == 0) {
 		int kfd = open("/dev/kmsg", O_WRONLY);

@@ -46,6 +46,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--instructions", type=int, default=165_000_000)
     parser.add_argument("--keypad-script",
                         help="optional KEY@INSN[:HOLD],... virtual keypad schedule")
+    parser.add_argument("--keypad-after-gui-exec", action="store_true",
+                        help="interpret keypad instruction values relative to GUI exec log")
+    parser.add_argument("--require-settings", action="store_true",
+                        help="fail unless /lavos/settings.kv exists on the virtual SD")
     parser.add_argument("--result", type=Path)
     args = parser.parse_args(argv)
     if args.jobs < 1 or args.instructions < 1:
@@ -94,7 +98,8 @@ def main(argv: list[str] | None = None) -> int:
     kernel = build_dir / "arch/arm/boot/Image"
     guest = run_guest(build_dir, disk, args.instructions, readonly=False,
                       log_prefix="GUI-RUN:", keypad_script=args.keypad_script,
-                      rtc_profile="synthetic-progressing")
+                      rtc_profile="synthetic-progressing",
+                      keypad_after_gui_exec=args.keypad_after_gui_exec)
     if guest["error"] is not None:
         raise RuntimeError(f"native guest emulator fault: {guest['error']}")
 
@@ -113,6 +118,8 @@ def main(argv: list[str] | None = None) -> int:
         raise RuntimeError(f"ext2 is not clean after guest shutdown:\n{check.stdout}\n{check.stderr}")
 
     settings = debugfs_cat(partition, "/lavos/settings.kv")
+    if args.require_settings and not settings:
+        raise RuntimeError("GUI keypad workload did not create /lavos/settings.kv")
     report = {
         "schema": "lavos-gui-virtual-storage-shutdown-v1",
         "source_revision": subprocess.check_output(

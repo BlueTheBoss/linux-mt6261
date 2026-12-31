@@ -29,7 +29,7 @@ from lavemu.sdcard import VirtualSdCard  # noqa: E402
 from lavemu.storage import VirtualSdImage  # noqa: E402
 from lavemu.kernel_probe import ATAGS_BASE, IMAGE_BASE, MACHINE_ID, RAM_END  # noqa: E402
 from unicorn.arm_const import (  # noqa: E402
-    UC_ARM_REG_CPSR, UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2,
+    UC_ARM_REG_CPSR, UC_ARM_REG_PC, UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2,
 )
 
 
@@ -59,7 +59,8 @@ def run_guest(build_dir: Path, disk: Path, instruction_budget: int,
               readonly: bool, log_prefix: str = "EXT2-RW-3D:",
               keypad_script: str | None = None,
               rtc_profile: str | None = None,
-              lcd_ppm_path: Path | None = None) -> dict:
+              lcd_ppm_path: Path | None = None,
+              keypad_after_gui_exec: bool = False) -> dict:
     image_path = build_dir / "arch/arm/boot/Image"
     vmlinux = build_dir / "vmlinux"
     log_addr = find_symbol(vmlinux, "__log_buf")
@@ -90,7 +91,9 @@ def run_guest(build_dir: Path, disk: Path, instruction_budget: int,
         "0": 11, "1": 2, "2": 3, "3": 4, "4": 5, "5": 6,
         "6": 7, "7": 8, "8": 9, "9": 10, "STAR": 55, "HASH": 523,
     }
-    if keypad_script:
+    def schedule_keys(base_instruction: int) -> None:
+        if not keypad_script:
+            return
         matrix = {code: (word, bit) for word, bit, code in
                   ScriptedUsbDevice.KEYPAD_SCRIPT}
         for spec in keypad_script.split(","):
@@ -106,10 +109,16 @@ def run_guest(build_dir: Path, disk: Path, instruction_budget: int,
             if code not in matrix:
                 raise ValueError("key %s has no verified virtual matrix mapping" % name)
             word, bit = matrix[code]
-            cpu.keypad.schedule_key(word, bit, True, at_insn)
-            cpu.keypad.schedule_key(word, bit, False, at_insn + hold_insn)
+            absolute_insn = base_instruction + at_insn
+            cpu.keypad.schedule_key(word, bit, True, absolute_insn)
+            cpu.keypad.schedule_key(word, bit, False, absolute_insn + hold_insn)
             injected_keys.append({"key": name, "instruction": at_insn,
+                                  "absolute_instruction": absolute_insn,
                                   "hold_instructions": hold_insn})
+    if keypad_script and not keypad_after_gui_exec:
+        schedule_keys(0)
+    if keypad_after_gui_exec and not keypad_script:
+        raise ValueError("keypad_after_gui_exec requires a keypad_script")
     image = image_path.read_bytes()
     cpu.write(IMAGE_BASE, image)
     tags = (5, 0x54410001, 1, 4096, 0, 4, 0x54410002, RAM_END, 0, 0, 0)
@@ -122,7 +131,25 @@ def run_guest(build_dir: Path, disk: Path, instruction_budget: int,
     started = time.monotonic()
     error = None
     try:
-        cpu.run(IMAGE_BASE, count=instruction_budget)
+        if keypad_after_gui_exec:
+            remaining = instruction_budget
+            trigger = b"GUI-RUN: exec /bin/lavshell"
+            scheduled = False
+            while remaining > 0:
+                chunk = min(1_000_000, remaining)
+                cpu.run(cpu.reg(UC_ARM_REG_PC) if cpu.instruction_count else IMAGE_BASE,
+                        count=chunk)
+                remaining -= chunk
+                if trigger in cpu.read(log_addr, log_size):
+                    schedule_keys(cpu.instruction_count)
+                    scheduled = True
+                    break
+            if not scheduled:
+                raise CpuFault("GUI exec marker not observed before keypad schedule budget")
+            if remaining > 0:
+                cpu.run(cpu.reg(UC_ARM_REG_PC), count=remaining)
+        else:
+            cpu.run(IMAGE_BASE, count=instruction_budget)
     except CpuFault as exc:
         error = str(exc)
     finally:
