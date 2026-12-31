@@ -511,16 +511,17 @@
       ],
       "priority": "P2",
       "implementation_status": "IN_PROGRESS",
-      "validation_status": "HOST_VALIDATED",
+      "validation_status": "EMULATOR_VALIDATED",
       "acceptance_criteria": [
         "Reads/writes, eviction, sync, errors, interrupted writes, and bounded resident cache pass host/guest checks."
       ],
       "evidence": [
         "userspace/lavvm/README.md",
         "docs/evidence/STAGE0_3/emulator-gated-lavvm-8m.json",
-        "docs/evidence/optimization/lavvm-full-overwrite.json"
+        "docs/evidence/optimization/lavvm-full-overwrite.json",
+        "docs/evidence/optimization/lavvm-large-virtual.json"
       ],
-      "blocker": null
+      "blocker": "The bounded LavVM library passes host fault tests and an 8 MiB actual Linux guest workload on disposable virtual ext2. Integration into persistent settings/application data or SD-backed root and physical storage acceptance remain open."
     },
     {
       "id": "PE03-12",

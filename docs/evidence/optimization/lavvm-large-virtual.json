@@ -1,0 +1,43 @@
+{
+  "schema": "lavos-lavvm-large-virtual-evidence-v1",
+  "requirement": "PE03-11",
+  "source_revision": "d7836cca9c6a8e81295c1b2f839beff33173ba5f",
+  "implementation_status": "IMPLEMENTED",
+  "validation_status": "EMULATOR_VALIDATED",
+  "hardware_verified": false,
+  "runner": {
+    "path": "tools/mt6261/run_lavvm_large_virtual.py",
+    "sha256": "a8fa6778fdcd4788a158b81a38984bd55343dd31a33d1633c8fea51dcfefc53b",
+    "command": "python3 tools/mt6261/run_lavvm_large_virtual.py --build-dir build/out/lavvm-guest --instructions 55000000"
+  },
+  "sources": {
+    "userspace/lavvm/lavvm.c": "88728028e53514c48dfdba7eb32ef575182fa5d6c4c76fd1af7b65415e9a57ff",
+    "tools/mt6261/userspace/lavvm_large_probe.c": "6877cc8cba04c4d72b869782c16f9818f941e39778cf9f3ff5bbae0d2e6db806",
+    "configs/mt6261_virt_sd_rw_defconfig": "a2bff48227d3460a53c8b1feccb1d77709fca6a8700066163885d5e9f353a0ad"
+  },
+  "artifacts": {
+    "kernel_sha256": "ef1da969e4b9d3a84e18bd457452ecbbe7466af802ed002d5cff434e37d9d2da",
+    "probe_bflt_sha256": "5dcbc17702cbcc289b55f1065ab9796127bbc62725cb9dcda278324134f87452",
+    "virtual_sd_bytes": 67108864,
+    "virtual_sd_sha256_after_guest": "402e820d52f9d091c08aaf775f838e8ebf00ee7a5ee8c78bae9b02bf8ec7fda3"
+  },
+  "guest": {
+    "instruction_count": 55006801,
+    "error": null,
+    "cmd17_count": 22,
+    "cmd24_count": 58,
+    "lavvm_lines": [
+      "LAVVM-8M-3E: starting 8 MiB > PSRAM LavVM probe",
+      "LAVVM-8M-3E: OOB read rejected OK",
+      "LAVVM-8M-3E: dataset=8388608 cache=4096 alloc=4384 evict=4 wb=10 rd=2 wr=10",
+      "LAVVM-8M-3E: PASS"
+    ]
+  },
+  "host_oracle": {
+    "e2fsck_returncode": 0,
+    "e2fsck_summary": "lavos-data: 14/16384 files (7.1% non-contiguous), 5432/65504 blocks",
+    "backing_file_size_bytes": 8388608
+  },
+  "result": "PASS: actual Linux guest stored an 8 MiB backing file on a disposable 64 MiB ext2 virtual SD, used a bounded 4096-byte LavVM data cache, forced eviction/writeback, rejected out-of-bounds read, synchronized, and verified ten blocks in reverse order. Host e2fsck returned clean.",
+  "remaining_blocker": "LavVM remains an opt-in userspace library and is not integrated into device settings, app data, or the SD-backed root. Physical SD behavior remains HARDWARE_PENDING."
+}

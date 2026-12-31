@@ -165,3 +165,13 @@
   the `MemAvailable` decrease without evidence of an anonymous mapping leak.
   The image uses an HWA ramfs initramfs, so it does not establish product or
   physical memory behavior.
+
+## PE-03 LavVM large virtual backing store
+
+- Report: [`../optimization/lavvm-large-virtual.json`](../optimization/lavvm-large-virtual.json)
+- Level: `EMULATOR_VALIDATED`; `hardware_verified` is `false`.
+- Scope: current LavVM sources and ARMv5TE bFLT ran natively in Linux under
+  LavEmu against an 8 MiB backing file on disposable 64 MiB ext2 storage. The
+  bounded 4 KiB cache evicted and wrote back data, rejected an out-of-bounds
+  read, synchronized, and verified readback. Host `e2fsck` passed. Device data
+  integration and physical SD acceptance remain open.
