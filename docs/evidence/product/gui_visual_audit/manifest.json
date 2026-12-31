@@ -1,0 +1,215 @@
+{
+  "schema": "lavos-gui-two-theme-visual-audit-v1",
+  "source_revision": "a217df5",
+  "acceptance_report": "build/out/acceptance-gui/report.json",
+  "native_dimensions": "128x160",
+  "screens_per_theme": 17,
+  "themes": [
+    "obsidian",
+    "paper"
+  ],
+  "nearest_neighbor_enlargement": "3x contact sheets",
+  "screens": [
+    "calc",
+    "clock",
+    "error",
+    "files",
+    "home",
+    "launcher",
+    "lock",
+    "music",
+    "notes",
+    "notifications",
+    "packages",
+    "power-menu",
+    "processes",
+    "quick-settings",
+    "settings",
+    "system",
+    "terminal"
+  ],
+  "screenshots": [
+    {
+      "path": "obsidian-calc.ppm",
+      "bytes": 61455,
+      "sha256": "d80c0fe88503cfdaeac32b618098f65bba853599a4976e2b5ae12fd99ca3a804"
+    },
+    {
+      "path": "obsidian-clock.ppm",
+      "bytes": 61455,
+      "sha256": "11df7e1037118c8651f9dc1194b41436ad5bf7695c2f2e5b8226a4e8f257ee27"
+    },
+    {
+      "path": "obsidian-error.ppm",
+      "bytes": 61455,
+      "sha256": "07b17468af6344e73d1d10d9496a02e272079d5e1a4f4b83e04fc197f160497d"
+    },
+    {
+      "path": "obsidian-files.ppm",
+      "bytes": 61455,
+      "sha256": "974dae30bd91a682ad4c3748a6c12d20e870a9b900cff08832e66e70f9f6479a"
+    },
+    {
+      "path": "obsidian-home.ppm",
+      "bytes": 61455,
+      "sha256": "a4e8aed9f75076e39fc16585dff1da614662f55ce85355c0f16734ebb277f6cd"
+    },
+    {
+      "path": "obsidian-launcher.ppm",
+      "bytes": 61455,
+      "sha256": "9947f860fdf5a1f9ed622040cdf6afbac36f54105311c396f1f15a57ae4a2d80"
+    },
+    {
+      "path": "obsidian-lock.ppm",
+      "bytes": 61455,
+      "sha256": "8271b75ef0341386aba1dbbd7cabf0634ced2a1f005fb6926db812f682bb7f10"
+    },
+    {
+      "path": "obsidian-music.ppm",
+      "bytes": 61455,
+      "sha256": "3b181841d898d98079e580d850b4db86cf448badc446741fa5ebb49fcfd4a8c0"
+    },
+    {
+      "path": "obsidian-notes.ppm",
+      "bytes": 61455,
+      "sha256": "8925fd0ec404be7844079211fd6a15a22b301c4771689081a02219a9214863e2"
+    },
+    {
+      "path": "obsidian-notifications.ppm",
+      "bytes": 61455,
+      "sha256": "9b13e725a2cc4b540a5fe8856ae709fb694e0e8c4d850277e7363b699238f9a3"
+    },
+    {
+      "path": "obsidian-packages.ppm",
+      "bytes": 61455,
+      "sha256": "3c1fba19dbebde02bfff0b47f54dffffd08ba56ddb27f775ba3bace21955d5ce"
+    },
+    {
+      "path": "obsidian-power-menu.ppm",
+      "bytes": 61455,
+      "sha256": "a99e16dea2d6fd6919f8d5351513ed8b28c03b64f6cda392df84de9eb3f89571"
+    },
+    {
+      "path": "obsidian-processes.ppm",
+      "bytes": 61455,
+      "sha256": "992aa5627b4503880f65d687daf3fb9f2d5ebe184ee2a298fdfbb7a5d30c29e3"
+    },
+    {
+      "path": "obsidian-quick-settings.ppm",
+      "bytes": 61455,
+      "sha256": "2ff2c701f2a419f4e00195b011828c268309526dd65af755341426c77e7083d6"
+    },
+    {
+      "path": "obsidian-settings.ppm",
+      "bytes": 61455,
+      "sha256": "c210a4699f2d4f176eccb372797fcfdaaafe98e72a9fa50a520aad6722db1ca0"
+    },
+    {
+      "path": "obsidian-system.ppm",
+      "bytes": 61455,
+      "sha256": "6f9802fb81ffb8a02f500082b13777e22805a1f32fa724871cff6f040275e223"
+    },
+    {
+      "path": "obsidian-terminal.ppm",
+      "bytes": 61455,
+      "sha256": "e8964b1e57f24b673c562937d82d71cf607d1ebfbd31be73a5d041c1a209092a"
+    },
+    {
+      "path": "paper-calc.ppm",
+      "bytes": 61455,
+      "sha256": "1597e58efacbaca88124904f37edc8dcc0c323bdb325878624d09f61cb3ff796"
+    },
+    {
+      "path": "paper-clock.ppm",
+      "bytes": 61455,
+      "sha256": "1195237c9bdf418a1fc62f105909a35932d9e274d123cc5963fc1573a2d6948f"
+    },
+    {
+      "path": "paper-error.ppm",
+      "bytes": 61455,
+      "sha256": "f39c0da0df434955069a7855953233b90a64809944a6ab463befbd3a104992ee"
+    },
+    {
+      "path": "paper-files.ppm",
+      "bytes": 61455,
+      "sha256": "4cc41ab13189e829f4ebcab5e1e61b8388393226c4f7b2536b73865de612bd67"
+    },
+    {
+      "path": "paper-home.ppm",
+      "bytes": 61455,
+      "sha256": "c6ae802e942307afab243fba65aa0e3cc271d7aa6e5e7c5dd2d2adcb4f367c3a"
+    },
+    {
+      "path": "paper-launcher.ppm",
+      "bytes": 61455,
+      "sha256": "ef9dacda84991c788ed26ae2e68ab55364c6fcbe966c9a29428511e4b527b7ea"
+    },
+    {
+      "path": "paper-lock.ppm",
+      "bytes": 61455,
+      "sha256": "166fd5754febf14213e3a70ac1219ebb473e96e2ce0c257d0ca450ad0634b167"
+    },
+    {
+      "path": "paper-music.ppm",
+      "bytes": 61455,
+      "sha256": "6c4bcf27b74a33b550cac5729d4a061c8efba4b9f7bf4ee37c8696b2b4b1527f"
+    },
+    {
+      "path": "paper-notes.ppm",
+      "bytes": 61455,
+      "sha256": "8522b807d73193fcba9ecc721cb08c0a433f63383dfd006e1d8ec11513b80e42"
+    },
+    {
+      "path": "paper-notifications.ppm",
+      "bytes": 61455,
+      "sha256": "65cc4b1444340152afaf6cec1212725468a52ef281eea2fb33809c7817bcbd84"
+    },
+    {
+      "path": "paper-packages.ppm",
+      "bytes": 61455,
+      "sha256": "cf5ec85287c2a9b337e76b42232ab634a8f0d7c8a7c70f1b3e72d7e1102299a2"
+    },
+    {
+      "path": "paper-power-menu.ppm",
+      "bytes": 61455,
+      "sha256": "bc70fa4e5b365973eb56cfc1417230a1bf9daaa0328da9d8d3c569bfa684595e"
+    },
+    {
+      "path": "paper-processes.ppm",
+      "bytes": 61455,
+      "sha256": "c9f59996b73d3312edd0ae251742c29983002b70cc421176cd47c9991263049f"
+    },
+    {
+      "path": "paper-quick-settings.ppm",
+      "bytes": 61455,
+      "sha256": "3fd9c0c68b551a245e36fdb134f3aac476a3b9465f326d9050b69b10cc6dce2f"
+    },
+    {
+      "path": "paper-settings.ppm",
+      "bytes": 61455,
+      "sha256": "c84077baf73fe9b45cce51e3ac7d80e6918ff75c3e7d968538992b58521a9a22"
+    },
+    {
+      "path": "paper-system.ppm",
+      "bytes": 61455,
+      "sha256": "fd33c840db3715f848a9e2845cba829290b5e901c655c0c67664daf07d3e568c"
+    },
+    {
+      "path": "paper-terminal.ppm",
+      "bytes": 61455,
+      "sha256": "28d7ed6db18e2936ff1cd188256eca9c465243ed713dfc4dc66e1f365e1f4d11"
+    }
+  ],
+  "contact_sheets": [
+    {
+      "path": "obsidian-contact-3x.png",
+      "sha256": "e656bed43bca1e932f5780f466a4693a367741d071a9f96110b8c25cb76ecec6"
+    },
+    {
+      "path": "paper-contact-3x.png",
+      "sha256": "5a51bda462f52131849fb24d0f940019b8cbedc40d2d51cb9de7a56ce73cb3d8"
+    }
+  ],
+  "hardware_verified": false,
+  "visual_review": "All 34 native renders were inspected in 3x nearest-neighbor contact sheets. No screen content was clipped beyond the 128x160 canvas or visibly overlapped in this software-rendered capture set. Physical panel legibility and keypad responsiveness remain unverified."
+}

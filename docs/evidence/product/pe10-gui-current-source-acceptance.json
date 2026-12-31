@@ -1,9 +1,9 @@
 {
-  "schema": "lavos-gui-native-source-acceptance-v1",
-  "source_revision": "5b00d81",
-  "source_image_sha256": "8718b975d7fd5dae98afbac4b7ebf973f6b875ea4598850ff3886f97d1af5a81",
-  "acceptance_report_path": "report details embedded in this tracked evidence JSON",
-  "acceptance_report_sha256": "01c65ba147af98376ae3de34f3b6315c15a92bdbc83d520d2e41004a85e532ff",
+  "schema": "lavos-gui-native-source-acceptance-v2",
+  "requirement": "PE10-GUI-ACCEPTANCE",
+  "source_revision": "a217df5",
+  "generated_at": "2026-12-31T09:25:27Z",
+  "validation_status": "EMULATOR_VALIDATED",
   "summary": {
     "PASS": 8,
     "HARDWARE_PENDING": 1
@@ -12,41 +12,41 @@
     {
       "requirement": "GUI-01",
       "test": "reproducible_build_artifacts",
+      "environment": "HOST",
       "status": "PASS",
-      "detail": "lavshell.bflt=210908B sha256=89ec9b5f65510ef796585253b5bd36bbd3a9de4c0c1b40ff6b3e26be315e6e46; lavshell-pic-xip.bflt=216036B sha256=2301c34f4bcf3d41af1950fe91d496c080dd30f58b31ab8e90cdea8f5a24a9b7; headless=430080B sha256=e138c39bdc4d716fbb42d47ca9a72dc8995b9126f5e84125e0793c826e15fec3; sim=426232B sha256=ad2bfd14647d44f313a75c9876cee25a2a389928762624eb7c0aa3b9494e3dac",
       "measurements": {
-        "bflt_bytes": 210908,
-        "bflt_sha256": "89ec9b5f65510ef796585253b5bd36bbd3a9de4c0c1b40ff6b3e26be315e6e46",
-        "pic_xip_bflt_bytes": 216036,
-        "pic_xip_bflt_sha256": "2301c34f4bcf3d41af1950fe91d496c080dd30f58b31ab8e90cdea8f5a24a9b7",
-        "headless_bytes": 430080,
-        "headless_sha256": "e138c39bdc4d716fbb42d47ca9a72dc8995b9126f5e84125e0793c826e15fec3",
-        "sim_bytes": 426232,
-        "sim_sha256": "ad2bfd14647d44f313a75c9876cee25a2a389928762624eb7c0aa3b9494e3dac"
+        "bflt_bytes": 211192,
+        "bflt_sha256": "3e4ed0e8bcc1534c14bd83a8f5e09b55fc3190d0b3c7e467d6604561e1b5c5f5",
+        "pic_xip_bflt_bytes": 216324,
+        "pic_xip_bflt_sha256": "f90f3cbea53a8c1b7cbd2ed6fc8358daee4e303b447887bc0dec9e7e7ec0d962",
+        "headless_bytes": 434264,
+        "headless_sha256": "765d08ee3cb283e3d21d40a2b9a7ba15507f72d8c0205bbdb83b3085261a1ee2",
+        "sim_bytes": 426280,
+        "sim_sha256": "06a9e86d7c04f33bc55aec27fc428aeb14a3595a2efd9b4448d6ba11bcda614b"
       }
     },
     {
       "requirement": "GUI-02",
       "test": "bflt_architecture_audit",
+      "environment": "HOST",
       "status": "PASS",
-      "detail": "text=205076B data=308B bss=31728B est_ram=253496B relocs=1365",
       "measurements": {
-        "text_size": 205076,
+        "text_size": 205348,
         "data_size": 308,
         "bss_size": 31728,
         "stack_size": 16384,
-        "estimated_ram_bytes": 253496,
-        "reloc_count": 1365
+        "estimated_ram_bytes": 253768,
+        "reloc_count": 1368
       }
     },
     {
       "requirement": "GUI-02",
       "test": "bflt_pic_xip_architecture_audit",
+      "environment": "HOST",
       "status": "PASS",
-      "detail": "gotpic=True text=210272B ram_mapping=53248B relocs=269",
       "measurements": {
-        "file_size": 216036,
-        "sha256": "2301c34f4bcf3d41af1950fe91d496c080dd30f58b31ab8e90cdea8f5a24a9b7",
+        "file_size": 216324,
+        "sha256": "f90f3cbea53a8c1b7cbd2ed6fc8358daee4e303b447887bc0dec9e7e7ec0d962",
         "flags_decoded": [
           "GOTPIC"
         ],
@@ -58,18 +58,20 @@
     {
       "requirement": "GUI-04",
       "test": "headless_rgb565_screenshots",
+      "environment": "HOST_SIM",
       "status": "PASS",
-      "detail": "Captured 15 native 128x160 RGB565 PPM screenshots",
       "measurements": {
-        "ppm_count": 15,
+        "ppm_count": 34,
+        "expected_count": 34,
+        "missing": [],
         "init_bytes": 40960
       }
     },
     {
       "requirement": "GUI-12",
       "test": "dirty_rect_focus_move_efficiency",
+      "environment": "HOST_SIM",
       "status": "PASS",
-      "detail": "init=40960B, focus_move=11592B (71.7% reduction)",
       "measurements": {
         "init_bytes": 40960,
         "focus_move_bytes": 11592,
@@ -79,27 +81,27 @@
     {
       "requirement": "GUI-07",
       "test": "theme_parity_obsidian_vs_paper",
+      "environment": "HOST_SIM",
       "status": "PASS",
-      "detail": "Obsidian and Paper home PPMs differ as expected",
       "measurements": {}
     },
     {
       "requirement": "GUI-09",
       "test": "multitap_text_input_and_manifest_tests",
+      "environment": "HOST",
       "status": "PASS",
-      "detail": "PASS: test_manifest_valid | PASS: test_manifest_rejects_traversal (invalid or unsafe entry path) | PASS: test_manifest_rejects_over_budget (memory_limit_kib exceeds NOMMU budget) | PASS: test_multitap_textin | test_lavsdk: ALL PASS",
       "measurements": {}
     },
     {
       "requirement": "GUI-03",
       "test": "lavemu_native_linux_lvgl_boot",
+      "environment": "EMULATOR",
       "status": "PASS",
-      "detail": "rc=0 init_attempt=True lcd_display_on=True pixel_overflow=0 ppm_exists=True kernel_sha256=8718b975d7fd5dae98afbac4b7ebf973f6b875ea4598850ff3886f97d1af5a81",
       "measurements": {
         "kernel_bytes": 1315200,
-        "kernel_sha256": "8718b975d7fd5dae98afbac4b7ebf973f6b875ea4598850ff3886f97d1af5a81",
+        "kernel_sha256": "b8926dfd2f277ca4d6201b548d86c59eb2fbe696e9b77936d1a38c25faf7dfe4",
         "instruction_budget": 100000000,
-        "instruction_count": 100034251,
+        "instruction_count": 100034521,
         "trace_checkpoint_name": "init execution attempt",
         "lcd_display_on": true,
         "pixel_overflow": 0,
@@ -112,130 +114,53 @@
     {
       "requirement": "INT-03",
       "test": "physical_hardware_gui_acceptance",
+      "environment": "PHYSICAL",
       "status": "HARDWARE_PENDING",
-      "detail": "Deferred until Codex Stage 0-3 canonical acceptance & owner authorization.",
       "measurements": {}
     }
   ],
-  "screenshots": [
-    {
-      "path": "docs/evidence/product/gui_screenshots/calc.ppm",
-      "bytes": 61455,
-      "sha256": "d80c0fe88503cfdaeac32b618098f65bba853599a4976e2b5ae12fd99ca3a804",
-      "dimensions": "128x160",
-      "format": "PPM RGB"
-    },
-    {
-      "path": "docs/evidence/product/gui_screenshots/clock.ppm",
-      "bytes": 61455,
-      "sha256": "11df7e1037118c8651f9dc1194b41436ad5bf7695c2f2e5b8226a4e8f257ee27",
-      "dimensions": "128x160",
-      "format": "PPM RGB"
-    },
-    {
-      "path": "docs/evidence/product/gui_screenshots/files.ppm",
-      "bytes": 61455,
-      "sha256": "974dae30bd91a682ad4c3748a6c12d20e870a9b900cff08832e66e70f9f6479a",
-      "dimensions": "128x160",
-      "format": "PPM RGB"
-    },
-    {
-      "path": "docs/evidence/product/gui_screenshots/home-obsidian.ppm",
-      "bytes": 61455,
-      "sha256": "a4e8aed9f75076e39fc16585dff1da614662f55ce85355c0f16734ebb277f6cd",
-      "dimensions": "128x160",
-      "format": "PPM RGB"
-    },
-    {
-      "path": "docs/evidence/product/gui_screenshots/home-paper.ppm",
-      "bytes": 61455,
-      "sha256": "c6ae802e942307afab243fba65aa0e3cc271d7aa6e5e7c5dd2d2adcb4f367c3a",
-      "dimensions": "128x160",
-      "format": "PPM RGB"
-    },
-    {
-      "path": "docs/evidence/product/gui_screenshots/launcher.ppm",
-      "bytes": 61455,
-      "sha256": "9947f860fdf5a1f9ed622040cdf6afbac36f54105311c396f1f15a57ae4a2d80",
-      "dimensions": "128x160",
-      "format": "PPM RGB"
-    },
-    {
-      "path": "docs/evidence/product/gui_screenshots/lock.ppm",
-      "bytes": 61455,
-      "sha256": "8271b75ef0341386aba1dbbd7cabf0634ced2a1f005fb6926db812f682bb7f10",
-      "dimensions": "128x160",
-      "format": "PPM RGB"
-    },
-    {
-      "path": "docs/evidence/product/gui_screenshots/music.ppm",
-      "bytes": 61455,
-      "sha256": "3b181841d898d98079e580d850b4db86cf448badc446741fa5ebb49fcfd4a8c0",
-      "dimensions": "128x160",
-      "format": "PPM RGB"
-    },
-    {
-      "path": "docs/evidence/product/gui_screenshots/native-linux-lavemu.ppm",
-      "bytes": 61455,
-      "sha256": "b9c0e051e2d15c46a5c433019f16d5358e07a87d1ccf2a7ffa54c6157699134c",
-      "dimensions": "128x160",
-      "format": "PPM RGB",
-      "environment": "native Linux under LavEmu"
-    },
-    {
-      "path": "docs/evidence/product/gui_screenshots/notes.ppm",
-      "bytes": 61455,
-      "sha256": "8925fd0ec404be7844079211fd6a15a22b301c4771689081a02219a9214863e2",
-      "dimensions": "128x160",
-      "format": "PPM RGB"
-    },
-    {
-      "path": "docs/evidence/product/gui_screenshots/packages.ppm",
-      "bytes": 61455,
-      "sha256": "3c1fba19dbebde02bfff0b47f54dffffd08ba56ddb27f775ba3bace21955d5ce",
-      "dimensions": "128x160",
-      "format": "PPM RGB"
-    },
-    {
-      "path": "docs/evidence/product/gui_screenshots/processes.ppm",
-      "bytes": 61455,
-      "sha256": "e6ef3010256719f12815a4c95040376d8328d150431ecb8ffbe8d70398144d87",
-      "dimensions": "128x160",
-      "format": "PPM RGB"
-    },
-    {
-      "path": "docs/evidence/product/gui_screenshots/quick-settings.ppm",
-      "bytes": 61455,
-      "sha256": "2ff2c701f2a419f4e00195b011828c268309526dd65af755341426c77e7083d6",
-      "dimensions": "128x160",
-      "format": "PPM RGB"
-    },
-    {
-      "path": "docs/evidence/product/gui_screenshots/settings.ppm",
-      "bytes": 61455,
-      "sha256": "c210a4699f2d4f176eccb372797fcfdaaafe98e72a9fa50a520aad6722db1ca0",
-      "dimensions": "128x160",
-      "format": "PPM RGB"
-    },
-    {
-      "path": "docs/evidence/product/gui_screenshots/system.ppm",
-      "bytes": 61455,
-      "sha256": "6f9802fb81ffb8a02f500082b13777e22805a1f32fa724871cff6f040275e223",
-      "dimensions": "128x160",
-      "format": "PPM RGB"
-    },
-    {
-      "path": "docs/evidence/product/gui_screenshots/terminal.ppm",
-      "bytes": 61455,
-      "sha256": "e8964b1e57f24b673c562937d82d71cf607d1ebfbd31be73a5d041c1a209092a",
-      "dimensions": "128x160",
-      "format": "PPM RGB"
+  "artifacts": {
+    "bflt_bytes": 211192,
+    "bflt_sha256": "3e4ed0e8bcc1534c14bd83a8f5e09b55fc3190d0b3c7e467d6604561e1b5c5f5",
+    "pic_xip_bflt_bytes": 216324,
+    "pic_xip_bflt_sha256": "f90f3cbea53a8c1b7cbd2ed6fc8358daee4e303b447887bc0dec9e7e7ec0d962",
+    "headless_bytes": 434264,
+    "headless_sha256": "765d08ee3cb283e3d21d40a2b9a7ba15507f72d8c0205bbdb83b3085261a1ee2",
+    "sim_bytes": 426280,
+    "sim_sha256": "06a9e86d7c04f33bc55aec27fc428aeb14a3595a2efd9b4448d6ba11bcda614b",
+    "kernel_guest": {
+      "kernel_bytes": 1315200,
+      "kernel_sha256": "b8926dfd2f277ca4d6201b548d86c59eb2fbe696e9b77936d1a38c25faf7dfe4",
+      "instruction_budget": 100000000,
+      "instruction_count": 100034521,
+      "trace_checkpoint_name": "init execution attempt",
+      "lcd_display_on": true,
+      "pixel_overflow": 0,
+      "ramwr_start_count": 20,
+      "guest_ppm": true,
+      "guest_ppm_sha256": "b9c0e051e2d15c46a5c433019f16d5358e07a87d1ccf2a7ffa54c6157699134c",
+      "hardware_verified": false
     }
-  ],
-  "visual_scope": "Actual current-source 128x160 headless renders: 15 screens; Home captured in Obsidian and Paper. This run did not capture every screen in both themes and is not the complete visual audit.",
+  },
+  "visual_scope": {
+    "screens": 34,
+    "screens_per_theme": 17,
+    "themes": [
+      "Obsidian",
+      "Paper"
+    ],
+    "native_dimensions": "128x160",
+    "capture": "current-source headless LVGL rendering",
+    "manifest": "docs/evidence/product/gui_visual_audit/manifest.json",
+    "manifest_sha256": "cdcd93681416dad557e1d4c738c695eb08ad34e752d0c8ae7c449442147ad571"
+  },
+  "acceptance_report": {
+    "path": "build/out/acceptance-gui/report.json",
+    "sha256": "df331620efb91ea0f507d0712ac9c0a210fd8261d6d72a609410d046c4b69856"
+  },
   "hardware_verified": false,
   "limitations": [
-    "Physical display and keypad responsiveness remain pending.",
-    "Non-Home application screens were captured in only one theme in this batch."
+    "Physical display, keypad responsiveness, RTC and hardware rendering remain unverified.",
+    "GUI screenshot evidence is software-rendered; the current-source Linux GUI guest passes in LavEmu only."
   ]
 }

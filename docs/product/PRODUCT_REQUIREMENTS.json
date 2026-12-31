@@ -657,13 +657,14 @@
       "implementation_status": "IN_PROGRESS",
       "validation_status": "EMULATOR_VALIDATED",
       "acceptance_criteria": [
-        "Native-size and nearest-neighbor screenshots plus pixel hashes cover representative states."
+        "Native-size and nearest-neighbor screenshots plus pixel hashes cover all existing screens in both themes and representative interaction states."
       ],
       "evidence": [
-        "build/out/gui-retained/acceptance-gui/",
-        "docs/STAGE4_5_CLOSURE.json"
+        "docs/evidence/product/gui_visual_audit/manifest.json",
+        "docs/evidence/product/pe10-gui-current-source-acceptance.json",
+        "build/out/acceptance-gui/"
       ],
-      "blocker": null
+      "blocker": "Physical rendering and input remain HARDWARE_PENDING; automated software rendering covers all 17 existing screens in both themes."
     },
     {
       "id": "PE05-01",
