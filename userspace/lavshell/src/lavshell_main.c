@@ -58,6 +58,57 @@ static void render_and_shot(const char *path, uint32_t t_ms)
     if (path && lavui_pal_export_ppm(path) == 0)
         printf("SHOT: %s\n", path);
 }
+
+static void capture_theme_screens(const char *out_dir, const char *theme,
+				  lav_theme_id_t theme_id, uint32_t base_ms)
+{
+	static const struct {
+		const char *name;
+		const char *app_id;
+	} apps[] = {
+		{ "system", "lavos.system" },
+		{ "files", "lavos.files" },
+		{ "settings", "lavos.settings" },
+		{ "notes", "lavos.notes" },
+		{ "terminal", "lavos.terminal" },
+		{ "processes", "lavos.processes" },
+		{ "calc", "lavos.calc" },
+		{ "packages", "lavos.packages" },
+		{ "music", "lavos.music" },
+		{ "clock", "lavos.clock" },
+	};
+	char path[192];
+	unsigned i;
+
+	lavui_theme_set(theme_id);
+	lavshell_set_screen(LAV_SCREEN_HOME);
+	snprintf(path, sizeof(path), "%s/%s-home.ppm", out_dir, theme);
+	render_and_shot(path, base_ms + 10);
+	lavshell_set_screen(LAV_SCREEN_LAUNCHER);
+	snprintf(path, sizeof(path), "%s/%s-launcher.ppm", out_dir, theme);
+	render_and_shot(path, base_ms + 20);
+	lavshell_set_screen(LAV_SCREEN_LOCK);
+	snprintf(path, sizeof(path), "%s/%s-lock.ppm", out_dir, theme);
+	render_and_shot(path, base_ms + 30);
+	lavshell_set_screen(LAV_SCREEN_QUICK_SETTINGS);
+	snprintf(path, sizeof(path), "%s/%s-quick-settings.ppm", out_dir, theme);
+	render_and_shot(path, base_ms + 40);
+	lavshell_set_screen(LAV_SCREEN_NOTIFICATIONS);
+	snprintf(path, sizeof(path), "%s/%s-notifications.ppm", out_dir, theme);
+	render_and_shot(path, base_ms + 50);
+	lavshell_set_screen(LAV_SCREEN_POWER_MENU);
+	snprintf(path, sizeof(path), "%s/%s-power-menu.ppm", out_dir, theme);
+	render_and_shot(path, base_ms + 60);
+	lavsdk_set_error(NULL, "System", "Action unavailable");
+	snprintf(path, sizeof(path), "%s/%s-error.ppm", out_dir, theme);
+	render_and_shot(path, base_ms + 70);
+	for (i = 0; i < sizeof(apps) / sizeof(apps[0]); i++) {
+		lavshell_launch_app_by_id(apps[i].app_id);
+		snprintf(path, sizeof(path), "%s/%s-%s.ppm", out_dir, theme,
+			 apps[i].name);
+		render_and_shot(path, base_ms + 100 + i * 10);
+	}
+}
 #endif
 
 int main(int argc, char **argv)
@@ -159,69 +210,9 @@ int main(int argc, char **argv)
                LAVUI_DRAW_BUF_ROWS, (unsigned)sizeof(g_draw_buf));
 
         if (out_dir) {
-            char p[160];
-            snprintf(p, sizeof(p), "%s/home-obsidian.ppm", out_dir);
-            lavui_theme_set(LAV_THEME_OBSIDIAN);
-            lavshell_set_screen(LAV_SCREEN_HOME);
-            render_and_shot(p, 100);
-
-            snprintf(p, sizeof(p), "%s/home-paper.ppm", out_dir);
-            lavui_theme_set(LAV_THEME_PAPER);
-            lavshell_set_screen(LAV_SCREEN_HOME);
-            render_and_shot(p, 200);
-
-            lavui_theme_set(LAV_THEME_OBSIDIAN);
-            snprintf(p, sizeof(p), "%s/launcher.ppm", out_dir);
-            lavshell_set_screen(LAV_SCREEN_LAUNCHER);
-            render_and_shot(p, 300);
-
-            snprintf(p, sizeof(p), "%s/lock.ppm", out_dir);
-            lavshell_set_screen(LAV_SCREEN_LOCK);
-            render_and_shot(p, 400);
-
-            snprintf(p, sizeof(p), "%s/quick-settings.ppm", out_dir);
-            lavshell_set_screen(LAV_SCREEN_QUICK_SETTINGS);
-            render_and_shot(p, 500);
-
-            snprintf(p, sizeof(p), "%s/system.ppm", out_dir);
-            lavshell_launch_app_by_id("lavos.system");
-            render_and_shot(p, 600);
-
-            snprintf(p, sizeof(p), "%s/files.ppm", out_dir);
-            lavshell_launch_app_by_id("lavos.files");
-            render_and_shot(p, 700);
-
-            snprintf(p, sizeof(p), "%s/settings.ppm", out_dir);
-            lavshell_launch_app_by_id("lavos.settings");
-            render_and_shot(p, 800);
-
-            snprintf(p, sizeof(p), "%s/notes.ppm", out_dir);
-            lavshell_launch_app_by_id("lavos.notes");
-            render_and_shot(p, 900);
-
-            snprintf(p, sizeof(p), "%s/terminal.ppm", out_dir);
-            lavshell_launch_app_by_id("lavos.terminal");
-            render_and_shot(p, 1000);
-
-            snprintf(p, sizeof(p), "%s/processes.ppm", out_dir);
-            lavshell_launch_app_by_id("lavos.processes");
-            render_and_shot(p, 1100);
-
-            snprintf(p, sizeof(p), "%s/calc.ppm", out_dir);
-            lavshell_launch_app_by_id("lavos.calc");
-            render_and_shot(p, 1200);
-
-            snprintf(p, sizeof(p), "%s/packages.ppm", out_dir);
-            lavshell_launch_app_by_id("lavos.packages");
-            render_and_shot(p, 1300);
-
-            snprintf(p, sizeof(p), "%s/music.ppm", out_dir);
-            lavshell_launch_app_by_id("lavos.music");
-            render_and_shot(p, 1400);
-
-            snprintf(p, sizeof(p), "%s/clock.ppm", out_dir);
-            lavshell_launch_app_by_id("lavos.clock");
-            render_and_shot(p, 1500);
+            capture_theme_screens(out_dir, "obsidian", LAV_THEME_OBSIDIAN,
+				  100);
+	    capture_theme_screens(out_dir, "paper", LAV_THEME_PAPER, 1000);
 
             /* Exercise partial redraw cost on single focus move */
             lavui_theme_set(LAV_THEME_OBSIDIAN);

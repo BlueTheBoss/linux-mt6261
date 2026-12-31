@@ -190,6 +190,10 @@ def main() -> int:
     # GUI-04, GUI-05, GUI-07, GUI-08, GUI-12: Headless rendering & dirty-rect test
     if headless_path.is_file():
         shots_dir.mkdir(parents=True, exist_ok=True)
+        # The output directory is generated evidence; remove prior PPMs so
+        # stale screenshots cannot satisfy this run's completeness check.
+        for stale in shots_dir.glob("*.ppm"):
+            stale.unlink()
         rc, out = run_cmd([str(headless_path), "--shots", str(shots_dir)])
         focus_bytes = None
         init_bytes = None
@@ -202,12 +206,24 @@ def main() -> int:
                 for tok in line.split():
                     if tok.startswith("bytes="):
                         focus_bytes = int(tok.split("=")[1])
-        ppm_count = len(list(shots_dir.glob("*.ppm")))
+        theme_screens = (
+            "home", "launcher", "lock", "quick-settings", "notifications",
+            "power-menu", "error", "system", "files", "settings", "notes",
+            "terminal", "processes", "calc", "packages", "music", "clock",
+        )
+        expected_shots = {
+            f"{theme}-{screen}.ppm"
+            for theme in ("obsidian", "paper") for screen in theme_screens
+        }
+        actual_shots = {path.name for path in shots_dir.glob("*.ppm")}
+        missing_shots = sorted(expected_shots - actual_shots)
+        ppm_count = len(actual_shots)
         results.append(check_item(
             "GUI-04", "headless_rgb565_screenshots", "HOST_SIM",
-            "PASS" if rc == 0 and ppm_count >= 15 else "FAIL",
-            f"Captured {ppm_count} native 128x160 RGB565 PPM screenshots",
-            {"ppm_count": ppm_count, "init_bytes": init_bytes},
+            "PASS" if rc == 0 and not missing_shots and actual_shots == expected_shots else "FAIL",
+            f"Captured {ppm_count} native 128x160 PPM screens; missing={missing_shots}",
+            {"ppm_count": ppm_count, "expected_count": len(expected_shots),
+             "missing": missing_shots, "init_bytes": init_bytes},
         ))
         if focus_bytes is not None and init_bytes:
             reduction = round((1.0 - (focus_bytes / init_bytes)) * 100.0, 1)
@@ -221,8 +237,8 @@ def main() -> int:
             csv_rows.append({"metric": "headless_focus_move_bytes", "value": focus_bytes, "unit": "bytes", "env": "HEADLESS"})
             csv_rows.append({"metric": "dirty_rect_reduction_pct", "value": reduction, "unit": "pct", "env": "HEADLESS"})
         # Theme parity check: Obsidian vs Paper PPMs must differ significantly
-        obs = shots_dir / "home-obsidian.ppm"
-        pap = shots_dir / "home-paper.ppm"
+        obs = shots_dir / "obsidian-home.ppm"
+        pap = shots_dir / "paper-home.ppm"
         if obs.is_file() and pap.is_file() and obs.read_bytes() != pap.read_bytes():
             results.append(check_item("GUI-07", "theme_parity_obsidian_vs_paper", "HOST_SIM", "PASS", "Obsidian and Paper home PPMs differ as expected"))
         else:
