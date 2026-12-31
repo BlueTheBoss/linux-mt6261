@@ -1,6 +1,6 @@
 {
   "schema": "lavos-stage0-3-backlog-v1",
-  "snapshot_commit": "ef31b29",
+  "snapshot_commit": "3bf8f96",
   "source_branch": "main",
   "inventory_note": "Deduplicated cross-document and source inventory. The request estimates approximately 200 original overlapping entries; source files do not provide one canonical count.",
   "states": [
@@ -49,13 +49,14 @@
       "implementation": [
         "docs/hardware/mt6261-spec.json",
         "docs/hardware/REGISTER_MAP.md",
-        "tools/validate_hardware_spec.py"
+        "tools/validate_hardware_spec.py",
+        "docs/HARDWARE_EVIDENCE.md Phase 01 reconciliation from later Linux evidence; docs/PHASE07_INPUT_AUDIT.md; docs/PHASE07_RTC_AUDIT.md; docs/MSDC_FINDINGS.md"
       ],
       "test_evidence": [
-        "Expanded 48-register register_detail fields and peripheral model inventory; python3 tools/validate_hardware_spec.py passes; tools.test_validate_hardware_spec plus firmware literal-xref tests pass 12/12. Cross-source semantic reconciliation is still open."
+        "Hardware evidence ledger now distinguishes inherited code, physical observations, emulator validation, and unknown board population across CPU/clock, CIRQ/GPT, memory/cache/MPU, LCD, keypad, SD, RTC, DSP/audio, and optional peripherals. Known discrepancies and blockers are stated in docs/HARDWARE_EVIDENCE.md. Existing strict hardware-spec register validator results remain unchanged."
       ],
       "artifact_identity": "Updated docs/hardware/mt6261-spec.json; validator result at source worktree; no private firmware dump included.",
-      "remaining_blocker": "Several reset values and access semantics remain unknown or come from non-MT6261 cross-references.",
+      "remaining_blocker": "Exact active PLL/GPT frequencies, complete RAM reservations, panel and board revision identity, multi-key rollover, valid RTC month interpretation, DSP firmware/mailbox operation, optional component population, and several register reset/access semantics still require source or physical evidence.",
       "responsible_campaign": "C01"
     },
     {
@@ -95,10 +96,10 @@
         "Linux 3.18.140 ARM NOMMU port; tools/mt6261/audit.py; emulator/lavemu/cpu.py"
       ],
       "test_evidence": [
-        "PYTHONPATH=emulator python3 -m unittest emulator.tests.test_cpu -v passes 27/27, covering ARM and Thumb snippets, SVC/IRQ, banked registers, strict/accelerated loop equivalence and unsupported CP15/modes. Actual Stage 3 Linux guest also reaches the init execution attempt in LavEmu; this does not prove full ARM7 exception fidelity."
+        "ARM/Thumb/SVC/IRQ CPU suite passes 27/27 as an emulator model check; fresh 56-patch application and deterministic kernel image audit are recorded in docs/evidence/product/kernel-patch-isa-audit-e1e7570.json. Native exact ELF/bFLT audit passes five fixtures and reports zero unsupported findings for RAM/PIC LavShell, standard/PIC BusyBox, and all 11 HWA payloads after hidden unused EHABI personality stubs were added. Actual Linux guest direct BusyBox true/false and PTY pass; Hush external-child, redirection, and pipeline tests remain signal 11 (139). Physical ARM7EJ-S exception behavior remains unverified."
       ],
       "artifact_identity": "Actual guest Image SHA-256 b747955092257274c23af52d2b06e5aacdfe4f65121b2f8ab94c65706c0a0754; host CPU test suite at current source changes.",
-      "remaining_blocker": "Complete instruction/exception fidelity and physical edge-case tests have not been demonstrated.",
+      "remaining_blocker": "Physical ARM7EJ-S instruction/exception cases, complete CPU-instruction path audit, and full exception fidelity remain open. PIC/GOTPIC BusyBox guest execution is not validated; Hush external child execution is failing in the actual Linux LavEmu guest.",
       "responsible_campaign": "C01"
     },
     {

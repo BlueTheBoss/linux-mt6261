@@ -16,11 +16,11 @@ they do not provide a conventional MMU. See
 |---|---|---|
 | CPU model and ID dispatch | Patch 0004 adds an ARM7EJ-S NOMMU processor record using the ARM7TDMI v4T exception/cache hooks, with core CP15 features disabled. The MT6261 path uses a project-local software processor ID and avoids the generic extended-ID CP15 probe. CPU and machine identities are separate. | The software ID is a dispatch token, not a measured silicon ID. Static source and ELF checks do not prove every CPU exception or ID-dependent path on ARM7EJ-S silicon. |
 | Machine and memory layout | Patch 0005 adds the MT6261 machine descriptor, raw Image layout, boot parameters, low-memory reservation and CIRQ/GPT integration. `configs/mt6261_minimal_defconfig` selects the ARMv5TE, ARM-state, soft-float NOMMU path. The 56-patch series is prepared from the pinned source by `make prepare-kernel`. | The provisional 4 MiB usable-RAM map and legacy SYSRAM range still need complete independent physical characterization. Loader-provided remap/cache state is an explicit contract and must match each boot method. |
-| Instruction set | The kernel raw Image is built for ARMv5TE in ARM state with soft-float and audited for entry/layout and suspicious later-ISA or coprocessor instructions. A new mapped-code checker audits exact ELF/bFLT pairs and skips literal/data mapping ranges. It reports 46 linked VFP/coprocessor unwind-helper instructions in both RAM and PIC/GOTPIC LavShell; these are not claimed to execute in normal C/soft-float workloads. | Native userspace emitted-code acceptance is open until the linked unwinder helpers are removed through a source-backed change or their non-reachability is demonstrated for supported workloads. Do not suppress the findings as harmless. ELF attributes and opcode scans do not prove all executed paths; ARM7EJ-S exception and banked-register behavior is not established by the ARM926-based LavEmu backend. |
+| Instruction set | Kernel and native C bFLT code target ARMv5TE, ARM state, soft-float. The linked-code checker audits exact ELF/bFLT pairs and excludes mapped literal/data ranges. Hidden EHABI personality stubs now prevent the unused generic libgcc unwinder from entering C-only LavShell and BusyBox artifacts. Current RAM and PIC/GOTPIC LavShell, standard BusyBox, PIC/GOTPIC BusyBox, and HWA native payloads pass the fail-closed audit with zero unsupported findings. | Static scans do not prove every runtime path or exception behavior. The C-only contract does not validate C++ exception unwinding. ARM7EJ-S exception and banked-register behavior is not established by the ARM926-based LavEmu backend. |
 | Decompressor | The MT6261 boot path builds and enters a raw `Image`; it does not rely on the upstream compressed ARM wrapper. The AT91X40 `zImage` remains a host reference artifact only. | Do not infer MT6261 zImage compatibility from the reference build. A compressed target path would need a separate no-CP15 wrapper and load/relocation audit. |
 | Cache and barriers | Core CP15 cache/MMU operations stay disabled. The first uncached Linux path uses compiler barriers. Patch 0047 adds optional SoC AHB cache/MPU support, and a later F-next physical candidate records cold boot with AHB cache enabled. | OPT-02 remains open for matched cache performance, DMA coherency, invalidation/write-posting behavior and full peripheral interaction. The static MPU is not per-process isolation. |
 | Exceptions and interrupts | Linux uses the upstream ARM7TDMI-style late data-abort and legacy prefetch-abort paths, copied vector/stub pages, and MT6261 CIRQ/GPT integration. Physical kernel operation has been recorded for identified configurations. | ARM7EJ-S abort writeback/LR details, Thumb fault cases, undefined/SWI return, unusual IRQ nesting and exhaustive error paths remain unproven. Ordinary boot does not close these exception cases. |
-| NOMMU userspace | Linux `mm/nommu.c` and `fs/binfmt_flat.c` support the native bFLT path. The project builds uClibc-ng and BusyBox profiles; current GUI acceptance audits the rebuilt shell and executes the unified Image in LavEmu. PIC/GOTPIC and application-XIP paths have separate artifacts and acceptance evidence. | Keep RAM-copy, PIC/XIP and kernel-XIP evidence distinct. Allocator headroom, exec stack overhead, contiguous allocation behavior and long-duration application stability still need matched physical acceptance. |
+| NOMMU userspace | Linux `mm/nommu.c` and `fs/binfmt_flat.c` support the native bFLT path. Rebuilt LavShell and BusyBox pairs pass exact emitted-code checks; an actual Linux guest under LavEmu passes direct BusyBox applets and PTY acceptance. | BusyBox Hush builtin commands pass, but Hush external-child execution, redirection, and pipelines currently terminate with signal 11 (139). Direct LavTest vfork/exec and PTY paths pass. PIC/GOTPIC BusyBox guest execution, allocator headroom, exec stack overhead, contiguous allocation behavior, and long-duration physical stability remain open. |
 
 The fresh-series host checkpoint in
 [`kernel-patch-isa-audit-e1e7570.json`](evidence/product/kernel-patch-isa-audit-e1e7570.json)
@@ -30,13 +30,16 @@ ARMv5TE, ARM state and Thumb-1; the project audit and reviewed later-ISA scan
 passed. This strengthens the reproducible-build and emitted-code evidence but
 does not close the exception-fidelity or physical acceptance items above.
 
-The native userspace scan is tracked separately in
-[`pe02-native-bflt-isa-audit.json`](evidence/product/pe02-native-bflt-isa-audit.json).
-The checker passed five strict fixtures and exact ELF-to-bFLT conversion checks,
-but the two LavShell variants fail closed on 46 linked VFP/coprocessor unwind
-instructions. A temporary no-unwind-flags experiment produced an identical
-binary. The findings remain open; routine GUI/lifecycle runs do not prove those
-unwind branches unreachable.
+The native userspace resolution is tracked in
+[`pe02-native-bflt-isa-resolution.json`](evidence/product/pe02-native-bflt-isa-resolution.json).
+Five strict checker fixtures pass. The exact ELF-to-bFLT audits report zero
+unsupported findings for RAM and PIC/GOTPIC LavShell, standard and PIC/GOTPIC
+BusyBox, and all HWA C payloads. uClibc-ng documents the three ARM EHABI
+personality routines as unused dummy stubs; project-local hidden stubs satisfy
+those references before libc so the generic libgcc unwinder is not linked.
+This resolves the earlier 46-instruction finding for the supported C-only
+builds. Runtime shell behavior remains a separate acceptance concern: the
+native guest currently faults in Hush's external-child path.
 
 ## Audit boundaries
 

@@ -35,3 +35,29 @@ on-device report, and OPEN means a missing observation. Phase 1 used no board.
 | LCD-1 | CODE, inherited HW / A | LCD SIF at 0xA0450000 drives reported ST7735S or GC9106 128x160 panels. Legacy notes report visible output in SRAM boot at 26 MHz and flash boot. See firmware/hal/mt6261.h:21,80–106, firmware/hal/lcd.c:295–337 and docs/HARDWARE_NOTES.md:164–179. This is not Linux validation. |
 | LCD-2 | CODE, inherited HW / A | Panel reset, SIF timing and pixel transfer are polling based; firmware paces SIF with GPT4 and a read/write barrier. The ROM-derived notes warn against LCD_STA BUSY polling for SIF writes. See firmware/hal/lcd.c:15–32,44–88,147–155,228–257 and docs/HARDWARE_NOTES.md:56–62. |
 | LCD-3 | CODE / A | Firmware enables LCD/SLCD gates and starts GPT4 before panel initialization; the Linux RAM handoff currently establishes neither. The panel init cannot be called unchanged from Linux early boot. See firmware/main.c:3705–3711 and firmware/hal/lcd.c:18–23,279–287. |
+
+## Phase 01 reconciliation from later Linux evidence
+
+The table above is the inherited-source baseline. Later Linux work narrows
+several findings but does not retroactively turn source inference into physical
+proof. Use the status and limits below when reading phase acceptance records:
+
+| Subsystem | Reconciled finding | Evidence level and remaining limit |
+|---|---|---|
+| CPU / instruction set | ARM7EJ-S and ARMv5TE are reported by the pinned firmware and supported by the project kernel path. Kernel and native C bFLT emitted-code checks pass; C-only uClibc EHABI stubs prevent linking the generic unwinder. | Source, host, and emulator evidence. LavEmu is ARM926 based and does not verify ARM7EJ-S exception behavior or physical execution. See [CPU compatibility](CPU_COMPATIBILITY.md). |
+| Clock tree | The board has a reported 26 MHz reference. Legacy startup contains PLL programming with a reported approximately 260 MHz operating candidate, but no independent physical CPU-frequency measurement establishes the active mode after RAM handoff. GPT4's 26.041 MHz value is a legacy nominal rate, not an independent clock measurement. | Code and inherited notes; exact active PLL, GPT source, prescaler, and drift remain open. |
+| CIRQ and timers | Legacy source identifies CIRQ at 0xA0060000, GPT source 0x17, USB 0x19, LCD 0x1c, KPAD 0x15, and MSDC 0x1a. GPT4 is the Linux clocksource candidate and GPT1 drives scheduler ticks. | Register/source evidence plus Linux guest execution. Absolute timer accuracy and exhaustive interrupt latency remain separate acceptance items. |
+| NOR, PSRAM, SYSRAM, cache, MPU | Reported 4 MiB PSRAM, 4 MiB NOR, 44 KiB SYSRAM address span and 10 KiB legacy bootstrap window remain the planning basis. Static AHB cache/MPU descriptions are inherited; dynamic range semantics and full RAM reservation map are not completely characterized. | Mixed legacy source and inherited measurements. Do not equate nominal capacity with Linux-usable RAM or the static AHB MPU with process isolation. See [memory feasibility](MEMORY_FEASIBILITY.md) and [cache feasibility](CACHE_FEASIBILITY.md). |
+| LCD SIF | Linux framebuffer output is implemented and exercised in LavEmu; physical Linux panel operation is recorded for identified candidates. Legacy panel identification varies between ST7735S and GC9106. | Guest and historical physical evidence. Exact panel identity is still board-revision-specific; do not infer one panel controller for all Lava A3 units. |
+| Keypad | Linux exposes the 20 mapped matrix keys; legacy source documents five 16-bit matrix words. Physical press/release captures cover each mapped key. Simultaneous physical 1+2 has an unresolved two-scan mapping discrepancy. | Physical individual-key evidence, plus separate virtual model tests. Rollover, latency and GPIO electrical behavior remain open. See [input audit](PHASE07_INPUT_AUDIT.md). |
+| SD / MSDC | Linux identified and selected an SDHC card and completed read-only mmcblk sector reads on Lava A3. The current evidence does not establish writes, hot removal, DMA, or all-card behavior. | Physical read evidence in [MSDC findings](MSDC_FINDINGS.md); write support remains a separate gate. Never use the owner's existing card for write tests without explicit authorization. |
+| RTC | The documented read-only calendar fields are exposed. Physical samples show seconds progression, but month reads zero and the calendar callback rejects the date. No write or oscillator configuration was attempted. | Physical partial read evidence; valid calendar and persistence are unverified. See [RTC audit](PHASE07_RTC_AUDIT.md). |
+| DSP / audio | Legacy reports audio/DSP initialization remaining at INIT; firmware contains DSP loading and mailbox code, but successful PCM playback or capture is not established. | Inherited historical report and source evidence. Physical audio functionality remains blocked pending a valid DSP load/READY/RUNNING trace. |
+| FM, Bluetooth, camera, modem | Pinned legacy source and stock analysis contain FM, Bluetooth, camera, and modem-related code paths. They do not establish population or working operation for each Lava A3 board. | Presence and functional capability remain UNKNOWN, not NOT_APPLICABLE. Board-specific identification is required before any status change. GSM/GPRS implementation is Phase 12. |
+
+This reconciliation keeps specification values, inferred register behavior,
+virtual acceptance, inherited physical reports, and current Linux physical
+results distinct. The remaining Phase 01 unknowns are exact active clock
+selection and frequency, complete RAM reservations, board revision/panel
+identity, multi-key rollover, valid RTC month/calendar interpretation, DSP
+mailbox/firmware behavior, and population of optional peripherals.
