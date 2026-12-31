@@ -459,17 +459,12 @@ static int run_exec_capture(const char *path, char *const argv[],
 		return -1;
 	pid = vfork();
 	if (pid == 0) {
-		int nullfd;
 		close(pfd[0]);
 		if (dup2(pfd[1], STDOUT_FILENO) < 0)
 			_exit(126);
+		if (dup2(pfd[1], STDERR_FILENO) < 0)
+			_exit(126);
 		close(pfd[1]);
-		nullfd = open("/dev/null", O_WRONLY);
-		if (nullfd >= 0) {
-			(void)dup2(nullfd, STDERR_FILENO);
-			if (nullfd > STDERR_FILENO)
-				close(nullfd);
-		}
 		execve(path, argv, envp);
 		_exit(127);
 	}

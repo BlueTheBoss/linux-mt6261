@@ -1,0 +1,29 @@
+{
+  "schema": "lavos-hush-child-stderr-guest-evidence-v1",
+  "source_revision": "working-tree; LavTest captures child stderr in bounded pipe",
+  "artifact_sha256": "76949b5b1c94f2eb9135c6bc22d0f683e854058ddd8180b2c7e91b305c668d00",
+  "guest_session": "emu-12147c154c",
+  "profile": "HW-A",
+  "validation_level": "EMULATOR_VALIDATED",
+  "actual_linux_guest": true,
+  "kernel_booted": true,
+  "usb_ep0_enumeration_passed": true,
+  "usb_ep1_commands_completed": true,
+  "diagnostic": "HW-03 / LIBC-01",
+  "result": {
+    "libc_smoke_rc": 0,
+    "exec_repro_rc": 0,
+    "busybox_true": 0,
+    "busybox_false": 1,
+    "hush_builtin_exit": 0,
+    "hush_external_true_exit": 139,
+    "hush_exit": 139,
+    "redirection_exit": 139,
+    "pipeline_exit": 139,
+    "concurrent_busybox_true_children": -1,
+    "repeated_true_runs": "FAIL"
+  },
+  "stderr_capture": "Captured into the same bounded pipe as stdout; Hush emitted no explanatory text before signal 11.",
+  "report": "build/out/hardware-acceptance/reports/emu-12147c154c/report.json",
+  "hardware_verified": false
+}

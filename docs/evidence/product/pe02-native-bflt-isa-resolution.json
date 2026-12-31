@@ -66,15 +66,22 @@
       "guest_e2e": "build/out/mt6261-hardware-acceptance/guest-pty-after-busybox-fix.json",
       "session_id": "emu-c2fc2f4c53",
       "result": "Actual Linux guest PTY acceptance passed after canonical BusyBox rebuild; master/slave communication and cleanup remain intact."
+    },
+    {
+      "level": "EMULATOR_VALIDATED",
+      "artifact_sha256": "76949b5b1c94f2eb9135c6bc22d0f683e854058ddd8180b2c7e91b305c668d00",
+      "guest_e2e": "build/out/mt6261-hardware-acceptance/guest-hush-stderr-capture.json",
+      "session_id": "emu-12147c154c",
+      "result": "Bounded LavTest capture now retains child stderr. Direct BusyBox and direct vfork/exec pass; Hush external-child, redirection and pipeline still exit 139, and no explanatory stderr is emitted. PTY remains separately passing."
     }
   ],
   "limitations": [
     "Physical ARM7EJ-S execution remains pending.",
     "PIC/GOTPIC BusyBox guest execution remains unvalidated.",
     "The C-only contract does not include C++ exception unwinding.",
-    "Hush external-child execution remains failed (SIGSEGV/139) while direct vfork/exec and PTY tests pass; memory pressure is only a hypothesis, not established."
+    "Hush external-child execution remains failed (SIGSEGV/139) while direct vfork/exec and PTY tests pass. Captured stderr is empty, so the guest does not report an explanatory shell error."
   ],
-  "next_action": "Trace BusyBox hush NOMMU pseudo_exec/vfork child path and isolate why external commands signal 11; run PIC BusyBox actual guest execution; retain physical ARM7EJ-S acceptance as HARDWARE_PENDING.",
+  "next_action": "Inspect Hush NOMMU pseudo_exec/vfork failure with an instrumented Hush profile or a shell-specific guest trace; run PIC BusyBox guest execution; retain physical ARM7EJ-S acceptance as HARDWARE_PENDING.",
   "additional_artifacts": [
     {
       "profile": "Standard BusyBox bFLT",
@@ -92,6 +99,14 @@
       "decoded_instructions": 46714,
       "unsupported_findings": 0,
       "actual_guest_execution": false
+    },
+    {
+      "profile": "HWA LavTest stderr-capture diagnostic",
+      "artifact_sha256": "76949b5b1c94f2eb9135c6bc22d0f683e854058ddd8180b2c7e91b305c668d00",
+      "lavtest_bflt_sha256": "cabb9e85a12fae769d7389bb3bad83879f0ec61f998fbac8bd110c8c24fa04d0",
+      "guest_session": "emu-12147c154c",
+      "actual_guest_execution": true,
+      "hardware_verified": false
     }
   ],
   "gui_acceptance": {

@@ -6,12 +6,12 @@
       "id": "HW-A",
       "purpose": "Unified RAM-boot acceptance image (LavTest + fb_rect_test + lavfb_bench + burst PIO LCD)",
       "artifact": "build/out/mt6261-hardware-acceptance/arch/arm/boot/Image",
-      "sha256": "bb473ab47150ca660a52a110556b03967f5eee7735ee0ec10084c9525d02da93",
+      "sha256": "76949b5b1c94f2eb9135c6bc22d0f683e854058ddd8180b2c7e91b305c668d00",
       "destructive": false,
       "approval_required": false,
       "readiness": "READY_FOR_RAM_BOOT",
       "bytes": 1788480,
-      "source_revision": "5eb632f2e48ffe90f82d4259341ce3556d33424d",
+      "source_revision": "working-tree; LavTest bounded output captures stderr",
       "configuration": "configs/mt6261_hardware_acceptance_defconfig",
       "required_hardware_state": "Lava A3, powered, USB 0e8d:0003 available; RAM profiles only unless profile says supervised deployment.",
       "applicable_tests": [
@@ -76,7 +76,8 @@
         "Updated HW-11 performs bounded repeated multi-sector comparisons and reports sysfs capacity, partition count, mount visibility, and timer validity; actual Linux guest revalidation is in progress.",
         "Latest HW-11 also verifies exact capacity-end EOF and reports read/seek errno on data faults; actual timeout and CRC fault results are retained as FAIL evidence.",
         "All 11 HW-A bFLT payloads are paired with their exact ELFs and pass the fail-closed ARMv5TE audit; the generic VFP/WMMX unwinder is excluded through uClibc-documented unused EHABI stubs. Native guest PTY and child cleanup pass in LavEmu; physical ARM7EJ-S validation remains pending.",
-        "Current full BusyBox guest run validates direct true/false and direct vfork/exec, but Hush external-child execution, redirection, and pipeline exit with signal 11 (139)."
+        "Current full BusyBox guest run validates direct true/false and direct vfork/exec, but Hush external-child execution, redirection, and pipeline exit with signal 11 (139).",
+        "HWA stderr-capture differential run emu-12147c154c: child stderr was retained but Hush external-child, redirection, and pipeline still exit 139; no error text was emitted."
       ],
       "runtime_memory_observations": {
         "validation_level": "actual Linux guest under LavEmu; virtual only",
@@ -91,9 +92,9 @@
         },
         "limitations": "Snapshots are discrete diagnostic checkpoints, not a continuous peak. The final HWA physical candidate has not been run on hardware."
       },
-      "diagnostic_manifest_sha256": "0691cbf046c89313c8214ecbcafdc3a860eff81504bbecbc5c56d9431e5018f2",
+      "diagnostic_manifest_sha256": "eb9f5b47a4dc1d0a1bad2be0b913dd4bdc0aa60865a90c1331fc6c96dbb17075",
       "initramfs_list_sha256": "3e19757819ab4bb5080c39449f4b3493dd98f5f8faf135a41192ae4a36177ab4",
-      "lavtest_bflt_sha256": "8a504c9ec25ac0406978906cacf662cb3df68d5aa4d280259ed890738d03ff66"
+      "lavtest_bflt_sha256": "cabb9e85a12fae769d7389bb3bad83879f0ec61f998fbac8bd110c8c24fa04d0"
     },
     {
       "id": "HW-LCD-A",
