@@ -11,7 +11,7 @@
       "approval_required": false,
       "readiness": "READY_FOR_RAM_BOOT",
       "bytes": 1788480,
-      "source_revision": "c1abdc15e7c6521b7065a81a48f3f402f01d74fb",
+      "source_revision": "4073cbfd9a222135cc680120fb7f636f219c686a",
       "configuration": "configs/mt6261_hardware_acceptance_defconfig",
       "required_hardware_state": "Lava A3, powered, USB 0e8d:0003 available; RAM profiles only unless profile says supervised deployment.",
       "applicable_tests": [
