@@ -750,7 +750,7 @@
         "docs/evidence/STAGE0_3/lavstore-virtual-persistence.json",
         "docs/evidence/product/gui-ext2-virtual-exploration.json"
       ],
-      "blocker": "Host fsync/rename fault injection preserves existing destinations and cleans temporary files; a parent-directory fsync error after rename is correctly reported as durability-uncertain. LavStore and the GUI Settings workflow now pass clean two-boot virtual ext2 persistence with e2fsck after both boots. Contacts/events/tasks persistence, guest block-write interruption recovery, and physical acceptance remain open."
+      "blocker": "LavStore settings and Notes now pass clean two-boot native virtual ext2 persistence with e2fsck after both boots. Contacts/events/tasks persistence, malformed/partial-file recovery, guest block-write interruption recovery, and physical acceptance remain open."
     },
     {
       "id": "PE05-05",

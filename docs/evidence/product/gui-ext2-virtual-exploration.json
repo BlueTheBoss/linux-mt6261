@@ -1,9 +1,14 @@
 {
   "schema": "lavos-gui-ext2-virtual-exploration-v1",
   "requirement": "PE05-04",
-  "related_requirements": ["PE06-02"],
+  "related_requirements": [
+    "PE06-02"
+  ],
   "source_revision": "d4809da",
-  "additional_source_revisions": ["dde47a1"],
+  "additional_source_revisions": [
+    "dde47a1",
+    "8cf37a8"
+  ],
   "validation_status": "IN_PROGRESS",
   "environment": "LAVEMU_NATIVE_LINUX",
   "physical_writes": false,
@@ -112,8 +117,37 @@
       "e2fsck_exit_code": 0,
       "virtual_disk_sha256_after_second_boot": "091e1b61977af3a3f17c58bf810b9c6bdc891e5a0fec3258adb10522c8208060"
     },
-    "next_action": "Extend the same clean two-boot acceptance to Notes and other supported persistent settings; retain physical SD acceptance as owner-operated."
+    "next_action": "Extend two-boot persistence coverage to contacts, events, and tasks; test malformed/partial-file recovery and interrupted block writes; retain physical SD acceptance as owner-operated.",
+    "clean_notes_reboot": {
+      "status": "EMULATOR_VALIDATED",
+      "runner": "tools/mt6261/run_gui_virtual_storage_shutdown.py",
+      "runner_sha256": "7a82d165bc1318122aa04d3dda7411fbe86d9d52e661a5ad90c36776da1b0179",
+      "command": "python3 tools/mt6261/run_gui_virtual_storage_shutdown.py --instructions 165000000 --keypad-after-gui-exec --keypad-script 'SOFT_LEFT@2000000:300000,DOWN@4000000:300000,DOWN@6000000:300000,RIGHT@8000000:300000,OK@10000000:300000,SOFT_LEFT@12000000:300000,HASH@14000000:300000,HASH@14500000:300000,1@16000000:300000,OK@18000000:300000,HASH@20000000:300000,HASH@20500000:300000,4@22000000:300000,2@24000000:300000,SOFT_LEFT@27000000:300000' --require-note --verify-reboot",
+      "kernel_image_sha256": "1637e206c65adf1e70690005f24623d78865616aa843bcff09020475e144831f",
+      "init_bflt_sha256": "e3254233038be5e137f7ae7102e900e1f64dea2b453b8ab97cd94797d61ac975",
+      "first_boot": {
+        "instruction_count": 165054486,
+        "msdc_cmd17_count": 24,
+        "msdc_cmd24_count": 60,
+        "timer_marker": "steps=387 elapsed_ms=45014\\n",
+        "note_path": "/lavos/notes/1.txt",
+        "note_content": "42",
+        "note_sha256": "73475cb40a568e8da8a045ced110137e159f890ac4da883b6b17dc651b3a8049",
+        "e2fsck_exit_code": 0,
+        "e2fsck_summary": "LAVOS_GUI_RW: 18/248 files (0.0% non-contiguous), 95/2016 blocks"
+      },
+      "second_boot_same_image": {
+        "instruction_count": 165043338,
+        "msdc_cmd17_count": 24,
+        "msdc_cmd24_count": 26,
+        "note_sha256": "73475cb40a568e8da8a045ced110137e159f890ac4da883b6b17dc651b3a8049",
+        "e2fsck_exit_code": 0,
+        "e2fsck_summary": "LAVOS_GUI_RW: 18/248 files (0.0% non-contiguous), 95/2016 blocks"
+      },
+      "physical_writes": false,
+      "hardware_verified": false
+    }
   },
   "acceptance": "NOT_ACCEPTED",
-  "next_action": "Extend the verified clean virtual reboot workflow to Notes and remaining supported settings, then retain physical SD write acceptance as owner-operated."
+  "next_action": "Complete remaining PE05-04 data classes and recovery cases, continue PE06 virtual storage acceptance, and retain physical SD write acceptance as owner-operated."
 }

@@ -50,6 +50,10 @@ def main(argv: list[str] | None = None) -> int:
                         help="interpret keypad instruction values relative to GUI exec log")
     parser.add_argument("--require-settings", action="store_true",
                         help="fail unless /lavos/settings.kv exists on the virtual SD")
+    parser.add_argument("--require-note", action="store_true",
+                        help="fail unless /lavos/notes/1.txt exists on the virtual SD")
+    parser.add_argument("--verify-reboot", action="store_true",
+                        help="boot the same virtual SD again and verify requested files")
     parser.add_argument("--result", type=Path)
     args = parser.parse_args(argv)
     if args.jobs < 1 or args.instructions < 1:
@@ -120,6 +124,42 @@ def main(argv: list[str] | None = None) -> int:
     settings = debugfs_cat(partition, "/lavos/settings.kv")
     if args.require_settings and not settings:
         raise RuntimeError("GUI keypad workload did not create /lavos/settings.kv")
+    note = debugfs_cat(partition, "/lavos/notes/1.txt")
+    if args.require_note and not note:
+        raise RuntimeError("GUI keypad workload did not create /lavos/notes/1.txt")
+    reboot = None
+    if args.verify_reboot:
+        second_guest = run_guest(
+            build_dir, disk, args.instructions, readonly=False,
+            log_prefix="GUI-RUN:", rtc_profile="synthetic-progressing",
+        )
+        if second_guest["error"] is not None:
+            raise RuntimeError(f"second native guest emulator fault: {second_guest['error']}")
+        second_partition = build_dir / "gui-storage-second-boot.ext2"
+        second_partition.write_bytes(disk.read_bytes()[64 * 512:])
+        second_check = subprocess.run(["e2fsck", "-fn", str(second_partition)],
+                                      capture_output=True, text=True)
+        second_settings = debugfs_cat(second_partition, "/lavos/settings.kv")
+        second_note = debugfs_cat(second_partition, "/lavos/notes/1.txt")
+        if args.require_settings and second_settings != settings:
+            raise RuntimeError("settings readback differs after second native boot")
+        if args.require_note and second_note != note:
+            raise RuntimeError("Notes readback differs after second native boot")
+        if second_check.returncode != 0:
+            raise RuntimeError(
+                f"ext2 is not clean after second guest boot:\n"
+                f"{second_check.stdout}\n{second_check.stderr}"
+            )
+        reboot = {
+            "guest": second_guest,
+            "settings_sha256": hashlib.sha256(second_settings).hexdigest()
+            if second_settings else None,
+            "note_sha256": hashlib.sha256(second_note).hexdigest()
+            if second_note else None,
+            "e2fsck_exit_code": second_check.returncode,
+            "e2fsck_summary": (second_check.stdout.splitlines()[-1]
+                               if second_check.stdout.splitlines() else ""),
+        }
     report = {
         "schema": "lavos-gui-virtual-storage-shutdown-v1",
         "source_revision": subprocess.check_output(
@@ -143,6 +183,13 @@ def main(argv: list[str] | None = None) -> int:
             "content": settings.decode("ascii", errors="replace"),
             "sha256": hashlib.sha256(settings).hexdigest() if settings else None,
         },
+        "note_file": {
+            "path": "/lavos/notes/1.txt",
+            "present": bool(note),
+            "content": note.decode("ascii", errors="replace"),
+            "sha256": hashlib.sha256(note).hexdigest() if note else None,
+        },
+        "clean_reboot": reboot,
         "virtual_disk_sha256": digest(disk),
         "e2fsck": {
             "command": "e2fsck -fn",
@@ -161,6 +208,8 @@ def main(argv: list[str] | None = None) -> int:
         "kernel_sha256": report["build"]["kernel_sha256"],
         "virtual_disk_sha256": report["virtual_disk_sha256"],
         "settings_present": report["settings_file"]["present"],
+        "note_present": report["note_file"]["present"],
+        "reboot_verified": reboot is not None,
         "e2fsck_exit_code": check.returncode,
         "hardware_verified": False,
     }, indent=2))
