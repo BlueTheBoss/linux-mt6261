@@ -22,6 +22,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "emulator"))
 
 from lavemu.bus import MsdcController  # noqa: E402
+from lavemu.bus import ScriptedUsbDevice  # noqa: E402
 from lavemu.cpu import ArmCpu, CpuFault  # noqa: E402
 from lavemu.memory import AddressSpace  # noqa: E402
 from lavemu.sdcard import VirtualSdCard  # noqa: E402
@@ -42,7 +43,7 @@ def find_symbol(vmlinux: Path, wanted: str) -> int:
 
 
 def decode_printk_log(raw: bytes) -> list[str]:
-    """Decode Linux 3.18 printk records from the bounded __log_buf ring."""
+    """Decode complete Linux 3.18 printk records from a linearized log ring."""
     lines = []
     pos = 0
     while pos + 16 <= len(raw):
@@ -55,10 +56,14 @@ def decode_printk_log(raw: bytes) -> list[str]:
 
 
 def run_guest(build_dir: Path, disk: Path, instruction_budget: int,
-              readonly: bool, log_prefix: str = "EXT2-RW-3D:") -> dict:
+              readonly: bool, log_prefix: str = "EXT2-RW-3D:",
+              keypad_script: str | None = None,
+              rtc_profile: str | None = None) -> dict:
     image_path = build_dir / "arch/arm/boot/Image"
     vmlinux = build_dir / "vmlinux"
     log_addr = find_symbol(vmlinux, "__log_buf")
+    log_first_addr = find_symbol(vmlinux, "log_first_idx")
+    log_next_addr = find_symbol(vmlinux, "log_next_idx")
     log_size = 1 << 14
     store = VirtualSdImage(disk, readonly=readonly)
     card = VirtualSdCard(image=store, high_capacity=True)
@@ -74,7 +79,36 @@ def run_guest(build_dir: Path, disk: Path, instruction_budget: int,
         lcd_panel="lcd-002",
         execution_profile="accelerated",
         allow_upll_word_access=True,
+        rtc_profile=rtc_profile,
     )
+    injected_keys = []
+    key_name_to_code = {
+        "F1": 59, "SOFT_LEFT": 59, "F2": 60, "SOFT_RIGHT": 60,
+        "BACK": 60, "UP": 103, "DOWN": 108, "LEFT": 105,
+        "RIGHT": 106, "OK": 352, "ENTER": 352, "SEND": 231,
+        "0": 11, "1": 2, "2": 3, "3": 4, "4": 5, "5": 6,
+        "6": 7, "7": 8, "8": 9, "9": 10, "STAR": 55, "HASH": 523,
+    }
+    if keypad_script:
+        matrix = {code: (word, bit) for word, bit, code in
+                  ScriptedUsbDevice.KEYPAD_SCRIPT}
+        for spec in keypad_script.split(","):
+            name, sep, timing = spec.strip().upper().partition("@")
+            if not sep or name not in key_name_to_code:
+                raise ValueError("invalid keypad item %r; expected KEY@INSN[:HOLD]" % spec)
+            at_text, sep, hold_text = timing.partition(":")
+            at_insn = int(at_text, 0)
+            hold_insn = int(hold_text, 0) if sep else 300_000
+            if at_insn < 0 or hold_insn <= 0:
+                raise ValueError("keypad instruction and hold values must be positive")
+            code = key_name_to_code[name]
+            if code not in matrix:
+                raise ValueError("key %s has no verified virtual matrix mapping" % name)
+            word, bit = matrix[code]
+            cpu.keypad.schedule_key(word, bit, True, at_insn)
+            cpu.keypad.schedule_key(word, bit, False, at_insn + hold_insn)
+            injected_keys.append({"key": name, "instruction": at_insn,
+                                  "hold_instructions": hold_insn})
     image = image_path.read_bytes()
     cpu.write(IMAGE_BASE, image)
     tags = (5, 0x54410001, 1, 4096, 0, 4, 0x54410002, RAM_END, 0, 0, 0)
@@ -93,7 +127,15 @@ def run_guest(build_dir: Path, disk: Path, instruction_budget: int,
     finally:
         store.close()
     elapsed = time.monotonic() - started
-    logs = decode_printk_log(cpu.read(log_addr, log_size))
+    raw_log = cpu.read(log_addr, log_size)
+    first_idx = struct.unpack("<I", cpu.read(log_first_addr, 4))[0]
+    next_idx = struct.unpack("<I", cpu.read(log_next_addr, 4))[0]
+    if first_idx >= log_size or next_idx >= log_size:
+        logs = []
+    else:
+        linear_log = (raw_log[first_idx:next_idx] if first_idx <= next_idx else
+                      raw_log[first_idx:] + raw_log[:next_idx])
+        logs = decode_printk_log(linear_log)
     commands = [event.get("opcode") for event in msdc.events
                 if event.get("action") == "command"]
     return {
@@ -109,6 +151,7 @@ def run_guest(build_dir: Path, disk: Path, instruction_budget: int,
         "guest_lines": [line for line in logs if log_prefix in line],
         "cmd17_count": commands.count(17),
         "cmd24_count": commands.count(24),
+        "keypad_script": injected_keys,
         "hardware_verified": False,
     }
 

@@ -82,6 +82,13 @@ static void mount_sd_read_only(void)
 {
 	int fd;
 	char line[128];
+	unsigned long ext2_flags = MS_RDONLY;
+
+#ifdef LAVOS_VIRT_SD_RW_ACCEPTANCE
+	/* This bFLT is packaged only into an explicitly virtual-write kernel
+	 * fixture. Production and hardware acceptance initramfs stay read-only. */
+	ext2_flags = 0;
+#endif
 
 	if ((mkdir("/mnt", 0755) != 0 && errno != EEXIST) ||
 	    (mkdir("/mnt/sd", 0755) != 0 && errno != EEXIST)) {
@@ -94,8 +101,12 @@ static void mount_sd_read_only(void)
 		return;
 	}
 	close(fd);
-	if (mount("/dev/mmcblk0p1", "/mnt/sd", "ext2", MS_RDONLY, NULL) == 0) {
+	if (mount("/dev/mmcblk0p1", "/mnt/sd", "ext2", ext2_flags, NULL) == 0) {
+#ifdef LAVOS_VIRT_SD_RW_ACCEPTANCE
+		klog("<6>GUI-RUN: SD ext2 mounted read-write (virtual acceptance only)\n");
+#else
 		klog("<6>GUI-RUN: SD ext filesystem mounted read-only at /mnt/sd\n");
+#endif
 		return;
 	}
 	if (mount("/dev/mmcblk0p1", "/mnt/sd", "vfat", MS_RDONLY, NULL) == 0) {

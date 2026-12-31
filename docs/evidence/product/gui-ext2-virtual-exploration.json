@@ -1,0 +1,41 @@
+{
+  "schema": "lavos-gui-ext2-virtual-exploration-v1",
+  "requirement": "PE05-04",
+  "source_revision": "87e2af1",
+  "validation_status": "IN_PROGRESS",
+  "environment": "LAVEMU_NATIVE_LINUX",
+  "physical_writes": false,
+  "hardware_verified": false,
+  "profile": {
+    "config": "configs/mt6261_lavos_gui_virt_sd_rw_defconfig",
+    "config_sha256": "084eb8373bcc5557b80c7d3b2b0c548ddced637c947bde75f2742de72901a9f3",
+    "physical_rw_enabled": false,
+    "virtual_rw_enabled": true,
+    "kernel_image_sha256": "53b52c6d5bf912af194079021e0814ba8f00e1b5059383344a32a2935ae1fbb1",
+    "virtual_init_bflt_sha256": "7379840a2bace069f3f023385d40b2c821014fe8fff82e8c6917c4c5277a8e42"
+  },
+  "workload": {
+    "instruction_budget": 180000000,
+    "instruction_count": 180066738,
+    "host_elapsed_seconds": 154.246,
+    "msdc_cmd24_count": 52,
+    "input": "Scripted native keypad events navigated LavShell and edited a Notes document.",
+    "guest_observations": [
+      "Native Linux mounted the disposable ext2 partition read-write through the virtual-only driver option.",
+      "LavShell started and the Notes document was written to the virtual card.",
+      "Settings data was not found in this run."
+    ],
+    "host_readback": {
+      "path": "/lavos/notes/n.txt",
+      "bytes": 3,
+      "content_hex": "776761"
+    },
+    "e2fsck": {
+      "command": "e2fsck -fn",
+      "result": "INCOMPLETE",
+      "observed": "Free block and inode summaries differed from a recount by three each after the emulator instruction-budget stop."
+    }
+  },
+  "acceptance": "NOT_ACCEPTED",
+  "next_action": "Run the GUI workload with a verified guest-side save, sync, and unmount completion marker before treating the virtual filesystem as clean persistence evidence."
+}

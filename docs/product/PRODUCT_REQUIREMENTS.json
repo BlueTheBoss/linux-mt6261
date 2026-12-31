@@ -747,9 +747,10 @@
         "userspace/lavshell/tests/lavstore_test.c",
         "tools/mt6261/test_lavstore.py",
         "docs/evidence/STAGE0_3/lavstore-host-validation.json",
-        "docs/evidence/STAGE0_3/lavstore-virtual-persistence.json"
+        "docs/evidence/STAGE0_3/lavstore-virtual-persistence.json",
+        "docs/evidence/product/gui-ext2-virtual-exploration.json"
       ],
-      "blocker": "Host fsync/rename fault injection preserves existing destinations and cleans temporary files; a parent-directory fsync error after rename is correctly reported as durability-uncertain. Actual guest block-write faults, ext2 journal recovery, GUI persistence workflows and physical acceptance remain open."
+      "blocker": "Host fsync/rename fault injection preserves existing destinations and cleans temporary files; a parent-directory fsync error after rename is correctly reported as durability-uncertain. Actual guest persistence passes the LavStore two-boot virtual test. The GUI-keyed Notes exploration wrote data but ended with mismatched ext2 free-space summaries after the instruction-budget stop, and Settings were absent; a clean GUI guest sync/unmount workflow and physical acceptance remain open."
     },
     {
       "id": "PE05-05",
