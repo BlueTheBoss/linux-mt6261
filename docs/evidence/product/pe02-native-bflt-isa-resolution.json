@@ -1,7 +1,7 @@
 {
   "schema": "lavos-native-armv5te-isa-resolution-v1",
   "requirement": "PE02-05 / Phase 02: native C bFLT ARMv5TE emitted-code compatibility",
-  "source_revision": "0e946622c54ef3a6b33697ed54adc37f41dc0124",
+  "source_revision": "5eb632f2e48ffe90f82d4259341ce3556d33424d",
   "implementation_status": "IMPLEMENTED",
   "validation_status": "EMULATOR_VALIDATED",
   "requirement_status": "IN_PROGRESS",
