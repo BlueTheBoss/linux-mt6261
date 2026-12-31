@@ -223,7 +223,7 @@ static void files_render(lav_app_ctx_t *ctx, lv_obj_t *scr)
     char clk[16];
     int i, visible = 5;
     if (!g_files) return;
-    snprintf(clk, sizeof(clk), s->time_valid ? "%02u:%02u" : "--:--", s->hour, s->minute);
+    lavsettings_format_clock(clk, sizeof(clk), s->time_valid, s->hour, s->minute);
 
     lav_create_status_bar(scr, 0, clk, s->bat_valid, s->bat_pct);
     lav_create_header(scr, "Files");
@@ -651,7 +651,7 @@ static void system_render(lav_app_ctx_t *ctx, lv_obj_t *scr)
     const char *mlabel = "MEM AVAIL";
     uint8_t mem_pct = 0;
 
-    snprintf(clk, sizeof(clk), s->time_valid ? "%02u:%02u" : "--:--", s->hour, s->minute);
+    lavsettings_format_clock(clk, sizeof(clk), s->time_valid, s->hour, s->minute);
     lav_create_status_bar(scr, 0, clk, s->bat_valid, s->bat_pct);
     lav_create_header(scr, "System");
 
@@ -1098,7 +1098,7 @@ static void proc_render(lav_app_ctx_t *ctx, lv_obj_t *scr)
     char clk[16], pidbuf[12];
     int i;
     if (!g_proc) return;
-    snprintf(clk, sizeof(clk), s->time_valid ? "%02u:%02u" : "--:--", s->hour, s->minute);
+    lavsettings_format_clock(clk, sizeof(clk), s->time_valid, s->hour, s->minute);
 
     lav_create_status_bar(scr, 0, clk, s->bat_valid, s->bat_pct);
     lav_create_header(scr, "Procs");
@@ -1211,7 +1211,7 @@ static void settings_render(lav_app_ctx_t *ctx, lv_obj_t *scr)
 {
     const lav_sys_info_t *s = lavsdk_sys_info(ctx);
     char clk[16], bufinfo[20];
-    snprintf(clk, sizeof(clk), s->time_valid ? "%02u:%02u" : "--:--", s->hour, s->minute);
+    lavsettings_format_clock(clk, sizeof(clk), s->time_valid, s->hour, s->minute);
 
     lav_create_status_bar(scr, 0, clk, s->bat_valid, s->bat_pct);
 
@@ -1484,7 +1484,7 @@ static void notes_render(lav_app_ctx_t *ctx, lv_obj_t *scr)
 
     if (g_notes->mode == NOTES_MODE_LIST || g_notes->mode == NOTES_MODE_CONFIRM_DEL) {
         char clk[16];
-        snprintf(clk, sizeof(clk), s->time_valid ? "%02u:%02u" : "--:--", s->hour, s->minute);
+        lavsettings_format_clock(clk, sizeof(clk), s->time_valid, s->hour, s->minute);
         lav_create_status_bar(scr, 0, clk, s->bat_valid, s->bat_pct);
         lav_create_header(scr, "Notes");
         if (g_notes->count == 0) {

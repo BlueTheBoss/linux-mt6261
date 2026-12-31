@@ -149,5 +149,54 @@
     }
   },
   "acceptance": "NOT_ACCEPTED",
-  "next_action": "Complete remaining PE05-04 data classes and recovery cases, continue PE06 virtual storage acceptance, and retain physical SD write acceptance as owner-operated."
+  "next_action": "Complete remaining PE06 enabled-setting behavior checks and maintain physical SD persistence as owner-operated acceptance.",
+  "clock_format_setting": {
+    "requirement": "PE06-02",
+    "status": "EMULATOR_VALIDATED",
+    "implementation": {
+      "shared_formatter": "userspace/lavshell/src/lavsettings.c",
+      "callers": [
+        "userspace/lavshell/src/lavshell_shell.c",
+        "userspace/lavshell/src/lavshell_apps.c",
+        "userspace/lavshell/src/lavshell_apps_ext.c"
+      ],
+      "format": "12-hour values use compact h:mm with a/p suffix; 24-hour values retain HH:MM; invalid times remain --:--."
+    },
+    "unit_test_command": "cc -std=c99 -D_POSIX_C_SOURCE=200809L -Wall -Wextra -Werror -Iuserspace/lavshell/include userspace/lavshell/src/lavsettings.c userspace/lavshell/src/lavstore.c userspace/lavshell/tests/lavsettings_test.c -o /tmp/lavsettings-clock-test && /tmp/lavsettings-clock-test",
+    "unit_result": "PASS: default 24-hour formatting, midnight/noon/afternoon 12-hour formatting, invalid time handling, reload behavior, and failed-save behavior.",
+    "virtual_gui_command": "python3 tools/mt6261/run_gui_virtual_storage_shutdown.py --instructions 165000000 --keypad-after-gui-exec --keypad-script 'SOFT_LEFT@2000000:300000,DOWN@4000000:300000,RIGHT@6000000:300000,OK@8000000:300000,OK@10000000:300000,DOWN@12000000:300000,OK@14000000:300000' --require-settings --verify-reboot",
+    "kernel_image_sha256": "f52cf9e69e8b94f459a828958938eb227fb554b8e537f9e900b3ff129abec009",
+    "lavshell_bflt_sha256": "64902c18c46d91bb1b82ec034a1cda511581669b3e82a3ffb1d8d4a37df93f01",
+    "settings_file": {
+      "path": "/lavos/settings.kv",
+      "content": "theme=obsidian\\nclock_24h=0\\nkey_repeat_ms=400\\n",
+      "sha256": "cceca96d6cd1cc858e790de1db82d29f1f27c7302c0a6e534bbf8c8298350bd1"
+    },
+    "first_boot": {
+      "instruction_count": 165052277,
+      "msdc_cmd17_count": 24,
+      "msdc_cmd24_count": 56,
+      "timer_marker": "steps=392 elapsed_ms=45025\\n",
+      "e2fsck_exit_code": 0,
+      "e2fsck_summary": "LAVOS_GUI_RW: 17/248 files (0.0% non-contiguous), 94/2016 blocks"
+    },
+    "second_boot_same_image": {
+      "instruction_count": 165044271,
+      "msdc_cmd17_count": 26,
+      "msdc_cmd24_count": 26,
+      "settings_sha256": "cceca96d6cd1cc858e790de1db82d29f1f27c7302c0a6e534bbf8c8298350bd1",
+      "e2fsck_exit_code": 0,
+      "e2fsck_summary": "LAVOS_GUI_RW: 17/248 files (0.0% non-contiguous), 94/2016 blocks"
+    },
+    "physical_writes": false,
+    "hardware_verified": false,
+    "source_sha256": {
+      "lavsettings.c": "c3b0e91f82a01a86c96930c5016dcc250ce1b68c8b57dbe4fa9d600e9794c3f3",
+      "lavsettings.h": "41e8a61fa06581b5a0add5e49922cbde01ff8b167fd2ff763ea8a03e76c6c9fa",
+      "lavsettings_test.c": "ee616d877fd21c2c9944fedae7f7ecb29dcd187b147f257adf021f9893eee39e",
+      "lavshell_shell.c": "2b787202709cf219ea2ad516db4db6f9880347a978bc572529599379083acfa6",
+      "lavshell_apps.c": "72e727a497f8c2fc67e7fccc58af515316369fca177fb5aac2b90f8733a3f643",
+      "lavshell_apps_ext.c": "ccb407b457c9718eaeb54096b4a43a8502b9ad1b1aeb02276088600bf6974c11"
+    }
+  }
 }

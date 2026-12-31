@@ -811,9 +811,11 @@
       "evidence": [
         "userspace/lavshell/src/lavshell_apps.c",
         "userspace/lavui/src/lavui_theme.c",
-        "docs/evidence/product/gui-ext2-virtual-exploration.json"
+        "docs/evidence/product/gui-ext2-virtual-exploration.json",
+        "userspace/lavshell/src/lavsettings.c",
+        "userspace/lavshell/tests/lavsettings_test.c"
       ],
-      "blocker": "The GUI theme setting writes to virtual ext2 and the Paper theme reloads after a second native guest boot on the same clean image. The 24-hour clock toggle and every other enabled setting still need behavior/readback coverage; physical persistence remains owner-operated and pending."
+      "blocker": "Theme and 12/24-hour clock preferences now change GUI behavior and pass clean two-boot native virtual ext2 persistence. Other enabled setting behavior and physical persistence remain to be accepted; hardware-specific unavailable controls must remain unavailable."
     },
     {
       "id": "PE06-03",

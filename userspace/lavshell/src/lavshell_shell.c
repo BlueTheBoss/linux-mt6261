@@ -308,10 +308,8 @@ void lavshell_launch_app_by_id(const char *app_id)
 
 static void format_clock(char *buf, size_t cap)
 {
-    if (g_ctx.sys.time_valid)
-        snprintf(buf, cap, "%02u:%02u", g_ctx.sys.hour, g_ctx.sys.minute);
-    else
-        snprintf(buf, cap, "--:--");
+    lavsettings_format_clock(buf, (uint32_t)cap, g_ctx.sys.time_valid,
+			     g_ctx.sys.hour, g_ctx.sys.minute);
 }
 
 static void format_date(char *buf, size_t cap)

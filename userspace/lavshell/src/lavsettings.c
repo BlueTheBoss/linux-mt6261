@@ -8,6 +8,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+static uint8_t g_clock_24h = 1;
+
 static uint16_t clamp_repeat(long v)
 {
     if (v < 150) return 150;
@@ -49,6 +51,7 @@ int lavsettings_load(const char *path, lav_settings_t *out)
 
     if (!out) return -1;
     lavsettings_defaults(out);
+    g_clock_24h = 1;
     if (!path || !path[0])
         path = lavsettings_default_path();
 
@@ -82,6 +85,7 @@ int lavsettings_load(const char *path, lav_settings_t *out)
     }
     fclose(f);
     out->loaded_from_disk = 1;
+    g_clock_24h = out->clock_24h;
     return 0;
 }
 
@@ -89,6 +93,7 @@ int lavsettings_save(const char *path, const lav_settings_t *in)
 {
     char buf[160];
     int blen;
+    int rc;
 
     if (!in) return -1;
     if (!path || !path[0])
@@ -102,7 +107,11 @@ int lavsettings_save(const char *path, const lav_settings_t *in)
     if (blen < 0 || (size_t)blen >= sizeof(buf))
         return -EINVAL;
 
-    return lavstore_write_atomic(path, buf, (size_t)blen);
+    rc = lavstore_write_atomic(path, buf, (size_t)blen);
+    if (rc != 0)
+        return rc;
+    g_clock_24h = in->clock_24h ? 1 : 0;
+    return 0;
 }
 
 int lavsettings_reset(const char *path, lav_settings_t *out)
@@ -110,4 +119,27 @@ int lavsettings_reset(const char *path, lav_settings_t *out)
     if (!out) return -1;
     lavsettings_defaults(out);
     return lavsettings_save(path, out);
+}
+
+void lavsettings_format_clock(char *out, uint32_t cap, int valid,
+			      uint8_t hour, uint8_t minute)
+{
+	unsigned int display_hour;
+
+	if (!out || cap == 0)
+		return;
+	if (!valid || hour > 23 || minute > 59) {
+		snprintf(out, cap, "--:--");
+		return;
+	}
+	if (g_clock_24h) {
+		snprintf(out, cap, "%02u:%02u", (unsigned int)hour,
+			 (unsigned int)minute);
+		return;
+	}
+	display_hour = hour % 12U;
+	if (display_hour == 0)
+		display_hour = 12U;
+	snprintf(out, cap, "%u:%02u%c", display_hour,
+		 (unsigned int)minute, hour < 12U ? 'a' : 'p');
 }

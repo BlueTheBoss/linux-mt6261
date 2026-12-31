@@ -6,6 +6,7 @@
  */
 #include "lavshell.h"
 #include "lavcalc.h"
+#include "lavsettings.h"
 #include "lavstore.h"
 #include <dirent.h>
 #include <stdio.h>
@@ -94,7 +95,7 @@ static void calc_render(lav_app_ctx_t *ctx, lv_obj_t *scr)
     const lav_palette_t *p = lavui_theme_palette();
     char clk[16];
     int i;
-    snprintf(clk, sizeof(clk), s->time_valid ? "%02u:%02u" : "--:--", s->hour, s->minute);
+    lavsettings_format_clock(clk, sizeof(clk), s->time_valid, s->hour, s->minute);
 
     lav_create_status_bar(scr, 0, clk, s->bat_valid, s->bat_pct);
     lav_create_divider(scr, 6, 17, 116, 1, p->border);
@@ -390,7 +391,7 @@ static void pkg_render(lav_app_ctx_t *ctx, lv_obj_t *scr)
     char clk[16];
     int i;
     if (!g_pkg) return;
-    snprintf(clk, sizeof(clk), s->time_valid ? "%02u:%02u" : "--:--", s->hour, s->minute);
+    lavsettings_format_clock(clk, sizeof(clk), s->time_valid, s->hour, s->minute);
 
     lav_create_status_bar(scr, 0, clk, s->bat_valid, s->bat_pct);
     lav_create_header(scr, "Packages");
@@ -464,7 +465,7 @@ static void music_render(lav_app_ctx_t *ctx, lv_obj_t *scr)
     const lav_sys_info_t *s = lavsdk_sys_info(ctx);
     const lav_palette_t *p = lavui_theme_palette();
     char clk[16];
-    snprintf(clk, sizeof(clk), s->time_valid ? "%02u:%02u" : "--:--", s->hour, s->minute);
+    lavsettings_format_clock(clk, sizeof(clk), s->time_valid, s->hour, s->minute);
 
     lav_create_status_bar(scr, 0, clk, s->bat_valid, s->bat_pct);
     lav_create_header(scr, "Music");
@@ -621,7 +622,7 @@ static void clock_render(lav_app_ctx_t *ctx, lv_obj_t *scr)
         total_ms += (uint32_t)(lavui_pal_tick_ms() - g_clk.start_ms);
     }
 
-    snprintf(clk, sizeof(clk), s->time_valid ? "%02u:%02u" : "--:--", s->hour, s->minute);
+    lavsettings_format_clock(clk, sizeof(clk), s->time_valid, s->hour, s->minute);
 
     lav_create_status_bar(scr, 0, g_clk.alarm_enabled ? "ALM" : "CLK", s->bat_valid, s->bat_pct);
     lav_create_header(scr, "Clock");
