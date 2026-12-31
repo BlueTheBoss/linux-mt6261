@@ -54,6 +54,63 @@ static void test_full_overwrite(void)
 	assert(close(fd) == 0);
 }
 
+static void test_cache_size_matrix(void)
+{
+	static const size_t cache_sizes[] = { 1, 2, 4, 8, 16 };
+	const size_t block_size = 512;
+	const size_t block_count = 128;
+	const uint64_t logical_size = block_size * block_count;
+	unsigned char block[512], actual[512];
+	size_t previous_allocated = 0;
+	size_t profile;
+
+	for (profile = 0; profile < sizeof(cache_sizes) / sizeof(cache_sizes[0]);
+	     profile++) {
+		char path[] = "/tmp/lavvm-matrix-XXXXXX";
+	struct lavvm_stats stats;
+	struct lavvm *vm;
+	int fd = mkstemp(path);
+		size_t i, j;
+		size_t slots = cache_sizes[profile];
+
+		assert(fd >= 0 && unlink(path) == 0);
+		assert(ftruncate(fd, (off_t)logical_size) == 0);
+		vm = lavvm_create(fd, logical_size, block_size, slots);
+		assert(vm);
+		for (i = 0; i < block_count; i++) {
+			for (j = 0; j < block_size; j++)
+				block[j] = (unsigned char)((i * 29u + j * 7u) & 0xffu);
+			assert(lavvm_write(vm, (uint64_t)i * block_size,
+					   block, block_size) == 0);
+		}
+		assert(lavvm_sync(vm) == 0);
+		assert(lavvm_get_stats(vm, &stats) == 0);
+		assert(stats.reads == 0 && stats.writebacks == block_count);
+		for (i = block_count; i > 0; i--) {
+			size_t index = i - 1;
+			for (j = 0; j < block_size; j++)
+				block[j] = (unsigned char)((index * 29u + j * 7u) & 0xffu);
+			assert(lavvm_read(vm, (uint64_t)index * block_size,
+					  actual, block_size) == 0);
+			assert(memcmp(actual, block, block_size) == 0);
+		}
+		assert(lavvm_get_stats(vm, &stats) == 0);
+		assert(stats.cache_blocks == slots && stats.resident_blocks == slots);
+		assert(stats.reads == block_count - slots);
+		assert(stats.writebacks == block_count && stats.dirty_blocks == 0);
+		assert(stats.allocated_bytes > previous_allocated);
+		previous_allocated = stats.allocated_bytes;
+		printf("Cache matrix: slots=%zu data_bytes=%zu allocated_bytes=%zu "
+		       "reads=%llu writebacks=%llu evictions=%llu\n",
+		       slots, slots * block_size, stats.allocated_bytes,
+		       (unsigned long long)stats.reads,
+		       (unsigned long long)stats.writebacks,
+		       (unsigned long long)stats.evictions);
+		lavvm_destroy(vm);
+		assert(close(fd) == 0);
+	}
+}
+
 int main(void)
 {
 	char path[] = "/tmp/lavvm-test-XXXXXX";
@@ -158,6 +215,7 @@ int main(void)
 	assert(close(partial_fd) == 0);
 	assert(unlink(partial_path) == 0);
 	test_full_overwrite();
-	puts("LavVM host tests passed: bounded allocation accounting, cache, partial reads, eviction, sync, bounds, short-read recovery");
+	test_cache_size_matrix();
+	puts("LavVM host tests passed: bounded allocation accounting, cache, partial reads, eviction, sync, bounds, short-read recovery, cache-size matrix");
 	return 0;
 }

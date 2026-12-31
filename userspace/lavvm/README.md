@@ -51,3 +51,10 @@ invalidation after a short failed fill into an evicted slot. The latter
 regression prevents partially read replacement bytes from being returned as
 the old cached block. It also rejects an append-mode descriptor before a
 cached write can be committed to the wrong backing-file offset.
+
+The same host check compares 1, 2, 4, 8, and 16 cache slots using an identical
+64 KiB full-write, sync, reverse-read workload. It verifies every returned byte
+and reports requested allocation, backing reads, writebacks, and evictions.
+These figures describe the synthetic host sequence; they do not select a
+production cache size or predict physical SD throughput. See
+`docs/evidence/optimization/lavvm-cache-matrix.json` for the measured rows.

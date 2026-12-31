@@ -1,0 +1,75 @@
+{
+  "schema": "lavos-lavvm-cache-matrix-v1",
+  "requirement": "PE03-11",
+  "source_revision": "864afe0cc5c35a47c93fe064d5d1d5cae21de5f4",
+  "implementation_status": "IMPLEMENTED",
+  "validation_status": "HOST_VALIDATED",
+  "hardware_verified": false,
+  "sources": {
+    "userspace/lavvm/lavvm.c": "88728028e53514c48dfdba7eb32ef575182fa5d6c4c76fd1af7b65415e9a57ff",
+    "userspace/lavvm/test_lavvm.c": "9d83dba8d861cee9eda6716fc2c2037b484757a2d00fccc8890f1f2213f39e2e"
+  },
+  "command": "make -C userspace/lavvm check",
+  "host_compiler": "cc (Arch Linux; -O2 -std=c11 -Wall -Wextra -Werror)",
+  "workload": {
+    "logical_file_bytes": 65536,
+    "block_bytes": 512,
+    "blocks": 128,
+    "sequence": "Write all blocks as full replacements, sync, then read every block in reverse order and verify exact bytes.",
+    "profiles": [
+      1,
+      2,
+      4,
+      8,
+      16
+    ]
+  },
+  "results": [
+    {
+      "cache_blocks": 1,
+      "data_bytes": 512,
+      "allocated_bytes": 672,
+      "reads": 127,
+      "writebacks": 128,
+      "evictions": 254
+    },
+    {
+      "cache_blocks": 2,
+      "data_bytes": 1024,
+      "allocated_bytes": 1216,
+      "reads": 126,
+      "writebacks": 128,
+      "evictions": 252
+    },
+    {
+      "cache_blocks": 4,
+      "data_bytes": 2048,
+      "allocated_bytes": 2304,
+      "reads": 124,
+      "writebacks": 128,
+      "evictions": 248
+    },
+    {
+      "cache_blocks": 8,
+      "data_bytes": 4096,
+      "allocated_bytes": 4480,
+      "reads": 120,
+      "writebacks": 128,
+      "evictions": 240
+    },
+    {
+      "cache_blocks": 16,
+      "data_bytes": 8192,
+      "allocated_bytes": 8832,
+      "reads": 112,
+      "writebacks": 128,
+      "evictions": 224
+    }
+  ],
+  "interpretation": "For this exact reverse-scan workload, growing the data cache from 512 B to 8 KiB raises requested total allocation from 672 B to 8832 B and lowers backing reads from 127 to 112. Full-block replacement performs zero backing reads in every profile. This synthetic host comparison does not establish a production cache-size choice or physical throughput.",
+  "result": "PASS: bounded allocation increased monotonically and all readbacks matched.",
+  "sanitizers": {
+    "command": "cc -O1 -g -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -I userspace/lavvm -o /tmp/lavvm-matrix-sanitized userspace/lavvm/lavvm.c userspace/lavvm/test_lavvm.c && ASAN_OPTIONS=detect_leaks=0 /tmp/lavvm-matrix-sanitized",
+    "result": "PASS. LeakSanitizer disabled because this environment previously failed under ptrace; AddressSanitizer and UndefinedBehaviorSanitizer reported no errors."
+  }
+}

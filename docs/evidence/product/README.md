@@ -175,3 +175,12 @@
   bounded 4 KiB cache evicted and wrote back data, rejected an out-of-bounds
   read, synchronized, and verified readback. Host `e2fsck` passed. Device data
   integration and physical SD acceptance remain open.
+
+## PE-03 LavVM cache-size matrix
+
+- Report: [`../optimization/lavvm-cache-matrix.json`](../optimization/lavvm-cache-matrix.json)
+- Level: `HOST_VALIDATED`; `hardware_verified` is `false`.
+- Scope: the same 64 KiB full-write, sync, and reverse-read workload passed with
+  cache sizes of 1, 2, 4, 8, and 16 blocks. Requested allocation and backing
+  reads are recorded for each profile; this host microbenchmark does not set a
+  production cache size or establish physical throughput.
