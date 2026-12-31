@@ -3,6 +3,7 @@
   "requirement": "PE05-04",
   "related_requirements": ["PE06-02"],
   "source_revision": "d4809da",
+  "additional_source_revisions": ["dde47a1"],
   "validation_status": "IN_PROGRESS",
   "environment": "LAVEMU_NATIVE_LINUX",
   "physical_writes": false,
@@ -57,38 +58,62 @@
   },
   "clean_shutdown_investigation": {
     "status": "EMULATOR_VALIDATED",
+    "source_revision": "dde47a1",
     "harness_correction": "The earlier markerless runs used a stale kernel Image because the initramfs list had changed without rebuilding the kernel that embeds it. Those runs do not count as shutdown attempts.",
     "build": {
       "config": "configs/mt6261_lavos_gui_virt_sd_rw_defconfig",
-      "kernel_image_sha256": "380b53119787a1c6a963062302f01e2bbc13492d654a4bb50e583091722c117f",
-      "virtual_init_bflt_sha256": "a7dad7dd936cfa285f654dbf8214cfacfc829aaedab17c6bd0cd8e66c68aba1d",
+      "kernel_image_sha256": "1637e206c65adf1e70690005f24623d78865616aa843bcff09020475e144831f",
+      "virtual_init_bflt_sha256": "e3254233038be5e137f7ae7102e900e1f64dea2b453b8ab97cd94797d61ac975",
       "physical_rw_enabled": false
     },
     "runner": "tools/mt6261/run_gui_virtual_storage_shutdown.py",
-    "command": "python3 tools/mt6261/run_gui_virtual_storage_shutdown.py --instructions 165000000",
+    "command": "python3 tools/mt6261/run_gui_virtual_storage_shutdown.py --instructions 165000000 --keypad-after-gui-exec --keypad-script 'SOFT_LEFT@5000000:300000,DOWN@8000000:300000,RIGHT@11000000:300000,OK@14000000:300000,OK@17000000:300000,OK@20000000:300000' --require-settings",
     "instruction_budget": 165000000,
-    "instruction_count": 165053369,
+    "instruction_count": 165053751,
+    "cmd24_count": 56,
+    "keypad_schedule": [
+      "SOFT_LEFT at 5,000,000 instructions after GUI exec",
+      "DOWN at 8,000,000 instructions after GUI exec",
+      "RIGHT at 11,000,000 instructions after GUI exec",
+      "OK at 14,000,000, 17,000,000, and 20,000,000 instructions after GUI exec"
+    ],
     "guest_timer": {
       "method": "CLOCK_MONOTONIC with 100 ms nanosleep intervals",
-      "completion_marker": "steps=405 elapsed_ms=45108\n",
+      "completion_marker": "steps=391 elapsed_ms=45034\n",
       "target_elapsed_ms": 45000
     },
     "markers": {
       "after_exec": "GUI child exec returned to PID 1\n",
-      "timer_wait": "steps=405 elapsed_ms=45108\n"
+      "timer_wait": "steps=391 elapsed_ms=45034\n"
     },
-    "guest_settings_file": "NOT_PRESENT_IN_THIS_RUN (the runner had no keypad script)",
+    "guest_settings_file": {
+      "present": true,
+      "content": "theme=paper\nclock_24h=1\nkey_repeat_ms=400\n",
+      "sha256": "03859c8cc139b50816d37d90d9e628eb3b87f55553b70ef033dd314293aa1c99"
+    },
     "physical_writes": false,
-    "virtual_disk_sha256": "deaee9a64b23bef3ee7b2c8b6d418250a9a704989189864f8f0353c311c507ae",
+    "virtual_disk_sha256": "16444c8a6d8801b131c55eece9a3cff1b7ec52f9d1af4e41ded2d5b6093cbeb0",
     "e2fsck": {
       "command": "e2fsck -fn",
       "exit_code": 0,
-      "summary": "LAVOS_GUI_RW: 16/248 files (0.0% non-contiguous), 93/2016 blocks",
+      "summary": "LAVOS_GUI_RW: 17/248 files (0.0% non-contiguous), 94/2016 blocks",
       "errors_reported": false
     },
     "runner_report": "build/out/gui-virt-sd-rw/gui-storage-shutdown.json",
-    "next_action": "Run the saved Settings keypad sequence through the rebuilt clean-shutdown runner with its timing inside the measured GUI window, then require Settings readback and second-boot theme reload on that same clean image."
+    "second_clean_boot": {
+      "same_virtual_disk": true,
+      "instruction_count": 165043259,
+      "cmd17_count": 26,
+      "cmd24_count": 26,
+      "settings_sha256": "03859c8cc139b50816d37d90d9e628eb3b87f55553b70ef033dd314293aa1c99",
+      "framebuffer_path": "build/out/gui-virt-sd-rw/settings-clean-reboot.ppm",
+      "framebuffer_sha256": "e7cbd27de6a5f1e17402cb159f16a2b1b0fdb6e99e467c93758b12d2955d7f8e",
+      "mean_rgb_luma": 203,
+      "e2fsck_exit_code": 0,
+      "virtual_disk_sha256_after_second_boot": "091e1b61977af3a3f17c58bf810b9c6bdc891e5a0fec3258adb10522c8208060"
+    },
+    "next_action": "Extend the same clean two-boot acceptance to Notes and other supported persistent settings; retain physical SD acceptance as owner-operated."
   },
   "acceptance": "NOT_ACCEPTED",
-  "next_action": "Run the saved Settings keypad sequence inside the measured GUI window in the corrected shutdown runner, then verify settings.kv and the reloaded theme on the same clean image."
+  "next_action": "Extend the verified clean virtual reboot workflow to Notes and remaining supported settings, then retain physical SD write acceptance as owner-operated."
 }
