@@ -396,7 +396,7 @@ Machine-readable source: [STAGE0_3_BACKLOG.json](STAGE0_3_BACKLOG.json).
 - **Test evidence:** ACTUAL LINUX GUEST ext2 RW PASS (EXT2-RW-3D: PASS): 65,008,887 insts, err=None, cmd17=46, cmd24=38 on 14ad3f81... with disposable ext2-data-4096-run.img (7f6c56d1...). Verified seed read, create, modify, rename, mkdir+nested write, unlink, sync, umount RW, remount RO, persisted readback, final umount. Independent host oracle: e2fsck -fn 0 errors (15/248 files, 92/2016 blocks), debugfs verified /hello.txt, /renamed.txt, /sub/nested.txt and absence of /keep.bin and /created.txt. Evidence: docs/evidence/STAGE0_3/emulator-gatec-ext2-rw.json.
 - **Reboot persistence evidence:** A second independent LavEmu cold boot reused the same disposable 2 MiB SD image (SHA-256 `6a8c383920d73d0f7366ddeef5f1f04ac3aed9d20c0e40489826932c4e038d4d`) and verified saved/renamed/nested contents plus unlink absence; host `e2fsck -fn` returned 0. See `docs/evidence/STAGE0_3/emulator-gatec-ext2-second-boot.json`; `hardware_verified=false`.
 - **Artifact identity:** VIRTUAL-ONLY Image SHA-256 14ad3f8151545518ff53b6c70a96c54a22e8b806632a0ef6570d1cbf70f68724 (under build/out/virt-only/, invisible to LavFlash); base ext2 SHA-256 7f6c56d1891535f67efecb675b6c9f8987dc94caeca2eb2ba3e78c365a649545; hardware_verified=false
-- **Remaining blocker:** Physical SD writes remain strictly unauthorized (DEFERRED under S3-13); canonical physical kernel stays CONFIG_MMC_MT6261_RO without VIRT_RW.
+- **Remaining blocker:** Controlled interruption/fault-injection acceptance is missing; current evidence covers clean writes, sync/unmount, independent cold reboot persistence, and host filesystem verification only. Physical SD writes remain owner-operated and pending under S3-13; canonical physical kernel stays CONFIG_MMC_MT6261_RO without VIRT_RW.
 
 #### S3-10 — Measure writable filesystem candidates and select user-data filesystem while retaining ROMFS for immutable system files.
 
@@ -408,11 +408,11 @@ Machine-readable source: [STAGE0_3_BACKLOG.json](STAGE0_3_BACKLOG.json).
 - **Test evidence:** ROMFS retained for immutable system partition (+8,224 B Image). ext2 selected for virtual writable user-data partition (+40,992 B Image vs ROMFS-only baseline, full POSIX permissions/rename/mkdir/unlink, verified clean by e2fsck -fn after real Linux guest RW workload with cmd24=38). `tools/mt6261/test_lavstore.py -v` passes invalid-override fallback, volatile-label, directory creation, traversal rejection and non-directory-root error checks; ARM bFLT LavShell build and audit pass. Latest current-source actual Linux guest run writes settings and Notes atomically and performs bounded streaming copy, then verifies data after a second cold boot on the same disposable 2 MiB image; host `e2fsck -fn` returns 0. See `docs/evidence/STAGE0_3/lavstore-virtual-persistence.json`.
 - **Artifact identity:** Kernel config comparisons in docs/STAGE3_FILESYSTEMS.md
 - **Additional evidence:** `docs/evidence/STAGE0_3/lavstore-host-validation.json` (host validation, hardware false) and `docs/evidence/STAGE0_3/lavstore-virtual-persistence.json` (actual Linux guest reboot persistence, hardware false).
-- **Remaining blockers:** GUI Settings and Notes workflows are not yet integrated with writable LavStore; mount lifecycle and fault cases remain open. Physical writable media remains unauthorized.
+- **Remaining blockers:** Settings and Notes call LavStore in the current GUI source, but an actual graphical guest with persistent SD-backed workflows across reboot is not yet validated. SD insertion/removal, full-media, read-only, invalid-filesystem, mount-lifecycle and interrupted-operation acceptance remain open. Physical writable media is owner-operated and pending.
 
 #### S3-11 — Demonstrate actual guest filesystem create/edit/rename/delete/sync/unmount/remount and independent host verification on disposable virtual media.
 
-- **State / priority:** `EMULATOR_VALIDATED` / P1
+- **State / priority:** `IN_PROGRESS` / P1
 - **Originating requirement:** C07 §34
 - **Dependencies:** S3-09, S3-10
 - **Acceptance criteria:** Actual Linux guest persists every operation, survives controlled interruption tests within stated limits, and host oracle verifies contents after remount.
@@ -421,7 +421,7 @@ Machine-readable source: [STAGE0_3_BACKLOG.json](STAGE0_3_BACKLOG.json).
 - **Reboot persistence evidence:** A second independent LavEmu cold boot reused the same disposable 2 MiB SD image (SHA-256 `6a8c383920d73d0f7366ddeef5f1f04ac3aed9d20c0e40489826932c4e038d4d`) and verified saved/renamed/nested contents plus unlink absence; host `e2fsck -fn` returned 0. See `docs/evidence/STAGE0_3/emulator-gatec-ext2-second-boot.json`; `hardware_verified=false`.
 - **LavStore application-data evidence:** Current LavStore source passed two separate native guest cold boots using one disposable ext2 image: persisted settings and Notes plus bounded streaming copy were verified by the guest and host `e2fsck`/content hashes. See `docs/evidence/STAGE0_3/lavstore-virtual-persistence.json`; this is distinct from GUI workflow integration and physical SD acceptance.
 - **Artifact identity:** VIRTUAL-ONLY Image SHA-256 14ad3f8151545518ff53b6c70a96c54a22e8b806632a0ef6570d1cbf70f68724 (under build/out/virt-only/, invisible to LavFlash); base ext2 SHA-256 7f6c56d1891535f67efecb675b6c9f8987dc94caeca2eb2ba3e78c365a649545; hardware_verified=false
-- **Remaining blocker:** Physical SD writes remain strictly unauthorized (DEFERRED under S3-13); canonical physical kernel stays CONFIG_MMC_MT6261_RO without VIRT_RW.
+- **Remaining blocker:** Controlled interruption/fault-injection acceptance is missing; current evidence covers clean writes, sync/unmount, independent cold reboot persistence, and host filesystem verification only. Physical SD writes remain owner-operated and pending under S3-13; canonical physical kernel stays CONFIG_MMC_MT6261_RO without VIRT_RW.
 
 #### S3-12 — Define immutable system and writable data partition roles, paths, limits and recovery behavior for future use.
 

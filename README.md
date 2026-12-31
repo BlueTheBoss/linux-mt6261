@@ -11,9 +11,9 @@ Progress is generated deterministically from the Stage 0–3, optimization, and 
 <!-- BEGIN:GENERATED:PROGRESS -->
 | Metric | Progress Bar | Count / Total | Notes |
 |---|---|---:|---|
-| Stage 0–3 validation coverage (Host/Emu/HW) | ![Stage 0-3 validated](docs/assets/progress/stage0_3_validated.svg) | **28/61** (45.9%) | `HW:4` `EMU:19` `HOST:5` (NOT strict completion) |
-| Stage 0–3 emulator+silicon coverage | — | **23/61** (37.7%) | Excludes host-only checks |
-| Stage 0–3 physical silicon verified | ![Stage 0-3 hardware](docs/assets/progress/stage0_3_hardware.svg) | **4/61** (6.6%) | `PENDING/IP/TODO:28` `BLK:2` `DEF:3` |
+| Stage 0–3 validation coverage (Host/Emu/HW) | ![Stage 0-3 validated](docs/assets/progress/stage0_3_validated.svg) | **27/61** (44.3%) | `HW:4` `EMU:18` `HOST:5` (NOT strict completion) |
+| Stage 0–3 emulator+silicon coverage | — | **22/61** (36.1%) | Excludes host-only checks |
+| Stage 0–3 physical silicon verified | ![Stage 0-3 hardware](docs/assets/progress/stage0_3_hardware.svg) | **4/61** (6.6%) | `PENDING/IP/TODO:29` `BLK:2` `DEF:3` |
 | Optimization (OPT-01..OPT-07) emu/host | ![Optimization](docs/assets/progress/optimization.svg) | **7/7** (100.0%) | Physical verified: **0/7** |
 | Product engineering PE-01..PE-13 implementation | — | **23/98** | Supplemental product ledger; implementation state only. |
 | Product engineering PE-01..PE-13 validation | ![Product validated](docs/assets/progress/product.svg) | **44/98** | `HARDWARE_VERIFIED:6`; physical coverage is separate. |
