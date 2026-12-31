@@ -21,6 +21,7 @@ class LavStoreTests(unittest.TestCase):
             subprocess.run(
                 [os.environ.get("CC", "cc"), "-std=c99", "-Wall", "-Wextra",
                  "-Werror", f"-I{INCLUDE}", str(SOURCE), str(TEST_SOURCE),
+                 "-Wl,--wrap=write",
                  "-Wl,--wrap=fsync", "-Wl,--wrap=rename",
                  "-o", str(binary)],
                 check=True,

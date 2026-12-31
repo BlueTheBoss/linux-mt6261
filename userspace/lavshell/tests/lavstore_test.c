@@ -12,10 +12,31 @@
 
 static int fail_next_fsync;
 static int fail_next_rename;
+static int fail_after_partial_write;
+static int fail_next_write;
 static unsigned fsync_failure_countdown;
 
 int __real_fsync(int fd);
 int __real_rename(const char *oldpath, const char *newpath);
+ssize_t __real_write(int fd, const void *buf, size_t count);
+
+ssize_t __wrap_write(int fd, const void *buf, size_t count)
+{
+	if (fail_after_partial_write) {
+		ssize_t written;
+		fail_after_partial_write = 0;
+		written = __real_write(fd, buf, count > 64 ? 64 : count);
+		if (written > 0)
+			fail_next_write = 1;
+		return written;
+	}
+	if (fail_next_write) {
+		fail_next_write = 0;
+		errno = EIO;
+		return -1;
+	}
+	return __real_write(fd, buf, count);
+}
 
 int __wrap_fsync(int fd)
 {
@@ -121,6 +142,19 @@ int main(void)
         assert(readback[i] == (char)('A' + (i % 26)));
 
     fail_next_rename = 1;
+    assert(lavstore_write_atomic(path, payload, sizeof(payload)) == -EIO);
+    assert(access(tmp_path, F_OK) != 0);
+    f = fopen(path, "rb");
+    assert(f != NULL);
+    assert(fread(readback, 1, sizeof(readback), f) == sizeof(readback));
+    fclose(f);
+    for (i = 0; i < sizeof(readback); i++)
+        assert(readback[i] == (char)('A' + (i % 26)));
+
+    /* A short write followed by an I/O error must discard the partial temp
+     * file and preserve the old destination. */
+    memset(payload, 'R', sizeof(payload));
+    fail_after_partial_write = 1;
     assert(lavstore_write_atomic(path, payload, sizeof(payload)) == -EIO);
     assert(access(tmp_path, F_OK) != 0);
     f = fopen(path, "rb");

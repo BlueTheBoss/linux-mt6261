@@ -5,7 +5,7 @@
   "validation_status": "HOST_VALIDATED",
   "source_revision": "5c1822b5c44839d7b831c6e3d281861b73faa1f4",
   "test_command": "python3 tools/mt6261/test_lavstore.py -v",
-  "test_result": "PASS: host harness covers missing override fallback, nonpersistent labeling on host tmpfs, path bounds, directory creation, traversal rejection, atomic write, bounded streaming copy/readback, and non-directory root errors. Injected temporary-file fsync and rename failures preserve the prior destination and remove the .tmp sibling; injected copy fsync failure preserves the prior copy and cleans its temporary file. A parent-directory fsync error after successful rename returns -EIO while accurately leaving the replacement visible and its temporary sibling absent; callers must treat this result as durability-uncertain.",
+  "test_result": "PASS: host harness covers missing override fallback, nonpersistent labeling on host tmpfs, path bounds, directory creation, traversal rejection, atomic write, bounded streaming copy/readback, and non-directory root errors. Injected temporary-file fsync and rename failures preserve the prior destination and remove the .tmp sibling; injected copy fsync failure preserves the prior copy and cleans its temporary file. A parent-directory fsync error after successful rename returns -EIO while accurately leaving the replacement visible and its temporary sibling absent; callers must treat this result as durability-uncertain. An injected 64-byte partial write followed by EIO also preserves the old destination and removes the partial .tmp file.",
   "additional_regressions": [
     {
       "command": "python3 tools/mt6261/test_lavcalc.py -v",
@@ -39,6 +39,7 @@
   ],
   "failure_injection": {
     "linker_wrappers": [
+      "write",
       "fsync",
       "rename"
     ],
@@ -66,10 +67,17 @@
         "fault": "parent-directory fsync returns EIO after successful rename",
         "expected": "return -EIO, temporary sibling absent, replacement visible with durability uncertain",
         "result": "PASS"
+      },
+      {
+        "operation": "lavstore_write_atomic",
+        "fault": "write 64 bytes, then return EIO on the next write",
+        "expected": "old destination bytes preserved; partial temporary sibling absent",
+        "result": "PASS"
       }
     ],
     "scope": "Host syscall fault injection only; it does not simulate ext2 journal replay, abrupt power loss, or physical SD behavior.",
-    "test_source_sha256": "b517fa42d1451a801b0bcbf4e5e69aba2cf8fcb936b3cb31960030087789ae8d",
-    "harness_sha256": "d4385089084c08c63e8ccbeba2d859f373ea3fed39d4e79617a7329af2202501"
-  }
+    "test_source_sha256": "a172e0872dc1cbe64c19ccc9741c844f058a6478a7fe0fd75c8a7a9a6c613772",
+    "harness_sha256": "f4afc89fba92dbc3b2456daa5ea4a3e70b5751d250ebfe2258810248a8489778"
+  },
+  "additional_validation_revision": "9e4bbde"
 }
